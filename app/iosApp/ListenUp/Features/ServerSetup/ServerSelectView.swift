@@ -11,6 +11,7 @@ struct ServerSelectView: View {
 
     @State private var viewModel: ServerSelectViewModelWrapper
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     // MARK: - Navigation
 
@@ -54,7 +55,30 @@ struct ServerSelectView: View {
             groupHeader
             serverList
             failure
+            if !viewModel.foundNothing { SetupGuideLine() }
         } footer: {
+            footer
+        }
+        .onAppear {
+            viewModel.onManualEntryRequested = { showManualEntry = true }
+            if Self.startsDiscovery { viewModel.startDiscovery() }
+        }
+        .onChange(of: viewModel.isLocalNetworkDenied) { _, denied in localNetworkDenied = denied }
+        .onChange(of: viewModel.foundNothing) { _, foundNothing in
+            if foundNothing { VoiceOverAnnouncement.post(String(localized: "connect.no_servers_found")) }
+        }
+        // Takes up a search the Local Network prompt stood over, and re-runs what a denial blocked. The first
+        // phase counts too: the prompt can come up before the app was ever active.
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if Self.startsDiscovery { viewModel.appChanged(isActive: phase == .active) }
+        }
+    }
+
+    /// Continue, until there turns out to be nothing to continue with. At the accessibility sizes a bar
+    /// down here would cover much of the page, so the guide's button stands among the words instead.
+    @ViewBuilder
+    private var footer: some View {
+        if !viewModel.foundNothing {
             Button {
                 if let first = viewModel.servers.first { viewModel.selectServer(first) }
             } label: {
@@ -62,15 +86,8 @@ struct ServerSelectView: View {
             }
             .prominentAction()
             .disabled(viewModel.servers.isEmpty || viewModel.isConnecting)
-        }
-        .onAppear {
-            viewModel.onManualEntryRequested = { showManualEntry = true }
-            if Self.startsDiscovery { viewModel.startDiscovery() }
-        }
-        .onChange(of: viewModel.isLocalNetworkDenied) { _, denied in localNetworkDenied = denied }
-        // Returning from Settings re-runs the browse or activation the denial blocked.
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active { viewModel.retryAfterLocalNetworkGrant() }
+        } else if !dynamicTypeSize.isAccessibilitySize {
+            SetupGuideButton()
         }
     }
 
@@ -89,32 +106,53 @@ struct ServerSelectView: View {
 
     // MARK: - Private views
 
+    /// One row while it fits, with Rescan at the far edge; wrapped at the large text sizes.
     private var groupHeader: some View {
-        HStack(spacing: 9) {
-            Text(String(localized: "connect.on_your_network").uppercased())
-                .font(.footnote).foregroundStyle(.secondary)
-                .accessibilityAddTraits(.isHeader)
-            Text("\(viewModel.servers.count)")
-                .font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                .padding(.horizontal, Spacing.xs).padding(.vertical, 2)
-                .background(Capsule().fill(Color.luFill))
-            Spacer()
-            RescanPill(isBusy: viewModel.isDiscovering) { viewModel.refresh() }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 9) {
+                groupTitle
+                serverCount
+                Spacer()
+                rescan
+            }
+            FlowLayout(spacing: 9) {
+                groupTitle
+                serverCount
+                rescan
+            }
         }
+    }
+
+    private var groupTitle: some View {
+        Text(String(localized: "connect.on_your_network").uppercased())
+            .font(.footnote).foregroundStyle(.secondary)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private var serverCount: some View {
+        Text("\(viewModel.servers.count)")
+            .font(.caption.weight(.bold)).foregroundStyle(.secondary)
+            .padding(.horizontal, Spacing.xs).padding(.vertical, 2)
+            .background(Capsule().fill(Color.luFill))
+    }
+
+    private var rescan: some View {
+        RescanPill(isBusy: viewModel.isDiscovering) { viewModel.refresh() }
     }
 
     private var serverList: some View {
         AuthFieldGroup {
-            if viewModel.servers.isEmpty {
-                DiscoveryRow(isDiscovering: viewModel.isDiscovering)
-            } else {
-                ForEach(viewModel.servers) { server in
-                    ServerRow(
-                        server: server,
-                        isSelected: viewModel.selectedServerId == server.id,
-                        isConnecting: viewModel.isConnecting && viewModel.selectedServerId == server.id
-                    ) { viewModel.selectServer(server) }
-                }
+            ForEach(viewModel.servers) { server in
+                ServerRow(
+                    server: server,
+                    isSelected: viewModel.selectedServerId == server.id,
+                    isConnecting: viewModel.isConnecting && viewModel.selectedServerId == server.id
+                ) { viewModel.selectServer(server) }
+            }
+            if viewModel.foundNothing {
+                NothingFound()
+            } else if viewModel.isDiscovering, viewModel.servers.isEmpty {
+                SearchingRow()
             }
             AddServerRow { viewModel.requestManualEntry() }
         }
@@ -132,13 +170,12 @@ private struct ServerRow: View {
     var body: some View {
         Button(action: onTap) {
             HStack(spacing: 13) {
-                RoundedRectangle(cornerRadius: Radius.m, style: .continuous)
-                    .fill(isSelected ? Color.listenUpOrange : Color(.systemFill))
-                    .frame(width: 40, height: 40)
-                    .overlay {
-                        Image(systemName: "server.rack")
-                            .foregroundStyle(isSelected ? Color.luOnTint : .secondary)
-                    }
+                IconTile(
+                    systemImage: "server.rack",
+                    tint: isSelected ? .listenUpOrange : nil,
+                    size: 40,
+                    style: isSelected ? .solid : .tonal
+                )
                 VStack(alignment: .leading, spacing: 2) {
                     Text(server.name).font(.headline).foregroundStyle(.primary)
                     HStack(spacing: 7) {
@@ -186,10 +223,8 @@ private struct AddServerRow: View {
     var body: some View {
         Button(action: onTap) {
             HStack(spacing: 13) {
-                RoundedRectangle(cornerRadius: Radius.m, style: .continuous)
-                    .fill(Color.listenUpOrange.opacity(0.14)).frame(width: 40, height: 40)
-                    .overlay { Image(systemName: "plus").foregroundStyle(Color.listenUpOrange) }
-                Text(String(localized: "connect.add_server_manually"))
+                IconTile(systemImage: "plus", tint: .listenUpOrange, size: 40)
+                Text(String(localized: "connect.add_server_manually").titleStyled)
                     .font(.body).foregroundStyle(Color.listenUpOrange)
                 Spacer()
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
@@ -200,22 +235,45 @@ private struct AddServerRow: View {
     }
 }
 
-private struct DiscoveryRow: View {
-    let isDiscovering: Bool
+private struct SearchingRow: View {
     var body: some View {
         HStack(spacing: 10) {
-            if isDiscovering {
-                ProgressView().controlSize(.small)
-                Text(String(localized: "connect.searching")).font(.subheadline).foregroundStyle(.secondary)
-            } else {
-                Text(String(localized: .commonNoItemsFound(String(localized: "connect.listenup_server"))))
-                    .font(.subheadline).foregroundStyle(.secondary)
-            }
+            ProgressView().controlSize(.small)
+            Text(String(localized: "connect.searching")).font(.subheadline).foregroundStyle(.secondary)
             Spacer()
         }
         .frame(minHeight: 56).padding(.horizontal, Spacing.m)
         .overlay(alignment: .bottom) {
             Rectangle().fill(Color.luSeparator).frame(height: 0.5).padding(.leading, Spacing.m)
+        }
+    }
+}
+
+/// Stands where the servers would: what is missing, and what each kind of person can do about it.
+private struct NothingFound: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            Text(String(localized: "connect.no_servers_found"))
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            Text(String(localized: "connect.no_servers_needs"))
+            if dynamicTypeSize.isAccessibilitySize {
+                SetupGuideButton()
+                    // A capsule this tall would cut into its own words.
+                    .buttonBorderShape(.roundedRectangle(radius: Radius.xxl))
+                    .padding(.vertical, Spacing.xs)
+            }
+            Text(String(localized: "connect.no_servers_joining"))
+            Text(String(localized: "connect.no_servers_running"))
+        }
+        .font(.subheadline)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Spacing.m)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(Color.luSeparator).frame(height: 0.5)
         }
     }
 }

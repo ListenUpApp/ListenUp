@@ -41,12 +41,7 @@ struct CodeView: View {
     private var picture: some View {
         ZStack {
             if case .code(_, let link) = observer.page, let image = QRPicture.make(of: link) {
-                // Light grey, not white: it may stand here for a while.
-                RoundedRectangle(cornerRadius: Radius.xxl).fill(Color(white: 0.8))
-                Image(decorative: image, scale: 1)
-                    .interpolation(.none)
-                    .resizable()
-                    .padding(44)
+                QRPlate(picture: image)
             } else {
                 RoundedRectangle(cornerRadius: Radius.xxl).fill(Color(white: 0.12))
                 ProgressView()
@@ -110,6 +105,20 @@ struct CodeView: View {
     /// The code letter by letter, with a stop between its halves.
     static func spoken(_ code: String) -> String {
         code.split(separator: "-").map { $0.map(String.init).joined(separator: ", ") }.joined(separator: ". ")
+    }
+}
+
+/// A code on the quiet edge a phone needs around it.
+struct QRPlate: View {
+    let picture: CGImage
+
+    var body: some View {
+        Image(decorative: picture, scale: 1)
+            .interpolation(.none)
+            .resizable()
+            .padding(44)
+            // Light grey, not white: it may stand here for a while.
+            .background(Color(white: 0.8), in: RoundedRectangle(cornerRadius: Radius.xxl))
     }
 }
 

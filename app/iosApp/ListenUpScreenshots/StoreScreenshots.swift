@@ -36,7 +36,7 @@ nonisolated final class StoreScreenshots: XCTestCase {
         app.launch()
 
         // Signed out, on a fresh simulator: the first thing a new listener sees.
-        let addServer = app.buttons["Add server manually"]
+        let addServer = app.buttons["Add Server Manually"]
         XCTAssert(addServer.waitForExistence(timeout: 60), "Connect screen never appeared")
         // The picker exists in the tree a beat before it is on screen; a first launch can still show the
         // boot spinner.
@@ -217,7 +217,7 @@ nonisolated final class StoreScreenshots: XCTestCase {
     private func signIn(addServer: XCUIElement) {
         addServer.tap()
         let url = app.textFields["example.com_or_192.168.1.100:8080_field"]
-        XCTAssert(url.waitForExistence(timeout: 10), "Server URL field missing")
+        XCTAssert(url.waitForExistence(timeout: 10), "Server address field missing")
         url.tap()
         url.typeText(rig.serverUrl)
         app.buttons["Connect"].firstMatch.tap()

@@ -23,9 +23,10 @@ final class ServerConnectViewModelWrapper {
     private(set) var recovery: ConnectRecovery?
 
     /// Whether the Connect action should be enabled.
-    var isConnectEnabled: Bool {
-        !serverUrl.trimmingCharacters(in: .whitespaces).isEmpty && !isLoading
-    }
+    var isConnectEnabled: Bool { hasAddress && !isLoading }
+
+    /// Whether anything is typed in.
+    var hasAddress: Bool { !serverUrl.trimmingCharacters(in: .whitespaces).isEmpty }
 
     private let viewModel: ServerConnectViewModel
     private let bridge = FlowBridge()

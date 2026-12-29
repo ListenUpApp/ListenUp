@@ -205,7 +205,9 @@ fun ListenUpNavigation(
         }
 
         AuthState.NeedsServerUrl -> {
-            AndroidServerSetupNavigation()
+            CompositionLocalProvider(LocalDeviceContext provides koinInject<DeviceContext>()) {
+                AndroidServerSetupNavigation()
+            }
         }
 
         AuthState.CheckingServer -> {

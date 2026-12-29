@@ -94,7 +94,7 @@ the server, so they play.
 ListenUp is a client-server app — you connect the app to your own [ListenUp server](#run-your-own-server).
 
 1. Launch the app.
-2. On the connect screen, enter your server URL (e.g. `http://192.168.1.100:8080`), or let the app discover servers on your local network automatically via mDNS.
+2. On the connect screen, enter your server address (e.g. `http://192.168.1.100:8080`), or let the app discover servers on your local network automatically via mDNS.
 3. Sign in, or accept an invite link.
 
 ## Run Your Own Server

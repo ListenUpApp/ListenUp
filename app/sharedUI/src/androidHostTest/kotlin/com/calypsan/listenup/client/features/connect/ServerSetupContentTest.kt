@@ -74,7 +74,7 @@ class ServerSetupContentTest {
         )
 
         composeRule
-            .onNodeWithText("Cannot reach server. Check that it's running and the URL is correct.")
+            .onNodeWithText("Cannot reach server. Check that it's running and the address is correct.")
             .assertIsDisplayed()
         composeRule.onNodeWithText("Allow access").assertDoesNotExist()
         composeRule.onNodeWithText("Open Settings").assertDoesNotExist()

@@ -12998,7 +12998,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter your ListenUp server URL"
+            "value": "Enter your ListenUp server address"
           }
         }
       }
@@ -13009,7 +13009,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter server URL directly"
+            "value": "Enter server address directly"
           }
         }
       }
@@ -13069,13 +13069,57 @@
         }
       }
     },
-    "connect.make_sure_your_listenup_server": {
+    "connect.no_servers_found": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Make sure your ListenUp server is running on the same network"
+            "value": "No servers found"
+          }
+        }
+      }
+    },
+    "connect.no_servers_joining": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Joining a friend’s server? Ask them for an invite link."
+          }
+        }
+      }
+    },
+    "connect.no_servers_joining_tv": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Joining a friend’s server? Open their invite link on your phone, then add the server here."
+          }
+        }
+      }
+    },
+    "connect.no_servers_needs": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ListenUp plays audiobooks from a server that you or a friend runs."
+          }
+        }
+      }
+    },
+    "connect.no_servers_running": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already have a server? Make sure it’s running and on the same network, then rescan."
           }
         }
       }
@@ -13108,7 +13152,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Searching for servers..."
+            "value": "Searching for servers…"
           }
         }
       }
@@ -13141,7 +13185,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server URL"
+            "value": "Server address"
           }
         }
       }
@@ -13152,7 +13196,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your server address looks like https://yourname.listenup.app — find it in your server dashboard."
+            "value": "Use the address you open ListenUp with in a browser, such as 192.168.1.100:8080."
           }
         }
       }
@@ -13175,6 +13219,61 @@
           "stringUnit": {
             "state": "translated",
             "value": "Servers"
+          }
+        }
+      }
+    },
+    "connect.setup_guide_elsewhere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No server yet? On your phone or computer, open %1$@"
+          }
+        }
+      }
+    },
+    "connect.setup_guide_open": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open setup guide"
+          }
+        }
+      }
+    },
+    "connect.setup_guide_qr_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QR code for %1$@"
+          }
+        }
+      }
+    },
+    "connect.setup_guide_question": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No server yet?"
+          }
+        }
+      }
+    },
+    "connect.setup_guide_scan": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan this with your phone to set up a server, or open the address in any browser."
           }
         }
       }

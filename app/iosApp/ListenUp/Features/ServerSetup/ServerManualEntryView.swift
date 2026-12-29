@@ -58,7 +58,7 @@ struct ServerManualEntryView: View {
                     }
 
                     Text(String(localized: "connect.server_url_hint"))
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote)
 
                     Button { viewModel.onConnectClicked() } label: {
                         ActionLabel(title: String(localized: "connect.connect"), isBusy: viewModel.isLoading)

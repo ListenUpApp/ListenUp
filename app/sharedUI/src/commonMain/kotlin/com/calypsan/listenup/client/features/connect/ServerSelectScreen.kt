@@ -22,6 +22,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,11 +34,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.calypsan.listenup.client.design.components.ListenUpLoadingIndicator
 import com.calypsan.listenup.client.design.components.ListenUpLoadingIndicatorSmall
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.domain.model.ServerWithStatus
-import com.calypsan.listenup.client.features.auth.components.AuthScaffold
 import com.calypsan.listenup.client.features.permission.RequestLocalNetworkPermission
 import com.calypsan.listenup.client.features.permission.rememberLocalNetworkPermissionRecovery
 import com.calypsan.listenup.client.presentation.error.localizedString
@@ -45,14 +46,12 @@ import com.calypsan.listenup.client.presentation.connect.ServerSelectUiEvent
 import com.calypsan.listenup.client.presentation.connect.ServerSelectUiState
 import com.calypsan.listenup.client.presentation.connect.ServerSelectViewModel
 import listenup.composeapp.generated.resources.Res
-import listenup.composeapp.generated.resources.common_no_items_found
 import listenup.composeapp.generated.resources.common_offline
 import listenup.composeapp.generated.resources.common_online
 import listenup.composeapp.generated.resources.common_refresh
 import listenup.composeapp.generated.resources.common_selected
 import listenup.composeapp.generated.resources.connect_add_server_manually
 import listenup.composeapp.generated.resources.connect_enter_server_url_directly
-import listenup.composeapp.generated.resources.connect_make_sure_your_listenup_server
 import listenup.composeapp.generated.resources.connect_on_your_network
 import listenup.composeapp.generated.resources.connect_rescan
 import listenup.composeapp.generated.resources.connect_select_server
@@ -62,14 +61,33 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import com.calypsan.listenup.client.design.theme.HeroInk
 import androidx.compose.ui.semantics.heading
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.runtime.key
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.liveRegion
+import com.calypsan.listenup.client.design.LocalDeviceContext
+import com.calypsan.listenup.client.features.devicesignin.TouchTargetsOnlyForTouch
+import com.calypsan.listenup.client.features.devicesignin.remoteFocusRing
+import listenup.composeapp.generated.resources.connect_no_servers_found
+import listenup.composeapp.generated.resources.connect_no_servers_joining
+import listenup.composeapp.generated.resources.connect_no_servers_joining_tv
+import listenup.composeapp.generated.resources.connect_no_servers_needs
+import listenup.composeapp.generated.resources.connect_no_servers_running
+import listenup.composeapp.generated.resources.connect_searching
 
 /**
  * Server selection — the first screen of the connect flow. Lists servers discovered via mDNS
  * (plus previously connected ones), with a manual-entry escape hatch and a rescan control.
- * Renders through the shared [AuthScaffold].
+ * Renders through the shared [ConnectScaffold].
  *
  * @param onServerActivated Invoked when a selected server is activated.
- * @param onManualEntryRequested Invoked when the user opts to enter a URL manually.
+ * @param onManualEntryRequested Invoked when the user opts to enter an address manually.
  */
 @Composable
 fun ServerSelectScreen(
@@ -102,40 +120,12 @@ fun ServerSelectScreen(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        AuthScaffold(
-            title = stringResource(Res.string.connect_select_server),
-            subtitle = stringResource(Res.string.connect_select_server_subtitle),
-        ) {
-            val isDiscovering = state is ServerSelectUiState.Discovering
-            val connectingId = (state as? ServerSelectUiState.Connecting)?.selectedServerId
-            val selectedId =
-                when (val current = state) {
-                    is ServerSelectUiState.Connecting -> current.selectedServerId
-                    is ServerSelectUiState.Error -> current.selectedServerId
-                    is ServerSelectUiState.Discovering, is ServerSelectUiState.Ready -> null
-                }
-
-            NetworkHeader(
-                count = state.servers.size,
-                isDiscovering = isDiscovering,
-                onRescan = rescan,
-            )
-
-            state.servers.forEach { serverWithStatus ->
-                ServerRow(
-                    serverWithStatus = serverWithStatus,
-                    isSelected = selectedId == serverWithStatus.server.id,
-                    isConnecting = connectingId == serverWithStatus.server.id,
-                    onClick = { viewModel.onEvent(ServerSelectUiEvent.ServerSelected(serverWithStatus)) },
-                )
-            }
-
-            if (state.servers.isEmpty() && !isDiscovering) {
-                EmptyState()
-            }
-
-            AddServerRow(onClick = { viewModel.onEvent(ServerSelectUiEvent.ManualEntryClicked) })
-        }
+        ServerSelectContent(
+            state = state,
+            onSelect = { viewModel.onEvent(ServerSelectUiEvent.ServerSelected(it)) },
+            onAddManually = { viewModel.onEvent(ServerSelectUiEvent.ManualEntryClicked) },
+            onRescan = rescan,
+        )
         SnackbarHost(
             hostState = snackbarHostState,
             modifier =
@@ -143,6 +133,108 @@ fun ServerSelectScreen(
                     .align(Alignment.BottomCenter)
                     .padding(Spacing.lg),
         )
+    }
+}
+
+/** Stateless body of [ServerSelectScreen]. */
+@Composable
+internal fun ServerSelectContent(
+    state: ServerSelectUiState,
+    onSelect: (ServerWithStatus) -> Unit,
+    onAddManually: () -> Unit,
+    onRescan: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isDiscovering = state is ServerSelectUiState.Discovering
+    val foundNothing = (state as? ServerSelectUiState.Ready)?.foundNothing == true
+    val connectingId = (state as? ServerSelectUiState.Connecting)?.selectedServerId
+    val selectedId = connectingId ?: (state as? ServerSelectUiState.Error)?.selectedServerId
+    val isLeanback = LocalDeviceContext.current.isLeanback
+    val focus = remember { PickerFocus() }
+    if (isLeanback) focus.Follow(state.servers.map { it.server.id })
+
+    // Looking again after finding nothing leaves a television's page as it is, so that Rescan stays under the focus.
+    var hasFoundNothing by remember(state.servers.isEmpty()) { mutableStateOf(false) }
+    if (foundNothing) SideEffect { hasFoundNothing = true }
+    val isLookingAgain = isLeanback && isDiscovering && hasFoundNothing
+
+    ConnectScaffold(
+        title = stringResource(Res.string.connect_select_server),
+        subtitle = stringResource(Res.string.connect_select_server_subtitle),
+        foundNothing = foundNothing || isLookingAgain,
+        modifier = modifier,
+    ) {
+        NetworkHeader(
+            count = state.servers.size,
+            isDiscovering = isDiscovering,
+            onRescan = onRescan,
+            rescanModifier = focus.watch(PickerFocus.Stop.Rescan),
+        )
+
+        state.servers.forEachIndexed { index, serverWithStatus ->
+            key(serverWithStatus.server.id) {
+                ServerRow(
+                    serverWithStatus = serverWithStatus,
+                    isSelected = selectedId == serverWithStatus.server.id,
+                    isConnecting = connectingId == serverWithStatus.server.id,
+                    onClick = { onSelect(serverWithStatus) },
+                    modifier =
+                        focus
+                            .watch(PickerFocus.Stop.Server(serverWithStatus.server.id))
+                            .then(if (index == 0) Modifier.focusRequester(focus.firstServer) else Modifier),
+                )
+            }
+        }
+
+        when {
+            foundNothing || isLookingAgain -> NothingFound(isLeanback, isLookingAgain)
+            state.servers.isEmpty() && isDiscovering -> Searching()
+        }
+
+        AddServerRow(
+            onClick = onAddManually,
+            modifier = focus.watch(PickerFocus.Stop.AddManually).focusRequester(focus.addManually),
+        )
+
+        // The card has the guide already, and a television says it beside the list.
+        if (!foundNothing && !isLeanback) SetupGuideLine()
+    }
+}
+
+/**
+ * Where a remote's focus goes by itself: to the first server there is, or to adding one by hand until then, and there
+ * again when the server it was on goes away. It never leaves Rescan, which whoever is waiting may want to press again.
+ */
+private class PickerFocus {
+    val firstServer = FocusRequester()
+    val addManually = FocusRequester()
+    private var stop: Stop? = null
+    private var hadServers: Boolean? = null
+
+    /** What the focus can be on. */
+    sealed interface Stop {
+        data object Rescan : Stop
+
+        data object AddManually : Stop
+
+        /** The row of the server with this [id]. */
+        data class Server(
+            val id: String,
+        ) : Stop
+    }
+
+    /** Remembers [stop] while it has the focus, and after it has gone from the page with it. */
+    fun watch(stop: Stop): Modifier = Modifier.onFocusChanged { if (it.hasFocus) this.stop = stop }
+
+    @Composable
+    fun Follow(serverIds: List<String>) {
+        LaunchedEffect(serverIds) {
+            val hasServers = serverIds.isNotEmpty()
+            val isServerGone = (stop as? Stop.Server)?.let { it.id !in serverIds } ?: false
+            val isListTurned = hasServers != hadServers && stop != Stop.Rescan
+            hadServers = hasServers
+            if (isServerGone || isListTurned) (if (hasServers) firstServer else addManually).requestFocus()
+        }
     }
 }
 
@@ -201,27 +293,48 @@ private fun NetworkHeader(
     count: Int,
     isDiscovering: Boolean,
     onRescan: () -> Unit,
+    rescanModifier: Modifier = Modifier,
 ) {
-    Row(
+    // Large text leaves no room for both, and Rescan drops to a line of its own.
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = stringResource(Res.string.connect_on_your_network).uppercase(),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.semantics { heading() },
-        )
-        CountBadge(count)
-        Box(modifier = Modifier.weight(1f))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(Res.string.connect_on_your_network).uppercase(),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f, fill = false).semantics { heading() },
+            )
+            CountBadge(count)
+        }
+        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+            RescanChip(isDiscovering = isDiscovering, onRescan = onRescan, modifier = rescanModifier)
+        }
+    }
+}
+
+/** Stays in place, and keeps a remote's focus, while a search is running; it only stops answering. */
+@Composable
+private fun RescanChip(
+    isDiscovering: Boolean,
+    onRescan: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    TouchTargetsOnlyForTouch {
         AssistChip(
-            onClick = onRescan,
-            enabled = !isDiscovering,
+            onClick = { if (!isDiscovering) onRescan() },
             label = { Text(stringResource(Res.string.connect_rescan)) },
             leadingIcon = {
                 if (isDiscovering) {
-                    ListenUpLoadingIndicatorSmall()
+                    // As large as the icon it stands in for, so that the chip keeps its width.
+                    ListenUpLoadingIndicator(size = 18.dp)
                 } else {
                     Icon(
                         ListenUpIcons.Refresh,
@@ -230,6 +343,13 @@ private fun NetworkHeader(
                     )
                 }
             },
+            colors =
+                AssistChipDefaults
+                    .assistChipColors(labelColor = if (isDiscovering) ink.copy(alpha = 0.38f) else ink),
+            modifier =
+                modifier
+                    .remoteFocusRing(corner = 12.dp)
+                    .semantics { if (isDiscovering) disabled() },
         )
     }
 }
@@ -249,12 +369,14 @@ private fun CountBadge(count: Int) {
     }
 }
 
+/** Keeps a remote's focus while it is connected to, like [RescanChip]; it only stops answering. */
 @Composable
 private fun ServerRow(
     serverWithStatus: ServerWithStatus,
     isSelected: Boolean,
     isConnecting: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val server = serverWithStatus.server
     val onRow =
@@ -268,8 +390,7 @@ private fun ServerRow(
 
     Surface(
         selected = isSelected,
-        onClick = onClick,
-        enabled = !isConnecting,
+        onClick = { if (!isConnecting) onClick() },
         shape = MaterialTheme.shapes.large,
         color =
             if (isSelected) {
@@ -279,7 +400,11 @@ private fun ServerRow(
             },
         border = if (isSelected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
         // The servers are one choice of several: the row says so, not only its fill and check.
-        modifier = Modifier.fillMaxWidth().semantics { role = Role.RadioButton },
+        modifier =
+            modifier.fillMaxWidth().remoteFocusRing(corner = 28.dp).semantics {
+                role = Role.RadioButton
+                if (isConnecting) disabled()
+            },
     ) {
         Row(
             modifier = Modifier.padding(Spacing.lg),
@@ -315,7 +440,7 @@ private fun ServerRow(
                     text = server.name,
                     style = MaterialTheme.typography.titleMedium,
                     color = onRow,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 server.getBestUrl()?.let { url ->
@@ -323,7 +448,7 @@ private fun ServerRow(
                         text = url,
                         style = MaterialTheme.typography.bodySmall,
                         color = onRowMuted,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -402,13 +527,16 @@ private fun ServerRowTrailing(
 }
 
 @Composable
-private fun AddServerRow(onClick: () -> Unit) {
+private fun AddServerRow(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(2.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth().semantics { role = Role.Button },
+        modifier = modifier.fillMaxWidth().remoteFocusRing(corner = 28.dp).semantics { role = Role.Button },
     ) {
         Row(
             modifier = Modifier.padding(Spacing.lg),
@@ -445,21 +573,79 @@ private fun AddServerRow(onClick: () -> Unit) {
 }
 
 @Composable
-private fun EmptyState() {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(
-            text = stringResource(Res.string.common_no_items_found, "servers"),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = stringResource(Res.string.connect_make_sure_your_listenup_server),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+private fun Searching() {
+    Text(
+        text = stringResource(Res.string.connect_searching),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
+}
+
+/**
+ * What to do when the search ends empty, for someone new, someone joining a friend, and someone whose server didn't
+ * answer. On a television the guide is beside this instead, and an invite link is opened on the phone. It stays there
+ * while the search [isLookingAgain].
+ */
+@Composable
+private fun NothingFound(
+    isLeanback: Boolean,
+    isLookingAgain: Boolean,
+) {
+    if (isLeanback) {
+        val title = if (isLookingAgain) Res.string.connect_searching else Res.string.connect_no_servers_found
+        NothingFoundIntro(stringResource(title)) {
+            val muted = MaterialTheme.colorScheme.onSurfaceVariant
+            NothingFoundHint(stringResource(Res.string.connect_no_servers_joining_tv), muted)
+            NothingFoundHint(stringResource(Res.string.connect_no_servers_running), muted)
+        }
+        return
     }
+    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column(
+            modifier = Modifier.padding(start = Spacing.lg, top = 20.dp, end = Spacing.lg, bottom = Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            NothingFoundIntro(stringResource(Res.string.connect_no_servers_found))
+            SetupGuideButton()
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val ink = MaterialTheme.colorScheme.onSurface
+                NothingFoundHint(stringResource(Res.string.connect_no_servers_joining), ink)
+                NothingFoundHint(stringResource(Res.string.connect_no_servers_running), ink)
+            }
+        }
+    }
+}
+
+@Composable
+private fun NothingFoundIntro(
+    title: String,
+    hints: @Composable ColumnScope.() -> Unit = {},
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier =
+                Modifier.semantics {
+                    heading()
+                    liveRegion = LiveRegionMode.Polite
+                },
+        )
+        Text(
+            text = stringResource(Res.string.connect_no_servers_needs),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        hints()
+    }
+}
+
+@Composable
+private fun NothingFoundHint(
+    text: String,
+    color: Color,
+) {
+    Text(text = text, style = MaterialTheme.typography.bodyMedium, color = color)
 }

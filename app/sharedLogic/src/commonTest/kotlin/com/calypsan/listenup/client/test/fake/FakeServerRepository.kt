@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * In-memory [ServerRepository]. [servers] and [localNetworkDenied] are the live discovery state a
- * test drives; [startCount] / [stopCount] record how often discovery was started and stopped.
+ * test drives; stopping discovery forgets the servers, as the platforms do. [startCount] / [stopCount] record how often discovery was started and stopped.
  */
 class FakeServerRepository(
     private val serverFlow: Flow<List<ServerWithStatus>>? = null,
@@ -34,5 +34,6 @@ class FakeServerRepository(
 
     override fun stopDiscovery() {
         stopCount++
+        servers.value = []
     }
 }
