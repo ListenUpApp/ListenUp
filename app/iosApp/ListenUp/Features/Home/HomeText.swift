@@ -4,12 +4,19 @@ import Foundation
 enum HomeCardText {
     static func timeLeft(remainingMs: Int64) -> String { DurationFormatting.timeLeft(ms: remainingMs) }
 
+    /// "from Low Water", which would say nothing under a story called the same as its book.
+    static func from(part: String, book: String) -> String {
+        part == book ? String(localized: "part.of_the_book") : String(localized: .partFrom(book))
+    }
+
     /// "Babel, by R. F. Kuang, 11 percent listened, 18 hr, 40 min left"; wide cards add who reads it. The time left is
     /// one wording whatever its length (no "Almost done").
+    /// A story says the book it is `from` in the author's place.
     /// A card that needs a connection it does not have ends "not downloaded, needs a connection" instead.
     static func label(
         title: String,
         author: String,
+        from: String? = nil,
         narratorLine: String?,
         percent: Int,
         remainingMs: Int64,
@@ -17,7 +24,7 @@ enum HomeCardText {
     ) -> String {
         [
             title,
-            author.isEmpty ? nil : String(localized: .homeCardByAuthor(author)),
+            from ?? (author.isEmpty ? nil : String(localized: .homeCardByAuthor(author))),
             narratorLine,
             String(format: String(localized: "library.card_progress_a11y"), percent),
             needsConnection ? String(localized: "home.needs_connection_a11y") : timeLeft(remainingMs: remainingMs)

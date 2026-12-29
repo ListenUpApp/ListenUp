@@ -47,6 +47,27 @@ struct HomeWrapperTests {
         #expect(item.totalMs == 10_000)
     }
 
+    @Test func aBookLeftInAStoryIsThatStorysCard() {
+        let book = clBook("a", story: "The Ferryman's Bell")
+        let item = ContinueItem(from: ContinueListeningItemReady(bookId: "a", book: book))
+        #expect(item.id == "a")
+        #expect(item.title == "The Ferryman's Bell")
+        #expect(item.byline == "from Book a")
+        #expect(abs(item.progress - 0.45) < 0.0001)
+        #expect(item.progressPercent == 45)
+        #expect(item.remainingMs == 5_940_000)
+        #expect(item.timeLeft == "1 hr 39 min left")
+
+        let row = CarPlayRows.continueListening(from: [item])[0]
+        #expect(row.title == "The Ferryman's Bell")
+        #expect(row.detailText == "from Book a • 1 hr 39 min left")
+    }
+
+    @Test func aStoryCalledTheSameAsItsBookIsAPartOfTheBook() {
+        let item = ContinueItem(from: ContinueListeningItemReady(bookId: "a", book: clBook("a", story: "Book a")))
+        #expect(item.byline == "Part of the book")
+    }
+
     @Test func aBookNarratedByAiSaysSoWhereANarratorWouldBe() {
         let ai = ContinueItem(from: ContinueListeningItemReady(bookId: "a", book: clBook("a", narratedByAi: true)))
         #expect(ai.narratorLine == "Narrated by AI")
@@ -220,11 +241,14 @@ struct HomeWrapperTests {
 
     // MARK: - Slot
 
-    private func clBook(_ id: String, narratedByAi: Bool = false) -> ContinueListeningBook {
-        ContinueListeningBook(
+    private func clBook(_ id: String, narratedByAi: Bool = false, story: String? = nil) -> ContinueListeningBook {
+        let part = story.map {
+            BookPartInProgress(part: BookPart(entryId: "story", name: $0), percent: 45, remainingMs: 5_940_000)
+        }
+        return ContinueListeningBook(
             bookId: id, title: "Book \(id)", authorNames: "A. Writer", narratorNames: nil,
             narratedByAi: narratedByAi, coverPath: nil, coverHash: nil, currentPositionMs: 1_000,
-            totalDurationMs: 2_000, lastPlayedAtMs: 0, isDownloaded: false, part: nil
+            totalDurationMs: 2_000, lastPlayedAtMs: 0, isDownloaded: false, part: part
         )
     }
 

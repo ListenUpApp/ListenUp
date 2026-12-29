@@ -212,8 +212,11 @@ struct ArrivalCount: Equatable {
 /// a `Loading` item (sync in-flight) maps to a skeleton card (`isLoading == true`).
 struct ContinueItem: Identifiable, Equatable {
     let id: String
+    /// What it goes by: the story they are in, or the book.
     let title: String
     let author: String
+    /// "from Low Water": the book a story is from, or nil for a book.
+    let from: String?
     let coverPath: String?
     let coverHash: String?
     let progress: Double
@@ -233,6 +236,9 @@ struct ContinueItem: Identifiable, Equatable {
     let isLoading: Bool
     /// Out of reach and not downloaded: the card dims and reads "Needs a connection" (the shared rule).
     var needsConnection = false
+
+    /// Under the title: the book a story is from, or who wrote the book.
+    var byline: String { from ?? author }
 
     /// "Read by …" or "Narrated by AI".
     var narratorLine: String? { NarratorLine.text(names: narrators, narratedByAi: narratedByAi) }
@@ -274,6 +280,7 @@ struct ContinueItem: Identifiable, Equatable {
         progress: Double,
         progressPercent: Int,
         timeLeft: String,
+        from: String? = nil,
         remainingMs: Int64 = 0,
         totalMs: Int64 = 0,
         narrators: String? = nil,
@@ -285,6 +292,7 @@ struct ContinueItem: Identifiable, Equatable {
         self.id = id
         self.title = title
         self.author = author
+        self.from = from
         self.coverPath = coverPath
         self.coverHash = coverHash
         self.progress = progress
@@ -302,14 +310,15 @@ struct ContinueItem: Identifiable, Equatable {
     init(book: ContinueListeningBook) {
         self.init(
             id: book.bookId,
-            title: book.title,
+            title: book.shownTitle,
             author: book.authorNames,
             coverPath: book.coverPath,
             coverHash: book.coverHash,
-            progress: Double(book.progress),
-            progressPercent: Int(book.progressPercent),
-            timeLeft: book.timeRemainingFormatted,
-            remainingMs: book.timeRemainingMs,
+            progress: Double(book.shownProgress),
+            progressPercent: Int(book.shownPercent),
+            timeLeft: book.shownTimeLeft,
+            from: book.part.map { HomeCardText.from(part: $0.part.name, book: book.title) },
+            remainingMs: book.shownRemainingMs,
             totalMs: book.totalDurationMs,
             narrators: book.narratorNames,
             narratedByAi: book.narratedByAi,
