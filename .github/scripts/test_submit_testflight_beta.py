@@ -8,11 +8,20 @@ import io
 import sys
 import unittest
 import urllib.error
+import urllib.parse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import submit_testflight_beta as subject  # noqa: E402
 
 BUNDLE = "com.calypsan.listenup.client.ios"
+
+# One release gives both builds the same version and number. None is a request that names no platform.
+BUILD_IDS = {None: "either", "IOS": "build1", "TV_OS": "build2"}
+
+
+def asked_platform(path):
+    query = urllib.parse.parse_qs(urllib.parse.urlparse(path).query)
+    return query.get("filter[preReleaseVersion.platform]", [None])[0]
 
 
 class FakeAppStoreConnect:
@@ -50,7 +59,7 @@ class FakeAppStoreConnect:
             if isinstance(state, tuple):
                 state, external = state
             return {
-                "data": [{"id": "build1", "attributes": {"processingState": state}}],
+                "data": [{"id": BUILD_IDS[asked_platform(path)], "attributes": {"processingState": state}}],
                 "included": [{"type": "buildBetaDetails", "attributes": {"externalBuildState": external}}],
             }
         if path.startswith("/v1/apps/app1/betaGroups"):
@@ -81,9 +90,9 @@ class FakeClock:
         self.now += seconds
 
 
-def run(api, groups=(), clock=None):
+def run(api, groups=(), clock=None, platform="IOS"):
     clock = clock or FakeClock()
-    return subject.run(api, BUNDLE, "0.9.16", "412", list(groups), clock=clock, sleep=clock.sleep)
+    return subject.run(api, BUNDLE, platform, "0.9.16", "412", list(groups), clock=clock, sleep=clock.sleep)
 
 
 class SubmitTestFlightBetaTest(unittest.TestCase):
@@ -94,6 +103,14 @@ class SubmitTestFlightBetaTest(unittest.TestCase):
         [submission] = api.posted("/v1/betaAppReviewSubmissions")
         self.assertEqual(submission["data"]["relationships"]["build"]["data"], {"type": "builds", "id": "build1"})
         self.assertIn("Beta App Review: submitted.", summary)
+
+    def test_the_apple_tv_build_is_the_one_sent_when_it_is_asked_for(self):
+        api = FakeAppStoreConnect(["VALID"])
+        run(api, platform="TV_OS")
+        [submission] = api.posted("/v1/betaAppReviewSubmissions")
+        self.assertEqual(submission["data"]["relationships"]["build"]["data"]["id"], "build2")
+        [(path, _)] = [post for post in api.posts if post[0].endswith("/relationships/betaGroups")]
+        self.assertEqual(path, "/v1/builds/build2/relationships/betaGroups")
 
     def test_it_waits_while_the_build_is_unlisted_or_processing(self):
         clock = FakeClock()

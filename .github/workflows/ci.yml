@@ -140,10 +140,10 @@ jobs:
       - name: Test the script that closes released features
         run: bash tools/scripts/close-released-features.test.sh
 
-      # Release's iOS lanes run revoke_ci_dev_certs.py (to stay under Apple's certificate cap) and
-      # submit_testflight_beta.py (to send each build to external testers) against App Store
+      # Release's Apple lanes run revoke_ci_dev_certs.py (iOS, to stay under Apple's certificate cap)
+      # and submit_testflight_beta.py (to send each build to external testers) against App Store
       # Connect. Run their offline tests here so script edits cannot break a release silently.
-      - name: Test iOS release scripts
+      - name: Test Apple release scripts
         run: |
           python3 .github/scripts/test_revoke_ci_dev_certs.py
           python3 .github/scripts/test_submit_testflight_beta.py
