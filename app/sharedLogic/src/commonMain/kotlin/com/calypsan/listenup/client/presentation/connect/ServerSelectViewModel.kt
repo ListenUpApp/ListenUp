@@ -21,14 +21,19 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import com.calypsan.listenup.client.presentation.WhileSubscribedForUi
+import kotlin.time.Duration.Companion.seconds
 
 private val logger = KotlinLogging.logger {}
+
+/** Servers on a home network answer within a second or two; past this, silence is worth reporting. */
+private val SEARCH_TIME = 5.seconds
 
 /**
  * ViewModel for the server selection screen.
@@ -65,18 +70,26 @@ class ServerSelectViewModel(
     private val errorBus: ErrorBus,
     private val appScope: CoroutineScope,
 ) : ViewModel() {
-    // Starts true even though discovery hasn't begun yet. The permission dialog
-    // is modal and covers this pre-discovery window; flipping to false here
-    // would falsely report Ready before any servers are known. The denial
-    // handler resets it to false explicitly.
-    private val discoveryInProgress = MutableStateFlow(true)
+    // Running even though discovery hasn't begun yet: the permission dialog is modal and covers that window.
+    private val search = MutableStateFlow(Search.Running)
     private val overlay = MutableStateFlow<Overlay>(Overlay.None)
-    private var discoveryJob: Job? = null
+    private var searchJob: Job? = null
     private var denialJob: Job? = null
 
     /** The server whose activation the local-network gate last blocked, so a grant can re-run it. */
     private var blockedSelection: ServerWithStatus? = null
     private var discoveryStopped = false
+
+    /** How far looking for servers has come. Discovery itself goes on listening after [Finished]. */
+    private enum class Search {
+        Running,
+
+        /** A server was found, or [SEARCH_TIME] passed without one. */
+        Finished,
+
+        /** The local network is off limits, so an empty list says nothing about what is on it. */
+        Refused,
+    }
 
     private sealed interface Overlay {
         data object None : Overlay
@@ -100,8 +113,8 @@ class ServerSelectViewModel(
         combine(
             serverRepository.observeServers(),
             overlay,
-            discoveryInProgress,
-        ) { servers, current, discovering ->
+            search,
+        ) { servers, current, search ->
             when (current) {
                 is Overlay.Connecting -> {
                     ServerSelectUiState.Connecting(servers, current.serverId)
@@ -112,10 +125,10 @@ class ServerSelectViewModel(
                 }
 
                 Overlay.None -> {
-                    if (discovering) {
-                        ServerSelectUiState.Discovering(servers)
-                    } else {
-                        ServerSelectUiState.Ready(servers)
+                    when (search) {
+                        Search.Running -> ServerSelectUiState.Discovering(servers)
+                        Search.Finished -> ServerSelectUiState.Ready(servers, foundNothing = servers.isEmpty())
+                        Search.Refused -> ServerSelectUiState.Ready(servers, foundNothing = false)
                     }
                 }
             }
@@ -137,27 +150,26 @@ class ServerSelectViewModel(
     }
 
     /**
-     * Start mDNS scanning and flip [discoveryInProgress] to false on the first
-     * emission from the repository. Cancels any in-flight discovery watcher
-     * so a rapid refresh cannot leave two coroutines racing.
+     * Start mDNS scanning, and call the search finished once a server is found or [SEARCH_TIME] has
+     * passed. The list starts empty, so its first emission says nothing yet. A search that is already
+     * running is dropped with its timer, which would otherwise end the new one early.
      */
     private fun beginDiscovery() {
         logger.info { "Starting server discovery" }
-        discoveryInProgress.value = true
+        search.value = Search.Running
         serverRepository.startDiscovery()
-        discoveryJob?.cancel()
-        discoveryJob =
+        searchJob?.cancel()
+        searchJob =
             viewModelScope.launch {
-                serverRepository.observeServers().take(1).collect {
-                    discoveryInProgress.value = false
-                }
+                withTimeoutOrNull(SEARCH_TIME) { serverRepository.observeServers().first { it.isNotEmpty() } }
+                search.value = Search.Finished
             }
         denialJob?.cancel()
         denialJob =
             viewModelScope.launch {
                 serverRepository.observeLocalNetworkDenied().filter { it }.collect {
                     logger.warn { "Platform refused the discovery browse: local network access denied" }
-                    discoveryInProgress.value = false
+                    refuseSearch()
                     overlay.value =
                         Overlay.Failed(
                             serverId = null,
@@ -168,6 +180,12 @@ class ServerSelectViewModel(
                         )
                 }
             }
+    }
+
+    /** Ends the search without a finding. Its timer goes too, or it would report one later. */
+    private fun refuseSearch() {
+        searchJob?.cancel()
+        search.value = Search.Refused
     }
 
     fun onEvent(event: ServerSelectUiEvent) {
@@ -219,7 +237,7 @@ class ServerSelectViewModel(
         // No ErrorBus emit: before sign-in nothing collects it. Manual entry explains the
         // permission itself, with the action that fixes it.
         logger.warn { "ACCESS_LOCAL_NETWORK permission denied — navigating to manual entry" }
-        discoveryInProgress.value = false
+        refuseSearch()
         overlay.value = Overlay.None
         navigationEventsChannel.trySend(NavigationEvent.GoToManualEntry)
     }
@@ -303,6 +321,8 @@ class ServerSelectViewModel(
 
     private fun handleRefreshClicked() {
         logger.info { "Refresh discovery requested" }
+        // Before stopping, which empties the list: an ended search with an empty list means nothing was found.
+        search.value = Search.Running
         serverRepository.stopDiscovery()
         beginDiscovery()
     }

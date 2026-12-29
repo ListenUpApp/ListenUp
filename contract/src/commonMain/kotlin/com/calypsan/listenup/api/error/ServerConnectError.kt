@@ -29,10 +29,10 @@ sealed interface ServerConnectError : AppError {
     ) : ServerConnectError {
         override val message: String =
             when (reason) {
-                "blank" -> "Please enter a server URL."
+                "blank" -> "Please enter a server address."
                 "localhost_physical" -> "Localhost only works on the emulator. Use your computer's IP address."
-                "malformed" -> "That URL doesn't look right. Please check and try again."
-                else -> "That URL isn't valid."
+                "malformed" -> "That address doesn't look right. Please check and try again."
+                else -> "That address isn't valid."
             }
         override val code: String = "SERVER_CONNECT_INVALID_URL_${reason.uppercase()}"
         override val isRetryable: Boolean = false
@@ -70,7 +70,7 @@ sealed interface ServerConnectError : AppError {
         override val correlationId: String? = null,
         override val debugInfo: String? = null,
     ) : ServerConnectError {
-        override val message: String = "Cannot reach server. Check that it's running and the URL is correct."
+        override val message: String = "Cannot reach server. Check that it's running and the address is correct."
         override val code: String = "SERVER_CONNECT_NOT_REACHABLE"
         override val isRetryable: Boolean = true
 

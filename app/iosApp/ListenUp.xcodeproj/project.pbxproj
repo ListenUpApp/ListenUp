@@ -217,6 +217,7 @@
 				Features/SeriesDetail/SeriesHierarchyText.swift,
 				Features/ServerSetup/ServerConnectViewModelWrapper.swift,
 				Features/ServerSetup/ServerSelectViewModelWrapper.swift,
+				Features/ServerSetup/SetupGuide.swift,
 				Features/Settings/Licenses/IosLicense.swift,
 				Resources/Localizable.xcstrings,
 			);

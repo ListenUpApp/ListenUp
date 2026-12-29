@@ -115,7 +115,7 @@ class ServerConnectViewModelTest :
                 val error = viewModel.state.value.shouldBeInstanceOf<ServerConnectUiState.Error>()
                 val invalid = error.error.shouldBeInstanceOf<ServerConnectError.InvalidUrl>()
                 invalid.reason shouldBe "blank"
-                invalid.message shouldBe "Please enter a server URL."
+                invalid.message shouldBe "Please enter a server address."
             }
         }
 

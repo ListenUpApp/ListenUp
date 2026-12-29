@@ -37,6 +37,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.calypsan.listenup.client.design.theme.Spacing
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.onFocusChanged
+import com.calypsan.listenup.client.design.LocalDeviceContext
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.runtime.CompositionLocalProvider
 
 private const val FOCUSED_SCALE = 1.06f
 
@@ -126,4 +132,22 @@ internal fun Modifier.focusRing(
             style = Stroke(RingWidth.toPx()),
         )
     }
+}
+
+/**
+ * Lets the small controls in [content] be only as large as they look where a remote moves the focus. The room kept for
+ * a finger would hold [remoteFocusRing] off them.
+ */
+@Composable
+internal fun TouchTargetsOnlyForTouch(content: @Composable () -> Unit) {
+    val least = if (LocalDeviceContext.current.isLeanback) 0.dp else LocalMinimumInteractiveComponentSize.current
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides least, content = content)
+}
+
+/** [focusRing] for a control with a look of its own, shown only where a remote moves the focus. */
+@Composable
+internal fun Modifier.remoteFocusRing(corner: Dp): Modifier {
+    if (!LocalDeviceContext.current.isLeanback) return this
+    var isFocused by remember { mutableStateOf(false) }
+    return onFocusChanged { isFocused = it.hasFocus }.focusRing(isFocused, corner)
 }
