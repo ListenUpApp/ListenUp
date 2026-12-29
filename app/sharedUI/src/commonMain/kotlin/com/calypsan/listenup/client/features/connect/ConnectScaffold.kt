@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.calypsan.listenup.client.design.LocalDeviceContext
 import com.calypsan.listenup.client.design.qr.QrImage
+import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.features.auth.components.AuthPitch
 import com.calypsan.listenup.client.features.auth.components.AuthScaffold
 import com.calypsan.listenup.client.features.devicesignin.withBold
@@ -134,7 +135,7 @@ private fun ColumnScope.SetupGuideCode() {
             autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 18.sp),
             color = CodeInk,
             maxLines = 1,
-            modifier = Modifier.padding(horizontal = 16.dp),
+            modifier = Modifier.padding(horizontal = Spacing.lg),
         )
     }
 }

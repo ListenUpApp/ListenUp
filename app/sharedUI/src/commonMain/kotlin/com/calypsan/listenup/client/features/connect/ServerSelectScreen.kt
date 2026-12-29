@@ -560,7 +560,7 @@ private fun NothingFound(isLeanback: Boolean) {
     }
     Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(
-            modifier = Modifier.padding(start = 16.dp, top = 20.dp, end = 16.dp, bottom = 16.dp),
+            modifier = Modifier.padding(start = Spacing.lg, top = 20.dp, end = Spacing.lg, bottom = Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             NothingFoundIntro()
