@@ -59,7 +59,7 @@ data class ContinueListeningBook(
 
     /** What a card goes by: the name of the [part] the reader is in, or the book's title. */
     val shownTitle: String
-        get() = part?.let { it.part.name } ?: title
+        get() = part?.run { part.name } ?: title
 
     /** How far through what [shownTitle] names, `0..1`, for the bar. */
     val shownProgress: Float

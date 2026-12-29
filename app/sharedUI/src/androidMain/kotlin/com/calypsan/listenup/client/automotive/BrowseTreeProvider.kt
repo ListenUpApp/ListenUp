@@ -340,7 +340,7 @@ class BrowseTreeProvider(
 
     /** Where a story is from, or null for a book. */
     private fun ContinueListeningBook.fromLine(): String? =
-        when (part?.part?.name) {
+        when (part?.run { part.name }) {
             null -> null
             title -> copy.partOfTheBook
             else -> copy.partFrom.format(Locale.getDefault(), title)
