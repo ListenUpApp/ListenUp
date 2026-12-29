@@ -20,13 +20,19 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
+import com.calypsan.listenup.client.domain.model.Contributor
 import com.calypsan.listenup.client.features.devicesignin.RoomTheme
 import com.calypsan.listenup.client.features.home.fourShelves
 import com.calypsan.listenup.client.presentation.bookdetail.ChapterUiModel
+import com.calypsan.listenup.client.presentation.contributordetail.ContributorBooksUiState
+import com.calypsan.listenup.client.presentation.contributordetail.ContributorDetailUiState
+import com.calypsan.listenup.client.presentation.contributordetail.RoleSection
 import com.calypsan.listenup.client.presentation.player.PickedPart
 import com.calypsan.listenup.client.presentation.bookdetail.PrimaryAction
+import com.calypsan.listenup.core.ContributorId
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
+import kotlin.time.Duration
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -384,6 +390,46 @@ class TvPagesTest {
         assertOn("Now playing")
         press("Down")
         assertOn("Book 1.")
+    }
+
+    private fun showPerson(roles: List<RoleSection>) {
+        val person =
+            ContributorDetailUiState.Ready(
+                contributor = Contributor(id = ContributorId("fenwick"), name = "Odile Fenwick"),
+                roleSections = roles,
+                bookProgress = emptyMap(),
+                bookCreditedAs = emptyMap(),
+                series = [],
+                bookCount = 0,
+                totalDuration = Duration.ZERO,
+                isDeleting = false,
+                deleteError = null,
+            )
+        show {
+            TvPersonPage(
+                picture = null,
+                state = booksOf(person, role = null, books = ContributorBooksUiState.Idle),
+                frame = frame(),
+                openBook = {},
+                tryAgain = {},
+            )
+        }
+    }
+
+    @Test
+    fun `somebody who did nothing here has no books, rather than a page that never comes`() {
+        showPerson(roles = [])
+        composeRule.onNodeWithText("Odile Fenwick").assertExists()
+        composeRule.onNodeWithText("No books yet").assertExists()
+        back()
+        calls shouldContainExactly ["leave"]
+    }
+
+    @Test
+    fun `somebody's books are waited for once it is known what they did`() {
+        showPerson(roles = [RoleSection(role = "author", displayName = "Author", bookCount = 1, previewBooks = [])])
+        composeRule.onNodeWithText("No books yet").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Loading").assertExists()
     }
 
     @Test

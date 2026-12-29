@@ -36,6 +36,22 @@ struct BooksPageTests {
         #expect(page.finishedCount == 1)
     }
 
+    private let fenwick = ContributorCard(id: "fenwick", name: "Odile Fenwick", bookCount: nil)
+
+    /// Nothing would ever arrive, and nothing else would say so.
+    @Test func somebodyWhoDidNothingHereHasNoBooks() {
+        let state = BooksPageState.ofPerson(fenwick, hasRole: false, books: nil, failure: nil)
+        #expect(state == .ready(BooksPage(title: "Odile Fenwick", person: fenwick, books: [])))
+    }
+
+    @Test func somebodysBooksAreWaitedForOnceItIsKnownWhatTheyDid() {
+        #expect(BooksPageState.ofPerson(nil, hasRole: false, books: nil, failure: nil) == .loading)
+        #expect(BooksPageState.ofPerson(fenwick, hasRole: true, books: nil, failure: nil) == .loading)
+        #expect(BooksPageState.ofPerson(fenwick, hasRole: true, books: nil, failure: "No.") == .failed("No."))
+        let page = BooksPage(title: "Odile Fenwick", person: fenwick, books: [book("1")])
+        #expect(BooksPageState.ofPerson(fenwick, hasRole: true, books: page, failure: nil) == .ready(page))
+    }
+
     @Test func theLineNamesTheSeriesOnlyWhereThePageDoesNot() {
         #expect(PlacedBook.line(number: "2", series: nil) == "Book 2")
         #expect(PlacedBook.line(number: "2", series: "Holmes") == "Book 2 · Holmes")
