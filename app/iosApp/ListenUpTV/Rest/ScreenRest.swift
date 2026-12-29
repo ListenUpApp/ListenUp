@@ -100,7 +100,7 @@ private final class RestingController: UIHostingController<RestingScreen> {
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) { onWake() }
 
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        if presses.contains(where: { $0.type == .playPause }) { TelevisionPlayer.current.observer.togglePlayback() }
+        if presses.contains(where: { $0.type == .playPause }) { TelevisionPlayer.togglePlayback() }
     }
 
     /// Once it is let go: what is left of the press must not reach the page underneath.

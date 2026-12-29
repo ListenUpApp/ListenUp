@@ -61,15 +61,14 @@ struct ContributorsView: View {
     let isSignedOut: Bool
 
     @Environment(LibraryPlaces.self) private var places
-    @State private var observer: LibraryListObserver<ContributorCard>
-
-    init(role: Role, isSignedOut: Bool) {
-        self.role = role
-        self.isSignedOut = isSignedOut
-        _observer = State(initialValue: LibraryListObserver(
-            list: { loaded in (role == .author ? loaded.authors : loaded.narrators).map { ContributorCard($0) } },
-            letters: { role == .author ? $0.authorLetters : $0.narratorLetters }
-        ))
+    @State private var slot = ObserverSlot<Role, LibraryListObserver<ContributorCard>>()
+    private var observer: LibraryListObserver<ContributorCard> {
+        slot.resolve(id: role) { [role] in
+            LibraryListObserver(
+                list: { loaded in (role == .author ? loaded.authors : loaded.narrators).map { ContributorCard($0) } },
+                letters: { role == .author ? $0.authorLetters : $0.narratorLetters }
+            )
+        }
     }
 
     var body: some View {

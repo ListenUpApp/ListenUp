@@ -6,6 +6,7 @@ import com.calypsan.listenup.client.domain.model.BookListItem
 import com.calypsan.listenup.client.domain.model.Shelf
 import com.calypsan.listenup.client.domain.model.ShelfDetail
 import com.calypsan.listenup.client.presentation.contributordetail.ContributorBooksUiState
+import com.calypsan.listenup.client.presentation.contributordetail.ContributorDetailUiState
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderList
 import com.calypsan.listenup.core.BookId
@@ -106,6 +107,30 @@ internal fun TvSeriesPage(
         }
     }
 }
+
+/**
+ * What the page of [person] shows of the [books] they wrote or read.
+ *
+ * @param role What they did, or null for whatever they did most.
+ */
+internal fun booksOf(
+    person: ContributorDetailUiState,
+    role: String?,
+    books: ContributorBooksUiState,
+): ContributorBooksUiState =
+    if (role == null && person is ContributorDetailUiState.Ready && person.roleSections.isEmpty()) {
+        // Without a role there are no books to ask for, so none would ever arrive.
+        ContributorBooksUiState.Ready(
+            contributorName = person.contributor.name,
+            roleDisplayName = "",
+            seriesGroups = [],
+            standaloneBooks = [],
+            bookProgress = emptyMap(),
+            bookCreditedAs = emptyMap(),
+        )
+    } else {
+        books
+    }
 
 /**
  * An author or a narrator, and what they wrote or read.

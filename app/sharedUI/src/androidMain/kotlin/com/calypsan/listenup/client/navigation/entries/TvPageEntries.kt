@@ -32,6 +32,7 @@ import com.calypsan.listenup.client.features.tv.TvShelfChoice
 import com.calypsan.listenup.client.features.tv.TvShelfPage
 import com.calypsan.listenup.client.features.tv.TvShelvesPage
 import com.calypsan.listenup.client.features.tv.mark
+import com.calypsan.listenup.client.features.tv.booksOf
 import com.calypsan.listenup.client.features.tv.onTelevision
 import com.calypsan.listenup.client.features.tv.tvLibraryContent
 import com.calypsan.listenup.client.navigation.ContributorBooks
@@ -188,7 +189,7 @@ internal fun TvPersonEntry(
         } else {
             TvPersonPage(
                 picture = ready?.run { { PersonPhoto(contributor) } },
-                state = state,
+                state = booksOf(personState, role, state),
                 frame = frame,
                 openBook = routes::openBook,
                 tryAgain = { person.loadContributor(contributorId) },

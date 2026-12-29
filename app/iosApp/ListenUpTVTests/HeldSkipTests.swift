@@ -24,6 +24,17 @@ struct HeldSkipTests {
         #expect(target(step: -10_000, after: .seconds(60)) == 100_000)
     }
 
+    @Test func quickPressesNeverCountAsHolding() async throws {
+        let held = HeldSkip()
+        held.pressed(stepMs: 10_000, in: chapter) { 200_000 }
+        #expect(held.released() == nil)
+        held.pressed(stepMs: 10_000, in: chapter) { 200_000 }
+        #expect(held.released() == nil)
+        // Longer than it takes to count as held.
+        try await Task.sleep(for: .milliseconds(700))
+        #expect(held.targetMs == nil)
+    }
+
     @Test func aTouchMovesThePlaceByHalfTheChapterAcrossThePad() {
         #expect(HeldSkip.scrubbed(fromMs: 200_000, by: 0.1, in: chapter) == 215_000)
         #expect(HeldSkip.scrubbed(fromMs: 200_000, by: -5, in: chapter) == 100_000)

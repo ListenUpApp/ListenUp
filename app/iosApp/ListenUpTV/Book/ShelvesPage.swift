@@ -5,13 +5,8 @@ struct ShelvesPage: View {
     let book: BookRow
     let wash: Color
 
-    @State private var observer: BookPageObserver
-
-    init(book: BookRow, wash: Color) {
-        self.book = book
-        self.wash = wash
-        _observer = State(initialValue: BookPageObserver(bookId: book.id))
-    }
+    @State private var slot = ObserverSlot<String, BookPageObserver>()
+    private var observer: BookPageObserver { slot.resolve(id: book.id) { BookPageObserver(bookId: book.id) } }
 
     var body: some View {
         SplitPage(book: book, title: String(localized: "book.detail_add_to_shelf_ios"), wash: wash) {

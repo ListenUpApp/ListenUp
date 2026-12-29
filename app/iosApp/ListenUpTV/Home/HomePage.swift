@@ -3,6 +3,8 @@ import Foundation
 /// A cover on Home and the words under it.
 struct HomeCard: Identifiable, Equatable {
     let book: BookRow
+    /// The part of the book they are in, if a reading order plays one: say a story of a collection.
+    var part: String?
     /// The one thing worth knowing about the book here: what is left of it, or who wrote it.
     var line: String?
     /// How far a started book is.
@@ -19,6 +21,35 @@ struct HomeCard: Identifiable, Equatable {
 
     /// Two people may be listening to one book.
     var id: String { [book.id, listener?.userId].compactMap(\.self).joined(separator: ":") }
+
+    /// What it is called: a part goes by its own name.
+    var name: String { part ?? book.title }
+
+    /// The card of the book in the player. While it plays, `playing(_:positionMs:bookLeftMs:)` says more than this. Nil
+    /// once the book has finished or has left the library: there is nothing to go on with.
+    static func loaded(_ book: BookRow, part: String?, in player: PlayerSnapshot) -> HomeCard? {
+        guard !player.isFinished, player.errorCode != "PLAYBACK_NO_LONGER_AVAILABLE" else { return nil }
+        let isPaused = !player.isPreparing && !player.isErrored
+        return HomeCard(book: book, part: part, line: isPaused ? String(localized: "player.mini_paused") : nil)
+    }
+
+    /// The card while its book plays. What plays is a moment ahead of what was saved, and may be another part.
+    func playing(_ heard: PartValue?, positionMs: Int64, bookLeftMs: Int64) -> HomeCard {
+        var card = self
+        card.part = heard?.name
+        card.line = String(localized: .playerSheetPlayingLeft(
+            DurationFormatting.abbreviated(ms: heard?.leftMs(at: positionMs) ?? bookLeftMs)
+        ))
+        return card
+    }
+
+    /// What VoiceOver says.
+    var spoken: String {
+        if let listener { return String(localized: .tvListenerA11Y(listener.firstName, name)) }
+        let under = part.map { PlayerWords.from(part: $0, book: book.title) } ?? book.authorNames
+        let words = CoverAccessibility.label(title: name, author: under) ?? ""
+        return [words, line == book.authorNames ? nil : line].compactMap(\.self).joined(separator: ", ")
+    }
 }
 
 /// One of the listener's own shelves: its first covers, its name and how much is on it.
@@ -95,6 +126,8 @@ struct HomeSources: Equatable {
     var fresh: Part<[HomeCard]> = .loading
     var recent: Part<[HomeCard]> = .loading
     var others: Part<[HomeCard]> = .loading
+    /// The book in the player, playing or paused, while there is something of it to go on with.
+    var loaded: HomeCard?
 }
 
 /// What Home shows.
@@ -128,7 +161,7 @@ enum HomePage: Equatable {
             return
         }
         let recent = sources.recent.value ?? []
-        let started = Self.started(listening)
+        let started = Self.started(listening, loaded: sources.loaded)
         if started.isEmpty, listening.notice != .listeningNotLoaded {
             if listening.isArriving {
                 self = .arriving(listening.arrived, soFar: HomeRow(.soFar, .books(recent)))
@@ -152,9 +185,13 @@ enum HomePage: Equatable {
         self = rows.isEmpty && listening.notice == nil ? .empty : .rows(rows, notice: listening.notice)
     }
 
-    private static func started(_ listening: HomeSources.Listening) -> [HomeCard] {
+    private static func started(_ listening: HomeSources.Listening, loaded: HomeCard?) -> [HomeCard] {
         let next = listening.next.flatMap { next in listening.inProgress.contains { $0.id == next.id } ? nil : next }
-        return Array(([next].compactMap(\.self) + listening.inProgress).prefix(mostInFirstRow))
+        let started = [next].compactMap(\.self) + listening.inProgress
+        // In its closing credits a book is no longer in progress, and nor is a story heard before. It stays
+        // within reach while the player can go on with it, paused too. A pause in the credits finishes the book.
+        let loaded = loaded.flatMap { loaded in started.contains { $0.id == loaded.id } ? nil : loaded }
+        return Array(([loaded].compactMap(\.self) + started).prefix(mostInFirstRow))
     }
 
     /// First what follows the series they finished, then books that open a series or stand alone.

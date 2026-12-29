@@ -17,6 +17,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
 import com.calypsan.listenup.api.error.PlaybackError
@@ -511,6 +512,27 @@ class TvPlayerScreenTest {
         show(finished(next = true).run { copy(book = endedCollection().book) })
         composeRule.onNodeWithText("You finished", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("Play next book").assertDoesNotExist()
+    }
+
+    @Test
+    fun `what follows a story may take a while, and that is said, but a moment isn't mentioned`() {
+        composeRule.mainClock.autoAdvance = false
+        part = PlayingPartUiState.Playing(story())
+        show(endedCollection())
+        val loading = composeRule.onNodeWithContentDescription("Loading")
+        composeRule.mainClock.advanceTimeBy(300)
+        loading.assertDoesNotExist()
+        composeRule.mainClock.advanceTimeBy(1_000)
+        loading.assertExists()
+
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        calls shouldContainExactly ["close"]
+
+        composeRule.mainClock.autoAdvance = true
+        part = PlayingPartUiState.Ended(storyEnded())
+        composeRule.waitForIdle()
+        loading.assertDoesNotExist()
+        focused(hasText("Play next", substring = true))
     }
 
     @Test

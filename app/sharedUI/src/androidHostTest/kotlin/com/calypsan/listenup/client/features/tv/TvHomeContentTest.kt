@@ -3,6 +3,8 @@ package com.calypsan.listenup.client.features.tv
 import com.calypsan.listenup.api.error.InternalError
 import com.calypsan.listenup.client.domain.model.BookPart
 import com.calypsan.listenup.client.domain.model.BookPartInProgress
+import com.calypsan.listenup.api.error.PlaybackError
+import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.domain.model.ContinueListeningItem
 import com.calypsan.listenup.client.features.home.finishedSlot
 import com.calypsan.listenup.client.features.home.fourShelves
@@ -31,9 +33,11 @@ class TvHomeContentTest :
         fun loaded(
             id: String,
             isPlaying: Boolean,
+            isOver: Boolean = false,
         ) = TvLoadedBook(
             book = TvBook(id = id, title = id, authors = null, coverPath = null, coverHash = null),
             isPlaying = isPlaying,
+            isOver = isOver,
         )
 
         fun books(sources: TvHomeSources) = tvHomeContent(sources).shouldBeInstanceOf<TvHomeContent.Books>()
@@ -86,8 +90,31 @@ class TvHomeContentTest :
             content.firstNote() shouldBe TvNote.NowPlaying
             books(sources(homeReady(HomeSlot.Absent, []), loaded = loaded("z", isPlaying = true))).reel?.kind shouldBe
                 TvReel.Kind.ContinueListening
-            books(sources(homeReady(HomeSlot.Absent, inProgress), loaded = loaded("z", isPlaying = false)))
+        }
+
+        test("and stays when it is paused, until it is over") {
+            val home = homeReady(HomeSlot.Absent, inProgress)
+            val paused = books(sources(home, loaded = loaded("z", isPlaying = false)))
+            paused.reelIds() shouldContainExactly ["z", "a", "b"]
+            paused.firstNote() shouldBe TvNote.Paused
+            books(sources(home, loaded = loaded("z", isPlaying = false, isOver = true)))
                 .reelIds() shouldContainExactly ["a", "b"]
+
+            val alone = books(sources(homeReady(HomeSlot.Absent, []), loaded = loaded("z", isPlaying = false)))
+            alone.reel?.kind shouldBe TvReel.Kind.ContinueListening
+        }
+
+        test("paused without the server, it needs a connection like any other") {
+            val home = homeReady(HomeSlot.Absent, inProgress, connectivity = HomeConnectivity.ServerUnreachable)
+            books(sources(home, loaded = loaded("z", isPlaying = false))).firstNote() shouldBe TvNote.NeedsConnection
+        }
+
+        test("only a book that finished, or left the library, is over") {
+            PlayerPhase.Finished.isOver shouldBe true
+            PlayerPhase.Unavailable(PlaybackError.NoLongerAvailable()).isOver shouldBe true
+            listOf(PlayerPhase.Playing, PlayerPhase.Paused, PlayerPhase.Buffering, PlayerPhase.Restored).forEach {
+                it.isOver shouldBe false
+            }
         }
 
         test("without the server a book needs a connection, unless it still plays") {
@@ -123,7 +150,7 @@ class TvHomeContentTest :
 
         test("the book they just had is not offered as one they haven't started") {
             val fresh = DiscoverBooksUiState.Ready([freshBook("x"), freshBook("y")])
-            val finished = loaded("x", isPlaying = false)
+            val finished = loaded("x", isPlaying = false, isOver = true)
             books(sources(homeReady(nothingSlot(null), []), fresh = fresh, loaded = finished))
                 .reelIds() shouldContainExactly ["y"]
         }
