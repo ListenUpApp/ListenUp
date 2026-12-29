@@ -20,7 +20,6 @@ import com.calypsan.listenup.client.presentation.home.HomeUiState
 
 /** The most books the large place holds. */
 private const val MOST_IN_REEL = 10
-private const val WHOLE = 100f
 
 /** What a television's Home shows. */
 internal sealed interface TvHomeContent {
@@ -311,8 +310,7 @@ private fun ContinueListeningBook.toReelBook(
                 narratedByAi -> TvNote.NarratedByAi
                 else -> narratorNames?.ifBlank { null }?.let(TvNote::NarratedBy)
             },
-        place =
-            part?.run { TvReelBook.Place(percent / WHOLE, remainingMs) } ?: TvReelBook.Place(progress, timeRemainingMs),
+        place = TvReelBook.Place(shownProgress, shownRemainingMs),
         durationMs = totalDurationMs,
     )
 
