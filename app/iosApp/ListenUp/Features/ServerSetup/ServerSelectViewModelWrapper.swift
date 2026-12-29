@@ -14,6 +14,23 @@ struct DiscoveredServerItem: Identifiable, Equatable {
     var hostPort: String { "\(host):\(port)" }
 }
 
+/// Remembers that something covered the app while it was looking for servers: Apple's Local Network prompt,
+/// or another app. Nothing can answer until the prompt is, so what such a search finds out doesn't count.
+struct SearchCover: Equatable {
+    private(set) var isOverSearch = false
+
+    mutating func appWasCovered(whileSearching isSearching: Bool) {
+        // Going to the background reports twice, and the second time changes nothing.
+        if isSearching { isOverSearch = true }
+    }
+
+    /// Whether the search has to be taken up again. True once for each cover.
+    mutating func appWasUncovered() -> Bool {
+        defer { isOverSearch = false }
+        return isOverSearch
+    }
+}
+
 /// Observes `ServerSelectViewModel` — the sealed `ServerSelectUiState` plus a
 /// navigation-events flow — flattening both into SwiftUI-native state. Thin over `FlowBridge`.
 @Observable
@@ -36,6 +53,9 @@ final class ServerSelectViewModelWrapper {
     /// Navigation callbacks — set by the view.
     var onServerActivated: (() -> Void)?
     var onManualEntryRequested: (() -> Void)?
+
+    /// Whether something stood over the app while it searched.
+    private var cover = SearchCover()
 
     private let viewModel: ServerSelectViewModel
     private let bridge = FlowBridge()
@@ -62,10 +82,22 @@ final class ServerSelectViewModelWrapper {
         viewModel.onEvent(event: ServerSelectUiEventRefreshClicked.shared)
     }
 
-    /// Called whenever the app returns to the foreground. If Local Network access blocked the last
+    /// Called whenever the app stops or starts being what the person is working with. Apple's Local Network
+    /// prompt stops it, and starts it again once answered.
+    func appChanged(isActive: Bool) {
+        if !isActive {
+            cover.appWasCovered(whileSearching: isDiscovering && servers.isEmpty)
+        } else if cover.appWasUncovered(), servers.isEmpty, !isLocalNetworkDenied {
+            startDiscovery()
+        } else {
+            retryAfterLocalNetworkGrant()
+        }
+    }
+
+    /// If Local Network access blocked the last
     /// browse or activation, tell the shared ViewModel access may be back; it restarts discovery
     /// and re-runs whatever was blocked. A still-denied retry fails the same way again.
-    func retryAfterLocalNetworkGrant() {
+    private func retryAfterLocalNetworkGrant() {
         guard isLocalNetworkDenied else { return }
         viewModel.onEvent(event: ServerSelectUiEventLocalNetworkPermissionGranted.shared)
     }
@@ -102,12 +134,15 @@ final class ServerSelectViewModelWrapper {
                 isOnline: item.isOnline
             )
         }
-        foundNothing = Self.foundNothing(in: state)
+        let isEmptyHanded = Self.foundNothing(in: state)
+        foundNothing = isEmptyHanded && !cover.isOverSearch
         switch state.sealedType() {
         case .discovering:
             isDiscovering = true; isConnecting = false; selectedServerId = nil; error = nil; recovery = nil
         case .ready:
-            isDiscovering = false; isConnecting = false; selectedServerId = nil; error = nil; recovery = nil
+            // A search that ended under a prompt is taken up again after it, so it counts as still going on.
+            isDiscovering = isEmptyHanded && cover.isOverSearch
+            isConnecting = false; selectedServerId = nil; error = nil; recovery = nil
         case .connecting(let sType):
             let s = sType.value
             isDiscovering = false; isConnecting = true; selectedServerId = s.selectedServerId

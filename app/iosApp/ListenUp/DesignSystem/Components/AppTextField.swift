@@ -40,6 +40,8 @@ struct AppTextField: View {
     var onSubmit: () -> Void = {}
 
     @State private var isSecure = true
+    /// The icon's column, which grows with the icon.
+    @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 22
     @Environment(\.appTextFieldChrome) private var chrome
     @Environment(\.displayScale) private var displayScale
     private var hairline: CGFloat { 1 / max(displayScale, 1) }
@@ -140,7 +142,7 @@ struct AppTextField: View {
                 Image(systemName: leading)
                     .font(.body)
                     .foregroundStyle(error != nil ? .red : Color.secondary)
-                    .frame(width: 22)
+                    .frame(width: iconWidth)
             }
             control
             accessory

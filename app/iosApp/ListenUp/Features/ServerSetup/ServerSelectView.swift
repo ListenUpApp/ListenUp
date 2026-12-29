@@ -67,9 +67,10 @@ struct ServerSelectView: View {
         .onChange(of: viewModel.foundNothing) { _, foundNothing in
             if foundNothing { VoiceOverAnnouncement.post(String(localized: "connect.no_servers_found")) }
         }
-        // Returning from Settings re-runs the browse or activation the denial blocked.
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active { viewModel.retryAfterLocalNetworkGrant() }
+        // Takes up a search the Local Network prompt stood over, and re-runs what a denial blocked. The first
+        // phase counts too: the prompt can come up before the app was ever active.
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if Self.startsDiscovery { viewModel.appChanged(isActive: phase == .active) }
         }
     }
 
@@ -169,13 +170,12 @@ private struct ServerRow: View {
     var body: some View {
         Button(action: onTap) {
             HStack(spacing: 13) {
-                RoundedRectangle(cornerRadius: Radius.m, style: .continuous)
-                    .fill(isSelected ? Color.listenUpOrange : Color(.systemFill))
-                    .frame(width: 40, height: 40)
-                    .overlay {
-                        Image(systemName: "server.rack")
-                            .foregroundStyle(isSelected ? Color.luOnTint : .secondary)
-                    }
+                IconTile(
+                    systemImage: "server.rack",
+                    tint: isSelected ? .listenUpOrange : nil,
+                    size: 40,
+                    style: isSelected ? .solid : .tonal
+                )
                 VStack(alignment: .leading, spacing: 2) {
                     Text(server.name).font(.headline).foregroundStyle(.primary)
                     HStack(spacing: 7) {
@@ -223,9 +223,7 @@ private struct AddServerRow: View {
     var body: some View {
         Button(action: onTap) {
             HStack(spacing: 13) {
-                RoundedRectangle(cornerRadius: Radius.m, style: .continuous)
-                    .fill(Color.listenUpOrange.opacity(0.14)).frame(width: 40, height: 40)
-                    .overlay { Image(systemName: "plus").foregroundStyle(Color.listenUpOrange) }
+                IconTile(systemImage: "plus", tint: .listenUpOrange, size: 40)
                 Text(String(localized: "connect.add_server_manually").titleStyled)
                     .font(.body).foregroundStyle(Color.listenUpOrange)
                 Spacer()

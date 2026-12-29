@@ -3,11 +3,12 @@ import SwiftUI
 
 /// Which server to use: those found on the network, or one typed in.
 struct SelectServerView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @State private var viewModel = ServerSelectViewModelWrapper(
         viewModel: KoinHelper.shared.getServerSelectViewModel()
     )
     @State private var isTyping = false
-    /// Keeps Rescan, and the focus on it, in place while it looks again.
+    /// Keeps the page as it is while it looks again, so that Rescan stays under the focus.
     @State private var hasRescanned = false
     @FocusState private var focus: Row?
 
@@ -32,6 +33,7 @@ struct SelectServerView: View {
             viewModel.onManualEntryRequested = { isTyping = true }
             viewModel.startDiscovery()
         }
+        .onChange(of: scenePhase, initial: true) { _, phase in viewModel.appChanged(isActive: phase == .active) }
         // The first one found takes the focus, unless somebody has already moved it.
         .onChange(of: viewModel.servers.first?.id) { old, first in
             if old == nil, let first, focus == .typed || focus == .rescan { focus = .server(first) }
@@ -51,7 +53,7 @@ struct SelectServerView: View {
             Text(String(localized: "connect.select_server").titleStyled)
                 .font(.title2.bold())
                 .accessibilityAddTraits(.isHeader)
-            if viewModel.foundNothing {
+            if viewModel.foundNothing || isLookingAgain {
                 SetupGuideCode()
             } else {
                 Text(String(localized: "connect.select_server_subtitle"))
@@ -68,7 +70,7 @@ struct SelectServerView: View {
             Text(String(localized: "connect.on_your_network").titleStyled)
                 .font(.callout)
                 .foregroundStyle(.secondary)
-            if viewModel.foundNothing {
+            if viewModel.foundNothing || isLookingAgain {
                 nothingFound
             } else if viewModel.isDiscovering, viewModel.servers.isEmpty {
                 Text(String(localized: "connect.searching")).foregroundStyle(.secondary)
@@ -104,13 +106,17 @@ struct SelectServerView: View {
 
     private var nothingFound: some View {
         VStack(alignment: .leading, spacing: Spacing.m) {
-            Text(String(localized: "connect.no_servers_found"))
+            Text(String(localized: isLookingAgain ? "connect.searching" : "connect.no_servers_found"))
                 .font(.title3.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
             Text(String(localized: "connect.no_servers_needs"))
             Text(String(localized: "connect.no_servers_joining_tv")).foregroundStyle(.secondary)
             Text(String(localized: "connect.no_servers_running")).foregroundStyle(.secondary)
         }
+    }
+
+    private var isLookingAgain: Bool {
+        hasRescanned && viewModel.isDiscovering && viewModel.servers.isEmpty
     }
 
     private var offersRescan: Bool {
@@ -180,10 +186,13 @@ private struct ServerAddressView: View {
                 .textInputAutocapitalization(.never)
                 .onSubmit(connect)
             Text(String(localized: "connect.server_url_hint")).foregroundStyle(.secondary)
+            // Not disabled while it tries, which would send the focus elsewhere: `connect` ignores the press.
             Button(action: connect) {
                 if viewModel.isLoading { ProgressView() } else { Text(String(localized: "connect.connect")) }
             }
-            .disabled(!viewModel.isConnectEnabled)
+            .disabled(!viewModel.hasAddress)
+            .accessibilityLabel(String(localized: "connect.connect"))
+            .accessibilityValue(viewModel.isLoading ? String(localized: "common.accessibility_loading") : "")
             if let error = viewModel.error {
                 Text(error).foregroundStyle(.red)
             }
