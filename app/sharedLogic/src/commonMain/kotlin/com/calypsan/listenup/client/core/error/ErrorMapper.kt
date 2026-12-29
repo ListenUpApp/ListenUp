@@ -134,7 +134,7 @@ internal object ErrorMapper {
 
             // A persisted URL whose scheme the RPC transport can't use is the user's URL being
             // wrong — not the network being down. Fold it to InvalidUrl so the message is
-            // actionable ("That URL doesn't look right") rather than a misleading "check your
+            // actionable ("That address doesn't look right") rather than a misleading "check your
             // connection".
             exception is ServerUrlSchemeUnsupportedException -> {
                 ServerConnectError.InvalidUrl(reason = "malformed", debugInfo = exception.message)

@@ -217,7 +217,7 @@ nonisolated final class StoreScreenshots: XCTestCase {
     private func signIn(addServer: XCUIElement) {
         addServer.tap()
         let url = app.textFields["example.com_or_192.168.1.100:8080_field"]
-        XCTAssert(url.waitForExistence(timeout: 10), "Server URL field missing")
+        XCTAssert(url.waitForExistence(timeout: 10), "Server address field missing")
         url.tap()
         url.typeText(rig.serverUrl)
         app.buttons["Connect"].firstMatch.tap()

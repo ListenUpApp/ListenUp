@@ -13,7 +13,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.design.theme.ListenUpTheme
 
-private const val SAMPLE_LABEL = "Server URL"
+private const val SAMPLE_LABEL = "Server address"
 
 @Preview(name = "Empty Field")
 @Composable

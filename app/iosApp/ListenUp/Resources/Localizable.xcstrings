@@ -12998,7 +12998,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter your ListenUp server URL"
+            "value": "Enter your ListenUp server address"
           }
         }
       }
@@ -13009,7 +13009,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter server URL directly"
+            "value": "Enter server address directly"
           }
         }
       }
@@ -13141,7 +13141,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server URL"
+            "value": "Server address"
           }
         }
       }
@@ -13152,7 +13152,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your server address looks like https://yourname.listenup.app — find it in your server dashboard."
+            "value": "Use the address you open ListenUp with in a browser, such as 192.168.1.100:8080."
           }
         }
       }
