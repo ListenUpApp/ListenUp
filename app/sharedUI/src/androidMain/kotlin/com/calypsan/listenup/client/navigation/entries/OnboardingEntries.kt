@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.navigation.entries
 
+import com.calypsan.listenup.client.presentation.startup.LibraryReadiness
 import com.calypsan.listenup.client.design.LocalDeviceContext
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavBackStack
@@ -20,11 +21,18 @@ internal fun EntryProviderScope<NavKey>.librarySetupEntry(
     startupViewModel: AppStartupViewModel,
     scope: CoroutineScope,
     syncRepository: SyncRepository,
+    readiness: () -> LibraryReadiness,
     onSignOut: () -> Unit,
 ) {
     entry<LibrarySetup> {
         if (LocalDeviceContext.current.isLeanback) {
-            NoLibraryScreen(onTryAgain = startupViewModel::retryLibrarySetupCheck, onSignOut = onSignOut)
+            val retry = startupViewModel::retryLibrarySetupCheck
+            // Asking again can fail as well.
+            if (readiness() is LibraryReadiness.CheckFailed) {
+                LibraryCheckFailedScreen(onTryAgain = retry, onSignOut = onSignOut)
+            } else {
+                NoLibraryScreen(onTryAgain = retry, onSignOut = onSignOut)
+            }
             return@entry
         }
         com.calypsan.listenup.client.features.setup.LibrarySetupScreen(

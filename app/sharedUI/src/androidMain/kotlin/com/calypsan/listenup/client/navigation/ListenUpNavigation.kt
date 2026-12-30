@@ -654,6 +654,7 @@ private fun authenticatedNavEntries(
         shell = shell,
         nowPlayingViewModel = nowPlayingViewModel,
         onContinueToPartialLibrary = startupViewModel::onContinueToPartialLibrary,
+        onRetryLibraryCheck = startupViewModel::retryLibrarySetupCheck,
         pendingSelectionExit = pendingSelectionExit,
     )
     librarySetupEntry(
@@ -661,6 +662,7 @@ private fun authenticatedNavEntries(
         startupViewModel = startupViewModel,
         scope = scope,
         syncRepository = syncRepository,
+        readiness = shell.readiness,
         onSignOut = shell.onSignOut,
     )
     destinationEntries(
@@ -856,8 +858,9 @@ private fun BoxScope.AuthenticatedNavOverlays(
         }
 
         LibraryReadiness.CheckFailed -> {
-            // Honest over silent: surface a retryable error instead of an empty Shell.
-            SetupCheckFailedScreen(onRetry = onRetryLibrarySetupCheck)
+            // Honest over silent: surface a retryable error instead of an empty Shell. A TV says it in the library's
+            // place (TvLibraryGate), because a remote would still work whatever this lay over.
+            if (tvRoutes == null) SetupCheckFailedScreen(onRetry = onRetryLibrarySetupCheck)
         }
 
         // Populating renders inside the Shell entry; Ready shows the shell — no overlay for either.

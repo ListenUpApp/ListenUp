@@ -1,5 +1,16 @@
 package com.calypsan.listenup.client.navigation.entries
 
+import io.kotest.matchers.collections.shouldBeEmpty
+import com.calypsan.listenup.client.presentation.startup.LibraryReadiness
+import com.calypsan.listenup.client.features.devicesignin.RemoteButton
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.Modifier
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
@@ -60,5 +71,56 @@ class TvLibraryMessagesTest {
         picture("android-tv-no-library")
         press("OK", "Right", "OK")
         calls shouldContainExactly ["again", "out"]
+    }
+
+    private var readiness by mutableStateOf<LibraryReadiness>(LibraryReadiness.Ready)
+
+    private fun showGate() =
+        show {
+            TvLibraryGate(readiness, onTryAgain = { calls += "again" }, onSignOut = { calls += "out" }) {
+                val focus = remember { FocusRequester() }
+                LaunchedEffect(Unit) { focus.requestFocus() }
+                RemoteButton("Middlemarch", onClick = { calls += "play" }, modifier = Modifier.focusRequester(focus))
+            }
+        }
+
+    private fun become(next: LibraryReadiness) {
+        readiness = next
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun `a check that failed takes the library's place, so that no key starts a book behind it`() {
+        showGate()
+        text("Middlemarch").assertIsFocused()
+        become(LibraryReadiness.CheckFailed)
+
+        text("Middlemarch").assertDoesNotExist()
+        text("Try again").assertIsFocused()
+        picture("android-tv-check-failed")
+        press("OK", "Left", "Up", "Down", "Right", "OK")
+        calls shouldContainExactly ["again", "out"]
+    }
+
+    @Test
+    fun `asking again keeps the library back until there is an answer, and it takes the focus then`() {
+        readiness = LibraryReadiness.CheckFailed
+        showGate()
+        become(LibraryReadiness.Checking)
+        text("Middlemarch").assertDoesNotExist()
+        become(LibraryReadiness.Ready)
+        text("Middlemarch").assertIsFocused()
+    }
+
+    @Test
+    fun `a library checked again stays where it was, and OK does nothing until then`() {
+        showGate()
+        become(LibraryReadiness.Checking)
+        press("OK")
+        calls.shouldBeEmpty()
+        become(LibraryReadiness.Ready)
+        text("Middlemarch").assertIsFocused()
+        press("OK")
+        calls shouldContainExactly ["play"]
     }
 }

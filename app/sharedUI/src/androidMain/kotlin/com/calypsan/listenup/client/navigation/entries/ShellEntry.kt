@@ -72,11 +72,14 @@ internal fun EntryProviderScope<NavKey>.shellEntry(
     shell: ShellWiring,
     nowPlayingViewModel: PlayerViewModel,
     onContinueToPartialLibrary: () -> Unit,
+    onRetryLibraryCheck: () -> Unit,
     pendingSelectionExit: PendingSelectionExit,
 ) {
     entry<Shell> {
         tvRoutes()?.let { routes ->
-            TvShellEntry(routes)
+            TvLibraryGate(shell.readiness(), onTryAgain = onRetryLibraryCheck, onSignOut = shell.onSignOut) {
+                TvShellEntry(routes)
+            }
             return@entry
         }
 
