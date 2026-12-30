@@ -37,7 +37,7 @@ enum PartChooserFixture {
             marker: marker, name: name ?? suggested, suggestedName: suggested, isNameTooLong: isNameTooLong,
             chapterCount: Int32(run?.count ?? 0), durationMs: Int64(run?.count ?? 0) * 46 * 60_000,
             overlaps: overlaps, hasLostChapters: hasLostChapters,
-            canFinish: first != nil && !isNameTooLong && !isSaving, isSaving: isSaving
+            canFinish: first != nil && !hasLostChapters && !isNameTooLong && !isSaving, isSaving: isSaving
         )
     }
 

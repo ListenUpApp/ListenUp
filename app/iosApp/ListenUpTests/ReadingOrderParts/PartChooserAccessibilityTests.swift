@@ -89,6 +89,24 @@ struct PartChooserAccessibilityTests {
         #expect(name.frame.minY >= save.frame.maxY - 0.5 && name.frame.maxY <= 640, "\(hosted.tree)")
     }
 
+    /// Only the last chapter is gone: the first is still marked, and nothing can be saved until another last is chosen.
+    @Test(arguments: [DynamicTypeSize.large, .accessibility3])
+    func aPartThatLostItsLastChapterAsksForAnother(dynamicTypeSize: DynamicTypeSize) async throws {
+        let state = Fixture.chapters(
+            first: 6, marker: PartEnd.Last, purpose: PartChooserPurpose.Change, hasLostChapters: true)
+        let hosted = await page(state, size: CGSize(width: 393, height: 640), dynamicTypeSize: dynamicTypeSize)
+        defer { hosted.close() }
+        await hosted.settle()
+        let note = try #require(hosted.stop(labelled: "Chapters changed."), "\(hosted.tree)")
+        let save = try #require(hosted.stop(labelled: PartChooserText.finish(.change)), "\(hosted.tree)")
+        #expect(note.frame.minY >= save.frame.maxY - 0.5 && note.frame.maxY <= 640, "\(hosted.tree)")
+        #expect(save.traits.contains(.notEnabled), "\(hosted.tree)")
+        if dynamicTypeSize == .large {
+            #expect(hosted.stop(labelled: "Last Chapter")?.value == "Choose One", "\(hosted.tree)")
+            #expect(hosted.stop(labelled: "Tap the chapter it ends with") != nil, "\(hosted.tree)")
+        }
+    }
+
     @Test func aNameThatIsTooLongSaysSoAndCannotBeAdded() async {
         let long = String(repeating: "a", count: 201)
         let hosted = await page(Fixture.chapters(first: 4, name: long, isNameTooLong: true))

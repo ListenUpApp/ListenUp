@@ -51,6 +51,8 @@ struct PartChaptersPage: View {
 
     /// At the accessibility sizes the two ends are as tall as a phone, so they and the name scroll with the list.
     private var endsScroll: Bool { typeSize.isAccessibilitySize }
+    /// Once there is a chapter to name the part after, the name stays over the list.
+    private var namePins: Bool { page.chosen != nil && !endsScroll }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -60,13 +62,16 @@ struct PartChaptersPage: View {
         }
         // Over the list, which opens at the part's own chapters. A search needs the room.
         .safeAreaBar(edge: .top) {
-            if page.chosen != nil, !endsScroll, !isSearching {
-                nameField(label: String(localized: "common.name"))
-                    .padding(.horizontal, Spacing.m)
-                    .padding(.vertical, Spacing.xs)
-                    .background(Color.luSurface2, in: .rect(cornerRadius: Radius.m))
-                    .padding(.horizontal, Spacing.m)
-                    .padding(.vertical, Spacing.xs)
+            if namePins, !isSearching {
+                VStack(alignment: .leading, spacing: Spacing.xs) {
+                    if page.hasLostChapters { chaptersChanged }
+                    nameField(label: String(localized: "common.name"))
+                        .padding(.horizontal, Spacing.m)
+                        .padding(.vertical, Spacing.xs)
+                        .background(Color.luSurface2, in: .rect(cornerRadius: Radius.m))
+                }
+                .padding(.horizontal, Spacing.m)
+                .padding(.vertical, Spacing.xs)
             }
         }
         .safeAreaBar(edge: .bottom) {
@@ -101,10 +106,8 @@ struct PartChaptersPage: View {
                     Button(String(localized: "part_chooser.parts_title_ios")) { chooser.chooseStories() }
                 }
             }
-            if page.hasLostChapters {
-                Section {
-                    Label(String(localized: "series.order_chapters_changed"), systemImage: "exclamationmark.triangle")
-                }
+            if page.hasLostChapters, !namePins {
+                Section { chaptersChanged }
             }
             if endsScroll {
                 if page.chosen != nil {
@@ -130,6 +133,11 @@ struct PartChaptersPage: View {
         }
         .listStyle(.insetGrouped)
         .scrollDismissesKeyboard(.interactively)
+    }
+
+    /// A rescan took chapters of the part, so it needs others.
+    private var chaptersChanged: some View {
+        Label(String(localized: "series.order_chapters_changed"), systemImage: "exclamationmark.triangle")
     }
 
     private func nameField(label: String? = nil) -> some View {
