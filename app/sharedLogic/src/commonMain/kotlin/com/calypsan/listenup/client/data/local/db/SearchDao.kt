@@ -44,30 +44,8 @@ internal data class SeriesNameRow(
     val name: String,
 )
 
-/**
- * DAO for local full-text search using FTS5.
- *
- * The MATCH queries rank with bm25(), which knows nothing of titles: they fill up what
- * [com.calypsan.listenup.client.data.repository.LibrarySearch] found by name, and nothing else calls them.
- *
- * The `*_fts` tables are created by [FtsTableCallback], not declared as Room entities, because
- * Room 3.0.0's `@Fts5` does not work on Kotlin/Native (see that class for the mechanism). Room
- * therefore cannot see these virtual tables at compile time, so every query touching one needs
- * `@SkipQueryVerification` to bypass validation. That is a real cost — these queries are checked
- * only at runtime — and it goes away if `@Fts5` becomes usable on native.
- *
- * Each table also holds the id its rows are joined by, and the trigram index reads that like any other text: every MATCH
- * leaves that column out, or "100" would find whatever has it in its id. Its query must not be blank.
- *
- * Tables:
- * - books_fts: bookId, title, subtitle, description, author, narrator, seriesName, genres
- * - contributors_fts: contributorId, name, sortName, aliases, description
- * - series_fts: seriesId, name, description
- */
-@Dao
-internal interface SearchDao {
-    // ==================== SEARCH QUERIES ====================
-
+/** What everything is called, and the rows behind what was found by name: [SearchDao] without the text index. */
+internal interface SearchNameQueries {
     /** The names of every live book in the index, in one pass over it: the join order is fixed for that. */
     @SkipQueryVerification
     @Query(
@@ -105,6 +83,31 @@ internal interface SearchDao {
     /** The live ones of the series [ids]. */
     @Query("SELECT * FROM series WHERE id IN (:ids) AND deletedAt IS NULL")
     suspend fun getLiveSeriesByIds(ids: List<String>): List<SeriesEntity>
+}
+
+/**
+ * DAO for local full-text search using FTS5.
+ *
+ * The MATCH queries rank with bm25(), which knows nothing of titles: they fill up what
+ * [com.calypsan.listenup.client.data.repository.LibrarySearch] found by name, and nothing else calls them.
+ *
+ * The `*_fts` tables are created by [FtsTableCallback], not declared as Room entities, because
+ * Room 3.0.0's `@Fts5` does not work on Kotlin/Native (see that class for the mechanism). Room
+ * therefore cannot see these virtual tables at compile time, so every query touching one needs
+ * `@SkipQueryVerification` to bypass validation. That is a real cost — these queries are checked
+ * only at runtime — and it goes away if `@Fts5` becomes usable on native.
+ *
+ * Each table also holds the id its rows are joined by, and the trigram index reads that like any other text: every MATCH
+ * leaves that column out, or "100" would find whatever has it in its id. Its query must not be blank.
+ *
+ * Tables:
+ * - books_fts: bookId, title, subtitle, description, author, narrator, seriesName, genres
+ * - contributors_fts: contributorId, name, sortName, aliases, description
+ * - series_fts: seriesId, name, description
+ */
+@Dao
+internal interface SearchDao : SearchNameQueries {
+    // ==================== SEARCH QUERIES ====================
 
     /**
      * Search books using FTS5.

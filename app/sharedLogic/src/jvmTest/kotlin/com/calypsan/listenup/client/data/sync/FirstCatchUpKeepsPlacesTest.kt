@@ -331,7 +331,7 @@ private class SyncingDevice(
 
 /** Serves rows by revision, a few to a page, and can stop answering for a domain partway through it. */
 private class RevisionedServer : FakeSyncStreamService() {
-    private class Row(
+    private data class Row(
         val id: String,
         val revision: Long,
         val live: Boolean,

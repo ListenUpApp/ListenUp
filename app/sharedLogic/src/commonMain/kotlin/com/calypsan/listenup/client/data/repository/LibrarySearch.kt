@@ -116,7 +116,7 @@ internal class LibrarySearch(
     }
 }
 
-private class Named(
+private data class Named(
     val id: String,
     val names: SearchNames,
 )
@@ -127,10 +127,12 @@ private fun SearchWords.best(
     limit: Int,
 ): List<String> =
     all
+        .asSequence()
         .mapNotNull { named -> rank(named.names)?.let { named to it } }
         .sortedWith(compareBy({ it.second }, { it.first.names.title }))
         .take(limit)
         .map { it.first.id }
+        .toList()
 
 private fun BookNamesRow.names() =
     SearchNames(title = title, series = seriesName, author = author, narrator = narrator, others = [subtitle, genres])

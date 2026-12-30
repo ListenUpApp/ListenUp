@@ -161,9 +161,20 @@ class VoiceIntentResolver(
         if (query.isBlank()) return TITLE_STARTS_WITH_BOOST
         return when (titleMatch(title, query)) {
             NameMatch.TitleIs -> EXACT_TITLE_MATCH_BOOST
+
             NameMatch.TitleStarts -> TITLE_STARTS_WITH_BOOST
+
             NameMatch.TitleHasPhrase -> TITLE_CONTAINS_QUERY_BOOST
-            else -> 0f
+
+            NameMatch.TitleHasWordsInOrder,
+            NameMatch.TitleHasWords,
+            NameMatch.Series,
+            NameMatch.Author,
+            NameMatch.Narrator,
+            NameMatch.Names,
+            NameMatch.Letters,
+            null,
+            -> 0f
         }
     }
 
