@@ -507,6 +507,26 @@ class ReadingOrderEditorPartsTest :
             }
         }
 
+        test("a part that lost only its first chapter keeps its last one when a new first is chosen") {
+            runTest {
+                val lost =
+                    ferry.copy(
+                        first = ReadingOrderPartChapter(number = 9, title = "Gone", startMs = 1),
+                        hasLostChapters = true,
+                    )
+                val lastIndex = lost.last.number - 1
+                val editor = openWithTales(lost)
+                editor.on(PartChooserEvent.OpenForRow("ferry"))
+                editor.on(PartChooserEvent.PickChapter(1))
+                editor.chooser.ends shouldBe (1 to lastIndex)
+
+                editor.on(PartChooserEvent.Close)
+                editor.on(PartChooserEvent.OpenForRow("ferry"))
+                editor.on(PartChooserEvent.PickChapter(lastIndex + 1))
+                editor.chooser.ends shouldBe (lastIndex + 1 to null)
+            }
+        }
+
         test("a removed part comes back as the same entry, where it was") {
             runTest {
                 val editor = openWithTales(ferry)
@@ -606,6 +626,7 @@ private val ferry =
 private fun TestScope.openWithTales(
     vararg parts: ReadingOrderEntry.Part,
     collection: List<Chapter> = tales,
+    divides: Set<String> = setOf("old-quay", "north-pier"),
 ): OpenEditor {
     val order = harbourOrder.copy(entries = harbourOrder.entries + parts)
     val books = harbourLibrary.map { it.copy(duration = collection.sumOf(Chapter::duration)) }
@@ -614,9 +635,9 @@ private fun TestScope.openWithTales(
             readingOrders = ReadingOrders([order]),
             cosmere = books,
             series = harbourSeries,
-            chapters = mapOf("old-quay" to collection, "north-pier" to collection),
+            chapters = divides.associateWith { collection },
         )
-    editor.orders.dividableBooks.value = setOf(BookId("old-quay"), BookId("north-pier"))
+    editor.orders.dividableBooks.value = divides.mapTo(HashSet(), ::BookId)
     backgroundScope.launch { editor.viewModel.partChooser.collect { } }
     advanceUntilIdle()
     return editor
@@ -626,6 +647,13 @@ private fun TestScope.openWithTales(
 private fun OpenEditor.on(event: PartChooserEvent) {
     viewModel.onPartChooserEvent(event)
     testScope.advanceUntilIdle()
+}
+
+/** Puts all the stories of the book [entryId] in its place. */
+private fun OpenEditor.splitWhole(entryId: String) {
+    on(PartChooserEvent.OpenForRow(entryId))
+    on(PartChooserEvent.SelectAllStories(true))
+    on(PartChooserEvent.Done)
 }
 
 private fun OpenEditor.addFerry() {
