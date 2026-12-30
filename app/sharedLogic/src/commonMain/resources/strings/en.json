@@ -156,7 +156,7 @@
     "book_wrong_server": "This book is on a different ListenUp server than the one you're signed in to.",
     "book_not_connected": "Sign in to the server that hosts this book to open it.",
     "server_connect_tls_failure": "Couldn't establish a secure connection to the server.",
-    "server_connect_others_use_another_server": "The others on this device use a different server. To switch, remove them from this device first.",
+    "server_connect_others_use_another_server": "This device already uses a different server. To switch, remove everyone from it first.",
     "server_connect_local_network_permission_denied": "ListenUp needs local network access to find and connect to servers on your network.",
     "unknown": "Something went wrong.",
     "internal_error": "Something went wrong on the server.",
@@ -3665,8 +3665,6 @@
     "sign_out_text_shared": "This removes your library from this TV. Your places are safe on the server. Other profiles stay.",
     "not_set_up": "This server isn't set up yet",
     "not_set_up_text": "Set it up in ListenUp on a phone or the web. Then come back here.",
-    "change_server_question": "Change server?",
-    "change_server_text": "You'll stay on this one until you choose another.",
     "looking_for_server": "Looking for your server"
   }
 }

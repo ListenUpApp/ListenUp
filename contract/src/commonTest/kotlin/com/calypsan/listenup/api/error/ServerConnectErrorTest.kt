@@ -43,7 +43,7 @@ class ServerConnectErrorTest :
         test("OthersUseAnotherServer says what to do first, and is not auto-retryable") {
             val err: AppError = ServerConnectError.OthersUseAnotherServer(debugInfo = "i-1, not i-2")
             err.message shouldBe
-                "The others on this device use a different server. To switch, remove them from this device first."
+                "This device already uses a different server. To switch, remove everyone from it first."
             err.code shouldBe "SERVER_CONNECT_OTHERS_USE_ANOTHER_SERVER"
             err.isRetryable shouldBe false
         }

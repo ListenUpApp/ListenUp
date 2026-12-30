@@ -16804,7 +16804,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The others on this device use a different server. To switch, remove them from this device first."
+            "value": "This device already uses a different server. To switch, remove everyone from it first."
           }
         }
       }
@@ -38112,28 +38112,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "This TV can't play the kind of file it is. It will still play on a phone or the web."
-          }
-        }
-      }
-    },
-    "tv.change_server_question": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Change server?"
-          }
-        }
-      }
-    },
-    "tv.change_server_text": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You'll stay on this one until you choose another."
           }
         }
       }
