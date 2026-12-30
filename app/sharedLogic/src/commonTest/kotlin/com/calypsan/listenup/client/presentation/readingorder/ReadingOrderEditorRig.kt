@@ -13,6 +13,7 @@ import com.calypsan.listenup.client.presentation.seriesdetail.cosmereRepository
 import com.calypsan.listenup.client.presentation.seriesdetail.library
 import com.calypsan.listenup.client.presentation.seriesdetail.order
 import com.calypsan.listenup.client.presentation.seriesdetail.reader
+import com.calypsan.listenup.client.test.fake.FakeAddableBookSearch
 import com.calypsan.listenup.client.test.fake.FakeBookRepository
 import com.calypsan.listenup.client.test.fake.FakeFeatureAvailabilities
 import com.calypsan.listenup.client.test.fake.FakeNetworkMonitor
@@ -144,6 +145,7 @@ internal fun TestScope.openEditor(
             orderId = "ultimate",
             readingOrderRepository = writes,
             bookRepository = FakeBookRepository(cosmere + guests, chapters),
+            addableBooks = FakeAddableBookSearch(cosmere + guests, chapters),
             seriesRepository = cosmereRepository(books, held),
             userRepository = FakeUserRepository().apply { currentUser.value = reader(readerId, isAdmin) },
             permissionsRepository = access,

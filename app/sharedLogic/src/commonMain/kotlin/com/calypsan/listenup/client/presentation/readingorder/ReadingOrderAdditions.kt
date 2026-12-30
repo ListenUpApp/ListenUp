@@ -3,7 +3,9 @@ package com.calypsan.listenup.client.presentation.readingorder
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderPart
 import com.calypsan.listenup.api.error.ReadingOrderError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
+import com.calypsan.listenup.client.domain.repository.AddableBookSearch
 import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.ReadingOrderRepository
 import com.calypsan.listenup.core.BookId
@@ -26,11 +28,13 @@ internal class ReadingOrderAdditions(
     private val orders: ReadingOrderRepository,
     contents: Flow<ReadingOrderContents>,
     books: BookRepository,
+    search: AddableBookSearch,
+    guestsSupport: Flow<FeatureAvailability>,
     private val errorBus: ErrorBus,
     private val write: (change: suspend () -> Unit) -> Unit,
     private val onBooksAdded: (count: Int) -> Unit,
 ) {
-    val picker = ReadingOrderBookPicker(contents)
+    val picker = ReadingOrderBookPicker(contents, books, search, guestsSupport)
     val chooser = PartChooser(contents, books)
 
     private val addedChannel = Channel<PartsAdded>(Channel.BUFFERED)
