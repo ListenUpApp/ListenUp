@@ -42,14 +42,15 @@ internal class TvStoryStarter(
     var question by mutableStateOf<TvLostPlace?>(null)
         private set
 
-    private var bookTitle = ""
+    /** The start that may still turn into a question: looking the place up can take a moment. */
+    private var pending: PendingStart? = null
 
     /** Plays the story [entryId], from the book [bookTitle]. */
     fun start(
         entryId: String,
         bookTitle: String,
     ) {
-        this.bookTitle = bookTitle
+        pending = PendingStart(entryId = entryId, bookTitle = bookTitle)
         play(entryId, true)
     }
 
@@ -60,15 +61,23 @@ internal class TvStoryStarter(
         play(answered.warning.entryId, false)
     }
 
-    /** They keep their place, and nothing plays. */
+    /** They keep their place. A question still on its way is not asked any more. */
     fun keepPlace() {
+        pending = null
         question = null
     }
 
     fun ask(warning: PartStarterEvent.WouldLosePlace) {
-        question = TvLostPlace(warning, bookTitle)
+        val asked = pending?.takeIf { it.entryId == warning.entryId } ?: return
+        pending = null
+        question = TvLostPlace(warning, asked.bookTitle)
     }
 }
+
+private data class PendingStart(
+    val entryId: String,
+    val bookTitle: String,
+)
 
 /** A story that would play over the listener's place in the book it is from, [bookTitle]. */
 internal data class TvLostPlace(

@@ -44,12 +44,16 @@ class TvStoryStarterTest {
     /** Whether playing a story would lose a place, as the shared starter says. */
     private var losesPlace = true
 
+    /** Whether the shared starter is still looking the place up. */
+    private var isLookingUp = false
+
     private lateinit var stories: TvStoryStarter
 
     private fun play(
         entryId: String,
         askFirst: Boolean,
     ) {
+        if (isLookingUp) return
         if (askFirst && losesPlace) {
             events.trySend(lostPlace(entryId))
         } else {
@@ -140,6 +144,32 @@ class TvStoryStarterTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Cancel").assertDoesNotExist()
         calls shouldContainExactly ["play bell"]
+    }
+
+    @Test
+    fun `a question that comes after they have gone is not asked`() {
+        isLookingUp = true
+        show {}
+        stories.start("bell", bookTitle = "Low Water")
+        stories.keepPlace()
+        events.trySend(lostPlace("bell"))
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Cancel").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a late question about one story is not asked of the next`() {
+        isLookingUp = true
+        show {}
+        stories.start("bell", bookTitle = "Low Water")
+        stories.keepPlace()
+        stories.start("alibi", bookTitle = "The Salt Road")
+        events.trySend(lostPlace("bell"))
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Cancel").assertDoesNotExist()
+        events.trySend(lostPlace("alibi", name = "The Heron's Alibi"))
+        composeRule.waitForIdle()
+        assertAsks("Play The Heron's Alibi?")
     }
 
     @Test
