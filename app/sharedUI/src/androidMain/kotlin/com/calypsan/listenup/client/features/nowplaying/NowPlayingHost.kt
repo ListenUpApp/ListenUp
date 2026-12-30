@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.nowplaying
 
+import com.calypsan.listenup.client.features.readingorder.PartStarterMessages
 import com.calypsan.listenup.client.presentation.readingorder.PartStarterViewModel
 import org.koin.compose.viewmodel.koinViewModel
 import androidx.compose.animation.core.MutableTransitionState
@@ -85,6 +86,8 @@ internal fun NowPlayingHost(
     val provideProgress = { progressState.value }
 
     PlayerEventsEffect(viewModel = viewModel, navigation = navigation)
+    PartStarterMessages(viewModel.storyStarts)
+    PartStarterMessages(parts.storyStarts)
     OnEndingOutOfSight(isOpen = viewModel.expanded, onLeft = parts::leaveEnding, onStopped = parts::keepMark)
     val isSnackbarVisible = snackbarHostState?.currentSnackbarData != null
 

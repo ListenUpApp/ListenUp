@@ -30,7 +30,7 @@ class HomeQuietSlotsTest {
             MaterialTheme {
                 HomeNothingInProgress(
                     nothingSlot(nextBook("wor")),
-                    HomeActions.None.copy(onPlay = { played = it }, onOpenLibrary = { browsed = true }),
+                    HomeActions.None.copy(onPlayWholeBook = { played = it }, onOpenLibrary = { browsed = true }),
                 )
             }
         }
@@ -64,7 +64,7 @@ class HomeQuietSlotsTest {
     fun `a story as the candidate says which book it is from, without that book's number, and is what plays`() {
         val played = mutableListOf<String>()
         val actions =
-            HomeActions.None.copy(onPlay = { played += "book $it" }, onPlayPart = { played += "story $it" })
+            HomeActions.None.copy(onPlayWholeBook = { played += "book $it" }, onPlayPart = { played += "story $it" })
         composeRule.setContent { MaterialTheme { HomeNothingInProgress(nothingSlot(storyAsNext()), actions) } }
         composeRule.onNodeWithText("The Ferryman's Bell").assertIsDisplayed()
         composeRule.onNodeWithText("from Low Water").assertIsDisplayed()

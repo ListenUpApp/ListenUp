@@ -61,6 +61,12 @@ internal class TvRoutes(
         if (isPlaying) player.expand() else parts.play(BookId(bookId), onPicked = player::expand)
     }
 
+    /** Plays it as the whole book, though they were in a part of it, and opens the player. */
+    fun playWholeBook(bookId: String) {
+        player.playWholeBook(BookId(bookId))
+        player.expand()
+    }
+
     /** Plays it from [startMs] and opens the player. */
     fun playFrom(
         bookId: String,

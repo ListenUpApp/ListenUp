@@ -38,6 +38,7 @@ import org.koin.compose.viewmodel.koinViewModel
  * @param appHeader The shell header slot; the greeting is its leading content.
  * @param onBookClick Opens a book.
  * @param onPlayBook The player's play entry, from the saved position.
+ * @param onPlayWholeBook Plays the book that comes next as the whole book, though they were in a part of it.
  * @param onNavigateToLibrary Opens the Library: Browse the Library, and In Library where the shell has no landings.
  * @param onNavigateToDiscover Opens Discover: the quiet slots' Discover button, and the stats footer's leaderboard link
  *   where the shell has no landings. Inside the shell, In Library and the footer land through [LocalShellLandings].
@@ -61,6 +62,7 @@ fun HomeScreen(
     appHeader: AppHeaderSlot,
     onBookClick: (String) -> Unit,
     onPlayBook: (String) -> Unit,
+    onPlayWholeBook: (String) -> Unit,
     onNavigateToLibrary: () -> Unit,
     onNavigateToDiscover: () -> Unit,
     onShelfClick: (String) -> Unit,
@@ -84,6 +86,7 @@ fun HomeScreen(
         HomeActions(
             onOpenBook = onBookClick,
             onPlay = onPlayBook,
+            onPlayWholeBook = onPlayWholeBook,
             // The way back from a place this loses is offered after it.
             onPlayPart = { partStarter.play(it, askFirst = false) },
             onOpenLibrary = onNavigateToLibrary,

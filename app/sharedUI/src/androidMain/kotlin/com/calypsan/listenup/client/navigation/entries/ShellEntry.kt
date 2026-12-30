@@ -164,6 +164,7 @@ internal fun EntryProviderScope<NavKey>.shellEntry(
                         onBookClick = { bookId -> backStack.add(BookDetail(bookId)) },
                         // P-R5: the same play entry Book Detail and the mini player use (C18).
                         onPlayBook = { bookId -> nowPlayingViewModel.playBook(BookId(bookId)) },
+                        onPlayWholeBook = { bookId -> nowPlayingViewModel.playWholeBook(BookId(bookId)) },
                         onNavigateToLibrary = onNavigateToLibrary,
                         onNavigateToDiscover = onNavigateToDiscover,
                         onShelfClick = { shelfId -> backStack.add(ShelfDetail(shelfId)) },

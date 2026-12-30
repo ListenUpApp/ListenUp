@@ -20,6 +20,7 @@ import com.calypsan.listenup.client.features.devicesignin.RoomTheme
 import com.calypsan.listenup.client.features.home.finishedSlot
 import com.calypsan.listenup.client.features.home.fourShelves
 import com.calypsan.listenup.client.features.home.homeReady
+import com.calypsan.listenup.client.features.home.nextBook
 import com.calypsan.listenup.client.features.home.readyItem
 import com.calypsan.listenup.client.features.home.storyAsNext
 import com.calypsan.listenup.client.features.home.upNextCard
@@ -90,6 +91,7 @@ class TvHomeScreenTest {
             reel =
                 ReelActions(
                     play = { calls += "play $it" },
+                    playWholeBook = { calls += "play whole $it" },
                     playPart = { entryId, bookTitle -> calls += "play story $entryId of $bookTitle" },
                     open = { calls += "open $it" },
                 ),
@@ -263,6 +265,13 @@ class TvHomeScreenTest {
         calls shouldContainExactly ["play story entry-in-low-water of Low Water"]
         press("Right", "OK")
         calls shouldContainExactly ["play story entry-in-low-water of Low Water", "play low-water"]
+    }
+
+    @Test
+    fun `a whole book that follows a finished one plays as itself, and a started one goes on`() {
+        show(tvHomeContent(sources(homeReady(finishedSlot(next = nextBook("wor")), [readyItem("a")]))))
+        press("OK", "Right", "OK")
+        calls shouldContainExactly ["play whole wor", "play a"]
     }
 
     @Test
