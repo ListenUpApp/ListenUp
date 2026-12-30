@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.nowplaying
 
+import com.calypsan.listenup.client.playback.PlayingPart
 import org.w3c.dom.AUTO
 import org.w3c.dom.SMOOTH
 import org.w3c.dom.ScrollBehavior
@@ -53,16 +54,19 @@ internal fun NowPlayingChapterList(
     chapterRemainingMs: Long,
     chapterFraction: Float,
     bookDurationMs: Long,
+    /** The part of the book that plays, whose chapters the list keeps to until all are asked for. */
+    part: PlayingPart? = null,
     onPick: (Int) -> Unit,
 ) {
     if (rows.isEmpty()) return
+    val listed = rememberListedChapters(rows, part)
     val scroller = remember { NodeHolder() }
     var showsBack by remember { mutableStateOf(false) }
     var lastCurrent by remember { mutableStateOf<Int?>(null) }
     val current by rememberUpdatedState(currentIndex)
     val inBook = rows.any { it.book != null }
 
-    LaunchedEffect(currentIndex) {
+    LaunchedEffect(currentIndex, listed.showsAll) {
         awaitAnimationFrame()
         val list = scroller.element ?: return@LaunchedEffect
         val previous = lastCurrent
@@ -82,7 +86,7 @@ internal fun NowPlayingChapterList(
             H2(attrs = { id(CHAPTERS_HEADING_ID) }) { Text(PlayerSheetWords.CHAPTERS) }
             Span(
                 attrs = { classes("np-listsum") },
-            ) { Text(PlayerSheetWords.chaptersSummary(rows, bookDurationMs)) }
+            ) { Text(PlayerSheetWords.chaptersSummary(listed.rows, listed.lengthMs(bookDurationMs))) }
         }
         Div(attrs = {
             classes("np-list")
@@ -97,7 +101,7 @@ internal fun NowPlayingChapterList(
             }
         }) {
             Ol(attrs = { classes("np-rows") }) {
-                rows.forEach { row ->
+                listed.rows.forEach { row ->
                     key(row.index) {
                         Li {
                             UnderHeadings(row, inBook) {
@@ -108,6 +112,8 @@ internal fun NowPlayingChapterList(
                 }
             }
         }
+        // The list is another one after it: centred on the current chapter again, as when it opened.
+        ShowAllChaptersButton(listed, onToggled = { lastCurrent = null })
         if (showsBack) {
             Button(attrs = {
                 classes("np-back-current")
@@ -141,6 +147,7 @@ private fun ChapterRow(
             attr("aria-current", "true")
         }
         attr("type", "button")
+        attr("data-i", row.index.toString())
         row.number?.let { attr("data-n", it.toString()) }
         attr("aria-label", PlayerSheetWords.chapterRowLabel(row, isCurrent, chapterRemainingMs))
         onClick { onPick(row.index) }
@@ -178,8 +185,8 @@ private fun ChapterBar(fraction: Float) {
     }
 }
 
-/** The row button at [index], or null. */
-private fun HTMLElement.rowAt(index: Int): HTMLElement? = querySelectorAll(".np-row").item(index) as? HTMLElement
+/** The row button of the book's chapter at [index], or null when the list leaves it out. */
+private fun HTMLElement.rowAt(index: Int): HTMLElement? = querySelector(".np-row[data-i='$index']") as? HTMLElement
 
 /** Whether row [index] lies wholly inside this scroller's visible box. */
 private fun HTMLElement.rowFullyVisible(index: Int): Boolean {

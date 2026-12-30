@@ -761,6 +761,22 @@ div.panel-pop {
 .np-card-actions .btn { min-height:44px; }
 .np-cardslot { margin-top:var(--sp-8); }
 
+/* A part of a book that a reading order plays: how much of it is left, the whole book's chapters, the way back to it,
+   and whether its book is finished, asked below what comes next. */
+.np-part-left { font-size:var(--fs-small); font-weight:600; color:var(--ink); font-variant-numeric:tabular-nums; }
+.np-scrubber > .np-part-left { grid-column:2; grid-row:2; text-align:center; }
+.np-page .np-part-note { font-size:var(--fs-ui); font-weight:600; color:var(--ink); text-align:center; }
+.np-all-ch { align-self:flex-start; }
+.np-back-part { align-self:flex-start; max-width:100%; margin-top:var(--sp-8); }
+.np-part-end .btn, .np-back-part { height:auto; padding-block:var(--sp-8); white-space:normal; }
+.np-book-q {
+  display:flex; flex-direction:column; align-items:flex-start; gap:var(--sp-8);
+  margin-top:var(--sp-4); padding-top:var(--sp-12); border-top:1px solid var(--line);
+}
+.np-book-q .btn { min-height:44px; }
+.np-book-q-t { display:flex; align-items:center; gap:var(--sp-8); font-size:var(--fs-ui); font-weight:600; }
+.np-book-q-t svg { flex:none; color:var(--success); }
+
 /* Below 760px: the whole screen, its own transport; from 760px the bar is the transport (C8). */
 .np-mob { display:none; }
 @media (max-width: 759px) {
@@ -771,6 +787,7 @@ div.panel-pop {
     position:absolute; width:1px; height:1px; margin:-1px; padding:0; border:0;
     overflow:hidden; clip-path:inset(50%); white-space:nowrap;
   }
+  .np-back-part { align-self:center; }
   .np-bookcol { align-items:center; text-align:center; gap:var(--sp-8); }
   .np-cover { width:300px; margin-bottom:var(--sp-8); }
   /* The phone's identity is the title, the chapter and who narrates it (Simon, 2026-10-27): the wider page's series and

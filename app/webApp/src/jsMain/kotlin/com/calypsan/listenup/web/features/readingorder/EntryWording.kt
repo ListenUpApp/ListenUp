@@ -90,7 +90,7 @@ private fun lineOf(
     chapters: ShownChapters?,
 ): String = facts(origin, chapters?.let(::chaptersShort))
 
-private fun spokenLineOf(
+internal fun spokenLineOf(
     origin: String,
     chapters: ShownChapters?,
 ): String =

@@ -93,8 +93,7 @@ class BookOrderLinesTest :
         }
 
         test("an order that holds parts of the book names the next of them, with no number") {
-            fun line(vararg parts: String) =
-                page(lines = [orderLine().copy(parts = parts.toList())]).lines().single().textContent
+            fun line(vararg parts: String) = page(lines = [orderLine().copy(parts = parts.toList())]).lines().single().textContent
 
             line("The Ferry") shouldBe "The Ferry in Ultimate Read Order"
             line("The Ferry", "Lucky Tom") shouldBe "The Ferry and Lucky Tom in Ultimate Read Order"

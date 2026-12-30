@@ -17,7 +17,8 @@ dialog.dlg.pc-dlg .dlg-body {
 .pc-cols { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .pc-name { padding: 0 var(--sp-16) var(--sp-12); }
 .pc-pane { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-.pc-pane > .f-box { margin: 0 var(--sp-16) var(--sp-12); }
+/* Not the whole width, as a field is elsewhere: this one has its margins inside the panel. */
+.pc-pane > .f-box { width: auto; margin: 0 var(--sp-16) var(--sp-12); }
 .pc-pane .ro-note { padding: var(--sp-12) var(--sp-16); }
 
 /* The list takes the room that is left, and never less than a few rows. */

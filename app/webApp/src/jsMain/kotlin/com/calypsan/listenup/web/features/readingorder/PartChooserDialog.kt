@@ -37,9 +37,18 @@ internal fun PartChooserDialog(
     ) {
         when (state) {
             is PartChooserUiState.Closed -> {}
-            is PartChooserUiState.Loading -> LoadingState()
-            is PartChooserUiState.Stories -> StoryChoices(state, onEvent)
-            is PartChooserUiState.Chapters -> ChapterChoices(state, onEvent)
+
+            is PartChooserUiState.Loading -> {
+                LoadingState()
+            }
+
+            is PartChooserUiState.Stories -> {
+                StoryChoices(state, onEvent)
+            }
+
+            is PartChooserUiState.Chapters -> {
+                ChapterChoices(state, onEvent)
+            }
         }
     }
 }

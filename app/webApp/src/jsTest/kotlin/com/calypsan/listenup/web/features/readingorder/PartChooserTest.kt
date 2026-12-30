@@ -26,11 +26,9 @@ import org.w3c.dom.events.Event
 
 private fun OpenEditor.chapter(index: Int): HTMLElement = find(".pc-ch[data-chapter='$index']")
 
-private fun OpenEditor.end(label: String): HTMLElement =
-    findAll(".pc-end").first { it.textContent.orEmpty().startsWith(label) }
+private fun OpenEditor.end(label: String): HTMLElement = findAll(".pc-end").first { it.textContent.orEmpty().startsWith(label) }
 
-private fun OpenEditor.chosen(): List<String> =
-    findAll(".pc-ch[aria-selected=true] .pc-ch-t").map { it.textContent.orEmpty() }
+private fun OpenEditor.chosen(): List<String> = findAll(".pc-ch[aria-selected=true] .pc-ch-t").map { it.textContent.orEmpty() }
 
 private fun OpenEditor.stop(): Element? = findAll(".pc-ch[tabindex='0']").single()
 
@@ -44,7 +42,7 @@ private suspend fun OpenEditor.enter(
     settle()
 }
 
-private suspend fun OpenEditor.menuItem(
+internal suspend fun OpenEditor.menuItem(
     title: String,
     item: String,
 ) {

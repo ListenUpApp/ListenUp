@@ -44,6 +44,8 @@ class PlaybackSession(
     val progress: StateFlow<PlayerProgress>,
     /** The part of its book the player has, or null for the book itself: what the OS media controls name. */
     val playingPart: Flow<PlayingPart?>,
+    /** The same part as the player's own pages show it, with its end and the way back to one that was left. */
+    val part: PartPlayback,
     /** Whether a book is loaded, `Restoring` until the local read is done: what `/playing` decides its redirect on. */
     val loadedBook: Flow<LoadedBook>,
     /** Which picker the view model would have open. Web keeps its pickers' open flags in composition. */
@@ -102,6 +104,7 @@ fun graphPlayback(koin: Koin): OpenPlayback =
             audioPlayer = koin.get(),
             loadedBooks = koin.get(),
             playingPart = koin.get<ProgressTracker>().parts.heldPart,
+            part = graphPartPlayback(koin),
         ).asSession()
     }
 
@@ -118,6 +121,7 @@ internal class LivePlayback(
     private val audioPlayer: HtmlAudioPlayer,
     private val loadedBooks: LoadedBookRepository,
     private val playingPart: Flow<PlayingPart?>,
+    private val part: PartPlayback,
     private val scope: CoroutineScope =
         CoroutineScope(SupervisorJob() + Dispatchers.Main + appCoroutineExceptionHandler),
 ) {
@@ -148,6 +152,7 @@ internal class LivePlayback(
      */
     fun close() {
         audioPlayer.releasePlayer()
+        part.close()
         store.clear()
         scope.cancel()
     }
@@ -157,6 +162,7 @@ internal class LivePlayback(
             state = viewModel.uiState,
             progress = viewModel.progress,
             playingPart = playingPart,
+            part = part,
             loadedBook = loadedBooks.observe(),
             overlay = viewModel.overlay,
             preparingBookId = viewModel.preparingBookId,
@@ -164,13 +170,17 @@ internal class LivePlayback(
             events = viewModel.events,
             onPrimary = viewModel::onPrimary,
             onPlayPause = viewModel::playPause,
-            onPlayBook = viewModel::playBook,
+            // Without a start the player goes on with a part that was left partway by itself, and does so at once: a wait
+            // for the place on record would spend the tap that lets a browser make a sound.
+            onPlayBook = { bookId, startAtMs ->
+                if (startAtMs == null) viewModel.playBook(bookId) else part.onPlayFrom(bookId, startAtMs)
+            },
             onSeek = viewModel::seekTo,
             onSkipBack = viewModel::skipBack,
             onSkipForward = viewModel::skipForward,
             onPreviousChapter = viewModel::previousChapter,
             onNextChapter = viewModel::nextChapter,
-            onSeekToChapter = viewModel::seekToChapter,
+            onSeekToChapter = part.onGoToChapter,
             onSetSpeed = viewModel::setSpeed,
             onResetSpeed = viewModel::resetSpeed,
             onStepSpeed = { up -> viewModel.stepSpeed(if (up) SpeedStep.Faster else SpeedStep.Slower) },

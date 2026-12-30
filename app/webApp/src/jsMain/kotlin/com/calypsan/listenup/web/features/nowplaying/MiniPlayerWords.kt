@@ -13,6 +13,7 @@ import com.calypsan.listenup.client.presentation.player.PlayerChapter
 import com.calypsan.listenup.client.presentation.player.PlayerUiState
 import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.presentation.player.PlayerProgress
+import com.calypsan.listenup.client.presentation.player.PlayingPartUiState
 import kotlin.time.Duration.Companion.milliseconds
 
 /** Which parts of the line the bar shows. */
@@ -161,14 +162,18 @@ private fun chapterWords(
 ): String = title ?: number?.let { "Chapter $it" } ?: "Whole book"
 
 /**
- * What the tab puts in front of the page's name while a book plays: "Bridge Four · The Way of Kings",
+ * What the tab puts in front of the page's name while a book, or a part of one, plays: "Bridge Four · The Way of Kings",
  * the chapter as the book names it; null while it is paused, finished, failing or not loaded, so a paused book does not
  * rename every tab for days.
  */
-internal fun playingTitleFor(state: PlayerUiState): String? {
+internal fun playingTitleFor(
+    state: PlayerUiState,
+    playingPart: PlayingPartUiState = PlayingPartUiState.WholeBook,
+): String? {
     val loaded = state as? PlayerUiState.Loaded ?: return null
+    val title = playingPart.inBook(loaded).part?.name ?: loaded.book.title
     val playing = loaded.phase == PlayerPhase.Playing || loaded.phase == PlayerPhase.SleepFading
-    return if (playing) "${surfaceChapterName(loaded.chapter)} · ${loaded.book.title}" else null
+    return if (playing) "${surfaceChapterName(loaded.chapter)} · $title" else null
 }
 
 /**

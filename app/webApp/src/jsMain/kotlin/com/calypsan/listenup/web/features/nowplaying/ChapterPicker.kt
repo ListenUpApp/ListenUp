@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.nowplaying
 
+import com.calypsan.listenup.client.playback.PlayingPart
 import com.calypsan.listenup.web.design.AdaptivePanel
 import com.calypsan.listenup.web.design.PanelPlacement
 import com.calypsan.listenup.client.core.DurationFormatter
@@ -45,6 +46,8 @@ internal fun ChapterPicker(
     placement: PanelPlacement,
     onPick: (Int) -> Unit,
     onDismiss: () -> Unit,
+    /** The part of the book that plays, whose chapters the list keeps to until all are asked for. */
+    part: PlayingPart? = null,
 ) {
     AdaptivePanel(
         open = open,
@@ -55,18 +58,22 @@ internal fun ChapterPicker(
     ) {
         val current = remember { RowNode() }
         val inBook = chapters.any { it.book != null }
-        P(attrs = { classes("chap-sum") }) { Text(PlayerSheetWords.chaptersSummary(chapters, bookDurationMs)) }
+        val listed = rememberListedChapters(chapters, part)
+        P(attrs = { classes("chap-sum") }) {
+            Text(PlayerSheetWords.chaptersSummary(listed.rows, listed.lengthMs(bookDurationMs)))
+        }
         Div(attrs = { classes("chap-list") }) {
-            chapters.forEach { chapter ->
+            listed.rows.forEach { chapter ->
                 key(chapter.startMs) {
                     UnderHeadings(chapter, inBook) { ChapterRow(chapter, chapterRemainingMs, current, onPick) }
                 }
             }
         }
+        ShowAllChaptersButton(listed)
         // Centred on the chapter being listened to only once the panel is open and laid out: two
         // frames after it is shown, never from the row's own `ref`, which fired while the `<dialog>` was still closed
         // and left the list at chapter 1. `behavior: "auto"`, so nothing animates on open.
-        DisposableEffect(Unit) {
+        DisposableEffect(listed.showsAll) {
             var live = true
             window.requestAnimationFrame {
                 window.requestAnimationFrame {

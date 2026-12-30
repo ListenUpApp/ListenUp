@@ -269,7 +269,13 @@ private fun PlayerSurfaces(
     playingReturn: PlayingReturn,
     onPlayingPage: Boolean,
 ) {
-    val playing = playingTitleFor(playback.state.collectAsState().value)
+    val playing =
+        playingTitleFor(
+            playback.state.collectAsState().value,
+            playback.part.state
+                .collectAsState()
+                .value,
+        )
     SideEffect { title.playing = playing }
     DocumentTitleWriter(title)
     PlayerShortcutKeys(

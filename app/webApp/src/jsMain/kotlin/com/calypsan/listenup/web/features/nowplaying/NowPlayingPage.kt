@@ -1,5 +1,10 @@
 package com.calypsan.listenup.web.features.nowplaying
 
+import androidx.compose.runtime.DisposableEffect
+import com.calypsan.listenup.client.playback.PlayingPart
+import com.calypsan.listenup.client.presentation.player.PartEnded
+import com.calypsan.listenup.client.presentation.player.PlayingPartUiState
+import com.calypsan.listenup.web.features.home.HomeWords
 import com.calypsan.listenup.web.features.narration.AiNarrationWords
 import com.calypsan.listenup.web.design.PanelPlacement
 import com.calypsan.listenup.web.design.panelPlacementFor
@@ -76,7 +81,11 @@ fun NowPlayingRoute(
 ) {
     val loadedBook by remember(playback) { playback.loadedBook }.collectAsState(initial = LoadedBook.Restoring)
     val state by playback.state.collectAsState()
-    if (!isLeaving) PageDuties(router, playingReturn, loadedBook, state)
+    if (!isLeaving) {
+        PageDuties(router, playingReturn, loadedBook, state)
+        // Going away without an answer is one: the end of a part doesn't ask twice whether the book is finished.
+        DisposableEffect(playback) { onDispose { playback.part.onLeaveEnding() } }
+    }
     val loaded =
         state as? PlayerUiState.Loaded ?: run {
             // Never a blank screen while the book is read back: on a phone the shell has stepped aside, so the page's
@@ -88,6 +97,10 @@ fun NowPlayingRoute(
         state = loaded,
         progress = playback.progress.collectAsState().value,
         actions = playback.pageActions(router = router, playingReturn = playingReturn),
+        playingPart =
+            playback.part.state
+                .collectAsState()
+                .value,
         boostUnavailable = playback.boostUnavailable.collectAsState().value,
     )
 }
@@ -160,6 +173,7 @@ private fun PlaybackSession.pageActions(
         onExtendSleepTimer = onExtendSleepTimer,
         onSetBoost = onSetBoost,
         onResetBoost = onResetBoost,
+        part = part.actions,
     )
 
 /**
@@ -190,6 +204,8 @@ class NowPlayingActions(
     val onExtendSleepTimer: (Int) -> Unit,
     val onSetBoost: (Float) -> Unit,
     val onResetBoost: () -> Unit,
+    /** What the end of a part of the book offers, and the way back to one that was left. */
+    val part: PartActions,
 )
 
 /**
@@ -202,20 +218,26 @@ class NowPlayingActions(
  * The cover and the title are one-click Go to book links (the title is the one a keyboard reaches; the cover is out of
  * the tab order and hidden from assistive tech, so there is one stop, not two). The page sits on the cover's wash, or
  * the player's neutral when the cover gives none.
+ *
+ * While a reading order plays a part of the book ([playingPart]), the page goes by the part: its name, its chapters and
+ * what is left of it. Where it ends, a card takes the place of the finished book's.
  */
 @Composable
 fun NowPlayingPage(
     state: PlayerUiState.Loaded,
     progress: PlayerProgress,
     actions: NowPlayingActions,
+    playingPart: PlayingPartUiState = PlayingPartUiState.WholeBook,
     boostUnavailable: Boolean = false,
 ) {
     LocalCompositionProbe.current(NOW_PLAYING_PAGE_PROBE)
     val book = state.book
     val arrival = rememberCoverThemes(book.id, book.coverHash)
     val pickers = remember { PagePickers() }
-    val card = PlayerCards.of(state)
-    PagePickerDialogs(state, progress, pickers, actions, boostUnavailable)
+    val shown = playingPart.inBook(state)
+    val part = shown.part
+    val card = pageCardOf(state, shown)
+    PagePickerDialogs(state, part, progress, pickers, actions, boostUnavailable)
     var pageElement by remember { mutableStateOf<HTMLElement?>(null) }
     val compact = rememberIsCompactAt(pageElement)
     Div(attrs = {
@@ -249,13 +271,20 @@ fun NowPlayingPage(
                 PlayerMenuItem.CloseBook -> actions.onCloseBookAndLeave()
             }
         }
+        // Mounted before there is an end to tell of, so that its words are news to a screen reader.
+        Span(attrs = {
+            classes("sr-only")
+            attr(ATTR_ROLE, "status")
+        }) { shown.ending?.let { ended -> Text(PlayingPartWords.spokenEnding(ended)) } }
         Div(attrs = { classes("np-cols") }) {
             Section(attrs = { classes("np-bookcol") }) {
-                BookIdentity(book, state.chapter, actions)
-                BookCard(state, progress)
-                PhoneControls(state, progress, actions, pickers, card)
+                BookIdentity(state, part, actions)
+                // What is left of a part that has ended is nothing: its card says the rest.
+                if (shown.ending == null) BookCard(state, part, progress)
+                PhoneControls(state, part, progress, actions, pickers, card)
+                shown.left?.let { left -> BackToPartButton(left, actions.part.onReturnToPart) }
                 // Wider, the bar is the transport; the card sits at the foot of the book column.
-                card?.let { Div(attrs = { classes(DESK, "np-cardslot") }) { StateCard(it, book.id, actions) } }
+                card?.let { Div(attrs = { classes(DESK, "np-cardslot") }) { PageCard(it, book, actions) } }
             }
             // A chapterless book has no list; the book column then takes the width.
             if (state.chapters.isNotEmpty()) {
@@ -269,6 +298,7 @@ fun NowPlayingPage(
                         chapterRemainingMs = progress.chapterRemainingMs,
                         chapterFraction = progress.chapterFraction,
                         bookDurationMs = book.durationMs,
+                        part = part,
                         onPick = actions.onSeekToChapter,
                     )
                 }
@@ -343,10 +373,12 @@ private fun HeaderButton(
 /** The cover, the series, the title and the people: who and what this is, every part of it a link. */
 @Composable
 private fun BookIdentity(
-    book: PlayerBook,
-    chapter: PlayerChapter,
+    state: PlayerUiState.Loaded,
+    part: PlayingPart?,
     actions: NowPlayingActions,
 ) {
+    val book = state.book
+    val chapter = state.chapter
     val bookHref = Routes.Book.detail(book.id).toUrl()
     // Out of the tab order and the accessibility tree: the title below is the one Go to book a keyboard reaches. A
     // pointer still gets the whole cover as a target, routed in-app on a plain click like any link.
@@ -372,17 +404,34 @@ private fun BookIdentity(
     }
     // Wider, the series, the authors and the narrators each have a line; a phone keeps the title, the chapter and who
     // narrates it, centred on the cover (Simon, 2026-10-27), and More carries Go to series and Go to author.
-    SeriesLine(book.series, actions.onOpenSeries)
+    // A part says where it is from instead.
+    if (part == null) {
+        SeriesLine(book.series, actions.onOpenSeries)
+    } else {
+        P(attrs = { classes("np-series", DESK) }) {
+            // "Ch 4–6" is for the eye: aloud it is "chapters 4 to 6".
+            Span(attrs = { attr(ATTR_HIDDEN, VALUE_TRUE) }) {
+                Text(PlayingPartWords.note(part, book.title, state.chapters))
+            }
+            Span(attrs = { classes("sr-only") }) {
+                Text(PlayingPartWords.spokenNote(part, book.title, state.chapters))
+            }
+        }
+    }
     H2(attrs = { classes("np-title") }) {
         AppLink(href = bookHref, onOpen = { actions.onOpenBook(book.id) }, attrs = {
-            attr(ATTR_LABEL, NowPlayingWords.goToBook(book.title))
+            attr(
+                ATTR_LABEL,
+                part?.let { PlayingPartWords.goToBook(it.name, book.title) } ?: NowPlayingWords.goToBook(book.title),
+            )
         }) {
             // The words in their own span, and the chevron in a zero-width one after them: on a phone it hangs off the end
             // of the last line, so the words alone sit centred.
-            Span(attrs = { classes("np-title-t") }) { Text(book.title) }
+            Span(attrs = { classes("np-title-t") }) { Text(part?.name ?: book.title) }
             Span(attrs = { classes("np-title-chev") }) { Icon(WebIcon.ChevronRight, size = TITLE_ICON_SIZE) }
         }
     }
+    part?.let { P(attrs = { classes("np-part-note", MOB) }) { Text(HomeWords.from(it.name, book.title)) } }
     P(attrs = { classes("np-ch-title", MOB) }) {
         Text(if (chapter.isWholeBook) NowPlayingWords.WHOLE_BOOK else NowPlayingWords.chapterTitle(chapter))
     }
@@ -489,20 +538,42 @@ private fun People(
 @Composable
 private fun BookCard(
     state: PlayerUiState.Loaded,
+    part: PlayingPart?,
     progress: PlayerProgress,
 ) {
+    val fraction = part?.fractionAt(progress.bookPositionMs) ?: progress.bookFraction
+    val label =
+        if (part ==
+            null
+        ) {
+            "Book progress ${progress.bookPercent} percent"
+        } else {
+            PlayingPartWords.progressLabel(fraction)
+        }
     Div(attrs = { classes("np-bookcard", DESK) }) {
-        P(attrs = { classes("np-ch") }) { Text(NowPlayingWords.chapterLine(state.chapter)) }
+        // The book's count of chapters says nothing about a part of it.
+        P(attrs = { classes("np-ch") }) {
+            Text(
+                if (part == null) {
+                    NowPlayingWords.chapterLine(state.chapter)
+                } else {
+                    NowPlayingWords.chapterTitle(state.chapter)
+                },
+            )
+        }
         P(attrs = { classes("np-left") }) { Text(NowPlayingWords.leftInChapter(progress.chapterRemainingMs)) }
         Div(attrs = {
             classes("np-bookbar")
             attr(ATTR_ROLE, "img")
-            attr(ATTR_LABEL, "Book progress ${progress.bookPercent} percent")
+            attr(ATTR_LABEL, label)
         }) {
             Div(attrs = {
                 classes("np-bookbar-fill")
-                style { width((progress.bookFraction * PERCENT).percent) }
+                style { width((fraction * PERCENT).percent) }
             })
+        }
+        part?.let {
+            P(attrs = { classes("np-part-left") }) { Text(PlayingPartWords.left(it.leftMs(progress.bookPositionMs))) }
         }
     }
 }
@@ -524,6 +595,7 @@ private class PagePickers {
 @Composable
 private fun PagePickerDialogs(
     state: PlayerUiState.Loaded,
+    part: PlayingPart?,
     progress: PlayerProgress,
     pickers: PagePickers,
     actions: NowPlayingActions,
@@ -534,7 +606,7 @@ private fun PagePickerDialogs(
         open = pickers.speed != null,
         speed = settings.speed,
         defaultSpeed = settings.defaultSpeed,
-        leftAtSpeedMs = progress.bookRemainingAtSpeedMs(settings.speed),
+        leftAtSpeedMs = progress.leftAtSpeedMs(settings.speed, part),
         onSet = actions.onSetSpeed,
         onStep = actions.onStepSpeed,
         onReset = actions.onResetSpeed,
@@ -566,6 +638,7 @@ private fun PagePickerDialogs(
         chapters = state.chapters,
         chapterRemainingMs = progress.chapterRemainingMs,
         bookDurationMs = state.book.durationMs,
+        part = part,
         onPick = { index ->
             actions.onSeekToChapter(index)
             pickers.chapters = null
@@ -607,10 +680,11 @@ private fun PagePickerDialogs(
 @Composable
 private fun PhoneControls(
     state: PlayerUiState.Loaded,
+    part: PlayingPart?,
     progress: PlayerProgress,
     actions: NowPlayingActions,
     pickers: PagePickers,
-    card: PlayerCard?,
+    card: PageCard?,
 ) {
     Div(attrs = { classes("np-phone", MOB) }) {
         Div(attrs = { classes("np-scrubber") }) {
@@ -625,20 +699,61 @@ private fun PhoneControls(
                 onSeek = actions.onSeek,
                 enabled = PlayerCards.allowsSeeking(state),
             )
+            if (part != null && card == null) {
+                Span(attrs = { classes("np-part-left") }) {
+                    Text(PlayingPartWords.left(part.leftMs(progress.bookPositionMs)))
+                }
+            }
         }
         // The card takes the transport's place, and only the transport's: the book and the settings stay.
-        if (card != null) StateCard(card, state.book.id, actions) else PhoneTransport(state, actions)
+        if (card != null) PageCard(card, state.book, actions) else PhoneTransport(state, actions)
         SettingsPills(state, progress, pickers)
     }
 }
 
+/** What takes the transport's place on the page: the player's own card, or the end of a part of the book. */
+private sealed interface PageCard {
+    data class State(
+        val card: PlayerCard,
+    ) : PageCard
+
+    data class PartOver(
+        val ended: PartEnded,
+    ) : PageCard
+}
+
+/** The page's card. A part that has just ended has none until what comes after it is known: the book isn't finished. */
+private fun pageCardOf(
+    state: PlayerUiState.Loaded,
+    playingPart: PlayingPartUiState,
+): PageCard? {
+    playingPart.ending?.let { return PageCard.PartOver(it) }
+    return PlayerCards
+        .of(state)
+        ?.takeUnless { it is PlayerCard.Finished && playingPart.part != null }
+        ?.let(PageCard::State)
+}
+
 @Composable
-private fun StateCard(
-    card: PlayerCard,
-    bookId: String,
+private fun PageCard(
+    card: PageCard,
+    book: PlayerBook,
     actions: NowPlayingActions,
 ) {
-    PlayerStateCard(card = card, onAction = actions.onCardAction, onRate = actions.onRate, bookId = bookId)
+    when (card) {
+        is PageCard.State -> {
+            PlayerStateCard(
+                card = card.card,
+                onAction = actions.onCardAction,
+                onRate = actions.onRate,
+                bookId = book.id,
+            )
+        }
+
+        is PageCard.PartOver -> {
+            PartEndedCard(card.ended, book.title, actions.part)
+        }
+    }
 }
 
 /**

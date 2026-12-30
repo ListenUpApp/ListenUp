@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.nowplaying
 
+import com.calypsan.listenup.client.presentation.player.PlayingPartUiState
 import com.calypsan.listenup.web.design.PanelPlacement
 import com.calypsan.listenup.web.design.panelPlacementFor
 import com.calypsan.listenup.client.core.DurationFormatter
@@ -73,6 +74,7 @@ import kotlin.math.roundToInt
 fun TransportBar(
     state: PlayerUiState.Loaded,
     progress: PlayerProgress,
+    playingPart: PlayingPartUiState = PlayingPartUiState.WholeBook,
     onPrimary: () -> Unit,
     onSeek: (Long) -> Unit,
     onSkipBack: () -> Unit,
@@ -99,6 +101,7 @@ fun TransportBar(
     var boostOpen by remember { mutableStateOf(false) }
     val bookSwitch = remember { BookSwitch() }
     val settings = state.settings
+    val part = playingPart.inBook(state).part
     val hasChapters = state.chapters.isNotEmpty()
     val sleepCountdownMs = SleepCountdowns.remainingMs(state.sleepTimer, progress, settings.speed)
     ChapterPicker(
@@ -106,6 +109,7 @@ fun TransportBar(
         chapters = state.chapters,
         chapterRemainingMs = progress.chapterRemainingMs,
         bookDurationMs = state.book.durationMs,
+        part = part,
         onPick = { index ->
             onSeekToChapter(index)
             panels.chapters = null
@@ -137,7 +141,7 @@ fun TransportBar(
         open = panels.speed != null,
         speed = settings.speed,
         defaultSpeed = settings.defaultSpeed,
-        leftAtSpeedMs = progress.bookRemainingAtSpeedMs(settings.speed),
+        leftAtSpeedMs = progress.leftAtSpeedMs(settings.speed, part),
         onSet = onSetSpeed,
         onStep = onStepSpeed,
         onReset = onResetSpeed,
@@ -173,6 +177,7 @@ fun TransportBar(
     }) {
         BarBook(
             book = state.book,
+            title = part?.name ?: state.book.title,
             line = line,
             progress = progress,
             sleepRemainingMs = sleepCountdownMs,
@@ -283,6 +288,8 @@ private fun PanelPlacement?.toggledFrom(opener: HTMLElement?): PanelPlacement? =
 @Composable
 private fun BarBook(
     book: PlayerBook,
+    /** What plays: the book, or the part of it that a reading order plays. */
+    title: String,
     line: MiniPlayerLine,
     progress: PlayerProgress,
     sleepRemainingMs: Long?,
@@ -310,7 +317,7 @@ private fun BarBook(
     // Named for the book and where it is in it.
     A(href = PLAYING_HREF, attrs = {
         classes("tport-body")
-        attr(ATTR_ARIA_LABEL, "Open Now Playing: ${book.title}, ${miniLineLabel(line, progress, sleepRemainingMs)}")
+        attr(ATTR_ARIA_LABEL, "Open Now Playing: $title, ${miniLineLabel(line, progress, sleepRemainingMs)}")
         // Below 760px a finger, pen or mouse drags the bar up into Now Playing (MorphDrag): never the browser's own
         // link drag, which would carry off the URL instead.
         attr("draggable", "false")
@@ -335,7 +342,7 @@ private fun BarBook(
             )
         }
         Span(attrs = { classes("tport-text") }) {
-            Span(attrs = { classes("tport-t") }) { Text(book.title) }
+            Span(attrs = { classes("tport-t") }) { Text(title) }
             Span(
                 attrs = { classes("tport-sub", "desk") },
             ) { Text(miniLineText(line, progress, MiniLineFit.Desktop, authorLine, sleepRemainingMs)) }

@@ -67,7 +67,15 @@ internal fun ChapterChoices(
         Span(attrs = {
             classes("sr-only")
             attr("role", "status")
-        }) { Text(state.spokenChoice().orEmpty().takeIf { hasPicked }.orEmpty()) }
+        }) {
+            Text(
+                state
+                    .spokenChoice()
+                    .orEmpty()
+                    .takeIf { hasPicked }
+                    .orEmpty(),
+            )
+        }
     }
 }
 
