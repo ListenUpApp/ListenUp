@@ -45,6 +45,16 @@ struct NextBookItem: Equatable {
         self.orderName = next.order?.name
     }
 
+    /// The button that plays it: "Play Next Book", or "Play Next" for a part.
+    var playTitle: String {
+        part == nil ? String(localized: "home.play_next_book_ios") : PartEndedAction.playNext.title
+    }
+
+    /// The same button to VoiceOver, with what it plays: "Play Next: The Ferryman's Bell".
+    var spokenPlayTitle: String {
+        part == nil ? String(localized: .homePlayNextBookA11YIos(title)) : "\(playTitle): \(title)"
+    }
+
     /// "Read by …" or "Narrated by AI".
     var narratorLine: String? { NarratorLine.text(names: narrators, narratedByAi: narratedByAi) }
 }

@@ -144,14 +144,16 @@ struct PlayerStateCardView: View {
     @ViewBuilder
     private var buttons: some View {
         Button { onAction(card.primary) } label: {
-            Text(card.primary.title).frame(maxWidth: .infinity)
+            Text(card.title(of: card.primary)).frame(maxWidth: .infinity)
         }
+        .accessibilityLabel(card.spokenTitle(of: card.primary))
         .prominentAction()
         .buttonBorderShape(.capsule)
         if let secondary = card.secondary {
             Button { onAction(secondary) } label: {
-                Text(secondary.title).frame(maxWidth: .infinity)
+                Text(card.title(of: secondary)).frame(maxWidth: .infinity)
             }
+            .accessibilityLabel(card.spokenTitle(of: secondary))
             .buttonStyle(.bordered)
             .controlSize(.large)
             .buttonBorderShape(.capsule)

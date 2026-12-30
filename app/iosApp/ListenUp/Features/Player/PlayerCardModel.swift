@@ -82,6 +82,21 @@ struct PlayerCardModel: Equatable {
     let primary: Action
     let secondary: Action?
 
+    /// What comes next, if that is a part of a book: Play Next Book is then Play Next.
+    private var nextPart: NextBookItem? {
+        if case .finished(let finished) = kind, let next = finished.next, next.part != nil { next } else { nil }
+    }
+
+    /// What the button of `action` says on this card.
+    func title(of action: Action) -> String {
+        action == .playNextBook ? nextPart?.playTitle ?? action.title : action.title
+    }
+
+    /// The same to VoiceOver, which hears the part's name on the button.
+    func spokenTitle(of action: Action) -> String {
+        action == .playNextBook ? nextPart?.spokenPlayTitle ?? action.title : action.title
+    }
+
     init(_ card: any PlayerCard) {
         switch card.sealedType() {
         case .problem(let wrapped):

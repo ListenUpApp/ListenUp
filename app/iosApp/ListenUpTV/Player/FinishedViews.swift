@@ -30,10 +30,11 @@ struct FinishedView: View {
                 )
             }
         } actions: {
-            if finished.next != nil {
-                Button(PlayerCardModel.Action.playNextBook.title, systemImage: "play.fill") {
+            if let next = finished.next {
+                Button(next.playTitle, systemImage: "play.fill") {
                     player.observer.onCardAction(.playNextBook)
                 }
+                .accessibilityLabel(next.spokenPlayTitle)
                 .focused($isOnNext)
             } else {
                 Button(PlayerCardModel.Action.listenAgain.title, systemImage: "arrow.clockwise") {

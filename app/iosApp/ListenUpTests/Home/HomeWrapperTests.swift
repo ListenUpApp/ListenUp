@@ -455,11 +455,15 @@ struct HomeWrapperTests {
         #expect(story.title == "The Ferryman's Bell")
         #expect(story.from == "from Words of Radiance")
         #expect(story.sequenceLabel == nil)
+        #expect(story.playTitle == "Play Next")
+        #expect(story.spokenPlayTitle == "Play Next: The Ferryman's Bell")
         #expect(story.part == PartToPlay(entryId: "bell", bookTitle: "Words of Radiance"))
 
         let book = NextBookItem(from: next("words"))
         #expect(book.title == "Words of Radiance" && book.sequenceLabel == "2")
         #expect(book.from == nil && book.part == nil)
+        #expect(book.playTitle == "Play Next Book")
+        #expect(book.spokenPlayTitle == "Play Next Book: Words of Radiance")
     }
 
     private func upNextCard(isDownloaded: Bool = false) -> UpNextCard {

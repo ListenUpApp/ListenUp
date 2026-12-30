@@ -38,13 +38,13 @@ struct JustFinishedCard: View {
                 NavigationLink(value: BookDestination(id: next.id)) { NextBookRow(next: next) }
                     .buttonStyle(.plain)
                 Button { onPlay(next) } label: {
-                    Label(String(localized: "home.play_next_book_ios"), systemImage: "play.fill")
+                    Label(next.playTitle, systemImage: "play.fill")
                         .frame(maxWidth: .infinity)
                 }
                 .prominentAction()
                 .tint(coverTheme.colors?.action)
                 .buttonBorderShape(.capsule)
-                .accessibilityLabel(String(localized: .homePlayNextBookA11YIos(next.title)))
+                .accessibilityLabel(next.spokenPlayTitle)
             }
             rating
             if let line = FinishedCardText.alsoFinished(names: slot.alsoFinishedNames, more: slot.alsoFinishedOthers) {

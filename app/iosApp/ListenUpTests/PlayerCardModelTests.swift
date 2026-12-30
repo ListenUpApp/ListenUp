@@ -89,6 +89,17 @@ struct PlayerCardModelTests {
         #expect(model.next?.title == "Words of Radiance")
         #expect(card.primary == .playNextBook)
         #expect(card.secondary == .listenAgain)
+        #expect(card.title(of: card.primary) == "Play Next Book")
+        #expect(card.spokenTitle(of: card.primary) == "Play Next Book")
+    }
+
+    @Test("a story that is next is played with Play Next, and VoiceOver hears its name")
+    func finishedBeforeAStory() throws {
+        let story = BookPart(entryId: "bell", name: "The Ferryman's Bell")
+        let card = try #require(PlayerSnapshot.from(Self.finishedState(next: true, part: story)).card)
+        #expect(card.title(of: card.primary) == "Play Next")
+        #expect(card.spokenTitle(of: card.primary) == "Play Next: The Ferryman's Bell")
+        #expect(card.title(of: .listenAgain) == PlayerCardModel.Action.listenAgain.title)
     }
 
     @Test("the sleep fade: the gold card with Keep Listening alone")
@@ -118,11 +129,11 @@ struct PlayerCardModelTests {
         #expect(!PlayerSnapshot.from(PlayerUiStateLoaded.fixture()).closesNowPlaying)
     }
 
-    static func finishedState(next: Bool) -> PlayerUiStateLoaded {
+    static func finishedState(next: Bool, part: BookPart? = nil) -> PlayerUiStateLoaded {
         let book = NextInSeries(
             bookId: "b2", title: "Words of Radiance", coverPath: nil, coverHash: nil, narratorNames: nil,
             narratedByAi: false, seriesName: "The Stormlight Archive", sequenceLabel: "2",
-            durationMs: 172_800_000, order: nil, part: nil)
+            durationMs: 172_800_000, order: nil, part: part)
         let info = FinishedInfo(
             finishedAtMs: 1_791_651_600_000, startedAtMs: 1_788_652_800_000, durationMs: 163_800_000,
             yourHalfStars: 8, nextBook: next ? book : nil)
