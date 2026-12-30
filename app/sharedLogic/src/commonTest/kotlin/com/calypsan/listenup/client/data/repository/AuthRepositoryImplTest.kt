@@ -180,6 +180,7 @@ class AuthRepositoryImplTest :
             epoch: () -> Long = { 7L },
             storedToken: () -> RefreshToken? = { null },
             beforeAnswer: suspend () -> Unit = {},
+            isAnotherServerHere: suspend () -> Boolean = { false },
         ): Triple<AuthRepositoryImpl, ClientAuthSession, MutableList<RefreshToken>> {
             val presented = mutableListOf<RefreshToken>()
             // The session store as the app has it: it hands back whatever refresh token was saved
@@ -205,8 +206,28 @@ class AuthRepositoryImplTest :
                     scope = scope,
                     clientVersion = "test",
                     timeSource = timeSource,
+                    isAnotherServerHere = isAnotherServerHere,
                 )
             return Triple(repo, authSession, presented)
+        }
+
+        test("another server never sees the refresh token") {
+            runTest {
+                val [repo, _, presented] =
+                    refreshRig(
+                        backgroundScope,
+                        [AppResult.Success(rotated("rt-1"))],
+                        isAnotherServerHere = { true },
+                    )
+
+                repo
+                    .refreshAccessToken()
+                    .shouldBeInstanceOf<AppResult.Failure>()
+                    .error
+                    .shouldBeInstanceOf<AuthError.SessionExpired>()
+
+                presented shouldBe []
+            }
         }
 
         // 2026-09-25: after a wake, the audio-token refresh rotated the session and then the reconnecting

@@ -483,36 +483,17 @@ class SharedDeviceTest :
             }
         }
 
-        context("a server that was installed again") {
-            test("whoever was away signs in with their password, though somebody else moved the device") {
-                runTest {
-                    val app = FakeDevice(this, alwaysAsks = true).shared()
-                    app.device.showList()
-                    val ben = app.accounts.getValue("ben")
-                    ben.isFromAnotherServer = true
-                    ben.unsent = true
+        test("whoever is signed out on a shared device stays listed, and gets in with their password") {
+            runTest {
+                val app = FakeDevice(this, alwaysAsks = true).shared()
+                app.device.showList()
+                app.device.open(bensHome, DEVICE_PIN) shouldBe DeviceAnswer.Done
+                app.accounts.getValue("ben").signedIn = null
+                testScheduler.runCurrent()
+                app.device.showList()
 
-                    app.device.open(bensHome, DEVICE_PIN) shouldBe DeviceAnswer.Done
-                    testScheduler.runCurrent()
-                    ben.person() shouldBe null
-                    app.device.showList()
-
-                    app.listed(bensHome).person shouldBe benHimself
-                    app.device.open(bensHome, DEVICE_PIN) shouldBe DeviceAnswer.PasswordNeeded
-                    app.device.openWithPassword(bensHome, DEVICE_PASSWORD) shouldBe DeviceAnswer.Done
-                    app.device.choosePin("2222") shouldBe DeviceAnswer.Done
-                }
-            }
-
-            test("nothing from the old server is sent to the new one when somebody is taken off the list") {
-                runTest {
-                    val app = FakeDevice(this).shared()
-                    app.device.showList()
-                    app.accounts.getValue("ben").isFromAnotherServer = true
-                    app.accounts.getValue("ben").unsent = true
-
-                    app.device.remove(bensHome) shouldBe DeviceAnswer.Done
-                }
+                app.listed(bensHome).person shouldBe benHimself
+                app.device.openWithPassword(bensHome, DEVICE_PASSWORD) shouldBe DeviceAnswer.Done
             }
         }
 

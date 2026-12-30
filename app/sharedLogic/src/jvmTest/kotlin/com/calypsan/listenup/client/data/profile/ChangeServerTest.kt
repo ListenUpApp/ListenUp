@@ -192,25 +192,20 @@ class ChangeServerTest :
             }
         }
 
-        test("three people: a server that was installed again at their address is taken, by each of them") {
+        test("three people: a new id at their address isn't refused, and nothing is cleared for it") {
             runTest {
                 val shelf = shelf().with(bensHome, catsHome)
-                val old = checkNotNull(homeServer.instanceId)
-                Launch(shelf, this, bensHome).settings.setLibraryServerId(old)
+                shelf.storage.save("user_id", "u-anna")
                 val anna = Launch(shelf, this, annasHome).start()
-                anna.settings.setLibraryServerId(old)
+                anna.settings.setLibraryServerId(checkNotNull(homeServer.instanceId))
                 anna.auth.begin()
 
                 anna.choose(homeServer.url, ANOTHER_ID).shouldBeNull()
 
-                shelf.everyonesServer() shouldBe [homeServer.url, ANOTHER_ID]
-                shelf.registry.server() shouldBe KnownServer(homeServer.url, instanceId = ANOTHER_ID)
-                anna.signOuts shouldBe 1
-
-                val ben = Launch(shelf, this, bensHome)
-                ben.adoptServer.catchUp()
-                ben.signOuts shouldBe 1
-                ben.settings.getLibraryServerId() shouldBe ANOTHER_ID
+                shelf.everyonesServer() shouldBe [homeServer.url, homeServer.instanceId]
+                shelf.registry.server() shouldBe homeServer
+                anna.signOuts shouldBe 0
+                anna.auth.authState.value shouldBe AuthState.SessionLapsed(UserId("u-anna"))
             }
         }
 

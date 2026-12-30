@@ -72,6 +72,9 @@ internal class ProfileRegistry(
     /** The profile that was open last. The device's first when the file contradicts itself. */
     fun last(): ProfileHome = read().last
 
+    /** Whether [home]'s library is open, which took their PIN if they have one and others are here. */
+    fun isOpen(home: ProfileHome): Boolean = read().let { !it.nobodyOpen && it.joining == null && it.last == home }
+
     fun profiles(): List<ListedProfile> = read().profiles
 
     /** The home of someone who was being added and never finished. */

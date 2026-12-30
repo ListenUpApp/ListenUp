@@ -250,6 +250,20 @@ private fun createStore(
     scope: CoroutineScope = CoroutineScope(Dispatchers.Unconfined),
 ): AuthSessionStore = AuthSessionStore(storage, serverConfig, instanceRepository, lazyOf(policyStream), scope)
 
+private fun storeAt(
+    storage: SecureStorage,
+    isAnotherServerHere: suspend () -> Boolean,
+    dropConnections: suspend () -> Unit = {},
+) = AuthSessionStore(
+    secureStorage = storage,
+    serverConfig = configuredServer(),
+    instanceRepository = createMockInstanceRepository(),
+    policyStream = lazyOf(FakePolicyStream()),
+    scope = CoroutineScope(Dispatchers.Unconfined),
+    isAnotherServerHere = isAnotherServerHere,
+    dropConnections = dropConnections,
+)
+
 /**
  * Tests for [AuthSessionStore] — the auth slice extracted from
  * `SettingsRepositoryImpl`. Mocks `SecureStorage`, `ServerConfig`, and
@@ -258,6 +272,79 @@ private fun createStore(
 @OptIn(ExperimentalCoroutinesApi::class)
 class AuthSessionStoreTest :
     FunSpec({
+
+        test("refused by another server, a session is out of reach, and goes on once its own is back") {
+            runTest {
+                val storage = BlippingStorage(mutableMapOf())
+                var isAnother = true
+                var drops = 0
+                val store = storeAt(storage, { isAnother }, dropConnections = { drops++ })
+                store.initializeAuthState()
+
+                store.clearSessionCredentials()
+
+                store.authState.value shouldBe AuthState.SessionLapsed(UserId("user001"))
+                store.isParked.value shouldBe true
+                store.getAccessToken() shouldBe null
+                store.getRefreshToken() shouldBe null
+                store.getSessionId() shouldBe null
+                drops shouldBe 1
+
+                // The app was closed meanwhile.
+                isAnother = false
+                val restarted = storeAt(storage, { isAnother })
+                restarted.initializeAuthState()
+                restarted.authState.value shouldBe AuthState.SessionLapsed(UserId("user001"))
+                restarted.isParked.value shouldBe true
+
+                restarted.unpark()
+
+                restarted.authState.value shouldBe AuthState.Authenticated(UserId("user001"), SessionId("session789"))
+                restarted.isParked.value shouldBe false
+                storage.data.filterKeys { it != "open_registration" } shouldBe
+                    mapOf(
+                        "access_token" to "access123",
+                        "refresh_token" to "refresh456",
+                        "user_id" to "user001",
+                        "session_id" to "session789",
+                    )
+            }
+        }
+
+        test("refused by its own server, a session is over") {
+            runTest {
+                val storage = BlippingStorage(mutableMapOf())
+                val store = storeAt(storage, { false })
+                store.initializeAuthState()
+
+                store.clearSessionCredentials()
+                store.unpark()
+
+                store.isParked.value shouldBe false
+                store.authState.value shouldBe AuthState.SessionLapsed(UserId("user001"))
+                storage.data.keys shouldBe setOf("user_id")
+            }
+        }
+
+        test("a new sign-in ends a parked session, and so does signing out") {
+            runTest {
+                val signIn: suspend (AuthSessionStore) -> Unit = { store ->
+                    store.saveAuthTokens(AccessToken("a"), RefreshToken("r"), "s", "u")
+                }
+                val signOut: suspend (AuthSessionStore) -> Unit = { store -> store.clearAuthTokens() }
+                for (end in [signIn, signOut]) {
+                    val storage = BlippingStorage(mutableMapOf())
+                    val store = storeAt(storage, { true })
+                    store.initializeAuthState()
+                    store.park()
+
+                    end(store)
+
+                    store.isParked.value shouldBe false
+                    storage.data.keys.none { it.startsWith("parked_") } shouldBe true
+                }
+            }
+        }
 
         test("initial auth state is Initializing") {
             runTest {

@@ -5,7 +5,9 @@ import com.calypsan.listenup.api.AuthServicePublic
 import com.calypsan.listenup.api.InviteService
 import com.calypsan.listenup.api.InviteServicePublic
 import com.calypsan.listenup.client.data.profile.ProfilePinLock
+import com.calypsan.listenup.client.data.auth.SessionParking
 import com.calypsan.listenup.client.data.auth.SignInDecision
+import com.calypsan.listenup.client.data.connection.ServerAtAddress
 import com.calypsan.listenup.client.data.remote.RpcCacheInvalidator
 import com.calypsan.listenup.client.data.remote.RotatedTokenPresenter
 import com.calypsan.listenup.client.data.remote.RpcPolicy
@@ -24,7 +26,6 @@ import com.calypsan.listenup.client.domain.repository.AuthRepository
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.DeviceSignInRepository
 import com.calypsan.listenup.client.domain.repository.ImageStorage
-import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.domain.repository.InviteRepository
 import com.calypsan.listenup.client.domain.repository.PasswordResetRepository
 import com.calypsan.listenup.client.domain.repository.RegistrationPolicyStream
@@ -39,7 +40,6 @@ import com.calypsan.listenup.client.domain.usecase.auth.AdoptServerUseCase
 import com.calypsan.listenup.client.domain.usecase.auth.LogoutUseCase
 import com.calypsan.listenup.client.domain.usecase.auth.RegisterUseCase
 import com.calypsan.listenup.client.domain.usecase.auth.SetupUseCase
-import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.onFailure
 import com.calypsan.listenup.client.download.DownloadService
 import com.calypsan.listenup.client.playback.PlayerSession
@@ -104,8 +104,12 @@ internal val clientAuthModule: Module
                     // Lazy — breaks the cycle: RegistrationPolicyStream → ApiClientFactory → AuthSession.
                     policyStream = lazy { scope.get<RegistrationPolicyStream>() },
                     scope = scope.get(qualifier = named(APP_SCOPE)),
+                    isAnotherServerHere = { scope.get<ServerAtAddress>().anotherId() != null },
+                    dropConnections = { scope.get<RpcCacheInvalidator>().invalidateAll() },
                 )
-            } binds [AuthSession::class, ServerChoice::class]
+            } binds [AuthSession::class, ServerChoice::class, SessionParking::class]
+
+            factory { ServerAtAddress(config = get(), instances = get()) }
 
             // The process's one sign-in decision: started at launch on each platform, joined by a car's browse and an
             // assistant's call in a process no screen has run in. Its scope outlives any caller, so a caller's wait
@@ -128,6 +132,7 @@ internal val clientAuthModule: Module
             // Thin RPC adapter — translates contract calls into typed AppResult over the two auth
             // channels (public handshake vs bearer-gated session).
             single<AuthRepository> {
+                val scope = this
                 AuthRepositoryImpl(
                     authPublicChannel = rpcChannel(),
                     authedChannel = rpcChannel(),
@@ -138,6 +143,7 @@ internal val clientAuthModule: Module
                     scope = get(qualifier = named(APP_SCOPE)),
                     clientVersion = get(qualifier = named("clientVersion")),
                     onPasswordAccepted = get<TypedPassword>()::accepted,
+                    isAnotherServerHere = { scope.get<ServerAtAddress>().anotherId() != null },
                 )
             }
             single { TypedPassword() }
@@ -240,7 +246,11 @@ internal val clientAuthModule: Module
                     },
                     hasPin = { scope.get<ProfilePinLock>().isSet() },
                     dropConnections = get<RpcCacheInvalidator>()::invalidateAll,
-                    newServerHere = { newServerHere(scope.get(), scope.get()) },
+                    isOpen = {
+                        // Null in the browser, which has no PIN either.
+                        scope.getOrNull<ProfileRegistry>()?.isOpen(scope.get()) ?: true
+                    },
+                    anotherServerHere = { scope.get<ServerAtAddress>().anotherId() },
                     serverReplaced = { instanceId ->
                         val config = scope.get<ServerConfig>()
                         config.setLibraryServerId(instanceId)
@@ -282,22 +292,3 @@ internal val clientAuthModule: Module
                 )
             }
         }
-
-/** The id of the server that answers at this device's address, when it isn't the one the library here came from. */
-private suspend fun newServerHere(
-    config: ServerConfig,
-    instances: InstanceRepository,
-): String? {
-    val libraryFrom = config.getLibraryServerId() ?: config.getConnectedServerId() ?: return null
-    val address = config.getActiveUrl() ?: return null
-    return when (val answer = instances.verifyServer(address.value)) {
-        is AppResult.Success -> {
-            answer.data.serverInfo.instanceId
-                .takeIf { it != libraryFrom }
-        }
-
-        is AppResult.Failure -> {
-            null
-        }
-    }
-}

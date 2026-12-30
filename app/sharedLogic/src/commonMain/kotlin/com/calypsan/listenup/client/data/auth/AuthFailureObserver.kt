@@ -30,7 +30,6 @@ internal class AuthFailureObserver(
     errorBus: ErrorBus,
     private val authSession: AuthSession,
     scope: CoroutineScope,
-    private val fullSignOut: suspend () -> Unit,
 ) {
     init {
         scope.launch {
@@ -41,20 +40,10 @@ internal class AuthFailureObserver(
                 // Re-throw CancellationException so structured cancellation still works.
                 try {
                     if (error.invalidatesSession() && authSession.authState.value is AuthState.Authenticated) {
-                        if (error is AuthError.ServerInstanceChanged) {
-                            // A DIFFERENT server ⇒ the cached library's provenance is broken —
-                            // the full local sign-out (library wiped, tokens cleared) is correct
-                            // (spec §14/Q2).
-                            logger.info { "Server instance changed (${error.code}); full sign-out → login" }
-                            fullSignOut()
-                        } else {
-                            // Same-server expiry/refresh-death: soft-lapse. Local content stays
-                            // usable; the shell banner offers sign-in (M2/M3).
-                            logger.info {
-                                "Session-invalidating auth error (${error.code}); soft-lapse → SessionLapsed"
-                            }
-                            authSession.clearSessionCredentials()
-                        }
+                        // Local content stays usable, and the shell banner offers sign-in. So it does with another
+                        // server at this address: it may be gone again tomorrow, and only signing in to it clears.
+                        logger.info { "Session-invalidating auth error (${error.code}); soft-lapse → SessionLapsed" }
+                        authSession.clearSessionCredentials()
                     }
                 } catch (e: kotlin.coroutines.cancellation.CancellationException) {
                     throw e

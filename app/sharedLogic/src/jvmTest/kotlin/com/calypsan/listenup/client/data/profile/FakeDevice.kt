@@ -154,7 +154,6 @@ internal class FakeAccount(
     var pinProvenBy: String? = null
     var password = DEVICE_PASSWORD
     var refreshes = 0
-    var isFromAnotherServer = false
 
     override suspend fun person() = signedIn
 
@@ -170,13 +169,7 @@ internal class FakeAccount(
         onServer = server
     }
 
-    override suspend fun catchUpWithServer() {
-        if (!isFromAnotherServer) return
-        isFromAnotherServer = false
-        signedIn = null
-        unsent = false
-        lock.forget()
-    }
+    override suspend fun labelLibrary() = Unit
 
     override fun holdTypedPassword() = Unit
 

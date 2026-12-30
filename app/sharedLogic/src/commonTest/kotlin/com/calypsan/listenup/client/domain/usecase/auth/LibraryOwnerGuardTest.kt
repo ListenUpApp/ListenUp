@@ -45,7 +45,8 @@ class LibraryOwnerGuardTest :
             storedUserId: String? = null,
             signOutFails: Boolean = false,
             hasPin: Boolean = false,
-            newServer: String? = null,
+            isOpen: Boolean = false,
+            anotherServer: String? = null,
         ) {
             val calls = mutableListOf<String>()
             var drops = 0
@@ -63,7 +64,8 @@ class LibraryOwnerGuardTest :
                     deleteDeviceFiles = { calls += "deleteFiles" },
                     hasPin = { hasPin },
                     dropConnections = { drops++ },
-                    newServerHere = { newServer },
+                    isOpen = { isOpen },
+                    anotherServerHere = { anotherServer },
                     serverReplaced = { calls += "server $it" },
                 )
         }
@@ -112,9 +114,41 @@ class LibraryOwnerGuardTest :
             }
         }
 
-        test("a server that was installed again knows them by a new id, and their PIN doesn't lock them out") {
+        test("another server doesn't get around the PIN") {
             runTest {
-                val rig = Rig(owner = "alice", hasPin = true, newServer = "server-b")
+                for (whoever in ["alice", "mallory"]) {
+                    val rig = Rig(owner = "alice", hasPin = true, isOpen = false, anotherServer = "server-b")
+
+                    val _ = shouldThrow<NotYourProfileException> { rig.guard.beforeSignIn(whoever) }
+
+                    rig.calls.shouldBeEmpty()
+                }
+            }
+        }
+
+        test("on the library's own server an open library still belongs to its owner") {
+            runTest {
+                val rig = Rig(owner = "alice", hasPin = true, isOpen = true)
+
+                val _ = shouldThrow<NotYourProfileException> { rig.guard.beforeSignIn("bob") }
+
+                rig.calls.shouldBeEmpty()
+            }
+        }
+
+        test("a new person on another server only labels their library") {
+            runTest {
+                val rig = Rig(anotherServer = "server-b")
+
+                rig.guard.beforeSignIn("alice")
+
+                rig.calls shouldBe ["server server-b"]
+            }
+        }
+
+        test("signing in to another server from their open library starts it afresh") {
+            runTest {
+                val rig = Rig(owner = "alice", hasPin = true, isOpen = true, anotherServer = "server-b")
 
                 rig.guard.beforeSignIn("alice-again")
 
@@ -203,7 +237,8 @@ class LibraryOwnerGuardTest :
                         deleteDeviceFiles = { error("wiped") },
                         hasPin = { false },
                         dropConnections = {},
-                        newServerHere = { null },
+                        isOpen = { false },
+                        anotherServerHere = { null },
                         serverReplaced = {},
                     )
 

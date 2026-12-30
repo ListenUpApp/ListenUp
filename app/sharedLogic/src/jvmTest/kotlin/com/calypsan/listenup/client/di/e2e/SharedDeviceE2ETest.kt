@@ -18,6 +18,8 @@ import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.dto.auth.AuthSession as Session
 import com.calypsan.listenup.api.dto.auth.DeviceInfo
 import com.calypsan.listenup.api.dto.auth.LoginRequest
+import com.calypsan.listenup.client.data.auth.SessionParking
+import com.calypsan.listenup.client.data.connection.ServerAtAddress
 import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.data.remote.forTest
 import com.calypsan.listenup.client.data.remote.toWebSocketScheme
@@ -47,6 +49,8 @@ import com.calypsan.listenup.client.domain.repository.AuthRepository
 import com.calypsan.listenup.client.domain.repository.DeviceSignInRepository
 import com.calypsan.listenup.client.domain.repository.ProfilePinRepository
 import com.calypsan.listenup.client.domain.repository.AuthSession
+import com.calypsan.listenup.client.domain.model.AuthState
+import com.calypsan.listenup.core.ServerUrl
 import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.domain.repository.VerifiedServer
@@ -58,7 +62,6 @@ import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -205,39 +208,108 @@ class SharedDeviceE2ETest :
             }
         }
 
-        test("after their server was installed again everybody still gets in, and nothing of the old one stays") {
+        test("a stranger's server at the address costs nobody anything, and at home everything goes on") {
             onSharedDevice(url = null) {
                 val ben = annaAndBenOn(server.url)
-                device.open(ProfileHome.Original, "1111") shouldBe DeviceAnswer.Done
-                ProfileServer().use { newServer ->
-                    newServer.hasAnnaAndBen()
+                ProfileServer().use { stranger ->
+                    stranger.hasAnnaAndBen()
+                    device.open(ben, "2222") shouldBe DeviceAnswer.Done
+                    current.changeTagline("Written on a train")
+                    current.answersAt(stranger.url)
 
-                    current.adopt(newServer.url)
-                    current.signIn("anna")
+                    current.isRefused()
+
+                    current.state().shouldBeInstanceOf<AuthState.SessionLapsed>()
+                    current.koin.get<AuthSession>().getAccessToken() shouldBe null
+                    current.shelves() shouldContain "Ben's"
                     device.showList()
+                    device.lookForNewPin(ben) shouldBe false
+                    device.open(ProfileHome.Original, "1111") shouldBe DeviceAnswer.Done
+                    current.isRefused()
+                    device.showList()
+                    device.open(ben, "2222") shouldBe DeviceAnswer.Done
+                    current.shelves() shouldContain "Ben's"
 
-                    device.openWithPassword(ben, PASSWORD) shouldBe DeviceAnswer.Done
-                    device.choosePin("3333") shouldBe DeviceAnswer.Done
-                    current.serverUrl() shouldBe newServer.url
-                    current.shelves() shouldNotContain "Ben's"
+                    for (home in [ben, ProfileHome.Original]) {
+                        device.showList()
+                        val pin = if (home == ben) "2222" else "1111"
+                        device.open(home, pin) shouldBe DeviceAnswer.Done
+                        current.answersAt(server.url)
+                        current.koin.get<SessionParking>().unpark()
+                        current.state().shouldBeInstanceOf<AuthState.Authenticated>()
+                    }
+                    device.showList()
+                    device.open(ben, "2222") shouldBe DeviceAnswer.Done
+                    account().sendUnsent() shouldBe true
                 }
             }
         }
 
-        test("a password gets its owner in when their server was installed again and nobody has noticed yet") {
+        test("after their server was installed again each gets in by signing in, and starts afresh alone") {
             onSharedDevice(url = null) {
-                val ben = annaAndBenOn(server.url) as ProfileHome.Own
-                val keys = hardware.keychain
-                val prefix = "profile.${ben.id.value}"
-                keys.save("connected_server_id", "the-old-one")
-                keys.save("$prefix.library_server_id", "the-old-one")
-                keys.save("$prefix.library_owner_user_id", "ben-on-the-old-one")
+                val ben = annaAndBenOn(server.url)
+                ProfileServer().use { newServer ->
+                    newServer.hasAnnaAndBen()
+                    device.open(ProfileHome.Original, "1111") shouldBe DeviceAnswer.Done
+                    current.makeShelf("Anna's")
+                    current.answersAt(newServer.url)
+                    current.isRefused()
+                    current.shelves() shouldContain "Anna's"
 
-                device.openWithPassword(ben, PASSWORD) shouldBe DeviceAnswer.Done
-                device.choosePin("3333") shouldBe DeviceAnswer.Done
+                    current.signIn("anna")
 
-                keys.read("$prefix.library_server_id") shouldBe keys.read("connected_server_id")
-                keys.read("connected_server_id") shouldNotBe "the-old-one"
+                    current.shelves() shouldNotContain "Anna's"
+                    current.koin.get<ServerAtAddress>().anotherId() shouldBe null
+                    device.showList()
+                    device.open(ben, "2222") shouldBe DeviceAnswer.Done
+                    current.isRefused()
+                    current.shelves() shouldContain "Ben's"
+
+                    current.signIn("ben")
+
+                    current.shelves() shouldNotContain "Ben's"
+                    current.state().shouldBeInstanceOf<AuthState.Authenticated>()
+                }
+            }
+        }
+
+        test("somebody alone keeps everything too, until they sign in to the other server") {
+            onSharedDevice(url = null) {
+                current.adopt(server.url)
+                current.signIn("anna")
+                current.makeShelf("Anna's")
+                ProfileServer().use { newServer ->
+                    newServer.hasAnnaAndBen()
+                    current.answersAt(newServer.url)
+                    current.isRefused()
+
+                    current.shelves() shouldContain "Anna's"
+                    current.state().shouldBeInstanceOf<AuthState.SessionLapsed>()
+
+                    current.signIn("anna")
+
+                    current.shelves() shouldNotContain "Anna's"
+                    current.state().shouldBeInstanceOf<AuthState.Authenticated>()
+                }
+            }
+        }
+
+        test("somebody can be taken off the list while a stranger's server answers, and while none does") {
+            for (isGone in [false, true]) {
+                onSharedDevice(url = null) {
+                    val ben = annaAndBenOn(server.url)
+                    device.open(ben, "2222") shouldBe DeviceAnswer.Done
+                    current.changeTagline("Written on a train")
+                    ProfileServer().use { stranger ->
+                        current.answersAt(if (isGone) UNREACHABLE else stranger.url)
+                        device.showList()
+
+                        device.remove(ben) shouldBe DeviceAnswer.UnsentChanges
+                        device.remove(ben, evenIfUnsent = true) shouldBe DeviceAnswer.Done
+
+                        registry.profiles().map { it.home } shouldContainExactly [ProfileHome.Original]
+                    }
+                }
             }
         }
 
@@ -414,6 +486,18 @@ private suspend fun KoinApplication.adopt(url: String) {
     koin.get<AdoptServerUseCase>()(url, found.data.serverInfo.instanceId)
 }
 
+/** From now on whatever is at [url] answers at this device's address. */
+private suspend fun KoinApplication.answersAt(url: String) {
+    val config = koin.get<ServerConfig>()
+    config.updateLocalUrl(ServerUrl(url))
+    config.setActiveUrl(ServerUrl(url))
+}
+
+/** What every way to a server ends in when it refuses the session's tokens. */
+private suspend fun KoinApplication.isRefused() = koin.get<AuthSession>().clearSessionCredentials()
+
+private fun KoinApplication.state() = koin.get<AuthSession>().authState.value
+
 /** Anna's PIN is 1111, and Ben, whose home this returns, has 2222 and a shelf. The list shows. */
 private suspend fun OneApp.annaAndBenOn(url: String): ProfileHome {
     current.adopt(url)
@@ -562,7 +646,7 @@ private suspend fun OneApp.awaitPhoto(
 
 /** The app on one device, with no screens to put away. */
 private class OneApp(
-    val hardware: ProfileDevice,
+    private val hardware: ProfileDevice,
     var url: String?,
     scope: CoroutineScope,
 ) : ProfileGraphs {

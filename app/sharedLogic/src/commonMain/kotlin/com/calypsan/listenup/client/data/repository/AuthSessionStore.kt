@@ -8,6 +8,7 @@ import com.calypsan.listenup.api.dto.auth.SessionId
 import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.core.SecureStorage
 import com.calypsan.listenup.core.SecureStorageUnavailableException
+import com.calypsan.listenup.client.data.auth.SessionParking
 import com.calypsan.listenup.client.domain.model.awaitsStoredSignIn
 import com.calypsan.listenup.client.domain.model.listenerId
 import com.calypsan.listenup.client.domain.repository.AuthSession
@@ -20,6 +21,7 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -32,6 +34,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -47,6 +50,10 @@ private val logger = KotlinLogging.logger {}
  *
  * Extracted from `SettingsRepositoryImpl` so the latter can focus on user
  * preferences and server-URL plumbing.
+ *
+ * @param isAnotherServerHere whether a server that isn't the library's own answers at this device's address. It refuses
+ *   every token, which says nothing about the session.
+ * @param dropConnections closes what still carries a token that isn't to be used any more.
  */
 internal class AuthSessionStore(
     private val secureStorage: SecureStorage,
@@ -58,8 +65,11 @@ internal class AuthSessionStore(
     // Lazy<AuthSession>.
     policyStream: Lazy<RegistrationPolicyStream>,
     private val scope: CoroutineScope,
+    private val isAnotherServerHere: suspend () -> Boolean = { false },
+    private val dropConnections: suspend () -> Unit = {},
 ) : AuthSession,
-    ServerChoice {
+    ServerChoice,
+    SessionParking {
     private val policyStream by policyStream
     override val authState: StateFlow<DomainAuthState>
         field = MutableStateFlow<DomainAuthState>(DomainAuthState.Initializing)
@@ -97,6 +107,9 @@ internal class AuthSessionStore(
         beforeChoosing = null
         if (authState.compareAndSet(DomainAuthState.NeedsServerUrl, before)) hasTurnedBack = true
     }
+
+    override val isParked: StateFlow<Boolean>
+        field = MutableStateFlow(false)
 
     override suspend fun currentAuthEpoch(): Long = credentialMutex.withLock { authEpoch }
 
@@ -172,6 +185,7 @@ internal class AuthSessionStore(
             secureStorage.save(KEY_ACCESS_TOKEN, access.value)
 
             authState.value = DomainAuthState.Authenticated(UserId(userId), SessionId(sessionId))
+            if (ifEpoch == null) forgetParked()
         }
     }
 
@@ -206,7 +220,9 @@ internal class AuthSessionStore(
     /** Full credential wipe under the [credentialMutex]. Bumps the auth epoch so an in-flight refresh can't resurrect. */
     private suspend fun clearAuthTokensLocked() {
         authEpoch++
-        deleteEach([KEY_ACCESS_TOKEN, KEY_REFRESH_TOKEN, KEY_SESSION_ID, KEY_USER_ID])?.let { throw it }
+        val refusal = deleteEach([KEY_ACCESS_TOKEN, KEY_REFRESH_TOKEN, KEY_SESSION_ID, KEY_USER_ID] + PARKED_KEYS)
+        refusal?.let { throw it }
+        isParked.value = false
 
         authState.value = DomainAuthState.NeedsLogin(openRegistration = getCachedOpenRegistration())
     }
@@ -227,6 +243,7 @@ internal class AuthSessionStore(
     }
 
     override suspend fun clearSessionCredentials() {
+        if (parkedInstead()) return
         credentialMutex.withLock {
             val userId =
                 try {
@@ -245,6 +262,81 @@ internal class AuthSessionStore(
             }
             endSessionLocked(userId)
         }
+    }
+
+    /** Parks a session that only another server refused. One that isn't whole has ended either way. */
+    private suspend fun parkedInstead(): Boolean =
+        try {
+            isAnotherServerHere() && parkWhole()
+        } catch (e: SecureStorageUnavailableException) {
+            logger.warn { "Can't tell whose server refused the session while '${e.key}' can't be read" }
+            false
+        }
+
+    override suspend fun park() {
+        val _ = parkWhole()
+    }
+
+    /**
+     * Parks the session, or answers false when there is no whole one. Not cancellable, like [unpark]: whoever watches
+     * [isParked] may be what called this, and would stop it half-way.
+     */
+    private suspend fun parkWhole(): Boolean =
+        withContext(NonCancellable) {
+            val isDone = credentialMutex.withLock { parkLocked() }
+            if (isDone) dropConnectionsSoon()
+            isDone
+        }
+
+    private suspend fun parkLocked(): Boolean {
+        val access = secureStorage.readCredential(KEY_ACCESS_TOKEN) ?: return false
+        val refresh = secureStorage.readCredential(KEY_REFRESH_TOKEN) ?: return false
+        val sessionId = secureStorage.readCredential(KEY_SESSION_ID) ?: return false
+        val userId = secureStorage.readCredential(KEY_USER_ID) ?: return false
+        logger.info { "Another server answers at this address; the session waits for its own" }
+        // Copied before the original goes. Cut short in between, it is simply parked again.
+        secureStorage.save(KEY_PARKED_REFRESH_TOKEN, refresh)
+        secureStorage.save(KEY_PARKED_SESSION_ID, sessionId)
+        secureStorage.save(KEY_PARKED_ACCESS_TOKEN, access)
+        isParked.value = true
+        endSessionLocked(userId)
+        return true
+    }
+
+    override suspend fun unpark() =
+        withContext(NonCancellable) {
+            credentialMutex.withLock {
+                if (secureStorage.readCredential(KEY_ACCESS_TOKEN) == null) goOnWithParked()
+                forgetParked()
+            }
+            dropConnectionsSoon()
+        }
+
+    /** Puts the parked tokens back under the [credentialMutex], in the order [saveAuthTokens] writes them. */
+    private suspend fun goOnWithParked() {
+        val access = secureStorage.readCredential(KEY_PARKED_ACCESS_TOKEN) ?: return
+        val refresh = secureStorage.readCredential(KEY_PARKED_REFRESH_TOKEN) ?: return
+        val sessionId = secureStorage.readCredential(KEY_PARKED_SESSION_ID) ?: return
+        val userId = secureStorage.readCredential(KEY_USER_ID) ?: return
+        logger.info { "This library's own server is back; its session goes on" }
+        secureStorage.save(KEY_REFRESH_TOKEN, refresh)
+        secureStorage.save(KEY_SESSION_ID, sessionId)
+        secureStorage.save(KEY_ACCESS_TOKEN, access)
+        val restored = DomainAuthState.Authenticated(UserId(userId), SessionId(sessionId))
+        // Somebody may be choosing a server meanwhile, and turn back.
+        if (beforeChoosing is DomainAuthState.SessionLapsed) beforeChoosing = restored
+        authState.update { if (it is DomainAuthState.SessionLapsed) restored else it }
+    }
+
+    /** What storage refuses to delete stays unused: a parked session never replaces one that is there. */
+    private suspend fun forgetParked() {
+        deleteEach(PARKED_KEYS)?.let { logger.warn(it) { "Couldn't delete a parked session" } }
+        isParked.value = false
+    }
+
+    /** Not awaited: the caller may be running on one of them. */
+    private fun dropConnectionsSoon() {
+        scope.launch { dropConnections() }
     }
 
     /**
@@ -361,6 +453,7 @@ internal class AuthSessionStore(
         // banner offers sign-in (M2/M3). A fresh install has no userId and falls through to the
         // login screen — the one locked cold-start exception.
         if (userId != null) {
+            isParked.value = secureStorage.read(KEY_PARKED_ACCESS_TOKEN) != null
             return DomainAuthState.SessionLapsed(UserId(userId))
         }
 
@@ -593,6 +686,10 @@ internal class AuthSessionStore(
         const val KEY_REFRESH_TOKEN = "refresh_token"
         const val KEY_SESSION_ID = "session_id"
         const val KEY_USER_ID = "user_id"
+        const val KEY_PARKED_ACCESS_TOKEN = "parked_access_token"
+        const val KEY_PARKED_REFRESH_TOKEN = "parked_refresh_token"
+        const val KEY_PARKED_SESSION_ID = "parked_session_id"
+        val PARKED_KEYS = [KEY_PARKED_ACCESS_TOKEN, KEY_PARKED_REFRESH_TOKEN, KEY_PARKED_SESSION_ID]
         const val KEY_OPEN_REGISTRATION = "open_registration"
         const val KEY_PENDING_USER_ID = "pending_user_id"
         const val KEY_PENDING_EMAIL = "pending_email"

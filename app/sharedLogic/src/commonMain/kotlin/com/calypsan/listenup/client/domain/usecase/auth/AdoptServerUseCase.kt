@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.domain.usecase.auth
 
 import com.calypsan.listenup.api.error.ServerConnectError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.data.connection.hostKey
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.core.ServerUrl
 import kotlinx.coroutines.NonCancellable
@@ -14,7 +15,7 @@ import kotlinx.coroutines.withContext
  * Every connect path routes through here (discovered server, manually entered address, invite
  * link), so there is one place that answers "is this the same server?". Identity is the server's
  * stable instance id, not its address: the same server at a new IP keeps everything, a different
- * server behind the same address does not.
+ * server at a new address does not.
  *
  * The local sign-out is [LogoutUseCase.logoutLocally] — the same clean slate the Sign Out button
  * gives, which keeps downloads and preferences. Without it the old server's books, genres and sync
@@ -23,6 +24,9 @@ import kotlinx.coroutines.withContext
  *
  * The comparison is against the server the local LIBRARY came from ([ServerConfig.getLibraryServerId]),
  * not only the current connection, which an adoption that was cut short may have forgotten.
+ *
+ * A different server at the address in use isn't somebody's choice, though: it may be a stranger's on another network,
+ * or the same one installed again. Nothing is cleared for it until they sign in there, which [LibraryOwnerGuard] sees.
  *
  * An unidentified server ([instanceId] null — an invite whose server could not be verified) is
  * adopted without a wipe: guessing "different" would erase what may well be the same library.
@@ -67,6 +71,11 @@ class AdoptServerUseCase(
             // earlier adoption was cut short.
             val knownServers = listOfNotNull(serverConfig.getLibraryServerId(), serverConfig.getConnectedServerId())
             if (knownServers.any { it != instanceId }) {
+                if (isInUse(url)) {
+                    labelLibrary()
+                    serverConfig.setServerUrl(ServerUrl(url))
+                    return
+                }
                 localSignOut()
                 // Before the label: if the rest is cut short, nobody can sign in to the old server and fill a
                 // library labelled as the new one's.
@@ -82,19 +91,18 @@ class AdoptServerUseCase(
         if (instanceId != null) serverConfig.setConnectedServerId(instanceId)
     }
 
+    /** Whether this device already reaches its server at [url], from home or from outside. */
+    private suspend fun isInUse(url: String): Boolean =
+        listOfNotNull(serverConfig.getServerUrl(), serverConfig.getRemoteUrl())
+            .any { hostKey(it) == hostKey(ServerUrl(url)) }
+
     /**
-     * Brings a library that was closed while somebody else on this device adopted another server over to that one: it
-     * and its sign-in belong to a server that is gone, so both are cleared. Does nothing for a library from the server
-     * in use, or while the device doesn't know which server that is.
+     * Notes where a library from before that was recorded came from, while the connection still says so.
      *
      * @throws com.calypsan.listenup.core.SecureStorageUnavailableException when secure storage is out.
      */
-    suspend fun catchUp() {
-        val inUse = serverConfig.getConnectedServerId() ?: return
-        val libraryFrom = serverConfig.getLibraryServerId()
-        if (libraryFrom == inUse) return
-        if (libraryFrom != null) localSignOut()
-        // Only now: a wipe that was cut short is done again.
-        serverConfig.setLibraryServerId(inUse)
+    suspend fun labelLibrary() {
+        if (serverConfig.getLibraryServerId() != null) return
+        serverConfig.getConnectedServerId()?.let { serverConfig.setLibraryServerId(it) }
     }
 }

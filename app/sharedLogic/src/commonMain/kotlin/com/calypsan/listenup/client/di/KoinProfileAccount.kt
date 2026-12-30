@@ -131,12 +131,12 @@ internal class KoinProfileAccount(
         }
     }
 
-    override suspend fun catchUpWithServer() {
+    override suspend fun labelLibrary() {
         try {
-            koin.get<AdoptServerUseCase>().catchUp()
+            koin.get<AdoptServerUseCase>().labelLibrary()
         } catch (e: SecureStorageUnavailableException) {
-            // Tried again the next time it opens. Until then every call carries a sign-in the new server refuses.
-            logger.warn(e) { "Can't tell whether a library is from this device's server" }
+            // Tried again the next time it opens. Until then the device's server counts as the library's.
+            logger.warn(e) { "Couldn't note which server a library came from" }
         }
     }
 

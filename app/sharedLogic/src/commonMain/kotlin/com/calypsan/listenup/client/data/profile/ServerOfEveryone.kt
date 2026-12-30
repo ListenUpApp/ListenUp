@@ -11,8 +11,8 @@ import com.calypsan.listenup.core.ServerUrl
  * Its address may change, which helps them all. Another server in its place would take theirs away, so only somebody
  * alone on the device may choose one.
  *
- * A server with a new id at the address they already use was installed again. The one their libraries came from is gone
- * for all of them, so it is taken; refusing it would leave nobody a way in. Each library catches up when it next opens.
+ * A server with a new id at the address they already use may be theirs, installed again, so it isn't refused: that
+ * would leave nobody a way in. It moves nothing either. Each of them leaves the old one by signing in there.
  */
 internal class ServerOfEveryone(
     private val registry: ProfileRegistry,
@@ -38,7 +38,11 @@ internal class ServerOfEveryone(
                 .any { hostKey(ServerUrl(it)) == hostKey(ServerUrl(url)) }
         val isAnother = instanceId != null && theirId != null && instanceId != theirId
         return when {
-            isAnother && !isTheirAddress -> {
+            isAnother && isTheirAddress -> {
+                null
+            }
+
+            isAnother -> {
                 ServerConnectError
                     .OthersUseAnotherServer(debugInfo = "This device's server is $theirId, not $instanceId")
             }
@@ -48,8 +52,7 @@ internal class ServerOfEveryone(
             }
 
             else -> {
-                val before = known.takeUnless { isAnother } ?: KnownServer(url)
-                val moved = before.copy(url = url, instanceId = instanceId ?: theirId)
+                val moved = (known ?: KnownServer(url)).copy(url = url, instanceId = theirId ?: instanceId)
                 // Whoever is added next starts on this one, so it must not wait until somebody's library closes.
                 registry.rememberServer(moved)
                 null

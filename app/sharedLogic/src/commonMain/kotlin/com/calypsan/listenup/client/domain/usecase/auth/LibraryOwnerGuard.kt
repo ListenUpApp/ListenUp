@@ -14,10 +14,10 @@ import com.calypsan.listenup.core.SecureStorage
  * Whoever signs in, [dropConnections] ends what is still connected as the session before: a password reset, for one,
  * ends that session on the server, which then refuses every call on them.
  *
- * A server that was installed again knows everybody by a new user id, so its owner looks like someone else. That is
- * told by the server and not the person: [newServerHere] names the server that answers here now when it isn't the one
- * the library came from. The library is of no use to anyone then, so not even a PIN keeps it, and [serverReplaced]
- * records whose the next one is.
+ * Another server than the library came from, named by [anotherServerHere], knows everybody by other ids, so nothing
+ * says whether this is its owner. Signing in there is their yes to starting afresh, whoever's id it is, and
+ * [serverReplaced] records whose the next library is. With a PIN that takes an [isOpen] library, which only its owner
+ * gets to: anyone can put a server of their own at an address.
  */
 internal class LibraryOwnerGuard(
     private val secureStorage: SecureStorage,
@@ -27,7 +27,8 @@ internal class LibraryOwnerGuard(
     private val deleteDeviceFiles: suspend () -> Unit,
     private val hasPin: suspend () -> Boolean,
     private val dropConnections: suspend () -> Unit,
-    private val newServerHere: suspend () -> String?,
+    private val isOpen: suspend () -> Boolean,
+    private val anotherServerHere: suspend () -> String?,
     private val serverReplaced: suspend (instanceId: String) -> Unit,
 ) {
     /** Call before the incoming session's user or tokens are written anywhere. */
@@ -36,14 +37,14 @@ internal class LibraryOwnerGuard(
         // session's user id, or failing that the user row still in the database, to say whose copy this is.
         // An owner that can't be read right now is not "none recorded": the sign-in fails before anything changes.
         val owner = secureStorage.readCredential(KEY_LIBRARY_OWNER_USER_ID) ?: persistedUserId() ?: storedUserId()
-        if (owner != null && owner != incomingUserId) {
-            val newServer = newServerHere()
+        val anotherServer = anotherServerHere()
+        if (owner != null && (owner != incomingUserId || anotherServer != null)) {
             // A PIN says this device may be shared: whoever holds it now must not be able to erase the owner's copy.
-            if (newServer == null && hasPin()) throw NotYourProfileException()
+            if (hasPin() && (anotherServer == null || !isOpen())) throw NotYourProfileException()
             localSignOut()
             deleteDeviceFiles()
-            newServer?.let { serverReplaced(it) }
         }
+        anotherServer?.let { serverReplaced(it) }
         // Recorded only after the wipe succeeded: a failed wipe must be retried, not skipped next time.
         secureStorage.save(KEY_LIBRARY_OWNER_USER_ID, incomingUserId)
         dropConnections()

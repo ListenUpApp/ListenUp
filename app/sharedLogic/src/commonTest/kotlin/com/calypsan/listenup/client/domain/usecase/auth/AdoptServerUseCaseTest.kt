@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.domain.usecase.auth
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.core.ServerUrl
 import dev.mokkery.answering.calls
+import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
@@ -28,6 +29,8 @@ class AdoptServerUseCaseTest :
             var labelWhenForgotten: String? = null
             val config =
                 mock<ServerConfig> {
+                    everySuspend { getServerUrl() } returns ServerUrl("http://a.local:8080")
+                    everySuspend { getRemoteUrl() } returns ServerUrl("https://books.example.com")
                     everySuspend { getConnectedServerId() } calls { connectedId }
                     everySuspend { getLibraryServerId() } calls { libraryServerId }
                     everySuspend { setServerUrl(any()) } calls { [url: ServerUrl] -> events += "url:${url.value}" }
@@ -131,31 +134,31 @@ class AdoptServerUseCaseTest :
             }
         }
 
-        test("a library that was closed while the device moved is cleared, once, and labelled with the server in use") {
+        test("a different server at the address in use clears nothing, whichever address that is") {
             runTest {
-                val rig = Rig(previousId = "server-b", libraryFrom = "server-a")
+                for (url in ["http://a.local:8080", "https://books.example.com"]) {
+                    val rig = Rig(previousId = "server-a", libraryFrom = null)
 
-                repeat(2) { rig.adopt.catchUp() }
+                    rig.adopt(url = url, instanceId = "server-b")
 
-                rig.events shouldBe ["sign-out"]
-                rig.libraryServerId shouldBe "server-b"
+                    rig.events shouldBe ["url:$url"]
+                    rig.connectedId shouldBe "server-a"
+                    rig.libraryServerId shouldBe "server-a"
+                }
             }
         }
 
-        test("a library from the server in use, or from nobody knows where, is kept") {
+        test("a library from before its origin was recorded is labelled, and one with a label is left alone") {
             runTest {
-                val same = Rig(previousId = "server-a")
-                same.adopt.catchUp()
-                same.events shouldBe []
-
                 val unlabelled = Rig(previousId = "server-a", libraryFrom = null)
-                unlabelled.adopt.catchUp()
-                unlabelled.events shouldBe []
+                unlabelled.adopt.labelLibrary()
                 unlabelled.libraryServerId shouldBe "server-a"
 
-                val unknown = Rig(previousId = null, libraryFrom = "server-a")
-                unknown.adopt.catchUp()
-                unknown.events shouldBe []
+                val another = Rig(previousId = "server-b", libraryFrom = "server-a")
+                another.adopt.labelLibrary()
+                another.libraryServerId shouldBe "server-a"
+
+                (unlabelled.events + another.events) shouldBe []
             }
         }
 

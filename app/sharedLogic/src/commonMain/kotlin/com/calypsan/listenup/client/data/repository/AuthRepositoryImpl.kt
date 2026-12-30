@@ -63,6 +63,9 @@ private val logger = KotlinLogging.logger {}
  *
  * Every refresh reports [clientVersion], the app version this device runs now, so the server's
  * record of the session follows the device through app updates instead of freezing at sign-in.
+ *
+ * [isAnotherServerHere] says whether a server that didn't issue the session answers at this device's address. The
+ * refresh token is never shown to it.
  */
 internal class AuthRepositoryImpl(
     private val authPublicChannel: RpcChannel<AuthServicePublic>,
@@ -72,6 +75,7 @@ internal class AuthRepositoryImpl(
     private val clientVersion: String,
     private val timeSource: TimeSource = TimeSource.Monotonic,
     private val onPasswordAccepted: (password: String) -> Unit = {},
+    private val isAnotherServerHere: suspend () -> Boolean = { false },
 ) : AuthRepository {
     override suspend fun login(request: LoginRequest): AppResult<AuthSession> =
         authPublicChannel.call { it.login(request) }.onSuccess { onPasswordAccepted(request.password) }
@@ -212,7 +216,7 @@ internal class AuthRepositoryImpl(
         val epoch = authSession.currentAuthEpoch()
         val token =
             try {
-                authSession.getRefreshToken()
+                authSession.getRefreshToken()?.takeUnless { isAnotherServerHere() }
             } catch (e: SecureStorageUnavailableException) {
                 // Stored but unreadable this instant. Not SessionExpired: that lapses the session, and
                 // the token is still on disk for the next attempt to read.

@@ -168,7 +168,8 @@ private class Device(
                         deleteDeviceFiles = {},
                         hasPin = { false },
                         dropConnections = {},
-                        newServerHere = { null },
+                        isOpen = { false },
+                        anotherServerHere = { null },
                         serverReplaced = {},
                     )::beforeSignIn,
             )

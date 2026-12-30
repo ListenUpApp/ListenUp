@@ -70,7 +70,7 @@ class AuthFailureObserverTest :
                     store.saveAuthTokens(AccessToken("a"), RefreshToken("r"), "session", "user")
                     store.authState.value.shouldBeInstanceOf<AuthState.Authenticated>()
 
-                    AuthFailureObserver(errorBus, store, scope, fullSignOut = {})
+                    AuthFailureObserver(errorBus, store, scope)
                     errorBus.emit(AuthError.SessionExpired())
 
                     store.authState.value shouldBe AuthState.SessionLapsed(UserId("user"))
@@ -80,38 +80,17 @@ class AuthFailureObserverTest :
             }
         }
 
-        test("ServerInstanceChanged while Authenticated runs the full local sign-out") {
+        test("ServerInstanceChanged while Authenticated lapses the session, and the library stays") {
             runTest {
                 val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
                 try {
                     val errorBus = ErrorBus()
                     val store = authenticatedStore()
                     store.saveAuthTokens(AccessToken("a"), RefreshToken("r"), "session", "user")
-                    var signOuts = 0
 
-                    AuthFailureObserver(errorBus, store, scope, fullSignOut = { signOuts++ })
+                    AuthFailureObserver(errorBus, store, scope)
                     errorBus.emit(AuthError.ServerInstanceChanged())
 
-                    signOuts shouldBe 1
-                } finally {
-                    scope.cancel()
-                }
-            }
-        }
-
-        test("SessionExpired never runs the full sign-out") {
-            runTest {
-                val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
-                try {
-                    val errorBus = ErrorBus()
-                    val store = authenticatedStore()
-                    store.saveAuthTokens(AccessToken("a"), RefreshToken("r"), "session", "user")
-                    var signOuts = 0
-
-                    AuthFailureObserver(errorBus, store, scope, fullSignOut = { signOuts++ })
-                    errorBus.emit(AuthError.SessionExpired())
-
-                    signOuts shouldBe 0
                     store.authState.value shouldBe AuthState.SessionLapsed(UserId("user"))
                 } finally {
                     scope.cancel()
@@ -131,7 +110,7 @@ class AuthFailureObserverTest :
                             onClearSessionCredentials = { softClears++ },
                         )
 
-                    AuthFailureObserver(errorBus, session, scope, fullSignOut = {})
+                    AuthFailureObserver(errorBus, session, scope)
                     errorBus.emit(AuthError.SessionExpired())
 
                     softClears shouldBe 0
@@ -149,7 +128,7 @@ class AuthFailureObserverTest :
                     val store = authenticatedStore()
                     store.saveAuthTokens(AccessToken("a"), RefreshToken("r"), "session", "user")
 
-                    AuthFailureObserver(errorBus, store, scope, fullSignOut = {})
+                    AuthFailureObserver(errorBus, store, scope)
                     errorBus.emit(TransportError.Server5xx(statusCode = 500))
 
                     store.authState.value.shouldBeInstanceOf<AuthState.Authenticated>()
@@ -168,7 +147,7 @@ class AuthFailureObserverTest :
                     // Never authenticated — store stays in its initial state.
                     val before = store.authState.value
 
-                    AuthFailureObserver(errorBus, store, scope, fullSignOut = {})
+                    AuthFailureObserver(errorBus, store, scope)
                     errorBus.emit(AuthError.SessionExpired())
 
                     store.authState.value shouldBe before
@@ -196,7 +175,7 @@ class AuthFailureObserverTest :
                             },
                         )
 
-                    AuthFailureObserver(errorBus, session, scope, fullSignOut = {})
+                    AuthFailureObserver(errorBus, session, scope)
                     errorBus.emit(AuthError.SessionExpired()) // 1st: clearSessionCredentials throws → guard must absorb
                     errorBus.emit(AuthError.SessionExpired()) // 2nd: only reached if the collector survived
 
