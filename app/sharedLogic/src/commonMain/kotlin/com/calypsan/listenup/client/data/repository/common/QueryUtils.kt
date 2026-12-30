@@ -10,6 +10,12 @@ internal object QueryUtils {
     /** Maximum allowed query length. */
     const val MAX_QUERY_LENGTH = 100
 
+    /** The shortest run of letters the index holds. */
+    private const val TRIGRAM_LENGTH = 3
+
+    /** What may stand right before a word, a tag of formatted text included. */
+    private const val BEFORE_WORDS = " \n\"'(-/>\u2018\u201c\u2014"
+
     /**
      * Sanitize a user-provided search query.
      *
@@ -61,12 +67,28 @@ internal object QueryUtils {
             .filter { it.isNotBlank() }
             .joinToString(" ") { token -> quotePrefixTerm(token) }
 
+    /**
+     * An FTS5 query for text in which every word of [query] begins a word; null when no word is long enough for the
+     * trigram index to say so.
+     *
+     * The index knows letters, not words, so each word is asked for right after what usually stands before one, or at
+     * the start of a column. Words of one or two letters are left out: they are everywhere, and may be a mistake.
+     */
+    fun toWordStartQuery(query: String): String? =
+        query
+            .split(Regex("\\s+"))
+            .map { token -> token.trim { !it.isLetterOrDigit() } }
+            .filter { it.length >= TRIGRAM_LENGTH }
+            .ifEmpty { null }
+            ?.joinToString(" AND ") { token ->
+                val afterSomething = BEFORE_WORDS.map { sign -> quoted("$sign$token") }
+                "(^${quoted(token)} OR ${afterSomething.joinToString(" OR ")})"
+            }
+
     /** Wraps [token] as a double-quoted FTS5 prefix term, doubling any embedded quote. */
-    private fun quotePrefixTerm(token: String): String {
-        val quote = '"'
-        val escaped = token.replace(quote.toString(), "$quote$quote")
-        return "$quote$escaped$quote*"
-    }
+    private fun quotePrefixTerm(token: String): String = "${quoted(token)}*"
+
+    private fun quoted(text: String): String = "\"${text.replace("\"", "\"\"")}\""
 
     /**
      * Convert to FTS5 query with sanitization in one step.

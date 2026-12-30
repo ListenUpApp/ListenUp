@@ -121,7 +121,8 @@ class SearchRepositoryTest :
             runTest {
                 val repo =
                     repository {
-                        everySuspend { searchUnheldBooks(any(), 10) } returns [bookResult(id = "visible")]
+                        everySuspend { bookNames() } returns []
+                        everySuspend { searchUnheldBooks(any(), any()) } returns [bookResult(id = "visible")]
                         everySuspend { searchBooks(any(), any()) } returns
                             [bookResult(id = "held", isHeld = true), bookResult(id = "visible")]
                     }
@@ -140,8 +141,11 @@ class SearchRepositoryTest :
             runTest {
                 val repo =
                     repository {
+                        everySuspend { bookNames() } returns []
                         everySuspend { searchBooks(any(), any()) } returns [bookResult(title = "Mistborn")]
+                        everySuspend { contributorNames() } returns []
                         everySuspend { searchContributors(any(), any()) } returns [contributor(name = "Sanderson")]
+                        everySuspend { seriesNames() } returns []
                         everySuspend { searchSeries(any(), any()) } returns [series(name = "Stormlight")]
                         everySuspend { searchTags(any(), any()) } returns []
                     }
@@ -159,7 +163,9 @@ class SearchRepositoryTest :
                 val frame = ImageFrame(focusX = 0.5, focusY = 0.25, zoom = 2.2)
                 val repo =
                     repository {
+                        everySuspend { bookNames() } returns []
                         everySuspend { searchBooks(any(), any()) } returns []
+                        everySuspend { contributorNames() } returns []
                         everySuspend { searchContributors(any(), any()) } returns
                             [
                                 contributor(
@@ -169,6 +175,7 @@ class SearchRepositoryTest :
                                 ),
                                 contributor(id = "plain"),
                             ]
+                        everySuspend { seriesNames() } returns []
                         everySuspend { searchSeries(any(), any()) } returns []
                         everySuspend { searchTags(any(), any()) } returns []
                     }
@@ -209,6 +216,7 @@ class SearchRepositoryTest :
                     }
                 val repo =
                     repository(seriesDao) {
+                        everySuspend { seriesNames() } returns []
                         everySuspend { searchSeries(any(), any()) } returns [era1]
                     }
 
@@ -228,9 +236,12 @@ class SearchRepositoryTest :
             runTest {
                 val repo =
                     repository {
+                        everySuspend { bookNames() } returns []
                         everySuspend { searchBooks(any(), any()) } returns
                             [bookResult(title = "Mistborn", coverHash = "abc123")]
+                        everySuspend { contributorNames() } returns []
                         everySuspend { searchContributors(any(), any()) } returns []
+                        everySuspend { seriesNames() } returns []
                         everySuspend { searchSeries(any(), any()) } returns []
                         everySuspend { searchTags(any(), any()) } returns []
                     }
@@ -245,9 +256,12 @@ class SearchRepositoryTest :
             runTest {
                 val repo =
                     repository {
+                        everySuspend { bookNames() } returns []
                         everySuspend { searchBooks(any(), any()) } returns
                             [bookResult(id = "held", isHeld = true), bookResult(id = "visible")]
+                        everySuspend { contributorNames() } returns []
                         everySuspend { searchContributors(any(), any()) } returns []
+                        everySuspend { seriesNames() } returns []
                         everySuspend { searchSeries(any(), any()) } returns []
                         everySuspend { searchTags(any(), any()) } returns []
                     }
@@ -262,8 +276,11 @@ class SearchRepositoryTest :
             runTest {
                 val repo =
                     repository {
+                        everySuspend { bookNames() } returns []
                         everySuspend { searchBooks(any(), any()) } throws RuntimeException("FTS boom")
+                        everySuspend { contributorNames() } returns []
                         everySuspend { searchContributors(any(), any()) } returns [contributor(name = "Survivor")]
+                        everySuspend { seriesNames() } returns []
                         everySuspend { searchSeries(any(), any()) } returns []
                         everySuspend { searchTags(any(), any()) } returns []
                     }
