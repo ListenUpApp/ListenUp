@@ -216,8 +216,22 @@ class TvPagesTest {
         press("OK")
         composeRule.mainClock.advanceTimeBy(1_000L)
         composeRule.onNodeWithText("Looking for your server").assertExists()
-        composeRule.mainClock.advanceTimeBy(10_000L)
+        composeRule.mainClock.advanceTimeBy(15_000L)
         composeRule.onNodeWithText("Can't reach your server").assertExists()
+    }
+
+    @Test
+    fun `once the page says that there is no server, one that comes back later starts nothing by itself`() {
+        showBook(book(PrimaryAction.UnavailableOffline))
+        composeRule.mainClock.autoAdvance = false
+        press("OK")
+        composeRule.mainClock.advanceTimeBy(16_000L)
+        composeRule.onNodeWithText("Can't reach your server").assertExists()
+        content = book()
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+        assertOnText("Play")
+        calls shouldContainExactly ["again"]
     }
 
     @Test

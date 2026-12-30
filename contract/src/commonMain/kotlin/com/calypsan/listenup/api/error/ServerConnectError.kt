@@ -129,7 +129,7 @@ sealed interface ServerConnectError : AppError {
         override val debugInfo: String? = null,
     ) : ServerConnectError {
         override val message: String =
-            "The others on this device use a different server. To switch, remove them from this device first."
+            "This device already uses a different server. To switch, remove everyone from it first."
         override val code: String = "SERVER_CONNECT_OTHERS_USE_ANOTHER_SERVER"
         override val isRetryable: Boolean = false
 

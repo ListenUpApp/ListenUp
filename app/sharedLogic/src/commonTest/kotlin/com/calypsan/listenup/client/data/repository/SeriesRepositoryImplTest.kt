@@ -1172,6 +1172,7 @@ class SeriesRepositoryImplTest :
         test("searchSeries at MIN_SEARCH_QUERY_LENGTH queries the FTS index") {
             runTest {
                 val searchDao = mock<SearchDao>(MockMode.autoUnit)
+                everySuspend { searchDao.seriesNames() } returns []
                 everySuspend { searchDao.searchSeries(any(), any()) } returns
                     [createTestSeriesEntity(id = "series-1", name = "Abcdef")]
                 val networkMonitor = mock<NetworkMonitor>()
@@ -1202,6 +1203,7 @@ class SeriesRepositoryImplTest :
             runTest {
                 val era1 = createTestSeriesEntity(id = "era1", name = "Mistborn Era 1").copy(parentId = "mistborn")
                 val searchDao = mock<SearchDao>(MockMode.autoUnit)
+                everySuspend { searchDao.seriesNames() } returns []
                 everySuspend { searchDao.searchSeries(any(), any()) } returns [era1]
                 val seriesDao = createMockDao()
                 everySuspend { seriesDao.getAll() } returns

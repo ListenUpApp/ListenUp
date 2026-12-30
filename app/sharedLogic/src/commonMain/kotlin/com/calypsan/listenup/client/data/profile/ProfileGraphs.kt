@@ -32,11 +32,20 @@ internal interface ProfileAccount {
     /** [person], now and whenever that changes. */
     fun observePerson(): Flow<ProfilePerson?>
 
+    /** Their photo, now and whenever it, its framing or its file changes. Brings the file here when it is missing. */
+    fun observePhoto(): Flow<LibraryPhoto>
+
     /** The server this profile is on, or null when it has none. */
     suspend fun server(): KnownServer?
 
     /** Puts an empty profile on [server], so whoever signs in next needn't find it. */
     suspend fun startOn(server: KnownServer)
+
+    /**
+     * Clears a library that came from another server than this device uses by now, because somebody else was here when
+     * that one was replaced. Whoever's it is signs in again.
+     */
+    suspend fun catchUpWithServer()
 
     /** From now on holds on to the password someone signs in with or resets theirs to, for [typedPassword]. */
     fun holdTypedPassword()

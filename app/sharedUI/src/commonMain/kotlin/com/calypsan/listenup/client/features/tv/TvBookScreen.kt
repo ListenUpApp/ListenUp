@@ -94,8 +94,11 @@ private val BookTop = 42.dp
 /** Longer titles than this are set smaller, so that all of one can be read. */
 private const val VERY_LONG_TITLE = 60
 
-/** How long the page says that it looks for the server, before it says again that there is none. */
-private val SaysItLooks = 10.seconds
+/**
+ * How long the page looks for the server after they asked, before it says again that there is none. From then on nothing
+ * of that press is left: a book must not start by itself in an empty room. The player's own Retry gives up as late.
+ */
+private val SaysItLooks = 15.seconds
 
 /** Everything a book's page can ask for. */
 internal data class TvBookActions(
@@ -332,13 +335,14 @@ private fun Buttons(
 ) {
     val place = places.itemOf(BUTTONS, items)
     val isOffline = content.action == PrimaryAction.UnavailableOffline
-    // OK without a connection asks again, and plays the moment it can, unless they have gone on to something else.
+    // OK without a connection asks again, and plays the moment it can, unless they have gone on or the search has ended.
     var isWaiting by remember(content.book.id) { mutableStateOf(false) }
     var isLooking by remember(content.book.id) { mutableStateOf(false) }
     LaunchedEffect(isLooking) {
         if (isLooking) {
             delay(SaysItLooks)
             isLooking = false
+            isWaiting = false
         }
     }
     LaunchedEffect(isWaiting, isOffline) {

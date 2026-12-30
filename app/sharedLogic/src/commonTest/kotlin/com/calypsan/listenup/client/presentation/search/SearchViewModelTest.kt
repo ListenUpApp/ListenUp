@@ -182,7 +182,7 @@ class SearchViewModelTest :
                         types = null,
                         genres = null,
                         genrePath = null,
-                        limit = 30,
+                        limit = 100,
                     )
                 }
             }
@@ -519,7 +519,7 @@ class SearchViewModelTest :
                         types = [SearchHitType.BOOK],
                         genres = null,
                         genrePath = null,
-                        limit = 30,
+                        limit = 100,
                     )
                 }
             }
@@ -563,7 +563,7 @@ class SearchViewModelTest :
                         types = [SearchHitType.SERIES],
                         genres = null,
                         genrePath = null,
-                        limit = 30,
+                        limit = 100,
                     )
                 }
                 // iOS used to switch scopes by firing the symmetric difference as additive toggles
@@ -575,7 +575,7 @@ class SearchViewModelTest :
                         types = [SearchHitType.BOOK, SearchHitType.SERIES],
                         genres = null,
                         genrePath = null,
-                        limit = 30,
+                        limit = 100,
                     )
                 }
             }

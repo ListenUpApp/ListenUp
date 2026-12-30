@@ -243,7 +243,7 @@ struct PinSetupSteps: View {
             texts: [String(localized: "profiles.add_handover_text")]
         ) {
             HStack(spacing: Spacing.m) {
-                ProfileFaceView(face: face)
+                UserAvatarView(userId: face.userId, fallbackName: face.name, size: 64)
                 Image(systemName: "arrow.forward").font(.title2).foregroundStyle(.secondary)
                 AddFace(size: 64)
             }
@@ -265,7 +265,8 @@ private struct WhoseTurn: View {
     var body: some View {
         HStack(alignment: .top, spacing: Spacing.s) {
             turn(face.firstName, does: String(localized: "profiles.add_step_you")) {
-                ProfileFaceView(face: face, size: 48)
+                UserAvatarView(userId: face.userId, fallbackName: face.name, size: 48)
+                    .accessibilityHidden(true)
                     .padding(3)
                     .overlay { Circle().strokeBorder(Color.listenUpOrange, lineWidth: 2) }
             }

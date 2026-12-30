@@ -132,6 +132,9 @@ class PinSetupViewModel internal constructor(
     private var goal = PinGoal.OWN_PIN
     private var firstName = ""
 
+    /** Why the password was asked for last. After too many tries it doesn't lead back to the keypad. */
+    private var passwordReason = PasswordReason.NO_PIN_YET
+
     /** What proves the new PIN: one or the other. */
     private var password: String? = null
     private var currentPin: String? = null
@@ -193,7 +196,7 @@ class PinSetupViewModel internal constructor(
                     now.isSaving -> Unit
                     now.isSecondTime -> chooseAgain(problem = null)
                     currentPin != null -> askCurrentPin()
-                    else -> askPassword(reasonForPassword())
+                    else -> askPassword(passwordReason)
                 }
             }
 
@@ -424,7 +427,7 @@ class PinSetupViewModel internal constructor(
 
             currentPin == null && passwordProblem != PasswordProblem.OTHER -> {
                 // With the PIN kept, only the password has to be typed again, or the same one sent again.
-                state.value = passwordStep(reasonForPassword()).copy(problem = passwordProblem)
+                state.value = passwordStep(passwordReason).copy(problem = passwordProblem)
             }
 
             else -> {
@@ -449,16 +452,15 @@ class PinSetupViewModel internal constructor(
         state.value = passwordStep(reason)
     }
 
-    private fun passwordStep(reason: PasswordReason) =
-        PinSetupUiState.EnterPassword(
+    private fun passwordStep(reason: PasswordReason): PinSetupUiState.EnterPassword {
+        passwordReason = reason
+        return PinSetupUiState.EnterPassword(
             firstName = firstName,
             reason = reason,
             goal = goal,
             isOnline = network.isOnline(),
         )
-
-    /** Someone with a PIN gets as far as a password only by not knowing it. */
-    private fun reasonForPassword() = if (hadPin) PasswordReason.FORGOT_PIN else PasswordReason.NO_PIN_YET
+    }
 
     private fun forgetTyped() {
         password = null

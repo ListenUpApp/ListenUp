@@ -131,6 +131,34 @@ class AdoptServerUseCaseTest :
             }
         }
 
+        test("a library that was closed while the device moved is cleared, once, and labelled with the server in use") {
+            runTest {
+                val rig = Rig(previousId = "server-b", libraryFrom = "server-a")
+
+                repeat(2) { rig.adopt.catchUp() }
+
+                rig.events shouldBe ["sign-out"]
+                rig.libraryServerId shouldBe "server-b"
+            }
+        }
+
+        test("a library from the server in use, or from nobody knows where, is kept") {
+            runTest {
+                val same = Rig(previousId = "server-a")
+                same.adopt.catchUp()
+                same.events shouldBe []
+
+                val unlabelled = Rig(previousId = "server-a", libraryFrom = null)
+                unlabelled.adopt.catchUp()
+                unlabelled.events shouldBe []
+                unlabelled.libraryServerId shouldBe "server-a"
+
+                val unknown = Rig(previousId = null, libraryFrom = "server-a")
+                unknown.adopt.catchUp()
+                unknown.events shouldBe []
+            }
+        }
+
         test("an adoption that was cut short starts clean again, whichever server comes next") {
             runTest {
                 for (next in ["server-a", "server-b"]) {

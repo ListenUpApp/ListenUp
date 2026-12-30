@@ -24,11 +24,13 @@ import com.calypsan.listenup.client.domain.repository.AuthRepository
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.DeviceSignInRepository
 import com.calypsan.listenup.client.domain.repository.ImageStorage
+import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.domain.repository.InviteRepository
 import com.calypsan.listenup.client.domain.repository.PasswordResetRepository
 import com.calypsan.listenup.client.domain.repository.RegistrationPolicyStream
 import com.calypsan.listenup.client.domain.repository.RegistrationStatusStream
 import com.calypsan.listenup.client.domain.repository.ServerChoice
+import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.domain.usecase.auth.CollectDeviceSignInUseCase
 import com.calypsan.listenup.client.domain.usecase.auth.LibraryOwnerGuard
@@ -37,6 +39,7 @@ import com.calypsan.listenup.client.domain.usecase.auth.AdoptServerUseCase
 import com.calypsan.listenup.client.domain.usecase.auth.LogoutUseCase
 import com.calypsan.listenup.client.domain.usecase.auth.RegisterUseCase
 import com.calypsan.listenup.client.domain.usecase.auth.SetupUseCase
+import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.onFailure
 import com.calypsan.listenup.client.download.DownloadService
 import com.calypsan.listenup.client.playback.PlayerSession
@@ -237,6 +240,12 @@ internal val clientAuthModule: Module
                     },
                     hasPin = { scope.get<ProfilePinLock>().isSet() },
                     dropConnections = get<RpcCacheInvalidator>()::invalidateAll,
+                    newServerHere = { newServerHere(scope.get(), scope.get()) },
+                    serverReplaced = { instanceId ->
+                        val config = scope.get<ServerConfig>()
+                        config.setLibraryServerId(instanceId)
+                        config.setConnectedServerId(instanceId)
+                    },
                 )
             }
             // Every connect path adopts its server here; a different server signs out locally first
@@ -245,7 +254,10 @@ internal val clientAuthModule: Module
             factory {
                 val scope = this
                 // Null where a device can't be shared: the browser.
-                val everyone = getOrNull<ProfileRegistry>()?.let { ServerOfEveryone(it, home = get(), config = get()) }
+                val everyone =
+                    getOrNull<ProfileRegistry>()?.let { registry ->
+                        ServerOfEveryone(registry, home = get(), config = get())
+                    }
                 AdoptServerUseCase(
                     serverConfig = get(),
                     moveEveryone = { url, instanceId -> everyone?.moveTo(url, instanceId) },
@@ -270,3 +282,22 @@ internal val clientAuthModule: Module
                 )
             }
         }
+
+/** The id of the server that answers at this device's address, when it isn't the one the library here came from. */
+private suspend fun newServerHere(
+    config: ServerConfig,
+    instances: InstanceRepository,
+): String? {
+    val libraryFrom = config.getLibraryServerId() ?: config.getConnectedServerId() ?: return null
+    val address = config.getActiveUrl() ?: return null
+    return when (val answer = instances.verifyServer(address.value)) {
+        is AppResult.Success -> {
+            answer.data.serverInfo.instanceId
+                .takeIf { it != libraryFrom }
+        }
+
+        is AppResult.Failure -> {
+            null
+        }
+    }
+}

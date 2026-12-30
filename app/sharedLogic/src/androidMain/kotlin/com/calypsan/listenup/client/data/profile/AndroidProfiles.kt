@@ -67,6 +67,7 @@ class AndroidProfiles(
                 },
             storage = storage,
             eraser = ProfileEraser(deviceDir, storage, Path(context.getDatabasePath("listenup.db").absolutePath)),
+            photos = ProfilePhotos(deviceDir, registry),
             scope = scope,
             openAtStart = registry.atStart(alwaysAsks),
             alwaysAsks = alwaysAsks,

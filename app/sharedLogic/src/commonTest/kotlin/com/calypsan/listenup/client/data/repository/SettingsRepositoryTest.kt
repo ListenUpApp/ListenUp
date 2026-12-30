@@ -107,6 +107,7 @@ class SettingsRepositoryTest :
                 everySuspend { storage.read("server_url") } returns "https://api.example.com"
                 everySuspend { storage.readCredential("server_url") } returns "https://api.example.com"
                 everySuspend { authSession.isAuthenticated() } returns false
+                everySuspend { authSession.getUserId() } returns null
                 everySuspend { authSession.checkServerStatus() } returns DomainAuthState.NeedsLogin()
                 // checkServerStatus is suspend & returns AuthState; just stub it.
                 val repository = createRepository(storage = storage, authSession = authSession)
@@ -130,6 +131,7 @@ class SettingsRepositoryTest :
                 everySuspend { storage.read("active_url") } returns null
                 everySuspend { storage.read("server_url") } returns "https://new.example.com"
                 everySuspend { authSession.isAuthenticated() } returns false
+                everySuspend { authSession.getUserId() } returns null
                 everySuspend { authSession.checkServerStatus() } calls { awaitCancellation() }
                 val repository = createRepository(storage = storage, authSession = authSession)
 
@@ -302,6 +304,7 @@ class SettingsRepositoryTest :
                 everySuspend { storage.save(any(), any()) } returns Unit
                 everySuspend { storage.delete(any()) } returns Unit
                 everySuspend { authSession.isAuthenticated() } returns false
+                everySuspend { authSession.getUserId() } returns null
                 everySuspend { authSession.clearAuthTokens() } returns Unit
                 everySuspend { authSession.clearPendingRegistration() } returns Unit
                 everySuspend { authSession.checkServerStatus() } returns DomainAuthState.NeedsLogin()
@@ -329,6 +332,7 @@ class SettingsRepositoryTest :
                 everySuspend { storage.save(any(), any()) } returns Unit
                 everySuspend { storage.delete(any()) } returns Unit
                 everySuspend { authSession.isAuthenticated() } returns false
+                everySuspend { authSession.getUserId() } returns null
                 everySuspend { authSession.clearAuthTokens() } returns Unit
                 everySuspend { authSession.clearPendingRegistration() } returns Unit
                 everySuspend { authSession.checkServerStatus() } returns DomainAuthState.NeedsLogin()

@@ -210,6 +210,49 @@ class ReconnectionSupervisorTest :
             emitted.map { it.code } shouldContain AuthError.ServerInstanceChanged().code
         }
 
+        test("the server before isn't taken back when another was chosen while it was asked") {
+            val scope = TestScope(StandardTestDispatcher())
+            val engineState = droppedWhileWanted()
+            var chosen = activeUrl
+            val instance =
+                mock<InstanceRepository> {
+                    everySuspend { verifyServer(any()) } calls {
+                        chosen = "http://192.168.1.77:8080"
+                        AppResult.Success(verified("inst-1"))
+                    }
+                }
+            val serverConfig =
+                mock<ServerConfig> {
+                    everySuspend { getActiveUrl() } calls { ServerUrl(chosen) }
+                    everySuspend { getConnectedServerId() } returns "inst-2"
+                }
+            var replacements = 0
+            val supervisor =
+                ReconnectionSupervisor(
+                    engineState = engineState,
+                    instanceRepository = instance,
+                    serverConfig = serverConfig,
+                    syncStreamClient = mock<SyncStreamClient> { every { reconnectNow() } returns Unit },
+                    authSession =
+                        mock<AuthSession> {
+                            every { authState } returns
+                                MutableStateFlow<AuthState>(AuthState.Authenticated(UserId("u1"), SessionId("s1")))
+                        },
+                    errorBus = ErrorBus(),
+                    onServerReplaced = { _, _ -> replacements++ },
+                    reevaluate = {},
+                    scope = scope,
+                    probeIntervalMillis = interval,
+                )
+
+            supervisor.start()
+            scope.testScheduler.runCurrent()
+            engineState.setConnection(ConnectionState.Connected(lastEventId = 1L))
+            scope.testScheduler.advanceUntilIdle()
+
+            replacements shouldBe 0
+        }
+
         test("connected stays idle: no probe, no reconnect") {
             val scope = TestScope(StandardTestDispatcher())
             val engineState = droppedWhileWanted()

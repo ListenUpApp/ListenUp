@@ -1650,11 +1650,11 @@ class ListenUpSessionCallbackTest {
                     .build(),
             ).build()
 
-    /** Two hits "hobbit" fits equally well. */
+    /** Two hits that "hobbit" fits equally well: neither title is just that, nor begins with it. */
     private fun twoHobbits(): List<SearchHit> =
         [
-            SearchHit(id = "book1", type = SearchHitType.BOOK, name = "The Hobbit", score = 1f),
-            SearchHit(id = "book2", type = SearchHitType.BOOK, name = "A Hobbit Walk", score = 1f),
+            SearchHit(id = "book1", type = SearchHitType.BOOK, name = "Songs of a Hobbit", score = 1f),
+            SearchHit(id = "book2", type = SearchHitType.BOOK, name = "My Hobbit Walk", score = 1f),
         ]
 
     /** A hit "the hobbit" matches outright. */

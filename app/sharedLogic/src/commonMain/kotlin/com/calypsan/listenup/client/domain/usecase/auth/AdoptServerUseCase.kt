@@ -81,4 +81,20 @@ class AdoptServerUseCase(
         serverConfig.setServerUrl(ServerUrl(url))
         if (instanceId != null) serverConfig.setConnectedServerId(instanceId)
     }
+
+    /**
+     * Brings a library that was closed while somebody else on this device adopted another server over to that one: it
+     * and its sign-in belong to a server that is gone, so both are cleared. Does nothing for a library from the server
+     * in use, or while the device doesn't know which server that is.
+     *
+     * @throws com.calypsan.listenup.core.SecureStorageUnavailableException when secure storage is out.
+     */
+    suspend fun catchUp() {
+        val inUse = serverConfig.getConnectedServerId() ?: return
+        val libraryFrom = serverConfig.getLibraryServerId()
+        if (libraryFrom == inUse) return
+        if (libraryFrom != null) localSignOut()
+        // Only now: a wipe that was cut short is done again.
+        serverConfig.setLibraryServerId(inUse)
+    }
 }

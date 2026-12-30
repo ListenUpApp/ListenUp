@@ -59,7 +59,7 @@ private fun domain(
     apply: RecordingApply,
     conflict: ConflictPolicy<Tag> = serverWins(),
     deletes: DeleteSemantics = DeleteSemantics.SoftDelete(apply::tombstoneById),
-    digest: DigestParticipation = DigestParticipation.OptOut("test"),
+    digest: DigestParticipation = DigestParticipation.OptOut("test", liveCount = { 0 }),
     accessGate: AccessGate? = null,
 ) = MirroredDomain(
     key = key(),

@@ -146,6 +146,23 @@ class PinSetupViewModelTest :
             }
         }
 
+        test("after too many tries Back from the new PIN and the password leaves, and never shows the keypad") {
+            setup(hasPin = true) {
+                start(PinGoal.OWN_PIN)
+                repeat(3) {
+                    viewModel.enterCurrentPin(OTHER_PIN)
+                    settle()
+                }
+                viewModel.enterPassword(PASSWORD)
+
+                viewModel.back()
+                password().reason shouldBe PasswordReason.TOO_MANY_TRIES
+                viewModel.back()
+
+                state shouldBe PinSetupUiState.Closed
+            }
+        }
+
         test("three wrong tries leave only the password") {
             setup(hasPin = true) {
                 start(PinGoal.OWN_PIN)

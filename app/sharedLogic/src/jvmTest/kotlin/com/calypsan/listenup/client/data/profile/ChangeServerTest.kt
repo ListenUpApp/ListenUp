@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.data.profile
 
 import com.calypsan.listenup.api.dto.ServerInfo
 import com.calypsan.listenup.api.dto.auth.RegistrationPolicy
+import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.error.ServerConnectError
 import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.result.AppResult
@@ -191,6 +192,28 @@ class ChangeServerTest :
             }
         }
 
+        test("three people: a server that was installed again at their address is taken, by each of them") {
+            runTest {
+                val shelf = shelf().with(bensHome, catsHome)
+                val old = checkNotNull(homeServer.instanceId)
+                Launch(shelf, this, bensHome).settings.setLibraryServerId(old)
+                val anna = Launch(shelf, this, annasHome).start()
+                anna.settings.setLibraryServerId(old)
+                anna.auth.begin()
+
+                anna.choose(homeServer.url, ANOTHER_ID).shouldBeNull()
+
+                shelf.everyonesServer() shouldBe [homeServer.url, ANOTHER_ID]
+                shelf.registry.server() shouldBe KnownServer(homeServer.url, instanceId = ANOTHER_ID)
+                anna.signOuts shouldBe 1
+
+                val ben = Launch(shelf, this, bensHome)
+                ben.adoptServer.catchUp()
+                ben.signOuts shouldBe 1
+                ben.settings.getLibraryServerId() shouldBe ANOTHER_ID
+            }
+        }
+
         test("one person takes another server, and leaves the old one only then") {
             runTest {
                 val shelf = shelf().with()
@@ -208,6 +231,38 @@ class ChangeServerTest :
                 anna.signOuts shouldBe 1
                 anna.auth.authState.value
                     .shouldBeInstanceOf<AuthState.NeedsLogin>()
+            }
+        }
+
+        test("an account asked for on the old server isn't waited for on another one") {
+            runTest {
+                val shelf = shelf().with()
+                val anna = Launch(shelf, this, annasHome).start()
+                anna.settings.setLibraryServerId(checkNotNull(homeServer.instanceId))
+                anna.auth.savePendingRegistration("u-anna", "anna@example.com")
+                anna.auth.begin()
+
+                anna.choose(NEW_ADDRESS, ANOTHER_ID).shouldBeNull()
+
+                Launch(shelf, this, annasHome)
+                    .start()
+                    .auth.authState.value
+                    .shouldBeInstanceOf<AuthState.NeedsLogin>()
+            }
+        }
+
+        test("choosing the same server again leaves a lapsed session its library") {
+            runTest {
+                val shelf = shelf().with()
+                shelf.storage.save("user_id", "u-anna")
+                val anna = Launch(shelf, this, annasHome).start()
+                val lapsed = AuthState.SessionLapsed(UserId("u-anna"))
+                anna.auth.authState.value shouldBe lapsed
+                anna.auth.begin()
+
+                anna.choose(homeServer.url, homeServer.instanceId).shouldBeNull()
+
+                anna.auth.authState.value shouldBe lapsed
             }
         }
 

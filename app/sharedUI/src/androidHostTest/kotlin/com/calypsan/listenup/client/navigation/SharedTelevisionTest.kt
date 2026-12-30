@@ -27,6 +27,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import androidx.test.core.app.ApplicationProvider
+import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.core.Failure
 import com.calypsan.listenup.client.data.profile.AndroidProfileScreens
@@ -59,7 +60,6 @@ import com.calypsan.listenup.client.navigation.entries.librarySetupEntry
 import com.calypsan.listenup.client.presentation.profiles.DeviceScreen
 import com.calypsan.listenup.client.presentation.settings.SettingsViewModel
 import com.calypsan.listenup.client.presentation.startup.LibraryReadiness
-import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.core.error.ErrorBus
 import dev.mokkery.MockMode
 import dev.mokkery.answering.calls
