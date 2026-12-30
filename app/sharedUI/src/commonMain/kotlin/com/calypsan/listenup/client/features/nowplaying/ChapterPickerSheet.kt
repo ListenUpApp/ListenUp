@@ -16,10 +16,13 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.calypsan.listenup.client.design.components.AdaptiveSheet
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.features.nowplaying.components.PlayerChapterItem
-import com.calypsan.listenup.client.design.components.AdaptiveSheet
+import com.calypsan.listenup.client.features.nowplaying.components.toggleOf
 import com.calypsan.listenup.client.features.nowplaying.components.centreOn
+import com.calypsan.listenup.client.features.nowplaying.components.rememberListedChapters
+import com.calypsan.listenup.client.playback.PlayingPart
 import com.calypsan.listenup.client.presentation.player.PlayerChapterRow as ChapterRowState
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -44,6 +47,7 @@ internal fun chapterRowTag(index: Int): String = "player-chapter-$index"
  * @param playingLeft The current chapter's remainder, floored to the minute, read by the current row alone.
  * @param onChapterSelected The tapped chapter's zero-based index.
  * @param onDismiss The sheet was dismissed.
+ * @param part The part of the book that plays. The list holds its chapters, and offers the rest of the book.
  */
 @Composable
 fun ChapterPickerSheet(
@@ -51,10 +55,12 @@ fun ChapterPickerSheet(
     playingLeft: () -> Duration,
     onChapterSelected: (Int) -> Unit,
     onDismiss: () -> Unit,
+    part: PlayingPart? = null,
 ) {
     val listState = rememberLazyListState()
+    val listed = rememberListedChapters(chapters, part)
     val isOmnibus = remember(chapters) { chapters.any { it.book != null } }
-    val currentPosition = chapters.indexOfFirst { it.isCurrent }
+    val currentPosition = listed.rows.indexOfFirst { it.isCurrent }
     LaunchedEffect(Unit) {
         if (currentPosition < 0) return@LaunchedEffect
         snapshotFlow { listState.layoutInfo.viewportSize.height }.first { it > 0 }
@@ -68,7 +74,7 @@ fun ChapterPickerSheet(
         scrollable = false,
     ) { _ ->
         Text(
-            text = chaptersSummary(chapters, chapters.sumOf { it.durationMs }.milliseconds),
+            text = chaptersSummary(listed.rows, listed.rows.sumOf { it.durationMs }.milliseconds),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = Spacing.sm),
@@ -78,7 +84,7 @@ fun ChapterPickerSheet(
             modifier = Modifier.fillMaxWidth().heightIn(max = LIST_MAX_HEIGHT).testTag(CHAPTER_LIST_TAG),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            itemsIndexed(chapters, key = {
+            itemsIndexed(listed.rows, key = {
                 _,
                 chapter,
                 ->
@@ -93,6 +99,7 @@ fun ChapterPickerSheet(
                     modifier = Modifier.testTag(chapterRowTag(chapter.index)),
                 )
             }
+            toggleOf(listed)
         }
     }
 }

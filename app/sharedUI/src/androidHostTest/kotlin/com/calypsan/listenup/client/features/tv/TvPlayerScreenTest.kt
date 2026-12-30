@@ -6,10 +6,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalInputModeManager
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
@@ -17,31 +16,33 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.client.features.devicesignin.RoomTheme
-import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.client.features.home.nextBook
 import com.calypsan.listenup.client.features.nowplaying.NO_COVER
+import com.calypsan.listenup.client.features.nowplaying.PartActions
 import com.calypsan.listenup.client.features.nowplaying.bookChapterRows
 import com.calypsan.listenup.client.features.nowplaying.chapteredState
+import com.calypsan.listenup.client.features.nowplaying.loadedPlayerState
 import com.calypsan.listenup.client.features.nowplaying.omnibusChapters
 import com.calypsan.listenup.client.features.nowplaying.playerRows
-import com.calypsan.listenup.client.features.nowplaying.loadedPlayerState
 import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.playback.SleepTimerMode
 import com.calypsan.listenup.client.playback.SleepTimerState
 import com.calypsan.listenup.client.presentation.player.FinishedInfo
 import com.calypsan.listenup.client.presentation.player.PartEnded
-import com.calypsan.listenup.client.presentation.player.PartLeft
 import com.calypsan.listenup.client.presentation.player.PartEndedBook
+import com.calypsan.listenup.client.presentation.player.PartLeft
 import com.calypsan.listenup.client.presentation.player.PlayerOverlay
-import com.calypsan.listenup.client.presentation.player.PlayingPartUiState
 import com.calypsan.listenup.client.presentation.player.PlayerProgress
 import com.calypsan.listenup.client.presentation.player.PlayerUiState
+import com.calypsan.listenup.client.presentation.player.PlayingPartUiState
 import com.calypsan.listenup.client.presentation.player.PrimaryControl
+import com.calypsan.listenup.core.BookId
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
@@ -103,7 +104,8 @@ class TvPlayerScreenTest {
                 placeLeft = null
             },
             part =
-                TvPartActions(
+                PartActions(
+                    goToChapter = {},
                     returnToIt = {
                         calls += "return to the story"
                         part = PlayingPartUiState.Playing(story())

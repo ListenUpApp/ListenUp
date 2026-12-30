@@ -1,30 +1,13 @@
 package com.calypsan.listenup.client.navigation
 
-import androidx.navigation3.scene.SceneStrategy
-import com.calypsan.listenup.client.features.rest.RestOverPlayingBook
-import org.jetbrains.compose.resources.stringResource
-import listenup.composeapp.generated.resources.profiles_device_tablet
-import listenup.composeapp.generated.resources.profiles_device_tv
-import listenup.composeapp.generated.resources.profiles_device_phone
-import listenup.composeapp.generated.resources.Res
-import com.calypsan.listenup.client.device.DeviceType
-import com.calypsan.listenup.client.domain.repository.UserRepository
-import com.calypsan.listenup.client.design.LocalDeviceProfiles
-import com.calypsan.listenup.client.design.DeviceProfiles
-import com.calypsan.listenup.client.presentation.profiles.DeviceScreens
-import com.calypsan.listenup.client.features.nowplaying.morph.LocalPlayerMorph
-import com.calypsan.listenup.core.error.ErrorBus
-import com.calypsan.listenup.client.core.suspendRunCatching
-import com.calypsan.listenup.api.result.onFailure
-import com.calypsan.listenup.client.features.nowplaying.morph.rememberPlayerMorph
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
@@ -32,7 +15,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -42,82 +24,102 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.calypsan.listenup.client.features.setup.SetupCheckFailedScreen
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.CoroutineScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
-import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.scene.SceneStrategy
 import androidx.navigation3.ui.NavDisplay
-import com.calypsan.listenup.client.domain.repository.ServerConfig
+import com.calypsan.listenup.api.result.onFailure
+import com.calypsan.listenup.client.core.suspendRunCatching
 import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.data.repository.DeepLinkManager
-import com.calypsan.listenup.client.design.transitions.LocalHeroTransitionScope
-import com.calypsan.listenup.client.share.ShareTarget
 import com.calypsan.listenup.client.data.repository.ShortcutAction
 import com.calypsan.listenup.client.data.repository.ShortcutActionManager
-import com.calypsan.listenup.client.domain.repository.SyncRepository
-import com.calypsan.listenup.client.domain.usecase.auth.LogoutUseCase
+import com.calypsan.listenup.client.design.DeviceProfiles
+import com.calypsan.listenup.client.design.LocalDeviceContext
+import com.calypsan.listenup.client.design.LocalDeviceProfiles
 import com.calypsan.listenup.client.design.components.FullScreenLoadingIndicator
 import com.calypsan.listenup.client.design.components.LocalSnackbarHostState
 import com.calypsan.listenup.client.design.components.LocalStandingOffer
+import com.calypsan.listenup.client.design.components.ProvideNowPlayingInsets
+import com.calypsan.listenup.client.design.components.ProvideRestrictedBookIds
 import com.calypsan.listenup.client.design.components.StandingOffer
 import com.calypsan.listenup.client.design.components.StandingOfferArea
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.calypsan.listenup.client.design.components.ProvideRestrictedBookIds
-import com.calypsan.listenup.client.features.bulkedit.PendingSelectionExit
-import com.calypsan.listenup.client.design.components.ProvideNowPlayingInsets
 import com.calypsan.listenup.client.design.components.isMiniPlayerShown
 import com.calypsan.listenup.client.design.components.latchFootprint
-import com.calypsan.listenup.client.domain.repository.AuthSession
-import com.calypsan.listenup.client.domain.model.AuthState
-import com.calypsan.listenup.client.domain.model.isInShell
-import com.calypsan.listenup.client.domain.repository.HomeRepository
-import com.calypsan.listenup.client.features.nowplaying.NowPlayingHost
-import com.calypsan.listenup.client.features.nowplaying.TvNowPlayingHost
-import com.calypsan.listenup.client.presentation.player.PartEdge
-import com.calypsan.listenup.client.presentation.player.PlayerUiState
-import com.calypsan.listenup.client.presentation.player.PlayingPartViewModel
-import com.calypsan.listenup.client.presentation.player.PlayerViewModel
-import com.calypsan.listenup.client.features.nowplaying.MiniBarHeight
-import com.calypsan.listenup.client.features.shell.ShellDestination
-import com.calypsan.listenup.client.features.shell.components.ConnectionHealthBanner
-import com.calypsan.listenup.client.features.shell.shellDestinationSaver
-import com.calypsan.listenup.client.presentation.auth.ForgotPasswordViewModel
-import com.calypsan.listenup.client.presentation.connection.ConnectionHealthViewModel
-import io.github.oshai.kotlinlogging.KotlinLogging
-import kotlinx.coroutines.launch
-import org.koin.compose.koinInject
-import org.koin.compose.viewmodel.koinViewModel
-import com.calypsan.listenup.client.presentation.startup.AppStartupViewModel
-import com.calypsan.listenup.client.presentation.startup.LibraryReadiness
-import com.calypsan.listenup.client.design.LocalDeviceContext
+import com.calypsan.listenup.client.design.transitions.LocalHeroTransitionScope
 import com.calypsan.listenup.client.design.util.LocalUnsavedWorkHolds
 import com.calypsan.listenup.client.design.util.UnsavedWorkHolds
 import com.calypsan.listenup.client.device.DeviceContext
+import com.calypsan.listenup.client.device.DeviceType
+import com.calypsan.listenup.client.domain.model.AuthState
+import com.calypsan.listenup.client.domain.model.isInShell
+import com.calypsan.listenup.client.domain.repository.AuthSession
+import com.calypsan.listenup.client.domain.repository.HomeRepository
+import com.calypsan.listenup.client.domain.repository.ServerConfig
+import com.calypsan.listenup.client.domain.repository.SyncRepository
+import com.calypsan.listenup.client.domain.repository.UserRepository
+import com.calypsan.listenup.client.domain.usecase.auth.LogoutUseCase
+import com.calypsan.listenup.client.features.bulkedit.PendingSelectionExit
+import com.calypsan.listenup.client.features.nowplaying.LocalPlayerPart
+import com.calypsan.listenup.client.features.nowplaying.MiniBarHeight
+import com.calypsan.listenup.client.features.nowplaying.NowPlayingHost
+import com.calypsan.listenup.client.features.nowplaying.TvNowPlayingHost
+import com.calypsan.listenup.client.features.nowplaying.morph.LocalPlayerMorph
+import com.calypsan.listenup.client.features.nowplaying.morph.rememberPlayerMorph
+import com.calypsan.listenup.client.features.nowplaying.rememberPlayerPart
+import com.calypsan.listenup.client.features.rest.RestOverPlayingBook
+import com.calypsan.listenup.client.features.setup.SetupCheckFailedScreen
+import com.calypsan.listenup.client.features.shell.ShellDestination
+import com.calypsan.listenup.client.features.shell.components.AppMessages
+import com.calypsan.listenup.client.features.shell.components.ConnectionHealthBanner
+import com.calypsan.listenup.client.features.shell.shellDestinationSaver
 import com.calypsan.listenup.client.features.tv.TvEndReached
 import com.calypsan.listenup.client.features.tv.TvMediaKeys
+import com.calypsan.listenup.client.navigation.entries.TvSearchEntry
 import com.calypsan.listenup.client.navigation.entries.adminEntries
 import com.calypsan.listenup.client.navigation.entries.bookEntries
 import com.calypsan.listenup.client.navigation.entries.contributorEntries
+import com.calypsan.listenup.client.navigation.entries.discoverEntries
 import com.calypsan.listenup.client.navigation.entries.librarySetupEntry
 import com.calypsan.listenup.client.navigation.entries.listeningHistoryEntry
 import com.calypsan.listenup.client.navigation.entries.matchEntries
 import com.calypsan.listenup.client.navigation.entries.notificationEntries
 import com.calypsan.listenup.client.navigation.entries.profileEntries
 import com.calypsan.listenup.client.navigation.entries.seriesEntries
-import com.calypsan.listenup.client.navigation.entries.TvSearchEntry
 import com.calypsan.listenup.client.navigation.entries.settingsEntries
 import com.calypsan.listenup.client.navigation.entries.shelfEntries
-import com.calypsan.listenup.client.navigation.entries.discoverEntries
 import com.calypsan.listenup.client.navigation.entries.shellEntry
+import com.calypsan.listenup.client.presentation.auth.ForgotPasswordViewModel
+import com.calypsan.listenup.client.presentation.connection.ConnectionHealthViewModel
+import com.calypsan.listenup.client.presentation.player.PartEdge
+import com.calypsan.listenup.client.presentation.player.PlayerUiState
+import com.calypsan.listenup.client.presentation.player.PlayerViewModel
+import com.calypsan.listenup.client.presentation.player.PlayingPartViewModel
+import com.calypsan.listenup.client.presentation.profiles.DeviceScreens
+import com.calypsan.listenup.client.presentation.startup.AppStartupViewModel
+import com.calypsan.listenup.client.presentation.startup.LibraryReadiness
+import com.calypsan.listenup.client.share.ShareTarget
 import com.calypsan.listenup.core.BookId
-import com.calypsan.listenup.client.features.shell.components.AppMessages
+import com.calypsan.listenup.core.error.ErrorBus
+import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import listenup.composeapp.generated.resources.Res
+import listenup.composeapp.generated.resources.profiles_device_phone
+import listenup.composeapp.generated.resources.profiles_device_tablet
+import listenup.composeapp.generated.resources.profiles_device_tv
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 
 private val logger = KotlinLogging.logger {}
 
@@ -461,6 +463,7 @@ private fun AuthenticatedNavigation(
                 LocalUnsavedWorkHolds provides unsavedWork,
                 LocalDeviceContext provides koinInject<DeviceContext>(),
                 LocalTvRoutes provides tvRoutes,
+                LocalPlayerPart provides rememberPlayerPart(partViewModel),
             ) {
                 LibrarySurface(tvRoutes, searchRequests) {
                     // Hero transitions: the layout must enclose BOTH halves of every shared pair, so it
@@ -511,6 +514,7 @@ private fun AuthenticatedNavigation(
                         shell = shell,
                         snackbarHostState = snackbarHostState,
                         nowPlayingViewModel = nowPlayingViewModel,
+                        partViewModel = partViewModel,
                         onRetryLibrarySetupCheck = { startupViewModel.retryLibrarySetupCheck() },
                         onBarFootprintChanged = { measured ->
                             latchedFootprint = latchFootprint(latchedFootprint, measured, barVisible)
@@ -758,6 +762,7 @@ private fun BoxScope.AuthenticatedNavOverlays(
     shell: ShellWiring,
     snackbarHostState: SnackbarHostState,
     nowPlayingViewModel: PlayerViewModel,
+    partViewModel: PlayingPartViewModel,
     onRetryLibrarySetupCheck: () -> Unit,
     onBarFootprintChanged: (Dp) -> Unit,
     syncRepository: SyncRepository = koinInject(),
@@ -800,6 +805,7 @@ private fun BoxScope.AuthenticatedNavOverlays(
             onNavigateToContributor = onNavigateToContributor,
             navigation = navigation,
             viewModel = nowPlayingViewModel,
+            parts = partViewModel,
             onBarFootprintChanged = onBarFootprintChanged,
         )
     }

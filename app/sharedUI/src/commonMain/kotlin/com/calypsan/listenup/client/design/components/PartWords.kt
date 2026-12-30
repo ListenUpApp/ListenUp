@@ -1,6 +1,8 @@
 package com.calypsan.listenup.client.design.components
 
 import androidx.compose.runtime.Composable
+import com.calypsan.listenup.client.domain.readingorder.EntryNote
+import com.calypsan.listenup.client.domain.readingorder.partNote
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.part_from
 import listenup.composeapp.generated.resources.part_of_the_book
@@ -12,4 +14,8 @@ internal fun fromBook(
     part: String,
     book: String,
 ): String =
-    if (part == book) stringResource(Res.string.part_of_the_book) else stringResource(Res.string.part_from, book)
+    if (partNote(part, book) == EntryNote.PartOfTheBook) {
+        stringResource(Res.string.part_of_the_book)
+    } else {
+        stringResource(Res.string.part_from, book)
+    }

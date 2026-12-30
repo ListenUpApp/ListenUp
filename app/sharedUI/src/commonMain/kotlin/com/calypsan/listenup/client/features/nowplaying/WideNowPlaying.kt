@@ -35,10 +35,10 @@ import androidx.compose.ui.unit.min
 import androidx.window.core.layout.WindowSizeClass
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.features.nowplaying.components.NowPlayingChapterPanel
+import com.calypsan.listenup.client.features.nowplaying.components.PlayerCardOrTransport
 import com.calypsan.listenup.client.features.nowplaying.components.PlayerCover
 import com.calypsan.listenup.client.features.nowplaying.components.PlayerScrubber
 import com.calypsan.listenup.client.features.nowplaying.components.PlayerSettingsRow
-import com.calypsan.listenup.client.features.nowplaying.components.PlayerStateCard
 import com.calypsan.listenup.client.features.nowplaying.components.PlayerTitleBlock
 import com.calypsan.listenup.client.features.nowplaying.components.PlayerTopBar
 import com.calypsan.listenup.client.features.nowplaying.components.PlayerTransport
@@ -50,6 +50,7 @@ import com.calypsan.listenup.client.presentation.player.PlayerCards
 import com.calypsan.listenup.client.presentation.player.PlayerMenuItem
 import com.calypsan.listenup.client.presentation.player.PlayerProgress
 import com.calypsan.listenup.client.presentation.player.PlayerUiState
+import com.calypsan.listenup.client.presentation.player.PlayingPartUiState
 import com.calypsan.listenup.client.presentation.player.SleepCountdowns
 
 /** The wide cover's test tag. */
@@ -268,6 +269,7 @@ private fun PanesWithPanel(
         if (showsPanel) {
             NowPlayingChapterPanel(
                 rows = state.chapters,
+                part = state.partState().part,
                 currentIndex = state.chapter.index,
                 bookDurationMs = state.book.durationMs,
                 progress = progress,
@@ -400,7 +402,6 @@ private fun WideControls(
     onCardAction: (PlayerCardAction) -> Unit,
     onRate: (Int) -> Unit,
 ) {
-    val card = PlayerCards.of(state)
     PlayerTitleBlock(
         state = state,
         onContributor = onGoToContributor,
@@ -417,6 +418,7 @@ private fun WideControls(
 
     PlayerScrubber(
         progress = progress,
+        part = (state.partState() as? PlayingPartUiState.Playing)?.part,
         isPlaying = state.isAudible,
         isBusy = state.isBusy || !PlayerCards.allowsSeeking(state),
         onSeek = onSeek,
@@ -425,9 +427,12 @@ private fun WideControls(
 
     Spacer(Modifier.height(if (isShort) 8.dp else 24.dp))
 
-    if (card != null) {
-        PlayerStateCard(card = card, onAction = onCardAction, onRate = onRate, modifier = Modifier.fillMaxWidth())
-    } else {
+    PlayerCardOrTransport(
+        state = state,
+        onAction = onCardAction,
+        onRate = onRate,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
         PlayerTransport(
             state = state,
             onPrimary = onPrimary,
