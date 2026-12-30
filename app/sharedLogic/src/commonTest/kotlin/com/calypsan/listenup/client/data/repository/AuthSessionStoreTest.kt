@@ -1511,7 +1511,8 @@ class AuthSessionStoreTest :
                 store.initializeAuthState()
 
                 store.authState.value shouldBe AuthState.Authenticated(UserId("u"), SessionId("s"))
-                storage.deleted shouldBe []
+                // A sign-in drops what was parked before it, and nothing else.
+                storage.deleted.filterNot { it.startsWith("parked_") } shouldBe []
             }
         }
 
