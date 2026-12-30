@@ -1,6 +1,5 @@
 package com.calypsan.listenup.client.presentation.readingorder
 
-import com.calypsan.listenup.client.playback.NEWEST
 import androidx.lifecycle.viewModelScope
 import app.cash.turbine.test
 import com.calypsan.listenup.api.dto.auth.DeviceInfo
@@ -9,15 +8,20 @@ import com.calypsan.listenup.client.data.repository.ListeningHistoryRepositoryIm
 import com.calypsan.listenup.client.domain.repository.ImageStorage
 import com.calypsan.listenup.client.playback.JumpRig
 import com.calypsan.listenup.client.playback.MIN
+import com.calypsan.listenup.client.playback.NEWEST
 import com.calypsan.listenup.client.playback.STORY_ENDS
 import com.calypsan.listenup.client.playback.STORY_STARTS
+import com.calypsan.listenup.client.playback.TALES_MS
 import com.calypsan.listenup.client.playback.firstStory
+import com.calypsan.listenup.client.playback.heardBefore
 import com.calypsan.listenup.client.playback.hears
 import com.calypsan.listenup.client.playback.lastStory
 import com.calypsan.listenup.client.playback.partSpec
 import com.calypsan.listenup.client.playback.realPartsOnRecord
+import com.calypsan.listenup.client.playback.story
 import com.calypsan.listenup.client.playback.tales
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
+import com.calypsan.listenup.core.ReadingOrderEntryId
 import dev.mokkery.answering.returns
 import dev.mokkery.every
 import dev.mokkery.matcher.any
@@ -216,6 +220,45 @@ class PartStarterViewModelTest :
             }
         }
 
+        test("a story that has ended leaves no place in its book") {
+            starterSpec { starter ->
+                hears(lastStory, to = TALES_MS)
+
+                starter.events.test {
+                    starter.play(firstStory.value, askFirst = true)
+                    testScope.runCurrent()
+                    awaitItem().shouldBeInstanceOf<PartStarterEvent.Started>().left.shouldBeNull()
+                    tracker.parts.of(tales)?.entryId shouldBe firstStory
+                }
+            }
+        }
+
+        test("nor does one that ended some time ago, with nothing in the player") {
+            starterSpec { starter ->
+                savePlace(tales, STORY_ENDS - 1, entryId = firstStory)
+                heardBefore(STORY_STARTS, 30 * MIN)
+
+                starter.events.test {
+                    starter.play(epilogue.value, askFirst = true)
+                    testScope.runCurrent()
+                    awaitItem().shouldBeInstanceOf<PartStarterEvent.Started>().left.shouldBeNull()
+                }
+            }
+        }
+
+        test("a story left partway does, when another one starts") {
+            starterSpec { starter ->
+                hears(firstStory, to = 30 * MIN)
+                pause()
+
+                starter.events.test {
+                    starter.play(lastStory.value, askFirst = true)
+                    testScope.runCurrent()
+                    awaitItem().shouldBeInstanceOf<PartStarterEvent.WouldLosePlace>().lost.bookMs shouldBe 30 * MIN
+                }
+            }
+        }
+
         test("a book never started has no place to lose") {
             starterSpec { starter ->
                 starter.events.test {
@@ -242,11 +285,14 @@ class PartStarterViewModelTest :
         }
     })
 
+private val epilogue = ReadingOrderEntryId("epilogue")
+
 @OptIn(ExperimentalCoroutinesApi::class)
 private fun starterSpec(
     serviceSaves: Boolean = false,
     block: suspend JumpRig.(PartStarterViewModel) -> Unit,
 ) = partSpec(serviceSaves = serviceSaves) {
+    story(epilogue, startMs = 90 * MIN, endMs = TALES_MS, name = "The Epilogue")
     Dispatchers.setMain(StandardTestDispatcher(testScope.testScheduler))
     val starter =
         PartStarterViewModel(
