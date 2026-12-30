@@ -90,6 +90,7 @@ private data class Landing(
 internal fun ChaptersPage(
     state: PartChooserUiState.Chapters,
     onEvent: (PartChooserEvent) -> Unit,
+    onBack: () -> Unit,
 ) {
     var isSearching by rememberSaveable { mutableStateOf(state.query.isNotEmpty()) }
     // The search has a list of its own, so that closing it finds the whole one where it was.
@@ -114,7 +115,7 @@ internal fun ChaptersPage(
             if (isSearching) {
                 ChapterSearchBar(query = state.query, onEvent = onEvent, onClose = closeSearch)
             } else {
-                ChaptersBar(state = state, onEvent = onEvent, onSearch = { isSearching = true })
+                ChaptersBar(state = state, onBack = onBack, onSearch = { isSearching = true })
             }
         },
         above = {
@@ -246,7 +247,7 @@ private class ChapterFocus {
 @Composable
 private fun ChaptersBar(
     state: PartChooserUiState.Chapters,
-    onEvent: (PartChooserEvent) -> Unit,
+    onBack: () -> Unit,
     onSearch: () -> Unit,
 ) {
     val haptics = LocalHaptics.current
@@ -260,7 +261,7 @@ private fun ChaptersBar(
                 },
             ),
         stepsBack = state.stepsBack,
-        onBack = { onEvent(state.backEvent) },
+        onBack = onBack,
     ) {
         IconButton(
             onClick = {
@@ -324,6 +325,8 @@ private fun PartNameField(
         label = stringResource(Res.string.series_order_name_label),
         placeholder = state.suggestedName,
         shape = OutlinedTextFieldDefaults.shape,
+        // What is typed while the part is on its way wouldn't be in it.
+        enabled = !state.isSaving,
         isError = state.isNameTooLong,
         supportingText =
             ifOrNull(state.isNameTooLong) {

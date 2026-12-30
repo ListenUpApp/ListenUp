@@ -23,6 +23,7 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -205,7 +206,13 @@ class PartChooserPageTest {
         composeRule.onNodeWithText("Chapter 11 is also in Salt and Ivory. That’s fine.").assertIsDisplayed()
 
         show(chosen.copy(overlaps = [PartOverlapUi("One", ShownChapters(1, 2)), PartOverlapUi("Two", null)]))
-        composeRule.onNodeWithText("Some of these chapters are also in One, Two. That’s fine.").assertIsDisplayed()
+        composeRule.onNodeWithText("Some of these chapters are also in One and Two. That’s fine.").assertIsDisplayed()
+
+        val many = (1..23).map { PartOverlapUi("Story $it", null) }
+        show(chosen.copy(overlaps = many))
+        composeRule
+            .onNodeWithText("Some of these chapters are also in Story 1, Story 2 and 21 more. That’s fine.")
+            .assertIsDisplayed()
     }
 
     @Test
@@ -214,6 +221,128 @@ class PartChooserPageTest {
 
         composeRule.onNodeWithText("Add part").assertDoesNotExist()
         composeRule.onNodeWithText("Tap the chapter it ends with").assertIsDisplayed()
+    }
+
+    @Test
+    fun `while it saves, the name can't be changed`() {
+        render(ChooserFixtures.chapters(first = 1))
+        nameField.assertIsEnabled()
+
+        show(ChooserFixtures.chapters(first = 1).copy(canFinish = false, isSaving = true))
+
+        composeRule.onNode(hasText("The Ferryman's Bell") and hasText("Name")).assertIsNotEnabled()
+    }
+
+    // ── Leaving ─────────────────────────────────────────────────────────────────
+
+    private fun leave() {
+        composeRule.onNodeWithContentDescription("Close").performClick()
+        composeRule.waitForIdle()
+    }
+
+    private fun assertLeavesAtOnce() {
+        leave()
+        composeRule.onNodeWithText("Discard").assertDoesNotExist()
+        events shouldBe [PartChooserEvent.Close]
+    }
+
+    private fun assertAsksFirst() {
+        leave()
+        events shouldBe []
+        composeRule.onNodeWithText("Keep editing").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Discard").assertDoesNotExist()
+        events shouldBe []
+
+        leave()
+        composeRule.onNodeWithText("Discard").performClick()
+        composeRule.waitForIdle()
+        events shouldBe [PartChooserEvent.Close]
+    }
+
+    @Test
+    fun `leaving with chapters chosen asks before it drops them`() {
+        render(ChooserFixtures.chapters())
+        show(ChooserFixtures.chapters(first = 1))
+
+        assertAsksFirst()
+    }
+
+    @Test
+    fun `a part opened to change it and left as it was closes at once`() {
+        render(ChooserFixtures.chapters(first = 1, last = 10, purpose = PartChooserPurpose.Change).copy(name = "The Bell"))
+
+        assertLeavesAtOnce()
+    }
+
+    @Test
+    fun `leaving with another name typed asks first`() {
+        val opened = ChooserFixtures.chapters(first = 1, last = 10, purpose = PartChooserPurpose.Change).copy(name = "The Bell")
+        render(opened)
+        show(opened.copy(name = "The Bells"))
+
+        assertAsksFirst()
+    }
+
+    @Test
+    fun `what was put back as it was is nothing to lose`() {
+        val opened = ChooserFixtures.chapters(first = 1, last = 10, purpose = PartChooserPurpose.Change)
+        render(opened)
+        show(ChooserFixtures.chapters(first = 1, last = 12, purpose = PartChooserPurpose.Change))
+        show(opened)
+
+        assertLeavesAtOnce()
+    }
+
+    @Test
+    fun `stories left as they were ticked close at once`() {
+        render(ChooserFixtures.stories(chosen = setOf(1)))
+
+        assertLeavesAtOnce()
+    }
+
+    @Test
+    fun `leaving with other stories ticked asks first`() {
+        render(ChooserFixtures.stories(chosen = emptySet()))
+        show(ChooserFixtures.stories(chosen = setOf(1)))
+
+        assertAsksFirst()
+    }
+
+    @Test
+    fun `chapters chosen before going back to the stories are not forgotten without asking`() {
+        render(ChooserFixtures.stories(chosen = emptySet()))
+        show(ChooserFixtures.chapters().copy(hasStories = true))
+        show(ChooserFixtures.chapters(first = 1).copy(hasStories = true))
+
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        composeRule.waitForIdle()
+        events shouldBe [PartChooserEvent.ChooseStories]
+        events.clear()
+
+        show(ChooserFixtures.stories(chosen = emptySet()))
+        assertAsksFirst()
+    }
+
+    @Test
+    fun `a choice on its way to be saved is not lost by leaving`() {
+        render(ChooserFixtures.chapters())
+        show(ChooserFixtures.chapters(first = 1).copy(canFinish = false, isSaving = true))
+
+        assertLeavesAtOnce()
+    }
+
+    @Test
+    fun `turning the device doesn't forget what was there on opening`() {
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent {
+            ListenUpTheme(dynamicColor = false) { PartChooserPage(state = state, onEvent = { events += it }) }
+        }
+        show(ChooserFixtures.chapters(first = 1))
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        assertAsksFirst()
     }
 
     // ── The name ────────────────────────────────────────────────────────────────
