@@ -18,6 +18,7 @@ import com.calypsan.listenup.client.automotive.CarSignIn
 import com.calypsan.listenup.client.automotive.BrowseTreeProvider
 import com.calypsan.listenup.client.automotive.CoverUri
 import com.calypsan.listenup.client.automotive.CustomActions
+import com.calypsan.listenup.client.automotive.OpenContinueListening
 import com.calypsan.listenup.client.automotive.browseNeedsSignIn
 import com.calypsan.listenup.client.automotive.isLastPage
 import com.calypsan.listenup.client.automotive.paginate
@@ -54,6 +55,7 @@ internal class ListenUpSessionCallback(
     private val browseTree: BrowseTreeProvider,
     private val mediaResolver: SessionMediaResolver,
     private val carSignIn: CarSignIn,
+    private val openContinueListening: OpenContinueListening,
     private val serviceScope: CoroutineScope,
     private val transport: PlaybackTransport,
     private val parts: PlayingParts,
@@ -120,6 +122,7 @@ internal class ListenUpSessionCallback(
     ) {
         val isLegacy = controller.controllerVersion == MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION
         if (!isLegacy && session.classifyController(controller) == ControllerTrust.AUTO_OR_AUTOMOTIVE) carSignIn.leave()
+        (session as? MediaLibrarySession)?.let { openContinueListening.closed(it, controller) }
     }
 
     /**
@@ -194,11 +197,21 @@ internal class ListenUpSessionCallback(
             return Futures.immediateFuture(LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE))
         }
         if (parentId == BrowseTree.ROOT) keepRootCurrent(session)
+        if (parentId == BrowseTree.CONTINUE_LISTENING) openContinueListening.opened(session)
         if (browser.controllerVersion != MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION) {
             // As the default does: a legacy browser is sent the children as it subscribes, a Media3 one asks when told.
             session.notifyChildrenChanged(browser, parentId, Int.MAX_VALUE, params)
         }
         return Futures.immediateFuture(LibraryResult.ofVoid(params))
+    }
+
+    override fun onUnsubscribe(
+        session: MediaLibrarySession,
+        browser: MediaSession.ControllerInfo,
+        parentId: String,
+    ): ListenableFuture<LibraryResult<Void>> {
+        if (parentId == BrowseTree.CONTINUE_LISTENING) openContinueListening.closed(session, browser)
+        return Futures.immediateFuture(LibraryResult.ofVoid())
     }
 
     private var rootWatch: Job? = null

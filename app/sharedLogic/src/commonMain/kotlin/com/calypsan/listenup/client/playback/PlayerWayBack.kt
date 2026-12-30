@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.playback
 
+import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.core.BookId
 import kotlinx.coroutines.flow.StateFlow
 
@@ -10,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
  * @property isPlaying whether audio was moving, or on its way.
  * @property isHeld whether the engine held the book ready, so a move needs no new prepare.
  * @property part the part of the book that was loaded, or null for the book itself.
+ * @property chosenAtMs when the listener chose to play it as that.
  */
 internal data class PlayerStanding(
     val bookId: BookId,
@@ -17,7 +19,19 @@ internal data class PlayerStanding(
     val isPlaying: Boolean,
     val isHeld: Boolean,
     val part: PlayingPart?,
-)
+    val chosenAtMs: Long,
+) {
+    /**
+     * Whether [place] says better than [part] what the book is to be played as: another device has listened to
+     * something else of it since, or the whole book was finished.
+     */
+    fun isOutdatedBy(place: PlaybackPosition): Boolean =
+        when {
+            part != null && place.isFinishedSince(part) -> true
+            place.effectiveLastPlayedAtMs <= chosenAtMs -> false
+            else -> place.readingOrderEntryId != part?.run { entryId.value }
+        }
+}
 
 /**
  * [PlayerSession]'s part in undoing a jump ([PlaceJump]): how the player stands before one, and the way back to that.
@@ -48,6 +62,7 @@ internal class PlayerWayBack(
                 isPlaying = loaded.phase.isUnderWay,
                 isHeld = loaded.resumesOnPlay(loaded.bookId, stage.value),
                 part = part.of(loaded.bookId),
+                chosenAtMs = part.chosenAtMs(loaded.bookId),
             )
         }
 
@@ -79,15 +94,17 @@ internal class PlayerWayBack(
     /**
      * Go back to [bookId] at its saved place: playing it when [isPlaying], else at rest, ready for Play. It is always
      * loaded afresh, even when the engine holds it or is loading it: what the engine has is the jump's place. It is
-     * played as [playedAs] again, the part that was loaded then, or null for the book itself.
+     * played as [playedAs] again, the part that was loaded then, or null for the book itself. With [isAsPlaced] the saved
+     * place decides that instead, and [playedAs] is the part it is in, if that is known.
      */
     fun returnTo(
         bookId: BookId,
         isPlaying: Boolean,
         playedAs: PlayingPart?,
+        isAsPlaced: Boolean,
     ) {
         takeOver(bookId.takeIf { isPlaying })
-        part.goBackTo(bookId, playedAs)
+        if (isAsPlaced) part.goBackToPlace(bookId, playedAs) else part.goBackTo(bookId, playedAs)
         if (!isPlaying) return rest(bookId)
         if (engine.loadedBookId.value == bookId) engine.pause()
         play(bookId)

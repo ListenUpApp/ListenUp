@@ -1,26 +1,38 @@
 package com.calypsan.listenup.client.shortcuts
 
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.domain.model.BookPart
+import com.calypsan.listenup.client.domain.model.BookPartInProgress
 import com.calypsan.listenup.client.domain.model.ContinueListeningBook
 import com.calypsan.listenup.client.domain.model.ContinueListeningItem
 import com.calypsan.listenup.client.domain.model.LibraryShowcase
 import com.calypsan.listenup.client.domain.repository.HomeRepository
+import com.calypsan.listenup.client.domain.repository.RecentBooks
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -53,7 +65,9 @@ class ListenUpShortcutManagerTest {
 
                     override fun observeContinueListening(limit: Int): Flow<List<ContinueListeningItem>> = flowOf([])
                 },
+            recentBooks = recentBooks(flowOf([])),
             scope = CoroutineScope(Dispatchers.Unconfined),
+            isLibraryOpen = { true },
         )
     }
 
@@ -74,7 +88,9 @@ class ListenUpShortcutManagerTest {
 
                             override fun observeContinueListening(limit: Int): Flow<List<ContinueListeningItem>> = flowOf([])
                         },
+                    recentBooks = recentBooks(flowOf([])),
                     scope = CoroutineScope(Dispatchers.Unconfined),
+                    isLibraryOpen = { true },
                 )
 
             shouldThrow<CancellationException> { cancellingManager.updateShortcutsInternal() }
@@ -230,14 +246,100 @@ class ListenUpShortcutManagerTest {
             ListenUpShortcutManager(
                 context = context,
                 homeRepository = emptyHomeRepository(),
+                recentBooks = recentBooks(flowOf([])),
                 scope = CoroutineScope(job),
+                isLibraryOpen = { true },
             ).clearShortcuts()
             job.children.forEach { it.join() }
 
             ShortcutManagerCompat.getDynamicShortcuts(context).size shouldBe 0
         }
 
+    // ───────────────────────────── stories ────────────────────────────────────────
+
+    @Test
+    fun `a book left in a story is offered as that story, and again when the next one plays`() =
+        runTest {
+            val context = RuntimeEnvironment.getApplication()
+            val shelf = MutableStateFlow([inStory("Night Signal")])
+            val manager =
+                ListenUpShortcutManager(
+                    context = context,
+                    homeRepository = emptyHomeRepository(),
+                    recentBooks = recentBooks(shelf),
+                    scope = this,
+                    isLibraryOpen = { true },
+                )
+            val following = launch(Dispatchers.Default) { manager.followContinueListening() }
+            shortcutCalled(context, "Night Signal").longLabel shouldBe "Night Signal - from The Long Orbit"
+
+            shelf.value = [inStory("Dusk")]
+            shortcutCalled(context, "Dusk").longLabel shouldBe "Dusk - from The Long Orbit"
+
+            shelf.value = [inStory("Dusk").copy(part = null)]
+            shortcutCalled(context, "The Long Orbit").longLabel shouldBe "The Long Orbit - Mara Ellison"
+            following.cancelAndJoin()
+        }
+
+    @Test
+    fun `books read before the library was left are not put back on the launcher`() =
+        runTest {
+            val context = RuntimeEnvironment.getApplication()
+            var isOpen = true
+            val shelf = MutableStateFlow([inStory("Night Signal")])
+            val manager =
+                ListenUpShortcutManager(
+                    context = context,
+                    homeRepository = emptyHomeRepository(),
+                    recentBooks = recentBooks(shelf),
+                    scope = this,
+                    isLibraryOpen = { isOpen.also { isOpen = false } },
+                )
+            val following = launch(Dispatchers.Default) { manager.followContinueListening() }
+            val _ = shortcutCalled(context, "Night Signal")
+
+            clearRecentBookShortcuts(context)
+            shelf.value = [inStory("Dusk")]
+            withContext(Dispatchers.Default) { delay(500.milliseconds) }
+            ShortcutManagerCompat.getDynamicShortcuts(context).size shouldBe 0
+            following.cancelAndJoin()
+        }
+
+    private suspend fun shortcutCalled(
+        context: Context,
+        label: String,
+    ): ShortcutInfoCompat =
+        withContext(Dispatchers.Default) {
+            withTimeout(10.seconds) {
+                var found: ShortcutInfoCompat? = null
+                while (found == null) {
+                    found = ShortcutManagerCompat.getDynamicShortcuts(context).singleOrNull { it.shortLabel == label }
+                    delay(10.milliseconds)
+                }
+                found
+            }
+        }
+
+    private fun inStory(name: String) =
+        ContinueListeningBook(
+            bookId = "orbit",
+            title = "The Long Orbit",
+            authorNames = "Mara Ellison",
+            narratorNames = null,
+            coverPath = null,
+            currentPositionMs = 2L,
+            totalDurationMs = 10L,
+            lastPlayedAtMs = 0L,
+            isDownloaded = false,
+            part = BookPartInProgress(BookPart(name, name), percent = 20, remainingMs = 5L),
+        )
+
     // ──────────────────────────────── helpers ─────────────────────────────────────
+
+    private fun recentBooks(shelf: Flow<List<ContinueListeningBook>>): RecentBooks =
+        object : RecentBooks {
+            override fun observe(limit: Int) = shelf
+        }
 
     private fun emptyHomeRepository(): HomeRepository =
         object : HomeRepository {

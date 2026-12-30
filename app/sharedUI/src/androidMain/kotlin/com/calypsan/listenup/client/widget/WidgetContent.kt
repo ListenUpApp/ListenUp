@@ -266,14 +266,15 @@ private class BookScene(
         }
     }
 
-    /** Title, author and chapter, as far as the layout has room. */
+    /** Title, author or the book a part is from, and chapter, as far as the layout has room. */
     @Composable
     private fun Facts(modifier: GlanceModifier) {
         Column(modifier) {
             Title()
-            if (layout.showsAuthor && book.authorNames.isNotBlank()) {
+            val second = model.strings.secondLine(book)
+            if (layout.showsAuthor && second != null) {
                 Label(
-                    text = book.authorNames,
+                    text = second,
                     size = 14.sp,
                     color = colors.onSurfaceVariant,
                     modifier = GlanceModifier.padding(top = layout.factGap),
@@ -295,7 +296,7 @@ private class BookScene(
     @Composable
     private fun Title() {
         Label(
-            text = book.title,
+            text = book.shownTitle,
             size = 16.sp,
             color = colors.onSurface,
             weight = FontWeight.Medium,
@@ -319,7 +320,7 @@ private class BookScene(
     private fun PlayButton() {
         val strings = model.strings
         val label =
-            (if (shown.isPlaying) strings.pauseBook else strings.playBook).format(Locale.getDefault(), book.title)
+            (if (shown.isPlaying) strings.pauseBook else strings.playBook).format(Locale.getDefault(), book.shownTitle)
         Box(
             modifier =
                 GlanceModifier
@@ -382,7 +383,7 @@ private class BookScene(
         next: NowListeningBook,
         @DrawableRes shape: Int,
     ) {
-        val label = model.strings.playBook.format(Locale.getDefault(), next.title)
+        val label = model.strings.playBook.format(Locale.getDefault(), next.shownTitle)
         Row(
             modifier =
                 GlanceModifier
@@ -399,7 +400,7 @@ private class BookScene(
                 Gap(12.dp)
             }
             Column(GlanceModifier.defaultWeight()) {
-                Label(text = next.title, size = 14.sp, color = colors.onSurface, weight = FontWeight.Medium)
+                Label(text = next.shownTitle, size = 14.sp, color = colors.onSurface, weight = FontWeight.Medium)
                 Label(next.timeLeft, 12.sp, colors.onSurfaceVariant)
             }
             if (!layout.isLargeText) {

@@ -8,8 +8,10 @@ import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.model.isInShell
+import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
 import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.playback.PlayerSessionRig
+import com.calypsan.listenup.client.playback.playingPart
 import com.calypsan.listenup.client.playback.threeChapters
 import com.calypsan.listenup.core.BookId
 import io.kotest.core.spec.style.FunSpec
@@ -183,6 +185,22 @@ class AssistantReadinessTest :
             }
         }
 
+        test("a restored story is what an answer names, and once the whole book is finished it is the book again") {
+            runTest {
+                withReadiness(storedBookId = "b1") { rig, readiness ->
+                    rig.withBook("b1")
+                    val story = playingPart(BookId("b1"), startMs = 100_000, endMs = 200_000, bookDurationMs = 300_000)
+                    runCurrent()
+                    rig.parts.choose(story)
+
+                    readiness.restoredPlayer().loadedTitle shouldBe story.name
+
+                    val _ = rig.positions.savePlaybackState(BookId("b1"), PlaybackUpdate.BookFinished(300_000))
+                    readiness.restoredPlayer().loadedTitle shouldBe "The Great Gatsby"
+                }
+            }
+        }
+
         test("a book the player has just taken up, before its prepared chapters arrive, answers the library's") {
             runTest {
                 withReadiness(storedBookId = "b1") { rig, readiness ->
@@ -279,7 +297,7 @@ private suspend fun TestScope.withReadiness(
     val rig = PlayerSessionRig(this, storedBookId = storedBookId)
     try {
         val signIn = SignInDecision(rig.auth, backgroundScope, within = BOUND)
-        val readiness = AssistantReadiness(signIn = signIn, session = rig.session, books = rig.books, within = BOUND)
+        val readiness = AssistantReadiness(signIn, rig.session, rig.books, rig.playedName, within = BOUND)
         body(rig, readiness)
     } finally {
         rig.close()

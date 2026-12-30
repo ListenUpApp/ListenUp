@@ -2,11 +2,11 @@ package com.calypsan.listenup.client.profile
 
 import android.app.Application
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.lifecycle.ViewModelStore
 import coil3.SingletonImageLoader
 import com.calypsan.listenup.client.data.profile.AndroidProfileScreens
 import com.calypsan.listenup.client.playback.PlaybackService
+import com.calypsan.listenup.client.shortcuts.clearRecentBookShortcuts
 import com.calypsan.listenup.client.widget.clearWidgets
 import com.calypsan.listenup.core.IODispatcher
 import kotlinx.coroutines.withContext
@@ -28,7 +28,7 @@ internal class ListenUpProfileScreens(
         screens.leaveLibrary()
         NotificationManagerCompat.from(app).cancelAll()
         SingletonImageLoader.get(app).memoryCache?.clear()
-        withContext(IODispatcher) { ShortcutManagerCompat.removeAllDynamicShortcuts(app) }
+        withContext(IODispatcher) { clearRecentBookShortcuts(app) }
     }
 
     override fun leaveSignIn() = signInViewModels.clear()

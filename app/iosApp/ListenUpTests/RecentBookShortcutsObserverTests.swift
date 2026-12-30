@@ -1,5 +1,6 @@
 import Testing
 import UIKit
+@preconcurrency import Shared
 @testable import ListenUp
 
 /// The observer publishes the recent books as the app icon's quick actions, and clears them on
@@ -10,6 +11,14 @@ struct RecentBookShortcutsObserverTests {
 
     private final class Sink {
         var published: [UIApplicationShortcutItem]?
+    }
+
+    private func recentBook(part: BookPartInProgress?) -> ContinueListeningBook {
+        ContinueListeningBook(
+            bookId: "b1", title: "Winter Tales", authorNames: "Hans Andersen", narratorNames: nil, narratedByAi: false,
+            coverPath: nil, coverHash: nil, currentPositionMs: 1, totalDurationMs: 2, lastPlayedAtMs: 0,
+            isDownloaded: false, part: part
+        )
     }
 
     private func makeObserver(sink: Sink, loading books: [RecentBook]) -> RecentBookShortcutsObserver {
@@ -24,7 +33,7 @@ struct RecentBookShortcutsObserverTests {
         let sink = Sink()
         let observer = makeObserver(
             sink: sink,
-            loading: [RecentBook(id: "a", title: "A", author: "X"), RecentBook(id: "b", title: "B", author: "Y")]
+            loading: [RecentBook(id: "a", title: "A", detail: "X"), RecentBook(id: "b", title: "B", detail: "Y")]
         )
 
         await observer.refresh()
@@ -32,9 +41,20 @@ struct RecentBookShortcutsObserverTests {
         #expect(sink.published?.map(\.localizedTitle) == ["A", "B"])
     }
 
+    @Test func aBookLeftInAStoryIsListedAsThatStory() {
+        let inStory = RecentBook(from: recentBook(part: BookPartInProgress(
+            part: BookPart(entryId: "e1", name: "The Snow Queen"), percent: 40, remainingMs: 60_000
+        )))
+        #expect(inStory == RecentBook(
+            id: "b1", title: "The Snow Queen", detail: String(localized: .partFrom("Winter Tales"))
+        ))
+        #expect(RecentBook(from: recentBook(part: nil))
+            == RecentBook(id: "b1", title: "Winter Tales", detail: "Hans Andersen"))
+    }
+
     @Test func clearPublishesAnEmptyList() async {
         let sink = Sink()
-        let observer = makeObserver(sink: sink, loading: [RecentBook(id: "a", title: "A", author: "X")])
+        let observer = makeObserver(sink: sink, loading: [RecentBook(id: "a", title: "A", detail: "X")])
         await observer.refresh()
 
         observer.clear()

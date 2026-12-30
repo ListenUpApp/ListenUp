@@ -231,7 +231,8 @@ private fun lastPlaceIn(
         ?.positionMs
         ?: part.startMs
 
-private fun BookStretch.inProgressAt(positionMs: Long): PartProgress.InProgress =
+/** How far through this part a listener is at [positionMs], a place in it. */
+internal fun BookStretch.inProgressAt(positionMs: Long): PartProgress.InProgress =
     PartProgress.InProgress(
         positionMs = positionMs,
         percent = BookProgress.wholePercent(positionMs - startMs, lengthMs),

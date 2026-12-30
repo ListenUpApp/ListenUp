@@ -68,7 +68,9 @@ public struct WidgetListening: Codable, Equatable, Sendable {
 /// A book as a widget draws it, its times already in the listener's words.
 public struct WidgetBook: Codable, Equatable, Sendable, Identifiable {
     public let id: String
+    /// The book's title, or the name of the story in it that playing it goes on with.
     public let title: String
+    /// The line under the title: the authors, or the book a story is from.
     public let authors: String
     /// The cover's file in the store, or nil for a book without one. The file may still be on its way.
     public let cover: String?
@@ -87,7 +89,7 @@ public struct WidgetBook: Codable, Equatable, Sendable, Identifiable {
         self.timeLeft = timeLeft
     }
 
-    /// What VoiceOver reads for the book: title, author and time left.
+    /// What VoiceOver reads for the book: title, the line under it and time left.
     public var spokenSummary: String {
         [title, authors, timeLeft.full].filter { !$0.isEmpty }.joined(separator: ", ")
     }

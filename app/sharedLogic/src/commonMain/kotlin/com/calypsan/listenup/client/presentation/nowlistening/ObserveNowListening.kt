@@ -6,18 +6,22 @@ import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.client.core.resubscribeOnFailure
 import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.model.BookListItem
+import com.calypsan.listenup.client.domain.model.BookPart
+import com.calypsan.listenup.client.domain.model.BookPartInProgress
 import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.domain.model.ContinueListeningBook
 import com.calypsan.listenup.client.domain.model.ContinueListeningItem
-import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.model.signedInUserId
+import com.calypsan.listenup.client.domain.readingorder.BookStretch
+import com.calypsan.listenup.client.domain.readingorder.inProgressAt
 import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.domain.repository.InboxRepository
-import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.playback.LoadedBookPlayhead
+import com.calypsan.listenup.client.playback.PlayedNext
 import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.playback.PlayerSessionState
+import com.calypsan.listenup.client.playback.PlayingPart
 import com.calypsan.listenup.client.playback.chapterInfoAt
 import com.calypsan.listenup.client.presentation.player.ChapterName
 import com.calypsan.listenup.client.presentation.player.ChapterNaming
@@ -41,17 +45,20 @@ private const val BOOKS_READ = NowListening.MAX_UP_NEXT + 1
 /**
  * The home-screen widgets' one source: the book in the player, else the first on Continue Listening, as Resume picks it.
  *
+ * A book that playing goes on with a part of is shown as that part.
+ *
  * It says nothing until it is known who is signed in and which book is loaded, so a widget never flashes "Sign in" or
- * "Start a book" at launch. Held, revoked and deleted books are never shown, and a finished one only while it plays.
+ * "Start a book" at launch. Held, revoked and deleted books are never shown, and a finished one, or a part
+ * that has ended, only while it plays.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ObserveNowListening internal constructor(
     private val authStates: Flow<AuthState>,
     private val playerStates: Flow<PlayerSessionState>,
+    private val whatPlays: (BookId) -> Flow<PlayedNext>,
     private val playhead: LoadedBookPlayhead,
     private val homeRepository: HomeRepository,
     private val bookRepository: BookRepository,
-    private val positionRepository: PlaybackPositionRepository,
     private val inboxRepository: InboxRepository,
 ) {
     /** What to show now, then each change a widget would draw: at most one a minute for time passing alone. */
@@ -64,11 +71,7 @@ class ObserveNowListening internal constructor(
 
     private fun listening(): Flow<NowListening> =
         combine(loadedBook(), continueListening()) { loaded, inProgress ->
-            Choice(
-                bookId = loaded?.bookId ?: inProgress.firstOrNull()?.bookId,
-                isPlaying = loaded?.isPlaying == true,
-                inProgress = inProgress,
-            )
+            Choice(loaded, inProgress)
         }.distinctUntilChanged().flatMapLatest { choice ->
             val id = choice.bookId ?: return@flatMapLatest flowOf(NowListening.NothingPlayed)
             place(id).filterNotNull().map { it.toListening(choice) }
@@ -84,9 +87,12 @@ class ObserveNowListening internal constructor(
             .distinctUntilChanged()
             .flatMapLatest { loaded ->
                 if (loaded == null) return@flatMapLatest flowOf(null)
-                combine(place(loaded.bookId), inboxRepository.observeHeldBookIds()) { place, held ->
+                combine(
+                    place(loaded.bookId),
+                    inboxRepository.observeHeldBookIds(),
+                ) { place, held ->
                     loaded.takeIf {
-                        place != null && BookId(loaded.bookId) !in held && (loaded.isPlaying || !place.wasFinished)
+                        place != null && BookId(loaded.bookId) !in held && (loaded.isPlaying || !place.isOver)
                     }
                 }
             }.distinctUntilChanged()
@@ -102,25 +108,25 @@ class ObserveNowListening internal constructor(
         combine(
             flow = bookRepository.observeBookListItems([bookId]),
             flow2 = bookRepository.observeChapters(bookId).map { it to ChapterNumbers.of(it) },
-            flow3 = positionRepository.observe(BookId(bookId)),
+            flow3 = whatPlays(BookId(bookId)),
             flow4 =
                 playhead.playhead
                     .map { live -> live?.takeIf { it.bookId.value == bookId }?.positionMs }
                     .distinctUntilChanged(),
-        ) { books, [chapters, numbers], saved, livePositionMs ->
+        ) { books, [chapters, numbers], next, livePositionMs ->
             books.firstOrNull()?.let { book ->
                 Place(
                     book = book,
                     chapters = chapters,
                     numbers = numbers,
-                    saved = saved,
+                    next = next,
                     livePositionMs = livePositionMs,
                 )
             }
         }
 }
 
-/** The player's book and whether it is playing. */
+/** The player's book, and whether it is playing. */
 private data class Loaded(
     val bookId: String,
     val isPlaying: Boolean,
@@ -128,10 +134,11 @@ private data class Loaded(
 
 /** Which book to show, and what it was chosen from. */
 private data class Choice(
-    val bookId: String?,
-    val isPlaying: Boolean,
+    val loaded: Loaded?,
     val inProgress: List<ContinueListeningBook>,
-)
+) {
+    val bookId: String? get() = loaded?.bookId ?: inProgress.firstOrNull()?.bookId
+}
 
 /** A stall keeps [last]'s answer for the same book, so the glyph does not flicker on a seek or a slow stream. */
 private fun PlayerSessionState.toLoaded(last: Loaded?): Loaded? =
@@ -155,20 +162,30 @@ private fun PlayerPhase.isPlaying(wasPlaying: Boolean): Boolean? =
         is PlayerPhase.Unavailable -> if (reason is PlaybackError.NoLongerAvailable) null else false
     }
 
-/** A book and the listener's place in it. */
+/** A book, the part of it that Play goes on with, and the listener's place in it. */
 private class Place(
     private val book: BookListItem,
     private val chapters: List<Chapter>,
     private val numbers: ChapterNumbering,
-    private val saved: PlaybackPosition?,
+    next: PlayedNext,
     livePositionMs: Long?,
 ) {
-    private val positionMs: Long = livePositionMs ?: saved?.positionMs ?: 0L
+    private val part: PlayingPart? = next.part
+    private val isBookFinished: Boolean = next.place?.isFinished == true
+    private val positionMs: Long =
+        livePositionMs?.takeUnless { next.isElsewhere } ?: next.place?.positionMs ?: 0L
 
-    val wasFinished: Boolean
-        get() = BookProgress.of(positionMs, book.duration, saved?.isFinished == true) is BookProgress.Finished
+    /** Whether [part] has ended or, for the book itself, it is finished. A finished book can have a part under way. */
+    val isOver: Boolean
+        get() =
+            if (part != null) {
+                part.isAtEnd(positionMs)
+            } else {
+                BookProgress.of(positionMs, book.duration, isBookFinished) is BookProgress.Finished
+            }
 
     fun toListening(choice: Choice): NowListening.Listening {
+        val underWay = part?.let { choice.listedAs(it) ?: it.inProgressAt(positionMs) }
         // A finished book shown here is playing again, so where the audio is counts, not the flag.
         val progress = BookProgress.of(positionMs, book.duration, finishedFlag = false)
         return NowListening.Listening(
@@ -180,20 +197,21 @@ private class Place(
                     coverPath = book.coverPath,
                     coverHash = book.coverHash,
                     progress =
-                        when (progress) {
+                        underWay?.fraction ?: when (progress) {
                             BookProgress.NotStarted -> 0f
                             is BookProgress.InProgress -> progress.fraction
                             BookProgress.Finished -> 1f
                         },
                     timeLeftMs =
-                        when (progress) {
+                        underWay?.remainingMs ?: when (progress) {
                             BookProgress.NotStarted -> book.duration
                             is BookProgress.InProgress -> progress.remainingMs
                             BookProgress.Finished -> 0L
                         },
+                    partName = underWay?.run { part.name },
                 ),
             chapter = chapterName(),
-            isPlaying = choice.isPlaying,
+            isPlaying = choice.loaded?.isPlaying == true,
             upNext =
                 choice.inProgress
                     .filter { it.bookId != book.id.value }
@@ -211,4 +229,14 @@ private class Place(
         )?.let { info ->
             ChapterNaming.of(info.title, number = info.number, isWholeBook = false)
         }
+
+    /** [part] as Continue Listening has it, which the book was taken from when the player has none. */
+    private fun Choice.listedAs(part: PlayingPart): BookPartInProgress? =
+        inProgress.firstOrNull()?.part?.takeIf { loaded == null && it.part.entryId == part.entryId.value }
+}
+
+/** This part and how far through it the listener is, by the rule its card on Continue Listening goes by. */
+private fun PlayingPart.inProgressAt(positionMs: Long): BookPartInProgress {
+    val progress = BookStretch(startMs, endMs).inProgressAt(positionMs.coerceIn(startMs, endMs))
+    return BookPartInProgress(BookPart(entryId.value, name), progress.percent, progress.remainingMs)
 }

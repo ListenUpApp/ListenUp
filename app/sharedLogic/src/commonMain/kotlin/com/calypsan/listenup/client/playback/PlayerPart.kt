@@ -24,6 +24,9 @@ internal class PlayerPart(
     /** The part [bookId] plays as, or null for the book itself. */
     fun of(bookId: BookId): PlayingPart? = parts.of(bookId)
 
+    /** [PlayingParts.chosenAtMs]. */
+    fun chosenAtMs(bookId: BookId): Long = parts.chosenAtMs(bookId)
+
     /** Whether [part] is what its book plays as already. */
     fun isChosen(part: PlayingPart): Boolean = of(part.bookId)?.entryId == part.entryId
 
@@ -46,6 +49,19 @@ internal class PlayerPart(
             ?.takeIf { it.bookId == bookId.value }
             ?.isFinishedSince(part) == true
     }
+
+    /** What Play plays, for whoever asks before it is pressed. */
+    fun choice(
+        heldBook: HeldBookResume,
+        loadedNow: () -> PlayerSessionState.Loaded?,
+        pendingStart: StateFlow<PlaybackStart>,
+    ) = PlayChoice(
+        parts = parts,
+        heldBook = heldBook,
+        loadedNow = loadedNow,
+        stage = stage,
+        pendingStart = pendingStart,
+    )
 
     /** The listener picked the book [bookId] itself. */
     fun chooseBook(bookId: BookId) = parts.chooseBook(bookId, nowMillis())
@@ -112,6 +128,12 @@ internal class PlayerPart(
         part: PlayingPart?,
     ) = if (part == null) chooseBook(bookId) else parts.choose(part.copy(chosenAtMs = nowMillis()))
 
+    /** Goes back to [bookId] as its saved place says, which is in [part], or in none that is known with null. */
+    fun goBackToPlace(
+        bookId: BookId,
+        part: PlayingPart?,
+    ) = parts.goBackToPlace(bookId, part)
+
     /**
      * Opens the book itself while [part] of it is loaded, from [startAtMs] or else from where the listener is. Answers
      * where it has to be loaded, or null when Play goes on with it as it stands.
@@ -142,6 +164,12 @@ internal class PlayerPart(
             else -> PlaybackStart.Resume
         }
     }
+
+    /** Once the whole of [bookId] is over, opens the book instead of the part of it that is loaded, as [openBook] does. */
+    fun openBookIfOver(
+        bookId: BookId,
+        loaded: PlayerSessionState.Loaded?,
+    ): PlaybackStart? = of(bookId)?.takeIf { isBookOver(bookId) }?.let { openBook(it, startAtMs = null, loaded) }
 
     /** Where a move of the listener to [positionMs] takes [bookId]: no further than the ends of the part it plays as. */
     fun target(

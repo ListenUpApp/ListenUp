@@ -2,6 +2,8 @@ package com.calypsan.listenup.client.presentation.nowlistening
 
 import com.calypsan.listenup.client.core.DurationFormatter
 import com.calypsan.listenup.client.domain.model.ContinueListeningBook
+import com.calypsan.listenup.client.domain.readingorder.EntryNote
+import com.calypsan.listenup.client.domain.readingorder.partNote
 import com.calypsan.listenup.client.presentation.player.ChapterName
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -38,10 +40,12 @@ sealed interface NowListening {
 }
 
 /**
- * A book as a widget shows it.
+ * A book as a widget shows it, or the part of it the listener is in.
  *
- * @property progress how far through, `0..1`, for the bar.
- * @property timeLeftMs what is left to listen to, in milliseconds.
+ * @property title the book's own title, which its cover goes by.
+ * @property partName the part of the book that playing it goes on with, as in a story of a collection; null for the book.
+ * @property progress how far through what [shownTitle] names, `0..1`, for the bar.
+ * @property timeLeftMs what is left to listen to of what [shownTitle] names, in milliseconds.
  */
 data class NowListeningBook(
     val bookId: String,
@@ -51,7 +55,14 @@ data class NowListeningBook(
     val coverHash: String?,
     val progress: Float,
     val timeLeftMs: Long,
+    val partName: String? = null,
 ) {
+    /** What a widget calls it: the part the listener is in, or the book's title. */
+    val shownTitle: String get() = partName ?: title
+
+    /** Where the part is from, for the line under [shownTitle]; null for a book, which has [authorNames] there. */
+    val note: EntryNote? get() = partName?.let { partNote(it, bookTitle = title) }
+
     /** "Almost done", "45 min left", "2h 15m left". */
     val timeLeft: String get() = DurationFormatter.timeLeft(timeLeftMs.milliseconds)
 }
@@ -76,7 +87,7 @@ private fun NowListening.mapBooks(transform: (NowListeningBook) -> NowListeningB
         is NowListening.Listening -> copy(book = transform(book), upNext = upNext.map(transform))
     }
 
-/** A Continue Listening book as an up-next row; its progress and time left are that book's own. */
+/** A Continue Listening book as an up-next row, with the progress and time left that its card has. */
 internal fun ContinueListeningBook.toNowListeningBook(): NowListeningBook =
     NowListeningBook(
         bookId = bookId,
@@ -84,6 +95,7 @@ internal fun ContinueListeningBook.toNowListeningBook(): NowListeningBook =
         authorNames = authorNames,
         coverPath = coverPath,
         coverHash = coverHash,
-        progress = progress,
-        timeLeftMs = timeRemainingMs,
+        progress = shownProgress,
+        timeLeftMs = shownRemainingMs,
+        partName = part?.run { part.name },
     )

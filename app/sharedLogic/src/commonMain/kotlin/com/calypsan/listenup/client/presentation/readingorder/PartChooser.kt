@@ -143,8 +143,9 @@ internal class PartChooser(
         val picked = choice.chapterAt(index) ?: return
         change { input ->
             val first = choice.part?.first
-            // The part's own last chapter stays lost until another is chosen, and nothing is saved before.
-            val last = input.last?.takeIf { choice.isLastLost || choice.part?.last == it }
+            // The part's own last chapter stays lost until another is chosen, and nothing is saved before. One that is
+            // still there outlives a first chapter that is lost.
+            val last = input.last?.takeIf { choice.isLastLost || choice.part == null || choice.part?.last == it }
             val isNewFirst = input.marker == PartEnd.First || first == null || picked.number < first.number
             if (isNewFirst) {
                 input.copy(

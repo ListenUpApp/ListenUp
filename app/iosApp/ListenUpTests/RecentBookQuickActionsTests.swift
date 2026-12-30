@@ -9,7 +9,7 @@ struct RecentBookQuickActionsTests {
     private let bundleID = "com.example.listenup"
 
     private func books(_ count: Int) -> [RecentBook] {
-        (0..<count).map { RecentBook(id: "book-\($0 + 1)", title: "Title \($0 + 1)", author: "Author \($0 + 1)") }
+        (0..<count).map { RecentBook(id: "book-\($0 + 1)", title: "Title \($0 + 1)", detail: "Author \($0 + 1)") }
     }
 
     @Test func eachBookBecomesOneItemCarryingItsIdTitleAndAuthor() {
@@ -35,7 +35,7 @@ struct RecentBookQuickActionsTests {
 
     @Test func aBookWithoutAnAuthorHasNoSubtitle() {
         let item = RecentBookQuickActions.items(
-            for: [RecentBook(id: "b", title: "T", author: "")],
+            for: [RecentBook(id: "b", title: "T", detail: "")],
             bundleIdentifier: bundleID
         )[0]
 

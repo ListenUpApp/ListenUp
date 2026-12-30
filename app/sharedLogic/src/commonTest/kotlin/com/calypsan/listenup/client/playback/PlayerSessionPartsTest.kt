@@ -282,6 +282,44 @@ class PlayerSessionPartsTest :
                         .shouldBeNull()
                 }
             }
+
+            test("from a widget or an assistant goes on with the paused part") {
+                partTest {
+                    plays(secondTale, at = 150_000)
+                    rig.session.playPause()
+                    runCurrent()
+                    rig.session.playBookFor(CallerStart(winterTales))
+                    runCurrent()
+                    rig.engine.positionMs.value shouldBe 150_000
+                    playsTheSecondTale()
+                }
+            }
+
+            test("from a widget or an assistant starts the part over once it has ended") {
+                partTest {
+                    plays(secondTale, at = 200_000)
+                    rig.session.playBookFor(CallerStart(winterTales))
+                    runCurrent()
+                    rig.engine.loads.last() shouldBe (winterTales to PlaybackStart.Resume)
+                    playsTheSecondTale()
+                }
+            }
+
+            [150_000L, 200_000L].forEach { left ->
+                test("from a widget or an assistant plays the book itself once the whole of it is finished, left at $left") {
+                    partTest {
+                        plays(secondTale, at = left)
+                        if (rig.loaded.phase == PlayerPhase.Playing) rig.session.playPause()
+                        runCurrent()
+                        finished()
+                        rig.session.playBookFor(CallerStart(winterTales))
+                        runCurrent()
+                        rig.session.playingPart.value
+                            .shouldBeNull()
+                        rig.loaded.phase shouldBe PlayerPhase.Playing
+                    }
+                }
+            }
         }
 
         test("the book opened from the end credits starts before them, or it would be finished a minute later") {

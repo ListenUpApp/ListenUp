@@ -228,12 +228,12 @@ private struct RootView: View {
     }
 
     /// Resolves a quick action tapped during launch, then keeps the icon's recent-book list in step
-    /// with sign-in: filled and following the current book while signed in, emptied on sign-out.
+    /// with sign-in: filled and following Continue Listening while signed in, emptied on sign-out.
     /// A lapsed session keeps its list (the library is intact); a state still settling touches nothing.
     private func updateQuickActions(for state: AuthStateKind) {
         quickActions.resolve(authState: state, playback: PlaybackController())
         if state == .authenticated {
-            recentShortcuts.startObservingCurrentBook(of: dependencies.playerObserver)
+            recentShortcuts.follow(dependencies.recentBooks)
         } else if state.isSignedOut {
             recentShortcuts.clear()
         }

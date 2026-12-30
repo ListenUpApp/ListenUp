@@ -220,7 +220,9 @@ val androidModule =
             ListenUpShortcutManager(
                 context = androidContext(),
                 homeRepository = get(),
+                recentBooks = get(),
                 scope = get(),
+                isLibraryOpen = { openProfileGraph() != null },
             )
         }
 
@@ -615,9 +617,7 @@ class ListenUp :
         keepWidgetsCurrent()
 
         // Recent-book launcher shortcuts follow what the listener last played.
-        get<CoroutineScope>().launch {
-            get<PlaybackManager>().currentBookId.collect { get<ListenUpShortcutManager>().updateShortcuts() }
-        }
+        get<CoroutineScope>().launch { get<ListenUpShortcutManager>().followContinueListening() }
     }
 
     /** The home-screen widget follows the player and the library for as long as one is placed. */

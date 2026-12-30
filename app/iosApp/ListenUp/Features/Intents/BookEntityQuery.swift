@@ -26,6 +26,6 @@ struct BookEntityQuery: EntityStringQuery {
 
     /// Suggestions shown in the Shortcuts editor: the books in progress, as Continue Listening lists them.
     func suggestedEntities() async throws -> [BookEntity] {
-        try await assistant.booksInProgress(limit: 5)
+        try await assistant.booksInProgress(limit: 5).books
     }
 }

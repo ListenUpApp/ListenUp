@@ -5,6 +5,7 @@ import com.calypsan.listenup.client.data.profile.ProfileHome
 import com.calypsan.listenup.client.domain.repository.LocalNetworkAccess
 import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.data.repository.AppleLocalNetworkAccess
+import com.calypsan.listenup.client.domain.repository.RecentBooks
 import com.calypsan.listenup.core.configureLogging
 import com.calypsan.listenup.client.core.logging.LogSinkRegistry
 import com.calypsan.listenup.client.core.logging.installFileLogTap
@@ -541,6 +542,8 @@ object KoinHelper {
     fun getPlaybackProgressReporter(): PlaybackProgressReporter = resolve(PlaybackProgressReporter::class)
 
     fun getHomeRepository(): HomeRepository = resolve(HomeRepository::class)
+
+    fun getRecentBooks(): RecentBooks = resolve(RecentBooks::class)
 
     fun getDocumentRepository(): DocumentRepository = resolve(DocumentRepository::class)
 

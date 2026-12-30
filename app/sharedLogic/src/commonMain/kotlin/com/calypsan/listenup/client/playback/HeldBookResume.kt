@@ -4,6 +4,7 @@ import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.domain.FinishedPolicy
 import kotlin.math.abs
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 
@@ -57,9 +58,10 @@ internal class HeldBookResume(
 
     /**
      * The newest position-row stamp this device accounts for on the engine-bound book: the row it bound with, then
-     * its own saves. Null while the engine holds nothing for the stage.
+     * its own saves. Null while the engine holds nothing for the stage. Written on the player scope, and read by whoever
+     * asks what Play plays.
      */
-    private var ownPositionStamp: Long? = null
+    private val ownPositionStamp = MutableStateFlow<Long?>(null)
 
     /**
      * Keep [ownPositionStamp], for the session's lifetime. A row that changes while the engine plays, or that lands
@@ -68,8 +70,8 @@ internal class HeldBookResume(
      */
     suspend fun accountForOwnPositionWrites() {
         combine(engineBound, savedPosition) { bound, row -> bound to row }.collect { [bound, row] ->
-            val own = ownPositionStamp
-            ownPositionStamp =
+            val own = ownPositionStamp.value
+            ownPositionStamp.value =
                 when {
                     !bound -> null
                     own == null -> row?.effectiveLastPlayedAtMs ?: Long.MIN_VALUE
@@ -89,9 +91,8 @@ internal class HeldBookResume(
         durationMs: Long,
     ): ResumePlan {
         val newer = if (startAtMs == null) newerPositionFromElsewhere(bookId) else null
-        val isPlayedAsNow = newer == null || newer.readingOrderEntryId == parts.of(bookId)?.run { entryId.value }
-        if (!isPlayedAsNow || (newer != null && isOver(newer))) return ResumePlan.DecideByLoad
-        if (newer != null) ownPositionStamp = newer.effectiveLastPlayedAtMs
+        if (newer != null && !isPlaceInWhatIsLoaded(newer)) return ResumePlan.DecideByLoad
+        if (newer != null) ownPositionStamp.value = newer.effectiveLastPlayedAtMs
         val target = (startAtMs ?: newer?.positionMs)?.coerceIn(0L, (durationMs - 1).coerceAtLeast(0L))
         return if (streamUrlsHaveLapsed(bookId)) {
             ResumePlan.Reprepare(target ?: engine.positionMs.value)
@@ -99,6 +100,22 @@ internal class HeldBookResume(
             ResumePlan.Resume(seekToMs = target, isPicked = startAtMs != null)
         }
     }
+
+    /** Whether Play of [bookId], held and left at [place], goes on with what is loaded, and doesn't leave it to a load. */
+    fun goesOnAsLoaded(
+        bookId: BookId,
+        place: PlaybackPosition?,
+    ): Boolean = newerPositionFromElsewhere(bookId, place)?.let(::isPlaceInWhatIsLoaded) ?: true
+
+    /** Whether [place] is where another device has got to in [bookId] since the player had it. */
+    fun isPlaceFromElsewhere(
+        bookId: BookId,
+        place: PlaybackPosition?,
+    ): Boolean = newerPositionFromElsewhere(bookId, place) != null
+
+    /** Whether [newer] is a place to go on from in what its book is played as here. */
+    private fun isPlaceInWhatIsLoaded(newer: PlaybackPosition): Boolean =
+        !isOver(newer) && newer.readingOrderEntryId == parts.of(BookId(newer.bookId))?.run { entryId.value }
 
     /**
      * Where the listener's Play starts [loaded] when it has to be prepared: where they moved it since, else its saved
@@ -139,10 +156,13 @@ internal class HeldBookResume(
         }
     }
 
-    /** The book's Room row when it is newer than this device's own place and elsewhere in the book, else null. */
-    private fun newerPositionFromElsewhere(bookId: BookId): PlaybackPosition? {
-        val row = savedPosition.value?.takeIf { it.bookId == bookId.value } ?: return null
-        val own = ownPositionStamp ?: return null
+    /** The book's Room row, [place], when it is newer than this device's own and elsewhere in the book, else null. */
+    private fun newerPositionFromElsewhere(
+        bookId: BookId,
+        place: PlaybackPosition? = savedPosition.value,
+    ): PlaybackPosition? {
+        val row = place?.takeIf { it.bookId == bookId.value } ?: return null
+        val own = ownPositionStamp.value ?: return null
         if (row.effectiveLastPlayedAtMs <= own) return null
         return when {
             isOver(row) -> row

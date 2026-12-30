@@ -78,6 +78,7 @@ ApproveDeviceUiState_SealedType
 ApproveDeviceViewModel
 AssistantAccessPreference
 AssistantBookList
+AssistantBooksInProgress
 AssistantChapterMove
 AssistantDeadline
 AssistantIntents
@@ -911,6 +912,7 @@ PlaybackState_SealedType
 PlaybackTimeline
 PlaybackUpdate
 PlaybackUpdate_SealedType
+PlayedName
 PlayerBook
 PlayerCard
 PlayerCardAction
@@ -996,6 +998,7 @@ ReadingOrderError_SealedType
 ReadingOrderPartName
 ReadingStage
 ReadingStage_SealedType
+RecentBooks
 RecentlyAddedUiBook
 RecentlyAddedUiState
 RecentlyAddedUiState_SealedType

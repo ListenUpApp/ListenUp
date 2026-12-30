@@ -372,6 +372,9 @@ class PlayerSession(
             },
         )
 
+    /** What Play of a book plays, for whoever names it before. */
+    internal val playChoice = part.choice(heldBookResume, ::loadedOrNull, pendingStart)
+
     // ── Load ─────────────────────────────────────────────────────────────────────────────────────────
 
     /**
@@ -405,7 +408,9 @@ class PlayerSession(
             if (preparingBookId.value == start.bookId) return@onPlayer
             val underWay = loadedOrNull()?.let { it.bookId == start.bookId && it.phase.isUnderWay } == true
             if (!underWay) retries.takenBack()
-            beginPlay(start.bookId, startAtMs = null, isListener = false)
+            // As in [playBook]: once the whole book is finished, it is the book that plays, and not the part before.
+            val bookFrom = part.openBookIfOver(start.bookId, loadedOrNull())
+            if (bookFrom != null) loadAt(start.bookId, bookFrom) else beginPlay(start.bookId, null, isListener = false)
             if (!underWay) callerClaim.claim(start)
         }
     }
@@ -415,8 +420,16 @@ class PlayerSession(
         bookId: BookId,
         start: PlaybackStart,
     ) {
-        awaitedStarts.replacedBy(bookId)
         retries.asked(bookId, start)
+        loadAt(bookId, start)
+    }
+
+    /** Load [bookId] at [start], whatever was loaded or on its way. */
+    private fun loadAt(
+        bookId: BookId,
+        start: PlaybackStart,
+    ) {
+        awaitedStarts.replacedBy(bookId)
         retries.listenOver()
         startLoad(bookId, start)
     }
@@ -436,8 +449,7 @@ class PlayerSession(
         if (loadedOrNull().resumesOnPlay(bookId, stage.value)) {
             resumeHeldBook(bookId, heldBookResume.plan(bookId, startAtMs, durationMs.value))
         } else {
-            retries.listenOver()
-            startLoad(bookId, start)
+            loadAt(bookId, start)
         }
     }
 

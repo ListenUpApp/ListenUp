@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.presentation.readingorder
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderPart
 import com.calypsan.listenup.api.error.ReadingOrderError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.api.result.onSuccess
 import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
 import com.calypsan.listenup.client.domain.repository.AddableBookSearch
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
  * made in the chapter chooser, which can be changed there too.
  *
  * @param write runs a change after those before it.
+ * @param neighbours learns what takes the place of what.
  * @param withRemoved adds the entries that can still be put back, each where its Undo would put it.
  */
 internal class ReadingOrderAdditions(
@@ -33,6 +35,7 @@ internal class ReadingOrderAdditions(
     guestsSupport: Flow<FeatureAvailability>,
     private val errorBus: ErrorBus,
     private val write: (change: suspend () -> Unit) -> Unit,
+    private val neighbours: EntryNeighbours,
     private val withRemoved: (List<ReadingOrderEntry>) -> List<ReadingOrderEntry>,
     private val onBooksAdded: (count: Int) -> Unit,
 ) {
@@ -153,6 +156,7 @@ internal class ReadingOrderAdditions(
         return orders
             .splitBook(id = id, entryId = book.entryId, parts = choice.parts, keepsBook = !choice.bookLeaves)
             .asAdded(choice.parts, instead = ReplacedBook(book.bookId, above).takeIf { choice.bookLeaves })
+            .onSuccess { if (choice.bookLeaves) neighbours.replaced(book.entryId, it.ids) }
     }
 
     private fun <T : Any> closeAfter(saved: AppResult<T>): T? =
@@ -191,8 +195,18 @@ internal class ReadingOrderAdditions(
             if (result is AppResult.Failure && result.error !is ReadingOrderError.NotFound) return result
         }
         val book = added.instead ?: return null
-        val after = book.above.nearestIn(entries())?.id
-        return orders.restoreBook(id, book.bookId, after) as? AppResult.Failure
+        val after = neighbours.nearest(book.above, entries())?.id
+        return when (val result = orders.restoreBook(id, book.bookId, after)) {
+            is AppResult.Success -> {
+                val restored = entries().filter { it is ReadingOrderEntry.WholeBook && it.bookId == book.bookId }
+                added.ids.forEach { neighbours.replaced(it, restored.map(ReadingOrderEntry::id)) }
+                null
+            }
+
+            is AppResult.Failure -> {
+                result
+            }
+        }
     }
 
     private fun offerUndo(
@@ -228,19 +242,6 @@ private data class ReplacedBook(
     val bookId: BookId,
     val above: List<ReadingOrderEntry>,
 )
-
-/**
- * Which of [entries] something goes back behind, these being what was above it, the nearest first: the nearest that is
- * still there, or null when none is. A book that has itself been put back since is known by its book, its entry being new.
- */
-internal fun List<ReadingOrderEntry>.nearestIn(entries: List<ReadingOrderEntry>): ReadingOrderEntry? =
-    firstNotNullOfOrNull { wanted ->
-        entries.firstOrNull { it.id == wanted.id }
-            ?: entries.firstOrNull { entry ->
-                wanted is ReadingOrderEntry.WholeBook && entry is ReadingOrderEntry.WholeBook &&
-                    entry.bookId == wanted.bookId
-            }
-    }
 
 private fun AppResult<List<ReadingOrderEntryId>>.asAdded(
     parts: List<ReadingOrderPart>,

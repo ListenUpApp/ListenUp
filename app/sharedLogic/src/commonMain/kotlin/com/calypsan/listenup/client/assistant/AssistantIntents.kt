@@ -34,6 +34,7 @@ class AssistantIntents(
     private val starter: PlaybackStarter,
     private val signIn: AssistantSignIn,
     private val books: BookRepository,
+    private val names: PlayedName,
     private val inbox: InboxRepository,
     private val playerState: StateFlow<PlayerSessionState>,
     private val timeSource: TimeSource = TimeSource.Monotonic,
@@ -74,15 +75,20 @@ class AssistantIntents(
     suspend fun searchBooks(query: String): AssistantBookList = queries.search(query).toBookList()
 
     /** Up to [limit] books in progress (5 when null), most recently played first, as Continue Listening lists them. */
-    suspend fun continueListening(limit: Int?): AssistantBookList =
+    suspend fun continueListening(limit: Int?): AssistantBooksInProgress =
         when (val inProgress = queries.continueListening(limit)) {
             is AppResult.Failure -> {
-                AssistantBookList(books = [], refusal = inProgress.error)
+                AssistantBooksInProgress(books = [], names = [], refusal = inProgress.error)
             }
 
             is AppResult.Success -> {
                 val byId = books.getBookListItems(inProgress.data.map { it.bookId }).associateBy { it.id.value }
-                AssistantBookList(books = inProgress.data.mapNotNull { byId[it.bookId] }, refusal = null)
+                val here = inProgress.data.filter { it.bookId in byId }
+                AssistantBooksInProgress(
+                    books = here.mapNotNull { byId[it.bookId] },
+                    names = here.map { it.shownTitle },
+                    refusal = null,
+                )
             }
         }
 
@@ -185,7 +191,7 @@ class AssistantIntents(
                 val book = data?.bookId
                 AssistantStart(
                     bookId = book?.value,
-                    bookTitle = book?.let { books.getBookListItem(it.value)?.title },
+                    bookTitle = book?.let { names.of(it) },
                     isStillStarting = data is StartProgress.StillStarting,
                     refusal = null,
                 )
@@ -209,7 +215,7 @@ class AssistantIntents(
 data class AssistantStart(
     /** The book started, or null when there was nothing to resume or it was refused. */
     val bookId: String?,
-    /** That book's title, or null when there is no book or it has no title. */
+    /** What that book goes by, the story of it that plays or its title; null when there is no book or it has no title. */
     val bookTitle: String?,
     /** Whether the book was still loading when the call's time ran out: it plays once ready, and nothing called it off. */
     val isStillStarting: Boolean,
@@ -221,6 +227,16 @@ data class AssistantStart(
 data class AssistantBookList(
     /** The books, in the order asked for; empty when refused. */
     val books: List<BookListItem>,
+    /** Why the request was refused, or null when it was answered. */
+    val refusal: AppError?,
+)
+
+/** The books in progress an assistant asked for ([AssistantIntents.continueListening]), or the [refusal]. */
+data class AssistantBooksInProgress(
+    /** The books, most recently played first; empty when refused. */
+    val books: List<BookListItem>,
+    /** What each of [books] goes by, in their order: the story of it that Play goes on with, or its title. */
+    val names: List<String>,
     /** Why the request was refused, or null when it was answered. */
     val refusal: AppError?,
 )
@@ -258,7 +274,7 @@ data class AssistantShelfAddition(
 data class AssistantPlayerChange(
     /** The book changed, or null when refused. */
     val bookId: String?,
-    /** That book's title, or null when refused or this device has none for it. */
+    /** What that book goes by, the story of it that is loaded or its title; null when refused or this device has none. */
     val bookTitle: String?,
     /** Why nothing changed, or null when the book changed. */
     val refusal: AppError?,
@@ -274,7 +290,7 @@ private fun AppError.refusedChange(): AssistantPlayerChange =
 data class AssistantChapterMove(
     /** The chapter moved to, or null when refused. */
     val chapter: ValidatedChapter?,
-    /** The title of the book moved, or null when refused or this device has none for it. */
+    /** What the book moved goes by, the story of it that is loaded or its title; null when refused or there is none. */
     val bookTitle: String?,
     /** Why the request was refused, or null when the playhead moved. */
     val refusal: AppError?,

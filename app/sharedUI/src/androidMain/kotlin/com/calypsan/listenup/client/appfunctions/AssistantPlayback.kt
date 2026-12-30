@@ -10,6 +10,7 @@ import com.calypsan.listenup.client.assistant.AssistantDeadline
 import com.calypsan.listenup.client.assistant.AssistantPlayerConnection
 import com.calypsan.listenup.client.assistant.AssistantRequests
 import com.calypsan.listenup.client.assistant.AssistantSignIn
+import com.calypsan.listenup.client.assistant.PlayedName
 import com.calypsan.listenup.client.assistant.PlayerHold
 import com.calypsan.listenup.client.assistant.signedInWithin
 import com.calypsan.listenup.client.playback.PlaybackStarter
@@ -36,15 +37,18 @@ internal interface AssistantStarter {
     /** The book resuming would play ([PlaybackStarter.resumeTarget]). */
     suspend fun resumeTarget(): AppResult<BookId?>
 
-    /** [bookId]'s title, or null when this device doesn't have the book. */
+    /** What [bookId] goes by ([PlayedName]), or null when this device doesn't have the book. */
     suspend fun titleOf(bookId: BookId): String?
 }
 
-/** [AssistantStarter] over this device's [PlaybackStarter], with the player held through [connection]. */
+/**
+ * [AssistantStarter] over this device's [PlaybackStarter], with the player held through [connection]. [nameOf] is
+ * [PlayedName.of].
+ */
 internal class SessionAssistantStarter(
     private val connection: AssistantPlayerConnection,
     private val starter: PlaybackStarter,
-    private val library: AssistantLibrary,
+    private val nameOf: suspend (BookId) -> String?,
 ) : AssistantStarter {
     override suspend fun holdPlayer(): PlayerHold = holdOnMainThread(connection::hold)
 
@@ -67,7 +71,7 @@ internal class SessionAssistantStarter(
 
     override suspend fun resumeTarget(): AppResult<BookId?> = starter.resumeTarget()
 
-    override suspend fun titleOf(bookId: BookId): String? = library.titleOf(bookId)
+    override suspend fun titleOf(bookId: BookId): String? = nameOf(bookId)
 }
 
 /**

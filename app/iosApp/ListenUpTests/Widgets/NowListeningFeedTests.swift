@@ -362,6 +362,18 @@ struct NowListeningFeedTests {
         #expect(WidgetCover.all(in: shared).map { $0.name } == ["b1-h1.jpg"])
     }
 
+    @Test func aStoryIsNamedBeforeItsBook() throws {
+        let shared = NowListeningListening(
+            book: .fixture(partName: "Night Signal"), chapter: nil, isPlaying: true,
+            upNext: [.fixture(id: "b2", partName: "The long orbit")]
+        )
+        let listening = try #require(WidgetContent(shared).listening)
+
+        #expect(listening.book.title == "Night Signal")
+        #expect(listening.book.authors == String(localized: .partFrom("The Long Orbit")))
+        #expect(listening.upNext.first?.authors == String(localized: "part.of_the_book"))
+    }
+
     @Test func aBookWithoutChaptersHasNoChapterLine() {
         let shared = NowListeningListening(book: .fixture(), chapter: nil, isPlaying: false, upNext: [])
         #expect(WidgetContent(shared).listening?.chapter == nil)
