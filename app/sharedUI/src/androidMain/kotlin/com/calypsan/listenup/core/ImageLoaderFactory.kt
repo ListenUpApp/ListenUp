@@ -1,5 +1,6 @@
 package com.calypsan.listenup.core
 
+import android.app.ActivityManager
 import android.content.Context
 import coil3.ImageLoader
 import coil3.disk.DiskCache
@@ -9,13 +10,15 @@ import coil3.util.DebugLogger
 import okio.Path.Companion.toOkioPath
 
 private const val DISK_CACHE_MAX_SIZE_BYTES = 50L * 1024 * 1024 // 50 MB
+private const val BYTES_PER_MB = 1024L * 1024
+private const val HEAP_SHARE_DIVISOR = 4
 
 /**
  * Factory for creating configured Coil ImageLoader instances.
  *
  * Configures Coil for optimal loading of book cover images:
  * - Loads from local file storage (covers pre-downloaded during sync)
- * - Memory cache for fast repeated access (25% of available memory)
+ * - Memory cache for fast repeated access (a quarter of the device's normal heap)
  * - Disk cache for decoded bitmaps (50 MB, separate from source images)
  * - Crossfade animation for smooth UX
  *
@@ -32,7 +35,7 @@ object ImageLoaderFactory {
             .memoryCache {
                 MemoryCache
                     .Builder()
-                    .maxSizePercent(context, percent = 0.25)
+                    .maxSizeBytes(memoryCacheBytes(context))
                     .build()
             }.diskCache {
                 DiskCache
@@ -46,4 +49,11 @@ object ImageLoaderFactory {
                     logger(DebugLogger())
                 }
             }.build()
+
+    /**
+     * A quarter of the heap a normal app gets. Coil's own percentage counts from the large heap once the manifest asks
+     * for one, and that room is for the player's tables of long books, not for more covers.
+     */
+    private fun memoryCacheBytes(context: Context): Long =
+        context.getSystemService(ActivityManager::class.java).memoryClass * BYTES_PER_MB / HEAP_SHARE_DIVISOR
 }
