@@ -211,12 +211,12 @@ private fun JsonElement.toKeptPhoto(): KeptPhoto? =
 
 private fun RegistryFile.toListing(): Listing {
     val listed =
-        profiles.map {
+        profiles.map { entry ->
             ListedProfile(
-                home = homeOf(it.id),
-                person = it.person,
-                failedOpens = it.failedOpens,
-                photo = it.photo?.toKeptPhoto(),
+                home = homeOf(entry.id),
+                person = entry.person,
+                failedOpens = entry.failedOpens,
+                photo = entry.photo?.toKeptPhoto(),
             )
         }
     require(listed.isNotEmpty()) { "A device with no profiles" }
