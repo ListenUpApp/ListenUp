@@ -49,7 +49,7 @@ internal class RecentBooksImpl(
     private fun changes(): Flow<Any?> =
         partDao
             .observeLive()
-            .map { parts -> parts.map { listOf(it.id, it.name, it.firstStartMs, it.endMs) } }
+            .map { parts -> parts.map { [it.id, it.name, it.firstStartMs, it.endMs] } }
             .distinctUntilChanged()
             .flatMapLatest { parts ->
                 if (parts.isEmpty()) {
@@ -60,7 +60,7 @@ internal class RecentBooksImpl(
                         marks,
                         loaded,
                         ->
-                        listOf(parts, places, marks, loaded)
+                        [parts, places, marks, loaded]
                     }
                 }
             }.distinctUntilChanged()

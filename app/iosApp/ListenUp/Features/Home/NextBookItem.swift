@@ -52,7 +52,7 @@ struct NextBookItem: Equatable {
 
     /// The same button to VoiceOver, with what it plays: "Play Next: The Ferryman's Bell".
     var spokenPlayTitle: String {
-        part == nil ? String(localized: .homePlayNextBookA11YIos(title)) : "\(playTitle): \(title)"
+        part == nil ? String(localized: .homePlayNextBookA11YIos(title)) : String(localized: .partPlayNextA11YIos(title))
     }
 
     /// "Read by …" or "Narrated by AI".
