@@ -156,6 +156,7 @@
 				DesignSystem/Extensions/VoiceOverAnnouncement.swift,
 				DesignSystem/Image/FramedImage.swift,
 				DesignSystem/Image/ImageFrameValue.swift,
+				DesignSystem/Image/KeptPhoto.swift,
 				DesignSystem/Initials.swift,
 				DesignSystem/LayoutTokens.swift,
 				Features/BookDetail/BookGroupedChapters.swift,
