@@ -122,7 +122,7 @@ internal fun TvPlayerActions.startingStoriesWith(
         part =
             this.part.copy(
                 playNext = {
-                    val next = part().ending?.next?.takeIf { it.bookId != player()?.book?.id }
+                    val next = part().ending?.next?.takeIf { it.bookId != player()?.run { book.id } }
                     val entryId = next?.partEntryId
                     if (entryId == null) {
                         this.part.playNext()

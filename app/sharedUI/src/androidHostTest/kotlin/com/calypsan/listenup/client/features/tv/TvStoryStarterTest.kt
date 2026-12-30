@@ -7,17 +7,14 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import com.calypsan.listenup.client.domain.history.HistoryPlace
 import com.calypsan.listenup.client.features.devicesignin.RoomTheme
 import com.calypsan.listenup.client.features.home.nextBook
 import com.calypsan.listenup.client.features.home.storyAsNext
-import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.presentation.player.FinishedInfo
 import com.calypsan.listenup.client.presentation.player.PartEndedNext
 import com.calypsan.listenup.client.presentation.player.PlayerCardAction
 import com.calypsan.listenup.client.presentation.player.PlayerOverlay
 import com.calypsan.listenup.client.presentation.player.PlayingPartUiState
-import com.calypsan.listenup.client.presentation.player.PrimaryControl
 import com.calypsan.listenup.client.presentation.readingorder.PartStarterEvent
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
@@ -38,6 +35,11 @@ class TvStoryStarterTest {
 
     private val calls = mutableListOf<String>()
     private val events = Channel<PartStarterEvent>(Channel.BUFFERED)
+
+    private val actions =
+        noTvActions.run {
+            copy(card = { calls += "card $it" }, part = part.copy(playNext = { calls += "next in order" }))
+        }
 
     /** Whether playing a story would lose a place, as the shared starter says. */
     private var losesPlace = true
@@ -90,11 +92,6 @@ class TvStoryStarterTest {
             )
         }
     }
-
-    private val actions =
-        noTvActions.run {
-            copy(card = { calls += "card $it" }, part = part.copy(playNext = { calls += "next in order" }))
-        }
 
     private fun assertAsks(title: String) {
         composeRule.onNodeWithText(title).assertExists()

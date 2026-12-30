@@ -83,7 +83,7 @@ class ButtonRowsAtLargestTextTest {
                 (button.width >= target - SLACK && button.height >= target - SLACK) shouldBe true
             }
             withClue("$button lies over another of $buttons") {
-                buttons.none { it !== button && it.overlaps(button) } shouldBe true
+                buttons.all { it === button || !it.overlaps(button) } shouldBe true
             }
         }
     }
@@ -159,8 +159,8 @@ class ButtonRowsAtLargestTextTest {
         }
         val extend = composeRule.onAllNodes(hasClickAction() and hasText("+", substring = true))
         extend.fetchSemanticsNodes() shouldHaveSize 3
-        repeat(3) {
-            val button = extend[it].getUnclippedBoundsInRoot()
+        repeat(3) { index ->
+            val button = extend[index].getUnclippedBoundsInRoot()
             withClue(button) { (button.left >= 0.dp && button.right <= PHONE && button.height >= MinTouchTarget) shouldBe true }
         }
     }
