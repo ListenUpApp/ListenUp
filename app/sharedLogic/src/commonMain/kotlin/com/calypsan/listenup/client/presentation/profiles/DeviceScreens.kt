@@ -158,9 +158,11 @@ class DeviceScreens internal constructor(
         face: ProfileFace,
         isAlreadyHere: Boolean = false,
     ) {
-        when (val reason = whyNoPinHelps(home)) {
-            null -> screen.value = DeviceScreen.EnterPin(face, isAlreadyHere = isAlreadyHere)
-            else -> askPassword(home, reason)
+        val reason = whyNoPinHelps(home)
+        if (reason == null) {
+            screen.value = DeviceScreen.EnterPin(face, isAlreadyHere = isAlreadyHere)
+        } else {
+            askPassword(home, reason)
         }
     }
 
