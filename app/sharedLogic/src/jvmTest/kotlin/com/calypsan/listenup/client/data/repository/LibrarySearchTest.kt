@@ -97,7 +97,12 @@ class LibrarySearchTest :
                 HeldBookFixture.hold(db, "held")
                 db.add("here", "Pale Tides")
 
-                db.repository().search("pale", types = [SearchHitType.BOOK]).shouldSucceed().hits.map { it.id to it.isHeld } shouldBe
+                db
+                    .repository()
+                    .search("pale", types = [SearchHitType.BOOK])
+                    .shouldSucceed()
+                    .hits
+                    .map { it.id to it.isHeld } shouldBe
                     ["held" to true, "here" to false]
                 db.playable("pale", limit = 1) shouldBe ["here"]
             }
@@ -139,7 +144,12 @@ class LibrarySearchTest :
 
                 db.search("100") shouldBe ["asked"]
                 db.playable("100", limit = 9) shouldBe ["asked"]
-                db.repository().search("100").shouldSucceed().hits.map { it.id } shouldBe ["asked"]
+                db
+                    .repository()
+                    .search("100")
+                    .shouldSucceed()
+                    .hits
+                    .map { it.id } shouldBe ["asked"]
             }
         }
 
@@ -152,13 +162,16 @@ class LibrarySearchTest :
         }
     })
 
-private fun ListenUpDatabase.repository() =
-    SearchRepositoryImpl(searchDao(), seriesDao(), chapterDao(), imageStorage = mock())
+private fun ListenUpDatabase.repository() = SearchRepositoryImpl(searchDao(), seriesDao(), chapterDao(), imageStorage = mock())
 
 private suspend fun ListenUpDatabase.search(
     typed: String,
     limit: Int = 20,
-) = repository().search(typed, types = [SearchHitType.BOOK], limit = limit).shouldSucceed().hits.map { it.id }
+) = repository()
+    .search(typed, types = [SearchHitType.BOOK], limit = limit)
+    .shouldSucceed()
+    .hits
+    .map { it.id }
 
 private suspend fun ListenUpDatabase.playable(
     typed: String,

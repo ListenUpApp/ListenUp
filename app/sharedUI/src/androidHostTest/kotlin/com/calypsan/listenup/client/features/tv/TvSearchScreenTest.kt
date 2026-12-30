@@ -409,12 +409,10 @@ class TvSearchScreenTest {
     }
 
     @Test
-    fun `an answer that comes after the keyboard went has the focus on its first book`() =
-        assertLateAnswerLeadsToItsFirst(books = 2)
+    fun `an answer that comes after the keyboard went has the focus on its first book`() = assertLateAnswerLeadsToItsFirst(books = 2)
 
     @Test
-    fun `it does so when the book that had the focus is far down the row now`() =
-        assertLateAnswerLeadsToItsFirst(books = 30)
+    fun `it does so when the book that had the focus is far down the row now`() = assertLateAnswerLeadsToItsFirst(books = 30)
 
     @Test
     fun `another answer is gone into at its first book, wherever they were in the last`() {

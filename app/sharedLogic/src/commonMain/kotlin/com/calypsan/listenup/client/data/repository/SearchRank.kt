@@ -86,10 +86,14 @@ internal class SearchWords(
         val all = [title, series, author, narrator] + names.others.map(::comparable)
         return when {
             words.beginWordsOf(all.flatMap(::wordsOf)) -> NameMatch.Names
+
             // Two letters are inside too many words to say anything.
             run.length < FEWEST_LETTERS -> null
+
             words.all { word -> all.any { word in it } } -> NameMatch.Letters
+
             all.any { name -> run in name.filterNot { it == ' ' } } -> NameMatch.Letters
+
             else -> null
         }
     }
