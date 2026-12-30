@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.domain.model.BookOrderLine
 import com.calypsan.listenup.client.features.bookdetail.components.BookOrderLines
+import com.calypsan.listenup.client.features.home.storyAsNext
 import com.calypsan.listenup.client.features.serversupport.savePicture
 import com.calypsan.listenup.client.features.serversupport.showForPicture
 import com.calypsan.listenup.client.features.tv.LONG_STORY
@@ -27,6 +28,7 @@ import com.calypsan.listenup.client.features.tv.endedCollection
 import com.calypsan.listenup.client.features.tv.story
 import com.calypsan.listenup.client.features.tv.storyEnded
 import com.calypsan.listenup.client.features.tv.twelveMinutesIn
+import com.calypsan.listenup.client.presentation.player.FinishedInfo
 import com.calypsan.listenup.client.presentation.player.PartEnded
 import com.calypsan.listenup.client.presentation.player.PartEndedBook
 import com.calypsan.listenup.client.presentation.player.PartLeft
@@ -167,6 +169,31 @@ class PlayerPartSnapshotExportTest(
             "player-7-end-named-like-the-book-phone",
             state = endedCollection().run { copy(book = book.copy(title = "The Ferryman's Bell")) },
         )
+
+    @Test
+    fun bookEndedWithAStoryNext() = bookEnded("player-12-book-end-story-next-phone", isScrolled = true)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun bookEndedWithAStoryNextTablet() = bookEnded("player-12-book-end-story-next-tablet")
+
+    private fun bookEnded(
+        name: String,
+        isScrolled: Boolean = false,
+    ) {
+        val heard = lastWeek()
+        val finished =
+            FinishedInfo(
+                finishedAtMs = heard.finishedAtMs,
+                startedAtMs = heard.startedAtMs,
+                durationMs = 46_800_000L,
+                yourHalfStars = 8,
+                nextBook = storyAsNext(),
+            )
+        player(name, PlayingPartUiState.WholeBook, endedCollection().copy(finished = finished)) {
+            if (isScrolled) composeRule.onNodeWithText("Listen again").performScrollTo()
+        }
+    }
 
     @Test
     fun everyPartHeard() =

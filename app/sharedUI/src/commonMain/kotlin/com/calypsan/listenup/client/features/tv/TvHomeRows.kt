@@ -77,7 +77,7 @@ internal data class RowActions(
 /** The items of this row, by the names [TvPlaces] knows them by. */
 internal fun TvRow.keys(): List<String> =
     when (this) {
-        is TvRow.Books -> books.map { it.id } + listOfNotNull(SEE_ALL.takeIf { kind == TvRow.Kind.RecentlyAdded })
+        is TvRow.Books -> books.map { it.key } + listOfNotNull(SEE_ALL.takeIf { kind == TvRow.Kind.RecentlyAdded })
         is TvRow.Shelves -> shelves.map { it.id.value } + SEE_ALL
         is TvRow.Others -> sessions.map { it.sessionId }
     }
@@ -109,7 +109,7 @@ internal fun TvHomeRow(
             val item = if (up == null) itemModifier else itemModifier.focusProperties { this.up = up }
             when (row) {
                 is TvRow.Books -> {
-                    val book = row.books.find { it.id == key }
+                    val book = row.books.find { it.key == key }
                     if (book == null) {
                         SeeAllTile(actions.seeAllBooks, item)
                     } else {

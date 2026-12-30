@@ -72,6 +72,26 @@ class HomeFinishedCardTest {
     }
 
     @Test
+    fun `a story that is next goes by its own name, says which book it is from, and is what plays`() {
+        val played = mutableListOf<String>()
+        val actions =
+            HomeActions.None.copy(onPlay = { played += "book $it" }, onPlayPart = { played += "story $it" })
+        render(finishedSlot(next = storyAsNext()).card, actions)
+        composeRule.onNodeWithText("The Ferryman's Bell").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("from Low Water").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Play next: The Ferryman's Bell").performScrollTo().performClick()
+        composeRule.onNodeWithText("Play next").assertExists()
+        composeRule.onNodeWithText("Play next book").assertDoesNotExist()
+        played shouldBe ["story entry-in-low-water"]
+    }
+
+    @Test
+    fun `a story called the same as its book is part of the book`() {
+        render(finishedSlot(next = storyAsNext(story = "Low Water")).card)
+        composeRule.onNodeWithText("Part of the book").assertExists()
+    }
+
+    @Test
     fun `without a next book there is no primary button and the rating is the action`() {
         render(finishedSlot(next = null).card)
         composeRule.onAllNodesWithText("Play next book").assertCountEquals(0)

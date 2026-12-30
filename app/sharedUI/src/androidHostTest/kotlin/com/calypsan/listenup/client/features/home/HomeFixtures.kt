@@ -170,6 +170,7 @@ internal fun nextBook(
     title: String = "Words of Radiance",
     sequenceLabel: String? = "2",
     order: NextInOrder? = null,
+    story: String? = null,
 ) = NextInSeries(
     bookId = id,
     title = title,
@@ -180,7 +181,14 @@ internal fun nextBook(
     sequenceLabel = sequenceLabel,
     durationMs = 173_700_000L,
     order = order,
+    part = story?.let { BookPart(entryId = "entry-in-$id", name = it) },
 )
+
+/** The next in "Ultimate Read Order" is one story of a collection: "The Ferryman's Bell", from Low Water. */
+internal fun storyAsNext(
+    id: String = "low-water",
+    story: String = "The Ferryman's Bell",
+) = nextBook(id = id, title = "Low Water", order = NextInOrder("Ultimate Read Order", 6), story = story)
 
 /** The just-finished kind: "The Way of Kings", 45h 30m, finished an hour before [BOARD_NOW]. */
 internal fun finishedSlot(

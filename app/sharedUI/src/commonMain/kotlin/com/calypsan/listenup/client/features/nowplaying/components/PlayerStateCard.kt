@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.design.MinTouchTarget
 import com.calypsan.listenup.client.design.components.BookCoverImage
 import com.calypsan.listenup.client.design.components.RatingStars
+import com.calypsan.listenup.client.design.components.fromLine
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.design.theme.extendedColors
@@ -61,6 +62,7 @@ import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.home_how_was_it
 import listenup.composeapp.generated.resources.home_next_in_series
 import listenup.composeapp.generated.resources.home_play_next_book
+import listenup.composeapp.generated.resources.part_play_next
 import listenup.composeapp.generated.resources.player_close_book
 import listenup.composeapp.generated.resources.player_mini_keep_listening
 import listenup.composeapp.generated.resources.player_mini_listen_again
@@ -241,7 +243,12 @@ private fun FinishedCard(
         )
         FinishedRating(yourHalfStars = info.yourHalfStars, onRate = onRate)
         info.nextBook?.let { NextBookRow(it) }
-        CardActions(card.primaryAction, card.secondaryAction, onAction)
+        CardActions(
+            primary = card.primaryAction,
+            secondary = card.secondaryAction,
+            onAction = onAction,
+            isStoryNext = info.nextBook?.part != null,
+        )
     }
 }
 
@@ -279,7 +286,10 @@ private fun FinishedRating(
     }
 }
 
-/** "Next in the series" or in a reading order: a square cover, the title, and its place there. */
+/**
+ * "Next in the series" or in a reading order: a square cover, the title, and its place there. A story says which book it
+ * is from instead.
+ */
 @Composable
 private fun NextBookRow(next: NextInSeries) {
     NextRow(
@@ -288,9 +298,9 @@ private fun NextBookRow(next: NextInSeries) {
         coverHash = next.coverHash,
         label = nextBookLabel(next, seriesLabel = Res.string.home_next_in_series),
         bookTitle = next.title,
-        title = next.title,
+        title = next.name,
         place =
-            (next.order?.run { number.toString() } ?: next.sequenceLabel)?.let { sequence ->
+            next.fromLine() ?: (next.order?.run { number.toString() } ?: next.sequenceLabel)?.let { sequence ->
                 stringResource(Res.string.player_np_next_in_series_book, sequence)
             },
         titleLines = 1,
@@ -376,9 +386,10 @@ private fun CardActions(
     primary: PlayerCardAction,
     secondary: PlayerCardAction?,
     onAction: (PlayerCardAction) -> Unit,
+    isStoryNext: Boolean = false,
 ) {
-    val primaryLabel = primary.label()
-    val secondaryLabel = secondary?.label()
+    val primaryLabel = primary.label(isStoryNext)
+    val secondaryLabel = secondary?.label(isStoryNext)
     ButtonGroup(
         overflowIndicator = {},
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -410,7 +421,7 @@ private fun CardActions(
 }
 
 @Composable
-private fun PlayerCardAction.label(): String =
+private fun PlayerCardAction.label(isStoryNext: Boolean = false): String =
     stringResource(
         when (this) {
             PlayerCardAction.Retry -> Res.string.player_retry
@@ -421,7 +432,7 @@ private fun PlayerCardAction.label(): String =
             PlayerCardAction.Resume -> Res.string.player_mini_resume
             PlayerCardAction.TapToPlay -> Res.string.player_play
             PlayerCardAction.ListenAgain -> Res.string.player_mini_listen_again
-            PlayerCardAction.PlayNextBook -> Res.string.home_play_next_book
+            PlayerCardAction.PlayNextBook -> if (isStoryNext) Res.string.part_play_next else Res.string.home_play_next_book
             PlayerCardAction.KeepListening -> Res.string.player_mini_keep_listening
         },
     )

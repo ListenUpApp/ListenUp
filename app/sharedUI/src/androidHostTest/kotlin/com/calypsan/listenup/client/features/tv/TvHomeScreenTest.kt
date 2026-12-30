@@ -17,9 +17,11 @@ import com.calypsan.listenup.client.design.components.NamedAvatar
 import com.calypsan.listenup.client.domain.model.BookPart
 import com.calypsan.listenup.client.domain.model.BookPartInProgress
 import com.calypsan.listenup.client.features.devicesignin.RoomTheme
+import com.calypsan.listenup.client.features.home.finishedSlot
 import com.calypsan.listenup.client.features.home.fourShelves
 import com.calypsan.listenup.client.features.home.homeReady
 import com.calypsan.listenup.client.features.home.readyItem
+import com.calypsan.listenup.client.features.home.storyAsNext
 import com.calypsan.listenup.client.features.home.upNextCard
 import com.calypsan.listenup.client.presentation.discover.RecentlyAddedUiState
 import com.calypsan.listenup.client.presentation.home.HomeConnectivity
@@ -85,7 +87,12 @@ class TvHomeScreenTest {
             tryAgain = { calls += "again" },
             switchProfile = { calls += "switch" },
             leave = { calls += "leave" },
-            reel = ReelActions(play = { calls += "play $it" }, open = { calls += "open $it" }),
+            reel =
+                ReelActions(
+                    play = { calls += "play $it" },
+                    playPart = { calls += "play story $it" },
+                    open = { calls += "open $it" },
+                ),
             rows =
                 RowActions(
                     openBook = { calls += "open $it" },
@@ -246,6 +253,16 @@ class TvHomeScreenTest {
         assertOn("1 hour 39 minutes left")
         press("OK")
         calls shouldContainExactly ["play a"]
+    }
+
+    @Test
+    fun `a story that follows a finished book is spoken by its own name, and OK plays it and not its book`() {
+        show(tvHomeContent(sources(homeReady(finishedSlot(next = storyAsNext()), [readyItem("low-water")]))))
+        assertOn("The Ferryman's Bell, from Low Water")
+        press("OK")
+        calls shouldContainExactly ["play story entry-in-low-water"]
+        press("Right", "OK")
+        calls shouldContainExactly ["play story entry-in-low-water", "play low-water"]
     }
 
     @Test

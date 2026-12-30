@@ -2565,6 +2565,8 @@ One beautiful library.</string>
     <string name="part_percent_a11y">%1$d percent</string>
     <string name="part_play_message_ios">You’re at %1$s in %2$s now.</string>
     <string name="part_play_next">Play next</string>
+    <string name="part_play_next_a11y">Play next: %1$s</string>
+    <string name="part_play_next_a11y_ios">Play Next: %1$s</string>
     <string name="part_play_title_ios">Play %1$s?</string>
     <string name="part_playing">Playing %1$s. You were at %2$s</string>
     <string name="part_resume_left">Resume · %1$s left in this part</string>

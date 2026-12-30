@@ -225,7 +225,7 @@ private fun TvHomeContent.rows(): Map<String, List<String>> =
             }
 
             is TvHomeContent.Books -> {
-                content.reel?.let { put(REEL, it.books.map { book -> book.book.id }) }
+                content.reel?.let { put(REEL, it.books.map { book -> book.book.key }) }
                 content.rows.forEach { put(it.kind.name, it.keys()) }
                 if (content.notice != null) put(NOTICE, [ONLY])
             }

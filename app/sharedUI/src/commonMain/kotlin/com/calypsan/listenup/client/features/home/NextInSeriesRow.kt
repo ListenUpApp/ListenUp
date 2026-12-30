@@ -20,13 +20,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.design.components.BookCoverImage
 import com.calypsan.listenup.client.design.components.RestrictedBookMarker
+import com.calypsan.listenup.client.design.components.fromLine
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.domain.model.NextInSeries
 import listenup.composeapp.generated.resources.Res
-import listenup.composeapp.generated.resources.home_next_in_series
-import org.jetbrains.compose.resources.stringResource
 import listenup.composeapp.generated.resources.home_next_in_order
+import listenup.composeapp.generated.resources.home_next_in_series
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 private val NextCover = 44.dp
 
@@ -38,7 +39,7 @@ internal fun nextBookLabel(
 ): String = next.order?.let { stringResource(Res.string.home_next_in_order, it.name) } ?: stringResource(seriesLabel)
 
 /**
- * The finish card's next book, under its [nextBookLabel]: an opaque list row on `surfaceContainerLowest`, no chevron,
+ * The finish card's next book, or a story and the book it is from, under its [nextBookLabel]: an opaque list row on `surfaceContainerLowest`, no chevron,
  * that opens that book.
  */
 @Composable
@@ -76,12 +77,21 @@ internal fun NextInSeriesRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    text = next.title,
+                    text = next.name,
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                next.fromLine()?.let { from ->
+                    Text(
+                        text = from,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }

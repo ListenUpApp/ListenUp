@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.features.home
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.window.core.layout.WindowSizeClass
+import com.calypsan.listenup.client.domain.model.NextInSeries
 
 /** How much width Home has: phones, medium windows (600–839dp) and tablets (≥ 840dp). */
 internal enum class HomeWidth { Compact, Medium, Expanded }
@@ -26,6 +27,8 @@ internal data class HomeActions(
     val onOpenLeaderboard: () -> Unit,
     val onOpenShelf: (String) -> Unit,
     val onCreateShelf: () -> Unit,
+    /** Plays a part of a book, by its entry in a reading order. */
+    val onPlayPart: (entryId: String) -> Unit = {},
     /** Opens the listening history, at a day (ISO-8601) or, given none, at the newest. */
     val onOpenHistory: (date: String?) -> Unit = {},
     /** Opens Library filtered to In progress (the "In Library" button on Continue listening). */
@@ -45,6 +48,12 @@ internal data class HomeActions(
     /** Opens the My shelves list; null where the host has no list, so See all is not offered. */
     val onSeeAllShelves: (() -> Unit)? = null,
 ) {
+    /** Plays what comes next: the story when it is one, and not the whole of its book. */
+    fun play(next: NextInSeries) {
+        val part = next.part
+        if (part == null) onPlay(next.bookId) else onPlayPart(part.entryId)
+    }
+
     companion object {
         /** For previews and tests that press nothing. */
         val None =

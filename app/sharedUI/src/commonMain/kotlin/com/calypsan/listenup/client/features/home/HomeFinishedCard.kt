@@ -44,6 +44,7 @@ import com.calypsan.listenup.client.design.theme.ContentShapes
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.presentation.home.AlsoFinished
 import com.calypsan.listenup.client.presentation.home.FinishedCard
+import kotlin.time.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.TimeZoneContext
 import listenup.composeapp.generated.resources.Res
@@ -56,8 +57,9 @@ import listenup.composeapp.generated.resources.home_how_was_it
 import listenup.composeapp.generated.resources.home_play_next_book
 import listenup.composeapp.generated.resources.home_play_next_book_a11y
 import listenup.composeapp.generated.resources.home_you_finished_a_book_a11y
+import listenup.composeapp.generated.resources.part_play_next
+import listenup.composeapp.generated.resources.part_play_next_a11y
 import org.jetbrains.compose.resources.stringResource
-import kotlin.time.Clock
 
 /** Test tag for the finish card's one link into the finished book. */
 internal const val HOME_FINISHED_IDENTITY_TAG = "home-finished-identity"
@@ -67,7 +69,7 @@ private val PlayNextHeight = 56.dp
 
 /**
  * The just-finished kind: when it was finished, the book as one link, the next in its series with
- * **Play next book** (the leading action), the shared half-star control and who else finished it. ✕ dismisses
+ * **Play next book**, or **Play next** for a story (the leading action), the shared half-star control and who else finished it. ✕ dismisses
  * it on every device. No next book: no primary button, and the rating is the action.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -108,9 +110,14 @@ internal fun HomeFinishedCard(
             FinishedIdentity(card, zone, onOpen = { actions.onOpenBook(card.book.bookId) })
             card.next?.let { next ->
                 NextInSeriesRow(next, onOpen = { actions.onOpenBook(next.bookId) })
-                val playLabel = stringResource(Res.string.home_play_next_book_a11y, next.title)
+                val isStory = next.part != null
+                val playLabel =
+                    stringResource(
+                        if (isStory) Res.string.part_play_next_a11y else Res.string.home_play_next_book_a11y,
+                        next.name,
+                    )
                 Button(
-                    onClick = { actions.onPlay(next.bookId) },
+                    onClick = { actions.play(next) },
                     shapes = ButtonDefaults.shapes(),
                     modifier =
                         Modifier
@@ -124,7 +131,7 @@ internal fun HomeFinishedCard(
                         Modifier.size(ButtonDefaults.IconSize),
                     )
                     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text(stringResource(Res.string.home_play_next_book))
+                    Text(stringResource(if (isStory) Res.string.part_play_next else Res.string.home_play_next_book))
                 }
             }
             FinishedRating(card, onRate = { actions.onRateFinished(card.book.bookId, it) })

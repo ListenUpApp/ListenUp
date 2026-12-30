@@ -61,6 +61,26 @@ class HomeQuietSlotsTest {
     }
 
     @Test
+    fun `a story as the candidate says which book it is from, without that book's number, and is what plays`() {
+        val played = mutableListOf<String>()
+        val actions =
+            HomeActions.None.copy(onPlay = { played += "book $it" }, onPlayPart = { played += "story $it" })
+        composeRule.setContent { MaterialTheme { HomeNothingInProgress(nothingSlot(storyAsNext()), actions) } }
+        composeRule.onNodeWithText("The Ferryman's Bell").assertIsDisplayed()
+        composeRule.onNodeWithText("from Low Water").assertIsDisplayed()
+        composeRule.onNodeWithText("Stormlight Archive · 48h 15m").assertIsDisplayed()
+        composeRule.onNodeWithText("Play").performClick()
+        played shouldBe ["story entry-in-low-water"]
+    }
+
+    @Test
+    fun `a story from a book in no series has only its length`() {
+        val next = storyAsNext().copy(seriesName = "", sequenceLabel = null)
+        composeRule.setContent { MaterialTheme { HomeNothingInProgress(nothingSlot(next), HomeActions.None) } }
+        composeRule.onNodeWithText("48h 15m").assertIsDisplayed()
+    }
+
+    @Test
     fun `the candidate's cover and title open the book`() {
         var opened: String? = null
         composeRule.setContent {

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
@@ -19,6 +20,7 @@ import com.calypsan.listenup.client.domain.model.ContinueListeningItem
 import com.calypsan.listenup.client.domain.model.UpNextCard
 import com.calypsan.listenup.client.testing.AtFontScale
 import java.io.File
+import kotlinx.datetime.TimeZone
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -41,7 +43,7 @@ class HomeStorySnapshotExportTest {
 
     private val dir = System.getenv("LU_SNAPSHOT_DIR")
 
-    private val nextStory =
+    private val nextStories =
         [upNextCard(title = "Winter Tales", number = 1, story = "The Lamplighter's Daughter")]
 
     @Before
@@ -64,18 +66,51 @@ class HomeStorySnapshotExportTest {
     fun tablet() = export("android-tablet", HomeWidth.Expanded)
 
     @Test
-    fun upNextPhone() = export("android-up-next-phone", HomeWidth.Compact, upNext = nextStory)
+    fun upNextPhone() = export("android-up-next-phone", HomeWidth.Compact, upNext = nextStories)
 
     @Test
-    fun upNextPhoneDark() = export("android-up-next-phone-dark", HomeWidth.Compact, isDark = true, upNext = nextStory)
+    fun upNextPhoneDark() = export("android-up-next-phone-dark", HomeWidth.Compact, isDark = true, upNext = nextStories)
 
     @Test
     @Config(qualifiers = "w390dp-h560dp-xhdpi")
-    fun upNextPhoneLargeText() = export("android-up-next-phone-large-text", HomeWidth.Compact, fontScale = 2f, upNext = nextStory)
+    fun upNextPhoneLargeText() = export("android-up-next-phone-large-text", HomeWidth.Compact, fontScale = 2f, upNext = nextStories)
 
     @Test
     @Config(qualifiers = "w1000dp-h380dp-xhdpi")
-    fun upNextTablet() = export("android-up-next-tablet", HomeWidth.Expanded, upNext = nextStory)
+    fun upNextTablet() = export("android-up-next-tablet", HomeWidth.Expanded, upNext = nextStories)
+
+    @Test
+    @Config(qualifiers = "w390dp-h640dp-xhdpi")
+    fun finishedPhone() = finished("android-finished-story-next-phone")
+
+    @Test
+    @Config(qualifiers = "w390dp-h640dp-xhdpi")
+    fun finishedPhoneDark() = finished("android-finished-story-next-phone-dark", isDark = true)
+
+    @Test
+    @Config(qualifiers = "w390dp-h900dp-xhdpi")
+    fun finishedPhoneLargeText() = finished("android-finished-story-next-phone-large-text", fontScale = 2f)
+
+    @Test
+    @Config(qualifiers = "w390dp-h400dp-xhdpi")
+    fun quietPhone() =
+        export("android-nothing-in-progress-story-next-phone") {
+            HomeNothingInProgress(nothingSlot(storyAsNext()), HomeActions.None, Modifier.padding(horizontal = 16.dp))
+        }
+
+    private fun finished(
+        name: String,
+        isDark: Boolean = false,
+        fontScale: Float = 1f,
+    ) = export(name, isDark, fontScale) {
+        HomeFinishedCard(
+            card = finishedSlot(next = storyAsNext()).card,
+            actions = HomeActions.None,
+            modifier = Modifier.padding(horizontal = 16.dp),
+            nowMs = BOARD_NOW,
+            zone = TimeZone.UTC,
+        )
+    }
 
     private fun item(
         id: String,
@@ -94,25 +129,40 @@ class HomeStorySnapshotExportTest {
         isDark: Boolean = false,
         fontScale: Float = 1f,
         upNext: List<UpNextCard> = [],
+    ) = export(name, isDark, fontScale) { ContinueListening(width, upNext) }
+
+    @Composable
+    private fun ContinueListening(
+        width: HomeWidth,
+        upNext: List<UpNextCard>,
+    ) {
+        ContinueListeningSection(
+            items =
+                [
+                    item("low-water", "Low Water", "Ines Calloway", story = "The Ferryman's Bell"),
+                    item("moby-dick", "Moby-Dick", "Herman Melville"),
+                    item("saltmarsh", "Saltmarsh", "Odile Fenwick", story = "Saltmarsh"),
+                ],
+            upNext = upNext,
+            width = width,
+            selection = HomeSelection.None,
+            onOpenBook = {},
+            onOpenInProgress = {},
+        )
+    }
+
+    private fun export(
+        name: String,
+        isDark: Boolean = false,
+        fontScale: Float = 1f,
+        content: @Composable () -> Unit,
     ) {
         composeRule.setContent {
             AtFontScale(fontScale) {
                 ListenUpTheme(darkTheme = isDark, dynamicColor = false) {
                     Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
                         Box(Modifier.padding(vertical = 16.dp)) {
-                            ContinueListeningSection(
-                                items =
-                                    [
-                                        item("low-water", "Low Water", "Ines Calloway", story = "The Ferryman's Bell"),
-                                        item("moby-dick", "Moby-Dick", "Herman Melville"),
-                                        item("saltmarsh", "Saltmarsh", "Odile Fenwick", story = "Saltmarsh"),
-                                    ],
-                                upNext = upNext,
-                                width = width,
-                                selection = HomeSelection.None,
-                                onOpenBook = {},
-                                onOpenInProgress = {},
-                            )
+                            content()
                         }
                     }
                 }
