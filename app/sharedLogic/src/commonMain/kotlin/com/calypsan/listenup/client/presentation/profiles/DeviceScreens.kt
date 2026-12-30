@@ -651,8 +651,11 @@ class DeviceScreens internal constructor(
                 .eachCount()
                 .filterValues { it > 1 }
                 .keys
-        return listed.map { it.asFace(sharedNames) }
+        return listed.map { it.asFace(sharedNames, photoOf(it)) }
     }
+
+    private fun photoOf(listed: ListedProfile): FacePhoto? =
+        device.photoOf(listed)?.let { FacePhoto(path = it.toString(), frame = listed.photo?.frame) }
 
     private fun faceOf(home: ProfileHome) = faces().firstOrNull { it.id == home.faceId }
 
@@ -709,14 +712,17 @@ private val DeviceScreen.pinWait: PinWait?
             -> null
         }
 
-private fun ListedProfile.asFace(sharedNames: Set<String>) =
-    ProfileFace(
-        id = home.faceId,
-        name = person?.name.orEmpty(),
-        userId = person?.userId.orEmpty(),
-        email = person?.takeIf { firstNameOf(it.name).lowercase() in sharedNames }?.email,
-        needsSignIn = isBroken,
-    )
+private fun ListedProfile.asFace(
+    sharedNames: Set<String>,
+    photo: FacePhoto?,
+) = ProfileFace(
+    id = home.faceId,
+    name = person?.name.orEmpty(),
+    userId = person?.userId.orEmpty(),
+    email = person?.takeIf { firstNameOf(it.name).lowercase() in sharedNames }?.email,
+    needsSignIn = isBroken,
+    photo = photo,
+)
 
 private val ProfileHome.faceId: String
     get() =

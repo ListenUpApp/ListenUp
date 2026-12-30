@@ -7,7 +7,7 @@ import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 
 /** What the original home keeps in the device's own folder, beside things that belong to everyone, such as the log. */
-private val ORIGINAL_FOLDERS = ["audiobooks", "covers", "contributors", "avatars", "documents"]
+private val ORIGINAL_FOLDERS = ["audiobooks", "covers", "contributors", "avatars", "documents", FACE_FOLDER]
 
 /** What SQLite writes beside a database. */
 private val DATABASE_FILES = ["", "-wal", "-shm", "-journal", ".lck"]

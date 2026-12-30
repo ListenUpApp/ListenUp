@@ -442,6 +442,7 @@ ExistingSeriesMatch
 ExternalRating
 ExternalRatingSource
 ExternalRef
+FacePhoto
 FacetCount
 FacetIcon
 FacetIdentity
