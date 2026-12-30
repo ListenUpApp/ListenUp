@@ -71,32 +71,24 @@ struct PartChaptersPage: View {
     private var namePins: Bool { page.chosen != nil && !endsScroll }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            list.onChange(of: chooser.reveal, initial: true) { _, reveal in
-                if let reveal { Task { await show(reveal, in: proxy) } }
+        VStack(spacing: 0) {
+            // Above the list, which opens at the part's own chapters. A search needs the room.
+            if namePins, !isSearching { pinnedName }
+            ScrollViewReader { proxy in
+                list.onChange(of: chooser.reveal, initial: true) { _, reveal in
+                    if let reveal { Task { await show(reveal, in: proxy) } }
+                }
             }
-        }
-        // Over the list, which opens at the part's own chapters. A search needs the room.
-        .safeAreaBar(edge: .top) {
-            if namePins, !isSearching {
-                VStack(alignment: .leading, spacing: Spacing.xs) {
-                    if page.hasLostChapters { chaptersChanged }
-                    nameField(label: String(localized: "common.name"))
+            .safeAreaBar(edge: .bottom) {
+                if !endsScroll {
+                    PartEndsPanel(page: page, onChoose: choose)
                         .padding(.horizontal, Spacing.m)
                         .padding(.vertical, Spacing.xs)
-                        .background(Color.luSurface2, in: .rect(cornerRadius: Radius.m))
                 }
-                .padding(.horizontal, Spacing.m)
-                .padding(.vertical, Spacing.xs)
             }
         }
-        .safeAreaBar(edge: .bottom) {
-            if !endsScroll {
-                PartEndsPanel(page: page, onChoose: choose)
-                    .padding(.horizontal, Spacing.m)
-                    .padding(.vertical, Spacing.xs)
-            }
-        }
+        // The list's own, so the name stands on the same page.
+        .background(Color(.systemGroupedBackground))
         .animation(reduceMotion ? nil : .default, value: page.chosen == nil)
         .searchable(
             text: Binding(get: { chooser.query.text }, set: { chooser.search($0) }),
@@ -112,6 +104,19 @@ struct PartChaptersPage: View {
                     .disabled(!page.canFinish || page.isSaving)
             }
         }
+    }
+
+    private var pinnedName: some View {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            if page.hasLostChapters { chaptersChanged }
+            nameField(label: String(localized: "common.name"))
+                .padding(.horizontal, Spacing.m)
+                .padding(.vertical, Spacing.xs)
+                .background(Color.luSurface2, in: .rect(cornerRadius: Radius.m))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Spacing.m)
+        .padding(.vertical, Spacing.xs)
     }
 
     private var list: some View {
