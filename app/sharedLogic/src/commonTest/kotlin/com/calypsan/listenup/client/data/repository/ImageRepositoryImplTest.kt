@@ -230,10 +230,10 @@ class ImageRepositoryImplTest :
                     )
 
                 repeat(1_500) { repo.ensureBookCoverCached(BookId("book-$it")) }
-                repeat(50) {
-                    repo.ensureContributorImageCached("person-$it")
-                    repo.ensureSeriesCoverCached("series-$it")
-                    repo.ensureUserAvatarCached("user-$it")
+                repeat(50) { number ->
+                    repo.ensureContributorImageCached("person-$number")
+                    repo.ensureSeriesCoverCached("series-$number")
+                    repo.ensureUserAvatarCached("user-$number")
                 }
                 advanceUntilIdle()
 
@@ -250,8 +250,8 @@ class ImageRepositoryImplTest :
                 advanceUntilIdle()
                 ["passed", "wanted again", "on the screen", "wanted again"].forEach(rig.repo::ensureSeriesCoverCached)
 
-                repeat(6) {
-                    rig.gates[it].complete(Unit)
+                repeat(6) { place ->
+                    rig.gates[place].complete(Unit)
                     advanceUntilIdle()
                 }
 
