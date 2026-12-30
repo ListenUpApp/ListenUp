@@ -47,6 +47,7 @@ class SeriesOrderedBooksTest {
     private val openedBooks = mutableListOf<String>()
     private val playedBooks = mutableListOf<String>()
     private val playedParts = mutableListOf<String>()
+    private val openedParts = mutableListOf<String>()
     private var foldTaps = 0
 
     private fun render(
@@ -54,7 +55,12 @@ class SeriesOrderedBooksTest {
         wide: Boolean = false,
         fontScale: Float = 1f,
     ) {
-        val hierarchy = SeriesPageHierarchyActions(onPlayPart = { playedParts += it }, onToggleNotInOrder = { foldTaps++ })
+        val hierarchy =
+            SeriesPageHierarchyActions(
+                onPlayPart = { playedParts += it },
+                onOpenPart = { openedParts += it },
+                onToggleNotInOrder = { foldTaps++ },
+            )
         val open: (String) -> Unit = { openedBooks += it }
         val play: (String) -> Unit = { playedBooks += it }
         composeRule.setContent {
@@ -163,7 +169,7 @@ class SeriesOrderedBooksTest {
     }
 
     @Test
-    fun `a story is an entry by its own name, says where it is from and how far it got, and plays`() {
+    fun `a story is an entry by its own name, says where it is from and how far it got, and opens its sheet`() {
         render(withStory())
 
         val story = row("Salt and Ivory")
@@ -171,7 +177,7 @@ class SeriesOrderedBooksTest {
         story.assertContentDescriptionEquals("4. Salt and Ivory, from Warbreaker, chapters 11 to 20. 39 percent")
         story.assert(hasState("Up next")).performClick()
 
-        playedParts shouldBe ["entry-4"]
+        openedParts shouldBe ["entry-4"]
         openedBooks shouldBe []
     }
 

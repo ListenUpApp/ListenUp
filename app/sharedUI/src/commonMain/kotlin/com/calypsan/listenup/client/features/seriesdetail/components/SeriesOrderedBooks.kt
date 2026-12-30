@@ -88,7 +88,7 @@ internal fun LazyGridScope.orderedBooks(
         OrderedBookItem(
             item = orderedBookUi(state, row),
             layout = layout,
-            // A part has no page of its own to open.
+            // A part has no page of its own to open: a sheet starts it.
             onClick = {
                 if (row.part == null) actions.onBookClick(row.book.id.value) else actions.onPartClick(row.entryId)
             },

@@ -47,7 +47,9 @@ import com.calypsan.listenup.client.design.components.ListenUpScaffold
 import com.calypsan.listenup.client.design.components.SegmentGap
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.theme.Spacing
+import com.calypsan.listenup.client.domain.model.BookListItem
 import com.calypsan.listenup.client.features.contributors.FullCastSheet
+import com.calypsan.listenup.client.features.readingorder.PartSheet
 import com.calypsan.listenup.client.features.readingorder.PartStarterMessages
 import com.calypsan.listenup.client.features.seriesdetail.components.NewReadingOrderDialog
 import com.calypsan.listenup.client.features.seriesdetail.components.SeriesBookLayout
@@ -111,6 +113,7 @@ fun SeriesDetailScreen(
     )
 
     PartStarterMessages(partStarter.events)
+    var openPart by rememberSaveable { mutableStateOf<String?>(null) }
 
     val state by viewModel.state.collectAsStateWithLifecycle()
     OpenSeriesPage(
@@ -151,6 +154,7 @@ fun SeriesDetailScreen(
                             onSeriesClick = onSeriesClick,
                             // It plays at once: Undo is the answer when that loses a place in the book.
                             onPlayPart = { partStarter.play(it, askFirst = false) },
+                            onOpenPart = { openPart = it },
                             onToggleSection = viewModel::toggleSection,
                             onAddSubSeries = { viewModel.onAddSubSeriesEvent(AddSubSeriesEvent.Opened) },
                             onChooseOrder = viewModel::chooseOrder,
@@ -171,6 +175,17 @@ fun SeriesDetailScreen(
                         onEditClick = { onEditClick(seriesId) },
                         hierarchy = hierarchy,
                     )
+
+                    openPart?.let { entryId ->
+                        PartSheet(
+                            entryId = entryId,
+                            book = current.bookOfEntry(entryId),
+                            onPlay = { partStarter.play(entryId, askFirst = false) },
+                            onStartOver = { partStarter.startOver(entryId) },
+                            onOpenBook = onBookClick,
+                            onDismiss = { openPart = null },
+                        )
+                    }
 
                     AddSubSeriesSheet(state = addSubSeries, onEvent = viewModel::onAddSubSeriesEvent)
 
@@ -193,12 +208,16 @@ fun SeriesDetailScreen(
     }
 }
 
+private fun SeriesDetailUiState.Ready.bookOfEntry(entryId: String): BookListItem? =
+    (order.list as? SeriesOrderList.Numbered)?.rows?.firstOrNull { it.entryId == entryId }?.book
+
 // region layouts
 
 /** What a series page's hierarchy and order parts do: open another series, fold a group, pick or make an order. */
 internal data class SeriesPageHierarchyActions(
     val onSeriesClick: (String) -> Unit = {},
     val onPlayPart: (entryId: String) -> Unit = {},
+    val onOpenPart: (entryId: String) -> Unit = {},
     val onToggleSection: (String) -> Unit = {},
     val onAddSubSeries: () -> Unit = {},
     val onChooseOrder: (SeriesOrderChoiceUi) -> Unit = {},
@@ -213,7 +232,7 @@ internal data class SeriesPageHierarchyActions(
     fun bookListActions(onBookClick: (String) -> Unit) =
         SeriesBookListActions(
             onBookClick = onBookClick,
-            onPartClick = onPlayPart,
+            onPartClick = onOpenPart,
             onSeriesClick = onSeriesClick,
             onToggleSection = onToggleSection,
             onChooseOrder = onChooseOrder,
