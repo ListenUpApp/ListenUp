@@ -37,7 +37,7 @@ private suspend fun OpenEditor.enter(
     text: String,
 ) {
     field.focus()
-    (field.unsafeCast<HTMLInputElement>()).value = text
+    field.unsafeCast<HTMLInputElement>().value = text
     val _ = field.dispatchEvent(Event("input", EventInit(bubbles = true)))
     settle()
 }

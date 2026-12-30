@@ -105,19 +105,7 @@ fun TransportBar(
     val part = shown.part
     val hasChapters = state.chapters.isNotEmpty()
     val sleepCountdownMs = SleepCountdowns.remainingMs(state.sleepTimer, progress, settings.speed)
-    ChapterPicker(
-        open = panels.chapters != null,
-        chapters = state.chapters,
-        chapterRemainingMs = progress.chapterRemainingMs,
-        bookDurationMs = state.book.durationMs,
-        playingPart = shown,
-        onPick = { index ->
-            onSeekToChapter(index)
-            panels.chapters = null
-        },
-        placement = panels.chapters ?: PanelPlacement.Sheet,
-        onDismiss = { panels.chapters = null },
-    )
+    BarChapterPicker(state, shown, progress, panels, onSeekToChapter)
     SleepTimerPicker(
         open = panels.sleep != null,
         state = state.sleepTimer,
@@ -226,6 +214,30 @@ fun TransportBar(
         bookSwitch.show(state.book.id)
         onDispose { }
     }
+}
+
+/** The chapters of the book, or of the part that plays ([playingPart]), from the bar's Chapters. */
+@Composable
+private fun BarChapterPicker(
+    state: PlayerUiState.Loaded,
+    playingPart: PlayingPartUiState,
+    progress: PlayerProgress,
+    panels: BarPanels,
+    onSeekToChapter: (Int) -> Unit,
+) {
+    ChapterPicker(
+        open = panels.chapters != null,
+        chapters = state.chapters,
+        chapterRemainingMs = progress.chapterRemainingMs,
+        bookDurationMs = state.book.durationMs,
+        playingPart = playingPart,
+        onPick = { index ->
+            onSeekToChapter(index)
+            panels.chapters = null
+        },
+        placement = panels.chapters ?: PanelPlacement.Sheet,
+        onDismiss = { panels.chapters = null },
+    )
 }
 
 /** What [TransportBar] reports to [LocalCompositionProbe] each time it runs: a drag must not run it (the morph). */

@@ -91,7 +91,7 @@ private fun NumberedBook(
         book = row.book,
         title = row.title,
         // The number, the chapters and the percent run together when read as one line of text.
-        spoken = if (row.part != null) spokenEntry(row, progress, isNext) else null,
+        spoken = row.part?.let { spokenEntry(row, progress, isNext) },
         lead = row.number.toString(),
         leadClass = "sd-num",
         detail = facts(entryLine(row), rowStatus(progress, isNext)),

@@ -25,6 +25,7 @@ import com.calypsan.listenup.web.features.notifications.NotificationsRoute
 import com.calypsan.listenup.web.features.nowplaying.PlaybackSession
 import com.calypsan.listenup.web.features.nowplaying.rememberJumpToast
 import com.calypsan.listenup.web.features.profile.ProfileRouteContent
+import com.calypsan.listenup.web.features.readingorder.PartStarterSession
 import com.calypsan.listenup.web.features.search.SearchRouteContent
 import com.calypsan.listenup.web.features.seriesdetail.SeriesRouteContent
 import com.calypsan.listenup.web.features.settings.AccountRouteContent
@@ -75,6 +76,24 @@ private fun BulkEditOrGone(
     }
 }
 
+/** What is held above every page: Undo outlives the page that jumped, and Back finds a long list as it was laid out. */
+private class KeptAbovePages(
+    val historyMemory: HistoryMemory,
+    val partStarter: PartStarterSession,
+)
+
+@Composable
+private fun rememberKeptAbovePages(
+    graph: WebGraph,
+    onActionToast: ShowActionToast,
+    onToast: (String) -> Unit,
+): KeptAbovePages {
+    val jumpToast = rememberJumpToast(onActionToast, onToast)
+    val partStarter = rememberSession { graph.openPartStarter() }
+    LaunchedEffect(partStarter) { partStarter.jumps.collect(jumpToast::offerUndo) }
+    return remember(partStarter) { KeptAbovePages(HistoryMemory(jumpToast), partStarter) }
+}
+
 /**
  * The one page the current route actually shows — Book Edit, Book Detail, Contributors, Library
  * or the placeholder — pulled out of [WebAppRoot] itself purely to keep that function's branching
@@ -97,11 +116,7 @@ internal fun RouteContent(
     heroBookId: String?,
     onHeroBookIdChange: (String) -> Unit,
 ) {
-    // Held here, above every page: Undo outlives the page that jumped, and Back finds a long list as it was laid out.
-    val jumpToast = rememberJumpToast(onActionToast, onToast)
-    val historyMemory = remember { HistoryMemory(jumpToast) }
-    val partStarter = rememberSession { graph.openPartStarter() }
-    LaunchedEffect(partStarter) { partStarter.jumps.collect(jumpToast::offerUndo) }
+    val kept = rememberKeptAbovePages(graph, onActionToast, onToast)
     val shelfRoute = shelfRouteOf(route.segments)
     val bulkEditIds = route.bulkEditIds()
     val feeds = FeedSelection(graph.openMultiSelect, onHeroBookIdChange, onToast)
@@ -123,12 +138,6 @@ internal fun RouteContent(
     // `/profile/{id}` — a listener's own page, reached from a notification, the account menu,
     // or a link someone sent. A route of its own for the same reason a contributor's is.
     val profileId = route.idUnder(PROFILE_KEY)
-    // `/profile/{id}/edit` — a route of its own rather than a mode of the profile, for the same
-    // reason `/book/{id}/edit` is one: the form is linkable, Back leaves it, and a half-finished
-    // edit cannot be mistaken for the profile it will become.
-    // Read only inside the profile branch below, so it does not re-test `profileId != null` —
-    // `/book/{id}/edit` sets this too, and never reaches anything that looks at it.
-    val editingProfile = route.segments.getOrNull(2) == EDIT_KEY
 
     if (!route.isServed()) {
         NotFoundPage(onGoHome = { router.navigate(Routes.home) })
@@ -152,7 +161,7 @@ internal fun RouteContent(
             openBookHardcover = graph.openBookHardcover,
             openListeningHistory = graph.openListeningHistory,
             openBookListening = graph.openBookListening,
-            historyMemory = historyMemory,
+            historyMemory = kept.historyMemory,
             onToast = onToast,
             onActionToast = onActionToast,
             playback = playback,
@@ -172,7 +181,10 @@ internal fun RouteContent(
     } else if (profileId != null) {
         ProfileRouteContent(
             userId = profileId,
-            editing = editingProfile,
+            // `/profile/{id}/edit` — a route of its own rather than a mode of the profile, for the same
+            // reason `/book/{id}/edit` is one: the form is linkable, Back leaves it, and a half-finished
+            // edit cannot be mistaken for the profile it will become.
+            editing = route.segments.getOrNull(2) == EDIT_KEY,
             currentUserId = currentUserId,
             router = router,
             openProfile = graph.openProfile,
@@ -194,7 +206,7 @@ internal fun RouteContent(
             router = router,
             graph = graph,
             playback = playback,
-            partStarter = partStarter,
+            partStarter = kept.partStarter,
             onToast = onToast,
             onActionToast = onActionToast,
         )
@@ -227,7 +239,7 @@ internal fun RouteContent(
         )
     } else if (page == HISTORY_KEY) {
         // ⛔ Before Home, for the same reason.
-        ListeningHistoryRoute(route, router, bookId = null, graph.openListeningHistory, historyMemory)
+        ListeningHistoryRoute(route, router, bookId = null, graph.openListeningHistory, kept.historyMemory)
     } else if (active == HOME_KEY) {
         HomeRoute(router, graph.openHome, feeds, playback)
     } else if (isAccountRoute(route.segments, active)) {

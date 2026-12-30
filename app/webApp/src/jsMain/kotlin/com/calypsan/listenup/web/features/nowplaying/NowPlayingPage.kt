@@ -730,7 +730,7 @@ private fun pageCardOf(
     playingPart.ending?.let { return PageCard.PartOver(it) }
     return PlayerCards
         .of(state)
-        ?.takeUnless { it is PlayerCard.Finished && playingPart.part != null }
+        ?.takeIf { it !is PlayerCard.Finished || playingPart.part == null }
         ?.let(PageCard::State)
 }
 
