@@ -61,6 +61,10 @@ class PlayingParts internal constructor(
     /** The part the player has [bookId] as; null for the book itself, or when the player has another book. */
     fun heldAs(bookId: BookId): PlayingPart? = held.value?.takeIf { it.bookId == bookId }?.part
 
+    /** When the listener chose what [bookId] is played as; later than any place while the player has yet to get it. */
+    internal fun chosenAtMs(bookId: BookId): Long =
+        choice.value?.takeIf { it.bookId == bookId }?.run { if (isAwaited) Long.MAX_VALUE else chosenAtMs } ?: 0L
+
     /** The listener chose [part]. */
     internal fun choose(part: PlayingPart) = choose(PlayedAs(part.bookId, part, part.chosenAtMs))
 
@@ -75,9 +79,19 @@ class PlayingParts internal constructor(
      * nobody has chosen by that, so its saved place still says.
      */
     internal fun turnTo(bookId: BookId) {
-        if (choice.value?.bookId == bookId) return
+        if (choice.value?.bookId != bookId) goBackToPlace(bookId, part = null)
+    }
+
+    /**
+     * What [bookId] is played as is for its saved place to say, whatever was chosen before. [part] is what that place is
+     * in, to show until the book is loaded, or null when it is in none or that isn't known.
+     */
+    internal fun goBackToPlace(
+        bookId: BookId,
+        part: PlayingPart?,
+    ) {
         choices.incrementAndGet()
-        show(PlayedAs(bookId, part = null, chosenAtMs = 0L))
+        show(PlayedAs(bookId, part, part?.chosenAtMs ?: 0L))
     }
 
     private fun choose(chosen: PlayedAs) {

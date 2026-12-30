@@ -66,6 +66,46 @@ class PartStarterViewModelTest :
             }
         }
 
+        test("a second tap on the part keeps the way back of the first") {
+            starterSpec { starter ->
+                playing(tales, 90 * MIN)
+                testScope.runCurrent()
+
+                starter.events.test {
+                    starter.play(firstStory.value, askFirst = false)
+                    starter.play(firstStory.value, askFirst = false)
+                    testScope.runCurrent()
+                    awaitItem().shouldBeInstanceOf<PartStarterEvent.Started>()
+                    val second = awaitItem().shouldBeInstanceOf<PartStarterEvent.Started>()
+                    second.left.shouldNotBeNull().bookMs shouldBe 90 * MIN
+
+                    second.undo.undo()
+                    testScope.runCurrent()
+                    player.positionMs.value shouldBe 90 * MIN
+                    tracker.parts.of(tales).shouldBeNull()
+                }
+            }
+        }
+
+        test("so does one on a paused part that another device had overtaken") {
+            starterSpec { starter ->
+                hears(firstStory, to = 30 * MIN)
+                pause()
+                savePlace(tales, 90 * MIN, lastPlayedAt = NEWEST)
+                idle(NEWEST)
+                testScope.runCurrent()
+
+                starter.events.test {
+                    starter.play(firstStory.value, askFirst = false)
+                    starter.play(firstStory.value, askFirst = false)
+                    testScope.runCurrent()
+                    awaitItem().shouldBeInstanceOf<PartStarterEvent.Started>()
+                    val second = awaitItem().shouldBeInstanceOf<PartStarterEvent.Started>()
+                    second.left.shouldNotBeNull().bookMs shouldBe 90 * MIN
+                }
+            }
+        }
+
         test("asked first, it moves nothing while a place would be lost") {
             starterSpec { starter ->
                 savePlace(tales, 90 * MIN)
