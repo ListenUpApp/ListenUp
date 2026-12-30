@@ -19,7 +19,10 @@ enum ListenUpImagePipeline {
     /// twice that leaves room for contributor photos and avatars and still refuses a runaway response.
     static let maximumImageBytes = 20 * 1024 * 1024
 
-    static func makeConfiguration(dataLoader: any DataLoading) -> ImagePipeline.Configuration {
+    /// `decodedImageLimit` is how many bytes of decoded images may stay in memory; nil leaves that to Nuke.
+    static func makeConfiguration(
+        dataLoader: any DataLoading, decodedImageLimit: Int? = nil
+    ) -> ImagePipeline.Configuration {
         var configuration = ImagePipeline.Configuration.withDataCache(
             name: "audio.listenup.images",
             sizeLimit: diskCacheLimit
@@ -27,12 +30,15 @@ enum ListenUpImagePipeline {
         configuration.dataLoader = dataLoader
         configuration.dataCachePolicy = .storeAll
         configuration.maximumResponseDataSize = maximumImageBytes
+        if let decodedImageLimit { configuration.imageCache = ImageCache(costLimit: decodedImageLimit) }
         return configuration
     }
 
-    static func install() {
+    static func install(decodedImageLimit: Int? = nil) {
         ImagePipeline.shared = ImagePipeline(
-            configuration: makeConfiguration(dataLoader: AuthenticatingDataLoader.shared)
+            configuration: makeConfiguration(
+                dataLoader: AuthenticatingDataLoader.shared, decodedImageLimit: decodedImageLimit
+            )
         )
     }
 }

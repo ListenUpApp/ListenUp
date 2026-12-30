@@ -16,6 +16,14 @@ enum AuthenticatedImageRequest {
         targetPixels > 0 ? [ImageProcessors.Resize(width: targetPixels, unit: .pixels)] : []
     }
 
+    /// Resize processors for an image shown whole inside a square: its longer side comes to `squarePixels`, so that a
+    /// tall cover isn't kept larger than it is shown.
+    static func processors(fittingSquare squarePixels: CGFloat) -> [any ImageProcessing] {
+        guard squarePixels > 0 else { return [] }
+        let square = CGSize(width: squarePixels, height: squarePixels)
+        return [ImageProcessors.Resize(size: square, unit: .pixels, contentMode: .aspectFit)]
+    }
+
     /// A Nuke request for a durable local file path. `cacheKey`, when supplied, overrides Nuke's
     /// URL-derived cache key so a content change at a stable path still busts the cache.
     static func localFile(

@@ -25,7 +25,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,11 +43,7 @@ import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.features.auth.components.AuthBadge
 import com.calypsan.listenup.client.features.auth.components.AuthScaffold
 import com.calypsan.listenup.client.features.auth.components.ChangeServerButton
-import com.calypsan.listenup.client.presentation.error.localizedString
-import com.calypsan.listenup.client.core.suspendRunCatching
 import com.calypsan.listenup.client.design.util.PlatformBackHandler
-import com.calypsan.listenup.api.result.onFailure
-import kotlinx.coroutines.launch
 import com.calypsan.listenup.client.presentation.auth.RegisterUiState
 import com.calypsan.listenup.client.presentation.auth.RegisterViewModel
 import com.calypsan.listenup.client.presentation.auth.SetupErrorType
@@ -94,18 +89,22 @@ private enum class CreateAccountMode { Setup, Register }
  * the right input; network/server failures surface via the snackbar. Success flips `AuthState`,
  * and navigation routes onward without screen-side handling.
  *
- * Back leads to the servers, or to [onBack] where there is one. While the account is being created nothing leads away.
+ * Back leads to [onBack] where there is one, or else to the servers. While the account is being created nothing leads
+ * away.
  *
- * @param onChangeServer Disconnects and returns to server selection. A failure shows in the snackbar. Null where the
+ * @param onChangeServer Shows the servers there are. This one stays until another is chosen. Null where the
  *   server is given: someone joining a device others already use signs in to theirs.
  * @param onBack Leads to whatever opened this screen; null when nothing did.
+ * @param backLeavesApp Whether Back is the system's when there is no [onBack]: for whoever has just come from the
+ *   servers, and would go round between the two.
  */
 @Composable
 fun SetupScreen(
     // No defaults: a host that forgets both leaves the listener nowhere to go but out of the app.
-    onChangeServer: (suspend () -> Unit)?,
+    onChangeServer: (() -> Unit)?,
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    backLeavesApp: Boolean = false,
     viewModel: SetupViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -131,17 +130,9 @@ fun SetupScreen(
     val validationField =
         ((state as? SetupUiState.Error)?.type as? SetupErrorType.ValidationError)?.field
     val isLoading = state is SetupUiState.Loading
-    val scope = rememberCoroutineScope()
-    val changeServer: (() -> Unit)? =
-        onChangeServer?.let { change ->
-            {
-                scope.launch {
-                    suspendRunCatching { change() }
-                        .onFailure { snackbarHostState.showSnackbar(it.localizedString()) }
-                }
-            }
-        }
-    PlatformBackHandler(enabled = true) { if (!isLoading) (onBack ?: changeServer)?.invoke() }
+    PlatformBackHandler(enabled = isLoading || onBack != null || !backLeavesApp) {
+        if (!isLoading) (onBack ?: onChangeServer)?.invoke()
+    }
 
     CreateAccountScreen(
         mode = CreateAccountMode.Setup,
@@ -149,7 +140,7 @@ fun SetupScreen(
         validationField = validationField,
         onSubmit = viewModel::onSetupSubmit,
         onBack = onBack?.let { back -> { if (!isLoading) back() } },
-        onChangeServer = changeServer,
+        onChangeServer = onChangeServer,
         snackbarHostState = snackbarHostState,
         modifier = modifier,
     )

@@ -527,6 +527,51 @@ class AuthSessionStoreTest :
             }
         }
 
+        test("looking for another server leads back to where it began, and only once") {
+            runTest {
+                val store = createStore(storage = signedOutStorage(), serverConfig = configuredServer())
+                store.initializeAuthState()
+                val before = store.authState.value
+
+                store.begin()
+                store.begin()
+                store.authState.value shouldBe AuthState.NeedsServerUrl
+                store.hasTurnedBack shouldBe false
+
+                store.turnBack()
+                store.authState.value shouldBe before
+                store.canTurnBack shouldBe false
+                store.hasTurnedBack shouldBe true
+            }
+        }
+
+        test("turning back does nothing once another server has been chosen") {
+            runTest {
+                val store = createStore(storage = signedOutStorage(), serverConfig = configuredServer())
+                store.initializeAuthState()
+                store.begin()
+                val _ = store.checkServerStatus()
+                val chosen = store.authState.value
+
+                store.turnBack()
+
+                store.authState.value shouldBe chosen
+                store.hasTurnedBack shouldBe false
+            }
+        }
+
+        test("a device without a server has none to go back to") {
+            runTest {
+                val config = createMockServerConfig()
+                everySuspend { config.getServerUrl() } returns null
+                val store = createStore(storage = signedOutStorage(), serverConfig = config)
+                store.initializeAuthState()
+                store.begin()
+
+                store.canTurnBack shouldBe false
+            }
+        }
+
         test("initializeAuthState sets NeedsServerUrl when no URL configured") {
             runTest {
                 val serverConfig = createMockServerConfig()

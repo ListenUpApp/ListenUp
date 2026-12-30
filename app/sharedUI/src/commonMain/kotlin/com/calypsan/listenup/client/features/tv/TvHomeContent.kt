@@ -174,6 +174,8 @@ internal data class TvHomeSources(
     val recent: RecentlyAddedUiState,
     val others: CurrentlyListeningUiState,
     val loaded: TvLoadedBook?,
+    /** The covers on screen while the library arrives: they stay, and what comes is added to them. */
+    val shownSoFar: List<TvBook> = [],
 )
 
 /** Home as a television shows it. A row with nothing in it is not there. */
@@ -202,7 +204,7 @@ private fun readyContent(
         }
 
         home.isLibraryArriving -> {
-            TvHomeContent.Arriving(home.scanProgress, booksRow(TvRow.Kind.SoFar, recent))
+            TvHomeContent.Arriving(home.scanProgress, booksRow(TvRow.Kind.SoFar, sources.shownSoFar.keptWith(recent)))
         }
 
         sources.fresh == DiscoverBooksUiState.Loading || sources.recent == RecentlyAddedUiState.Loading -> {
@@ -249,6 +251,13 @@ private fun booksContent(
                 else -> null
             },
     )
+}
+
+/** These books as they are now, and after them what [recent] adds. The newest alone would keep replacing each other. */
+private fun List<TvBook>.keptWith(recent: List<TvBook>): List<TvBook> {
+    val current = recent.associateBy { it.id }
+    val shown = map { it.id }
+    return (map { current[it.id] ?: it } + recent.filterNot { it.id in shown }).take(MOST_IN_REEL)
 }
 
 private fun booksRow(

@@ -55,6 +55,8 @@ class AuthModuleVerifyTest :
                         // The sign-in use cases take the owner guard's `beforeSignIn` as a suspend
                         // function (a Function2 once the continuation is counted).
                         Function2::class,
+                        // AdoptServerUseCase asks what it means for everybody else on the device.
+                        Function3::class,
                         SecureStorage::class,
                         ServerConfig::class,
                         InstanceRepository::class,

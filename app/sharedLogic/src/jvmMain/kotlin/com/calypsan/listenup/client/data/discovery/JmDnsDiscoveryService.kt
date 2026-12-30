@@ -7,10 +7,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.jmdns.JmDNS
 import javax.jmdns.ServiceEvent
@@ -35,7 +32,7 @@ internal class JmDnsDiscoveryService(
     ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ServerDiscoveryService {
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher + appCoroutineExceptionHandler)
-    private val serversState = MutableStateFlow<Map<String, DiscoveredServer>>(emptyMap())
+    private val servers = DiscoveredServers()
 
     private var jmdns: JmDNS? = null
     private var serviceListener: ServiceListener? = null
@@ -45,7 +42,7 @@ internal class JmDnsDiscoveryService(
         private const val SERVICE_TYPE = "_listenup._tcp.local."
     }
 
-    override fun discover(): Flow<List<DiscoveredServer>> = serversState.map { it.values.toList() }
+    override fun discover(): Flow<List<DiscoveredServer>> = servers.observe()
 
     // Desktop has no local-network privacy gate.
     override fun observeLocalNetworkDenied(): Flow<Boolean> = flowOf(false)
@@ -76,14 +73,7 @@ internal class JmDnsDiscoveryService(
 
                                 override fun serviceRemoved(event: ServiceEvent) {
                                     logger.info { "Service removed: ${event.name}" }
-                                    // Remove by name since we might not have the ID
-                                    serversState.update { current ->
-                                        val removedId =
-                                            current.entries
-                                                .firstOrNull { it.value.name == event.name }
-                                                ?.key
-                                        if (removedId != null) current - removedId else current
-                                    }
+                                    servers.lost(event.name)
                                 }
 
                                 override fun serviceResolved(event: ServiceEvent) {
@@ -93,7 +83,8 @@ internal class JmDnsDiscoveryService(
                                     }
                                     val server = parseDiscoveredServer(event)
                                     if (server != null) {
-                                        serversState.update { it + (server.id to server) }
+                                        // JmDNS resolves from its own live cache, so a result is a sighting in itself.
+                                        val _ = servers.resolved(servers.appeared(event.name), server)
                                         logger.info {
                                             "Server discovered: ${server.name} (${server.id}) at ${server.localUrl}"
                                         }
@@ -134,7 +125,7 @@ internal class JmDnsDiscoveryService(
             jmdns = null
             serviceListener = null
             isDiscovering = false
-            serversState.value = emptyMap()
+            servers.clear()
         }
     }
 

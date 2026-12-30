@@ -85,8 +85,8 @@ final class SearchPageObserver {
 
 // MARK: - From the shared types
 
-private extension SearchFindings {
-    /// A tag has no page on a television, so what is only a tag's name counts as nothing found.
+extension SearchFindings {
+    /// Everything that was found: each row goes on sideways. A tag has no page on a television, so what is only a tag's name counts as nothing found.
     init(_ hits: [SearchHit]) {
         for hit in hits {
             // A series that only holds other series counts no books of its own, which would read as an empty one.
@@ -106,9 +106,5 @@ private extension SearchFindings {
             case .tag: break
             }
         }
-        let caps = SearchResultCaps.shared
-        books = Array(books.prefix(Int(caps.BOOK)))
-        series = Array(series.prefix(Int(caps.SERIES)))
-        people = Array(people.prefix(Int(caps.CONTRIBUTOR)))
     }
 }

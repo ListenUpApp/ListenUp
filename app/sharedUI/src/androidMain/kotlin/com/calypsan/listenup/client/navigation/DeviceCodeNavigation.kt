@@ -46,6 +46,7 @@ internal class WelcomeHold {
  * The code a phone scans to sign this device in, and the greeting once it has.
  *
  * @param isAgain Whether their library is still here, only the sign-in having ended.
+ * @param onBack Where Back leads; null for out of the app.
  */
 @Composable
 internal fun DeviceCodeEntry(
@@ -55,7 +56,7 @@ internal fun DeviceCodeEntry(
     isAgain: Boolean = false,
     onPassword: () -> Unit,
     onNotSupported: () -> Unit,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
 ) {
     // One that has signed somebody in is finished, and must not come back when they sign out.
     val key = rememberSaveable { Uuid.random().toString() }
@@ -86,7 +87,7 @@ internal fun DeviceCodeEntry(
     LaunchedEffect(state) { if (state == DeviceCodeUiState.NotSupported) onNotSupported() }
 
     // The navigation has nothing beneath this to go back to. Once somebody is signed in, it is too late to leave.
-    BackHandler { if (signedIn == null) onBack() }
+    BackHandler(enabled = signedIn != null || onBack != null) { if (signedIn == null) onBack?.invoke() }
     DeviceCodeScreen(
         state = state,
         serverName = rememberServerName(),

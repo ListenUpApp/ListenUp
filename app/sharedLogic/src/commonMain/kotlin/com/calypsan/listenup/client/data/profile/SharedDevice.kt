@@ -200,6 +200,15 @@ internal class SharedDevice(
     /** Closes what [lookForNewPin] left open. */
     suspend fun stopLooking() = alone { closeLookedAt() }
 
+    /** Whether only the account's password opens [home] now. False while secure storage can't tell. */
+    suspend fun needsPassword(home: ProfileHome): Boolean =
+        try {
+            lockOf(home).needsPassword()
+        } catch (e: SecureStorageUnavailableException) {
+            logger.warn(e) { "Can't tell whether a PIN was tried too often" }
+            false
+        }
+
     /** Opens [home] if [pin] is its PIN. */
     suspend fun open(
         home: ProfileHome,

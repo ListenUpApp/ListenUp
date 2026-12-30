@@ -72,6 +72,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.liveRegion
 import com.calypsan.listenup.client.design.LocalDeviceContext
+import com.calypsan.listenup.client.design.util.PlatformBackHandler
 import com.calypsan.listenup.client.features.devicesignin.TouchTargetsOnlyForTouch
 import com.calypsan.listenup.client.features.devicesignin.remoteFocusRing
 import listenup.composeapp.generated.resources.connect_no_servers_found
@@ -88,12 +89,15 @@ import listenup.composeapp.generated.resources.connect_searching
  *
  * @param onServerActivated Invoked when a selected server is activated.
  * @param onManualEntryRequested Invoked when the user opts to enter an address manually.
+ * @param onBack Leads to whatever opened this screen; null when nothing did. Whoever came from a server they are
+ *   still on goes back to that one instead.
  */
 @Composable
 fun ServerSelectScreen(
     onServerActivated: () -> Unit,
     onManualEntryRequested: () -> Unit,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
     viewModel: ServerSelectViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -119,12 +123,18 @@ fun ServerSelectScreen(
         }
     }
 
+    val back: (() -> Unit)? =
+        if (viewModel.canTurnBack) ({ viewModel.onEvent(ServerSelectUiEvent.BackClicked) }) else onBack
+    PlatformBackHandler(enabled = back != null) { back?.invoke() }
+
     Box(modifier = modifier.fillMaxSize()) {
         ServerSelectContent(
             state = state,
             onSelect = { viewModel.onEvent(ServerSelectUiEvent.ServerSelected(it)) },
             onAddManually = { viewModel.onEvent(ServerSelectUiEvent.ManualEntryClicked) },
             onRescan = rescan,
+            // A remote has a Back of its own.
+            onBack = back.takeUnless { LocalDeviceContext.current.isLeanback },
         )
         SnackbarHost(
             hostState = snackbarHostState,
@@ -144,6 +154,7 @@ internal fun ServerSelectContent(
     onAddManually: () -> Unit,
     onRescan: () -> Unit,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
 ) {
     val isDiscovering = state is ServerSelectUiState.Discovering
     val foundNothing = (state as? ServerSelectUiState.Ready)?.foundNothing == true
@@ -163,6 +174,7 @@ internal fun ServerSelectContent(
         subtitle = stringResource(Res.string.connect_select_server_subtitle),
         foundNothing = foundNothing || isLookingAgain,
         modifier = modifier,
+        onBack = onBack,
     ) {
         NetworkHeader(
             count = state.servers.size,

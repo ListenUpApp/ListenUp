@@ -57,6 +57,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import com.calypsan.listenup.client.domain.repository.ServerChoice
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.data.repository.DeepLinkManager
@@ -351,6 +352,7 @@ private fun AuthenticatedNavigation(
     shortcutActionManager: ShortcutActionManager = koinInject(),
     homeRepository: HomeRepository = koinInject(),
     serverConfig: ServerConfig = koinInject(),
+    serverChoice: ServerChoice = koinInject(),
     errorBus: ErrorBus = koinInject(),
 ) {
     val scope = rememberCoroutineScope()
@@ -489,7 +491,7 @@ private fun AuthenticatedNavigation(
                                         backStack = backStack,
                                         authSession = authSession,
                                         welcome = welcome,
-                                        onChangeServer = serverConfig::disconnectFromServer,
+                                        onChangeServer = serverChoice::begin,
                                     )
                                 },
                                 profileRefreshKey = profileRefreshKey,

@@ -5,11 +5,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.ServerConnectError
+import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.core.error.ErrorBus
 import com.calypsan.listenup.client.core.error.ErrorMapper
 import com.calypsan.listenup.client.domain.model.ServerWithStatus
 import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.domain.repository.LocalNetworkAccess
+import com.calypsan.listenup.client.domain.repository.ServerChoice
 import com.calypsan.listenup.client.domain.repository.ServerRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
@@ -67,6 +69,7 @@ class ServerSelectViewModel(
     private val adoptServer: AdoptServerUseCase,
     private val instanceRepository: InstanceRepository,
     private val localNetworkAccess: LocalNetworkAccess,
+    private val serverChoice: ServerChoice,
     private val errorBus: ErrorBus,
     private val appScope: CoroutineScope,
 ) : ViewModel() {
@@ -79,6 +82,10 @@ class ServerSelectViewModel(
     /** The server whose activation the local-network gate last blocked, so a grant can re-run it. */
     private var blockedSelection: ServerWithStatus? = null
     private var discoveryStopped = false
+    private var activation: Job? = null
+
+    /** Whether there is a server to go back to with [ServerSelectUiEvent.BackClicked]. */
+    val canTurnBack: Boolean = serverChoice.canTurnBack
 
     /** How far looking for servers has come. Discovery itself goes on listening after [Finished]. */
     private enum class Search {
@@ -198,6 +205,12 @@ class ServerSelectViewModel(
                 navigationEventsChannel.trySend(NavigationEvent.GoToManualEntry)
             }
 
+            ServerSelectUiEvent.BackClicked -> {
+                // Stops the wait for an answer, never a move that has begun.
+                activation?.cancel()
+                serverChoice.turnBack()
+            }
+
             ServerSelectUiEvent.RefreshClicked -> {
                 blockedSelection = null
                 handleRefreshClicked()
@@ -273,28 +286,42 @@ class ServerSelectViewModel(
         // (NeedsServerUrl → CheckingServer → NeedsLogin), and the CheckingServer swap tears this screen
         // — and its viewModelScope — down mid-flight. On viewModelScope the activation would cancel
         // itself before checkServerStatus finished, stranding the app on the "Checking server" spinner.
-        appScope.launch {
-            try {
-                val reachableUrl = instanceRepository.findReachableUrl(urlsToTry)
+        activation = appScope.launch { activate(serverWithStatus, urlsToTry) }
+    }
 
-                if (reachableUrl != null) {
-                    // A different server from the one the library mirrors starts from a clean slate.
-                    adoptServer(url = reachableUrl, instanceId = server.id)
-                    logger.info { "Server activated: ${server.id} at $reachableUrl" }
-                    overlay.value = Overlay.None
-                    navigationEventsChannel.trySend(NavigationEvent.ServerActivated)
-                } else {
-                    logger.warn { "Server discovered but not reachable at any URL: $urlsToTry" }
-                    overlay.value = Overlay.Failed(server.id, unreachableError(serverWithStatus, urlsToTry))
+    private suspend fun activate(
+        serverWithStatus: ServerWithStatus,
+        urlsToTry: List<String>,
+    ) {
+        val server = serverWithStatus.server
+        try {
+            val reachableUrl = instanceRepository.findReachableUrl(urlsToTry)
+
+            if (reachableUrl != null) {
+                // A different server from the one the library mirrors starts from a clean slate.
+                when (val chosen = adoptServer.choose(url = reachableUrl, instanceId = server.id)) {
+                    is AppResult.Success -> {
+                        logger.info { "Server activated: ${server.id} at $reachableUrl" }
+                        overlay.value = Overlay.None
+                        navigationEventsChannel.trySend(NavigationEvent.ServerActivated)
+                    }
+
+                    is AppResult.Failure -> {
+                        logger.info { "Server ${server.id} can't be this device's: ${chosen.error.code}" }
+                        overlay.value = Overlay.Failed(server.id, chosen.error)
+                    }
                 }
-            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                val error = ErrorMapper.map(e)
-                errorBus.emit(error)
-                logger.error(e) { "Failed to activate server" }
-                overlay.value = Overlay.Failed(server.id, error)
+            } else {
+                logger.warn { "Server discovered but not reachable at any URL: $urlsToTry" }
+                overlay.value = Overlay.Failed(server.id, unreachableError(serverWithStatus, urlsToTry))
             }
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val error = ErrorMapper.map(e)
+            errorBus.emit(error)
+            logger.error(e) { "Failed to activate server" }
+            overlay.value = Overlay.Failed(server.id, error)
         }
     }
 

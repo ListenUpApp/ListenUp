@@ -13,15 +13,20 @@ import Nuke
 /// needs nothing asynchronous and never embeds a token: a cached cover survives token rotation and
 /// the cache keys stay token-free.
 enum CoverImageRequest {
+    /// `targetPixels` is the width to resize to, or with `isShownWhole` the side of the square that the whole cover
+    /// is shown in.
     static func book(
         bookId: String?,
         coverPath: String?,
         coverHash: String?,
         targetPixels: CGFloat,
+        isShownWhole: Bool = false,
         serverBase: String?,
         serverFailed: Bool = false
     ) -> ImageRequest? {
-        let processors = AuthenticatedImageRequest.processors(targetPixels: targetPixels)
+        let processors = isShownWhole
+            ? AuthenticatedImageRequest.processors(fittingSquare: targetPixels)
+            : AuthenticatedImageRequest.processors(targetPixels: targetPixels)
         let base = serverFailed ? nil : serverBase.flatMap { $0.isEmpty ? nil : $0 }
 
         // When the server's content version (`coverHash`) is known, resolve from the content-addressed

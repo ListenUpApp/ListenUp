@@ -17,6 +17,13 @@ struct BookPage: Equatable {
     let action: Action
     let chapters: [ChapterStop]
 
+    /// What the first button does. Signed out nothing plays, whether the server answers or not.
+    enum FirstStep { case play, askAgain, signIn }
+
+    func firstStep(isSignedOut: Bool) -> FirstStep {
+        if isSignedOut { .signIn } else { action == .unavailable ? .askAgain : .play }
+    }
+
     /// "Narrated by Stephen Fry · 12 hr, 4 min · Finished", or as much of it as is true.
     var voiceAndLength: String {
         let length = DurationFormatting.abbreviated(ms: durationMs)

@@ -155,6 +155,10 @@ class PinSetupViewModelTest :
                 }
 
                 password().reason shouldBe PasswordReason.TOO_MANY_TRIES
+
+                viewModel.back()
+                start(PinGoal.OWN_PIN)
+                password().reason shouldBe PasswordReason.TOO_MANY_TRIES
             }
         }
 

@@ -93,7 +93,7 @@ private class OutageStorage(
 }
 
 /** What the listener does after an outage, before adopting a server again. */
-private enum class Between { NOTHING, SIGN_IN, SIGN_IN_AND_CHANGE_SERVER }
+private enum class Between { NOTHING, SIGN_IN }
 
 /** One device. What is on disk outlives a [Process]; the process's caches don't. */
 private class Device(
@@ -144,7 +144,7 @@ private class Device(
             session.clearAuthTokens()
             userRow = null
         }
-        private val adoptServer = AdoptServerUseCase(settings, signOutLocally)
+        private val adoptServer = AdoptServerUseCase(settings, localSignOut = signOutLocally)
         private val login =
             LoginUseCase(
                 authRepository =
@@ -190,15 +190,6 @@ private class Device(
                 false
             }
 
-        /** Change Server on the sign-in screen. False when the storage refused. */
-        suspend fun disconnect(): Boolean =
-            try {
-                settings.disconnectFromServer()
-                true
-            } catch (_: SecureStorageUnavailableException) {
-                false
-            }
-
         suspend fun lapse() = session.clearSessionCredentials()
     }
 }
@@ -218,7 +209,6 @@ private suspend fun Device.use(
 ) {
     if (between == Between.NOTHING || "server_url" !in disk) return
     launch(scope).signIn("alice").shouldBeInstanceOf<AppResult.Success<User>>()
-    if (between == Between.SIGN_IN_AND_CHANGE_SERVER) launch(scope).disconnect() shouldBe true
 }
 
 private fun sessionFor(email: String): ContractAuthSession {
@@ -351,29 +341,6 @@ class SharedDeviceOutageTest :
 
                             device.disk["server_url"] shouldBe serverB
                             device.shouldNotPairWithAnotherId(serverB)
-                        }
-                    }
-                }
-
-                // Change Server forgets the connection, so the library's origin must be on record by then.
-                for (unrecorded in [null, "library_server_id"]) {
-                    val installed = if (unrecorded == null) "current install" else "older install"
-                    test("$platform, $installed: an outage during Change Server never mixes A's library with $serverB's") {
-                        runTest {
-                            val undisturbed = alicesDevice(android, backgroundScope, unrecorded).launch(backgroundScope)
-                            undisturbed.disconnect() shouldBe true
-
-                            forEveryOutage(undisturbed.storage.calls) { outage ->
-                                for (next in [SERVER_A, serverB]) {
-                                    val device = alicesDevice(android, backgroundScope, unrecorded)
-                                    val _ = device.launch(backgroundScope, outage).disconnect()
-
-                                    val later = device.launch(backgroundScope)
-                                    later.adopt(next) shouldBe true
-                                    later.signIn("alice").shouldBeInstanceOf<AppResult.Success<User>>()
-                                    device.library shouldBe Library("alice", next)
-                                }
-                            }
                         }
                     }
                 }

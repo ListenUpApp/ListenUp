@@ -19,12 +19,12 @@ import com.calypsan.listenup.client.device.DeviceType
 import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.InstanceRepository
-import com.calypsan.listenup.client.domain.repository.ServerConfig
+import com.calypsan.listenup.client.domain.repository.ServerChoice
 import com.calypsan.listenup.client.domain.usecase.auth.LoginUseCase
 import com.calypsan.listenup.client.domain.usecase.auth.RegisterUseCase
 import com.calypsan.listenup.client.presentation.auth.LoginViewModel
 import com.calypsan.listenup.client.presentation.auth.RegisterViewModel
-import com.calypsan.listenup.core.SecureStorageUnavailableException
+import com.calypsan.listenup.client.test.FakeServerChoice
 import dev.mokkery.MockMode
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
@@ -36,7 +36,6 @@ import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import com.calypsan.listenup.api.error.AuthError
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -69,7 +68,7 @@ class AndroidLoginNavigationTest {
             everySuspend { auth.initializeAuthState() } calls { states.value = listener }
         }
     private val decision = SignInDecision(auth, CoroutineScope(Dispatchers.Unconfined))
-    private val server = mock<ServerConfig>(MockMode.autoUnit)
+    private val servers = FakeServerChoice()
 
     private fun showSignIn() {
         val instance =
@@ -80,7 +79,7 @@ class AndroidLoginNavigationTest {
                     koinConfiguration {
                         modules(
                             module {
-                                single { server }
+                                single<ServerChoice> { servers }
                                 single { instance }
                                 single { DeviceContext(DeviceType.Phone) }
                                 viewModel { LoginViewModel(LoginUseCase(mock(), auth, mock(), mock()) {}) }
@@ -126,15 +125,12 @@ class AndroidLoginNavigationTest {
         storedSignInTakesOver() shouldBe true
     }
 
-    // Thrown on into the screen's scope, it would end the app.
     @Test
-    fun `changing server while secure storage is out says so and leaves the listener where they were`() {
-        everySuspend { server.disconnectFromServer() } calls { throw SecureStorageUnavailableException("server_url") }
+    fun `Change server shows the servers`() {
         showSignIn()
 
         composeRule.onNodeWithText("Change server").performScrollTo().performClick()
 
-        composeRule.onNodeWithText(AuthError.CredentialsUnavailable().message).assertExists()
-        composeRule.onNodeWithText("Forgot password?").assertExists()
+        servers.canTurnBack shouldBe true
     }
 }

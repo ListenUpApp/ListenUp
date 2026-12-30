@@ -13,12 +13,11 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.client.device.DeviceContext
 import com.calypsan.listenup.client.device.DeviceType
 import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.repository.AuthSession
-import com.calypsan.listenup.client.domain.repository.ServerConfig
+import com.calypsan.listenup.client.domain.repository.ServerChoice
 import com.calypsan.listenup.client.domain.usecase.auth.SetupUseCase
 import com.calypsan.listenup.client.features.connect.OnTelevision
 import com.calypsan.listenup.client.features.serversupport.savePicture
@@ -26,7 +25,7 @@ import com.calypsan.listenup.client.features.serversupport.showForPicture
 import com.calypsan.listenup.client.features.tv.Remote
 import com.calypsan.listenup.client.presentation.auth.SetupViewModel
 import com.calypsan.listenup.client.presentation.profiles.DeviceScreen
-import com.calypsan.listenup.core.SecureStorageUnavailableException
+import com.calypsan.listenup.client.test.FakeServerChoice
 import dev.mokkery.MockMode
 import dev.mokkery.answering.calls
 import dev.mokkery.every
@@ -34,6 +33,7 @@ import dev.mokkery.everySuspend
 import dev.mokkery.mock
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
 import org.junit.Rule
@@ -77,10 +77,7 @@ class ServerNotSetUpNavigationTest {
                 AuthState.NeedsSetup
             }
         }
-    private val server =
-        mock<ServerConfig>(MockMode.autoUnit).also { server ->
-            everySuspend { server.disconnectFromServer() } calls { calls += "leave" }
-        }
+    private val servers = FakeServerChoice(onBegin = { calls += "servers" })
 
     private fun show(
         type: DeviceType,
@@ -92,7 +89,7 @@ class ServerNotSetUpNavigationTest {
                     koinConfiguration {
                         modules(
                             module {
-                                single { server }
+                                single<ServerChoice> { servers }
                                 single { auth }
                                 single { DeviceContext(type) }
                                 viewModel { SetupViewModel(mock<SetupUseCase>(), auth) }
@@ -132,10 +129,6 @@ class ServerNotSetUpNavigationTest {
         }
     }
 
-    private fun failToLeave() {
-        everySuspend { server.disconnectFromServer() } calls { throw SecureStorageUnavailableException("server_url") }
-    }
-
     private fun picture(name: String) {
         System.getenv("LU_SNAPSHOT_DIR")?.ifBlank { null }?.let { composeRule.savePicture(File(it, "$name.png")) }
     }
@@ -161,7 +154,7 @@ class ServerNotSetUpNavigationTest {
         press("Right")
         text("Change server").assertIsFocused()
         press("OK")
-        calls shouldContainExactly ["ask", "leave"]
+        calls shouldContainExactly ["ask", "servers"]
     }
 
     @Test
@@ -169,19 +162,17 @@ class ServerNotSetUpNavigationTest {
     fun `the remote's Back changes server`() {
         onTv()
         back()
-        calls shouldContainExactly ["leave"]
+        calls shouldContainExactly ["servers"]
     }
 
     @Test
     @Config(qualifiers = TELEVISION)
-    fun `a server that can't be left is said on the television`() {
-        failToLeave()
+    fun `whoever has turned back from the servers leaves the television's app with Back`() {
+        servers.turnBack()
         onTv()
         back()
-        text(AuthError.CredentialsUnavailable().message).assertIsDisplayed()
-        text(NOT_SET_UP).assertIsDisplayed()
-        text("Try again").assertIsFocused()
-        picture("android-tv-could-not-leave")
+        calls.shouldBeEmpty()
+        composeRule.activity.onBackPressedDispatcher.hasEnabledCallbacks() shouldBe false
     }
 
     @Test
@@ -193,7 +184,7 @@ class ServerNotSetUpNavigationTest {
         back()
         calls shouldContainExactly ["back"]
         press("Right", "OK")
-        calls shouldContainExactly ["back", "leave"]
+        calls shouldContainExactly ["back", "servers"]
     }
 
     @Test
@@ -204,7 +195,7 @@ class ServerNotSetUpNavigationTest {
         picture("android-phone")
         text("Change server").performScrollTo().performClick()
         composeRule.waitForIdle()
-        calls shouldContainExactly ["leave"]
+        calls shouldContainExactly ["servers"]
     }
 
     @Test
@@ -212,17 +203,17 @@ class ServerNotSetUpNavigationTest {
     fun `a phone's Back leads to the servers too`() {
         onPhone()
         back()
-        calls shouldContainExactly ["leave"]
+        calls shouldContainExactly ["servers"]
     }
 
     @Test
     @Config(qualifiers = PHONE)
-    fun `a server that can't be left is said on the phone, and the form stays`() {
-        failToLeave()
+    fun `whoever has turned back from the servers leaves the phone's app with Back`() {
+        servers.turnBack()
         onPhone()
         back()
-        text(AuthError.CredentialsUnavailable().message).assertIsDisplayed()
-        text(FORM).assertExists()
+        calls.shouldBeEmpty()
+        composeRule.activity.onBackPressedDispatcher.hasEnabledCallbacks() shouldBe false
     }
 
     @Test

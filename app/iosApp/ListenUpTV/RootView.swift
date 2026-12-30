@@ -26,6 +26,8 @@ private struct ProfileView: View {
     @State private var welcome = WelcomeHold()
     /// Whether they left the app with a book playing.
     @State private var hasLeft = false
+    /// Whether others have a profile here too. That can't change while this one is open.
+    @State private var isShared = IosProfiles.shared.screens.isShared
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -38,7 +40,7 @@ private struct ProfileView: View {
             .onChange(of: auth.state, initial: true) { connectIfSignedIn() }
             .onChange(of: scenePhase) {
                 connectIfSignedIn()
-                guard place == .library else { return }
+                guard place.closesOnLeaving(isShared: isShared) else { return }
                 switch scenePhase {
                 case .background where TelevisionPlayer.isListening:
                     hasLeft = true
@@ -46,7 +48,7 @@ private struct ProfileView: View {
                 case .background: LeavingTheApp.closeLibrary()
                 case .active:
                     // What they left playing has ended, and somebody else may have the remote now.
-                    if hasLeft, !TelevisionPlayer.isListening { IosProfiles.shared.screens.switchProfile() }
+                    if hasLeft, !TelevisionPlayer.isListening { showPeople() }
                     hasLeft = false
                 default: break
                 }
@@ -56,15 +58,24 @@ private struct ProfileView: View {
 
     private var place: Place { Place(auth.state, isWelcoming: welcome.isCodeOnScreen) }
 
+    private func showPeople() { IosProfiles.shared.screens.switchProfile() }
+
+    /// Back from a page that keeps this person out of their library leads to the others, where there are any.
+    private var onBack: (() -> Void)? {
+        guard isShared else { return nil }
+        return { showPeople() }
+    }
+
     @ViewBuilder
     private var page: some View {
         switch place {
-        case .opening: OpeningView()
-        case .server: SelectServerView()
-        case .serverNotSetUp: ServerNotSetUpView()
-        case .signIn: SignInView(welcome: welcome, isInLibrary: auth.state.isInLibrary)
+        case .opening: OpeningView(isLookingForServer: auth.state == .checkingServer)
+        case .server: SelectServerView(onBack: onBack)
+        case .serverNotSetUp: ServerNotSetUpView(onBack: onBack)
+        case .signIn: SignInView(welcome: welcome, isInLibrary: auth.state.isInLibrary, onBack: onBack)
         case .waitingForApproval:
             WaitingForApprovalView(userId: auth.pendingApprovalUserId, email: auth.pendingApprovalEmail)
+                .leadsBack(onBack)
         case .library: LibraryTabs(isSignedOut: auth.state == .sessionLapsed)
         }
     }
@@ -101,6 +112,10 @@ enum Place: Equatable {
         case .authenticated, .sessionLapsed: isWelcoming ? .signIn : .library
         }
     }
+
+    /// Whether the profile closes as its person leaves the app. On a television others use too it does on every page,
+    /// so that nobody opens the app on somebody else's way in.
+    func closesOnLeaving(isShared: Bool) -> Bool { self == .library || isShared }
 }
 
 extension AuthStateKind {
@@ -129,16 +144,35 @@ extension SyncSessionController {
     }
 }
 
-/// Black, like the launch screen before it, and a spinner once the wait is long enough to notice.
+/// Black, like the launch screen before it, a spinner once the wait is long enough to notice, and words once it is
+/// longer than that.
 private struct OpeningView: View {
+    /// Whether the server is being asked, which is what may take long.
+    let isLookingForServer: Bool
+
     @State private var showsProgress = false
+    @State private var isSlow = false
 
     var body: some View {
-        ZStack { if showsProgress { ProgressView() } }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .task {
-                try? await Task.sleep(for: .milliseconds(400))
-                showsProgress = true
-            }
+        VStack(spacing: 40) {
+            if showsProgress { ProgressView().accessibilityHidden(true) }
+            if let words { Text(words) }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Keeps the focus for the button on the page that follows. Lost here, it stays lost, and Back leaves the app.
+        .focusable()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(words ?? String(localized: "tv.loading_books_a11y"))
+        .task {
+            try? await Task.sleep(for: .milliseconds(400))
+            showsProgress = true
+            try? await Task.sleep(for: .seconds(2))
+            if !Task.isCancelled { isSlow = true }
+        }
+        .onChange(of: words) { _, words in if let words { VoiceOverAnnouncement.post(words) } }
+    }
+
+    private var words: String? {
+        isSlow && isLookingForServer ? String(localized: "tv.looking_for_server") : nil
     }
 }

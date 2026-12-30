@@ -14,6 +14,7 @@ import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.domain.repository.PendingRegistration
 import com.calypsan.listenup.client.domain.repository.RegistrationPolicyStream
+import com.calypsan.listenup.client.domain.repository.ServerChoice
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
@@ -31,6 +32,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
@@ -56,7 +58,8 @@ internal class AuthSessionStore(
     // Lazy<AuthSession>.
     policyStream: Lazy<RegistrationPolicyStream>,
     private val scope: CoroutineScope,
-) : AuthSession {
+) : AuthSession,
+    ServerChoice {
     private val policyStream by policyStream
     override val authState: StateFlow<DomainAuthState>
         field = MutableStateFlow<DomainAuthState>(DomainAuthState.Initializing)
@@ -73,6 +76,27 @@ internal class AuthSessionStore(
 
     /** Which server check is current: an older one's answer, perhaps the old server's, no longer counts. */
     private var newestCheck = 0
+
+    /** What was on screen when somebody went to look for another server, while [turnBack] can still show it. */
+    @Volatile
+    private var beforeChoosing: DomainAuthState? = null
+
+    override val canTurnBack: Boolean get() = beforeChoosing != null
+
+    @Volatile
+    override var hasTurnedBack: Boolean = false
+        private set
+
+    override fun begin() {
+        val before = authState.getAndUpdate { DomainAuthState.NeedsServerUrl }
+        if (before != DomainAuthState.NeedsServerUrl) beforeChoosing = before
+    }
+
+    override fun turnBack() {
+        val before = beforeChoosing ?: return
+        beforeChoosing = null
+        if (authState.compareAndSet(DomainAuthState.NeedsServerUrl, before)) hasTurnedBack = true
+    }
 
     override suspend fun currentAuthEpoch(): Long = credentialMutex.withLock { authEpoch }
 
@@ -311,7 +335,10 @@ internal class AuthSessionStore(
      * @throws SecureStorageUnavailableException when something stored stays unreadable past every retry.
      */
     private suspend fun readStoredSignIn(before: DomainAuthState): DomainAuthState? {
-        if (!retryingUnreadable { serverIsConfigured() }) return DomainAuthState.NeedsServerUrl
+        if (!retryingUnreadable { serverIsConfigured() }) {
+            beforeChoosing = null
+            return DomainAuthState.NeedsServerUrl
+        }
 
         val (hasToken = hasAccessToken, userId, sessionId) = retryingUnreadable { readSessionCredentials() }
 
@@ -555,7 +582,6 @@ internal class AuthSessionStore(
         // Leaving the pending-approval state must drive navigation onward — back to login — so the
         // user is never stranded on the pending screen (e.g. tapping Cancel). Navigation is
         // AuthState-driven, so flip the state here rather than relying on a screen-level callback.
-        // Callers that delete the server URL too (disconnect) re-derive state immediately after.
         authState.value = DomainAuthState.NeedsLogin(openRegistration = getCachedOpenRegistration())
     }
 

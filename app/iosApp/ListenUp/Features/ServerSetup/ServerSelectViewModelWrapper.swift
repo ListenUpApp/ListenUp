@@ -62,8 +62,12 @@ final class ServerSelectViewModelWrapper {
     /// Kept so `selectServer` can hand the matching KMP value back to `onEvent`.
     private var kotlinServers: [ServerWithStatus] = []
 
+    /// Whether there is a server to go back to with `turnBack`.
+    let canTurnBack: Bool
+
     init(viewModel: ServerSelectViewModel) {
         self.viewModel = viewModel
+        canTurnBack = viewModel.canTurnBack
         bridge.own(viewModel)
         bridge.bind(viewModel.state) { [weak self] in self?.apply($0) }
         bridge.bind(viewModel.navigationEvents) { [weak self] in self?.applyNavigation($0) }
@@ -74,6 +78,11 @@ final class ServerSelectViewModelWrapper {
     func selectServer(_ server: DiscoveredServerItem) {
         guard let match = kotlinServers.first(where: { $0.server.id == server.id }) else { return }
         viewModel.onEvent(event: ServerSelectUiEventServerSelected(server: match))
+    }
+
+    /// Stays on the server this device has.
+    func turnBack() {
+        viewModel.onEvent(event: ServerSelectUiEventBackClicked.shared)
     }
 
     func refresh() {
