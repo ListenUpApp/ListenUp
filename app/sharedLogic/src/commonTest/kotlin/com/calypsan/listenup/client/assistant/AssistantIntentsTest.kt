@@ -13,7 +13,6 @@ import com.calypsan.listenup.client.domain.WeeklyStats
 import com.calypsan.listenup.client.domain.model.BookPart
 import com.calypsan.listenup.client.domain.model.BookPartInProgress
 import com.calypsan.listenup.client.domain.model.ContinueListeningBook
-import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.model.SearchHit
 import com.calypsan.listenup.client.domain.model.SearchHitType
 import com.calypsan.listenup.client.domain.model.SearchResult
@@ -54,6 +53,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -398,8 +399,9 @@ class AssistantIntentsTest :
                             BookId("b1"),
                             PlaybackUpdate.PeriodicUpdate(150_000, speed = 1f, readingOrderEntryId = story.entryId.value),
                         )
-                    val place = rig.engine.positions.get(BookId("b1")).shouldBeInstanceOf<AppResult.Success<PlaybackPosition>>().data
-                    rig.engine.positions.setPosition(place.copy(lastPlayedAtMs = 1L))
+                    val positions = rig.engine.positions
+                    val place = positions.observe(BookId("b1")).filterNotNull().first()
+                    positions.setPosition(place.copy(lastPlayedAtMs = 1L))
                     val ready = CompletableDeferred<Unit>()
                     rig.engine.engine.loadSuspension = { ready.await() }
                     runCurrent()
