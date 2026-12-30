@@ -4,8 +4,10 @@ import UIKit
 /// Kotlin object ever reaches the UIKit shortcut list.
 struct RecentBook: Equatable, Sendable {
     let id: String
+    /// The book's title, or the name of the story in it that playing it goes on with.
     let title: String
-    let author: String
+    /// The line under the title: the authors, or the book a story is from.
+    let detail: String
 }
 
 /// Turns recent books into the app icon's long-press items, and a tapped item back into a book id.
@@ -27,7 +29,7 @@ enum RecentBookQuickActions {
             UIApplicationShortcutItem(
                 type: playBookType(bundleIdentifier: bundleIdentifier),
                 localizedTitle: book.title,
-                localizedSubtitle: book.author.isEmpty ? nil : book.author,
+                localizedSubtitle: book.detail.isEmpty ? nil : book.detail,
                 icon: UIApplicationShortcutIcon(systemImageName: "book.fill"),
                 userInfo: [bookIdKey: book.id as NSString]
             )

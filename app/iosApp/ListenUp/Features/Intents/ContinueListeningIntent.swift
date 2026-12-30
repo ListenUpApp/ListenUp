@@ -20,10 +20,10 @@ struct ContinueListeningIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some ReturnsValue<[BookEntity]> & ProvidesDialog {
-        let books = try await assistant.booksInProgress(limit: limit)
-        let dialog: LocalizedStringResource = books.isEmpty
+        let inProgress = try await assistant.booksInProgress(limit: limit)
+        let dialog: LocalizedStringResource = inProgress.books.isEmpty
             ? .intentsContinueListeningNone
-            : .intentsContinueListeningSome(ListFormatter.localizedString(byJoining: books.compactMap(\.title)))
-        return .result(value: books, dialog: IntentDialog(dialog))
+            : .intentsContinueListeningSome(ListFormatter.localizedString(byJoining: inProgress.names))
+        return .result(value: inProgress.books, dialog: IntentDialog(dialog))
     }
 }

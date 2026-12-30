@@ -24,10 +24,10 @@ struct KotlinListeningAssistant: ListeningAssistant {
         return answer.books.map(BookEntity.from)
     }
 
-    func booksInProgress(limit: Int?) async throws -> [BookEntity] {
+    func booksInProgress(limit: Int?) async throws -> BooksInProgress {
         let answer = try await answers().continueListening(limit: limit.map { Int32(clamping: $0) })
         try refuse(answer.refusal)
-        return answer.books.map(BookEntity.from)
+        return BooksInProgress(books: answer.books.map(BookEntity.from), names: answer.names)
     }
 
     func playableBooks(ids: [String]) async throws -> [BookEntity] {

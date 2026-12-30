@@ -6,14 +6,15 @@ import UIKit
 ///
 /// The loader and the sink are injected (production reads the shared `HomeRepository` and writes
 /// `UIApplication.shared.shortcutItems`), so the observer is tested without Koin or UIKit.
-/// Callers refresh on the moments Android does — signed in, and whenever the current book changes —
-/// and `clear()` on sign-out.
+/// Callers follow Continue Listening while someone is signed in, as Android's launcher shortcuts do, and
+/// `clear()` on sign-out.
 @Observable
 final class RecentBookShortcutsObserver {
     private let bundleIdentifier: String
     private let loadRecentBooks: @MainActor () async -> [RecentBook]
     private let publish: @MainActor ([UIApplicationShortcutItem]) -> Void
-    private var currentBookTask: Task<Void, Never>?
+    /// Continue Listening while it is followed: another book, or another story of one, changes the list.
+    private var following: FlowBridge?
 
     init(
         bundleIdentifier: String = Bundle.main.bundleIdentifier ?? "com.calypsan.listenup.client.ios",
@@ -27,35 +28,33 @@ final class RecentBookShortcutsObserver {
         self.publish = publish
     }
 
-    // The task holds the player it watches, which must not outlive its profile.
-    isolated deinit { currentBookTask?.cancel() }
-
     /// Re-reads the recent books and publishes them as quick actions.
-    func refresh() async {
-        let books = await loadRecentBooks()
+    func refresh() async { show(await loadRecentBooks()) }
+
+    /// Publishes `books` as quick actions.
+    func show(_ books: [RecentBook]) {
         publish(RecentBookQuickActions.items(for: books, bundleIdentifier: bundleIdentifier))
     }
 
     /// Removes the quick actions (sign-out): a signed-out device must not list someone's books.
     func clear() {
-        stopObservingCurrentBook()
+        stopFollowing()
         publish([])
     }
 
-    /// Refreshes now and again each time the player's current book changes. Idempotent.
-    func startObservingCurrentBook(of player: PlayerObserver) {
-        guard currentBookTask == nil else { return }
-        currentBookTask = Task { [weak self] in
-            for await _ in Observations({ player.currentBookId }) {
-                if Task.isCancelled { break }
-                await self?.refresh()
-            }
+    /// Publishes `repository`'s recent books now, and again whenever they or their names change. Idempotent.
+    func follow(_ repository: HomeRepository) {
+        guard following == nil else { return }
+        let bridge = FlowBridge()
+        following = bridge
+        bridge.bind(repository.observeRecentBooks(limit: Int32(RecentBookQuickActions.maxItems))) { [weak self] books in
+            self?.show(books.map(RecentBook.init(from:)))
         }
     }
 
-    func stopObservingCurrentBook() {
-        currentBookTask?.cancel()
-        currentBookTask = nil
+    func stopFollowing() {
+        following?.cancelAll()
+        following = nil
     }
 
     /// The production loader. `getRecentBooksOrEmpty` folds the `AppResult` in Kotlin; Swift never
@@ -63,6 +62,16 @@ final class RecentBookShortcutsObserver {
     static func loadFromHome() async -> [RecentBook] {
         let limit = Int32(RecentBookQuickActions.maxItems)
         let books = (try? await Dependencies.shared.homeRepository.getRecentBooksOrEmpty(limit: limit)) ?? []
-        return books.map { RecentBook(id: $0.bookId, title: $0.title, author: $0.authorNames) }
+        return books.map(RecentBook.init(from:))
+    }
+}
+
+extension RecentBook {
+    init(from book: ContinueListeningBook) {
+        self.init(
+            id: book.bookId,
+            title: book.shownTitle,
+            detail: book.note.flatMap { PartLine.from($0) } ?? book.authorNames
+        )
     }
 }

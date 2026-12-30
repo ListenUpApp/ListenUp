@@ -78,6 +78,7 @@ ApproveDeviceUiState_SealedType
 ApproveDeviceViewModel
 AssistantAccessPreference
 AssistantBookList
+AssistantBooksInProgress
 AssistantChapterMove
 AssistantDeadline
 AssistantIntents
@@ -436,6 +437,8 @@ EntityError
 EntityError_SealedType
 EntityId
 EntityKind
+EntryNote
+EntryNote_SealedType
 ErrorBus
 EventStreamRepository
 ExistingSeriesMatch
@@ -885,6 +888,7 @@ PlaybackState_SealedType
 PlaybackTimeline
 PlaybackUpdate
 PlaybackUpdate_SealedType
+PlayedName
 PlayerBook
 PlayerCard
 PlayerCardAction
