@@ -135,6 +135,26 @@ class PartStarterViewModelTest :
             }
         }
 
+        test("the part that plays never asks, however long ago its place was saved") {
+            starterSpec(serviceSaves = true) { starter ->
+                startService()
+                hears(firstStory, to = 30 * MIN)
+                pause()
+                session.session.playPause()
+                testScope.runCurrent()
+                player.advancePosition(30 * MIN + 20_000L)
+                testScope.runCurrent()
+                place(tales).positionMs shouldBe 30 * MIN
+
+                starter.events.test {
+                    starter.play(firstStory.value, askFirst = true)
+                    testScope.runCurrent()
+                    awaitItem().shouldBeInstanceOf<PartStarterEvent.Started>().left.shouldBeNull()
+                    player.positionMs.value shouldBe 30 * MIN + 20_000L
+                }
+            }
+        }
+
         test("Start over begins at the part's first chapter, and Undo goes back to where it was left") {
             starterSpec { starter ->
                 hears(firstStory, to = 30 * MIN)

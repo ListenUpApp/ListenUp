@@ -99,8 +99,10 @@ internal class PlaceJump(
         return undoOf(point, goesOnAt = { toMs }) { toMs }
     }
 
-    /** [placeLostBy] for playing [part], which goes on where it was left. */
+    /** [placeLostBy] for playing [part], which goes on where it was left. One that plays already loses nothing. */
     suspend fun placeLostBy(part: PlayingPart): Long? {
+        val standing = session.wayBack.standing
+        if (standing?.isPlaying == true && standing.part?.entryId == part.entryId) return null
         val saved = (positions.get(part.bookId) as? AppResult.Success)?.data
         return placeLostBy(part.bookId, goesOnAt(part, saved))
     }
