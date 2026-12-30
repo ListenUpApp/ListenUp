@@ -7,17 +7,14 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import com.calypsan.listenup.client.domain.history.HistoryPlace
 import com.calypsan.listenup.client.features.devicesignin.RoomTheme
 import com.calypsan.listenup.client.features.home.nextBook
 import com.calypsan.listenup.client.features.home.storyAsNext
-import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.presentation.player.FinishedInfo
 import com.calypsan.listenup.client.presentation.player.PartEndedNext
 import com.calypsan.listenup.client.presentation.player.PlayerCardAction
 import com.calypsan.listenup.client.presentation.player.PlayerOverlay
 import com.calypsan.listenup.client.presentation.player.PlayingPartUiState
-import com.calypsan.listenup.client.presentation.player.PrimaryControl
 import com.calypsan.listenup.client.presentation.readingorder.PartStarterEvent
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
@@ -39,8 +36,16 @@ class TvStoryStarterTest {
     private val calls = mutableListOf<String>()
     private val events = Channel<PartStarterEvent>(Channel.BUFFERED)
 
+    private val actions =
+        noTvActions.run {
+            copy(card = { calls += "card $it" }, part = part.copy(playNext = { calls += "next in order" }))
+        }
+
     /** Whether playing a story would lose a place, as the shared starter says. */
     private var losesPlace = true
+
+    /** Whether the shared starter is still looking the place up. */
+    private var isLookingUp = false
 
     private lateinit var stories: TvStoryStarter
 
@@ -48,6 +53,7 @@ class TvStoryStarterTest {
         entryId: String,
         askFirst: Boolean,
     ) {
+        if (isLookingUp) return
         if (askFirst && losesPlace) {
             events.trySend(lostPlace(entryId))
         } else {
@@ -90,11 +96,6 @@ class TvStoryStarterTest {
             )
         }
     }
-
-    private val actions =
-        noTvActions.run {
-            copy(card = { calls += "card $it" }, part = part.copy(playNext = { calls += "next in order" }))
-        }
 
     private fun assertAsks(title: String) {
         composeRule.onNodeWithText(title).assertExists()
@@ -143,6 +144,32 @@ class TvStoryStarterTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Cancel").assertDoesNotExist()
         calls shouldContainExactly ["play bell"]
+    }
+
+    @Test
+    fun `a question that comes after they have gone is not asked`() {
+        isLookingUp = true
+        show {}
+        stories.start("bell", bookTitle = "Low Water")
+        stories.keepPlace()
+        events.trySend(lostPlace("bell"))
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Cancel").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a late question about one story is not asked of the next`() {
+        isLookingUp = true
+        show {}
+        stories.start("bell", bookTitle = "Low Water")
+        stories.keepPlace()
+        stories.start("alibi", bookTitle = "The Salt Road")
+        events.trySend(lostPlace("bell"))
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Cancel").assertDoesNotExist()
+        events.trySend(lostPlace("alibi", name = "The Heron's Alibi"))
+        composeRule.waitForIdle()
+        assertAsks("Play The Heron's Alibi?")
     }
 
     @Test

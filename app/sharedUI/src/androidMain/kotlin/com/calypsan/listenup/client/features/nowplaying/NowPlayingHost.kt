@@ -297,7 +297,7 @@ internal fun TvNowPlayingHost(
                     Modifier.align(Alignment.BottomCenter).padding(nowPlayingToolbarPadding(besideRail = false)),
             )
         }
-        TvPlayerHost(viewModel, parts, partStarter, onHome = onOpenHome)
+        TvPlayerHost(viewModel = viewModel, parts = parts, partStarter = partStarter, onHome = onOpenHome)
         // The open player has panels of its own.
         if (!isExpanded) {
             OverlayDispatch(
