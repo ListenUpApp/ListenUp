@@ -88,6 +88,9 @@ internal enum class OrderEntryAction(
     Remove(Res.string.series_order_remove_book),
     ;
 
+    /** Whether it adds or changes a part of a book. */
+    val isAboutParts: Boolean get() = this == AddPart || this == EditPart
+
     /** The moves stand together in the menu, and what changes the order's contents under them. */
     val changesContents: Boolean get() = this >= AddPart
 }
@@ -114,11 +117,19 @@ internal fun entryActions(
  * Whether the rows can be moved and removed on the connected server.
  *
  * @property onExplain says why not, once a row's menu has closed.
+ * @property parts whether the server takes parts of books, which came later than the rest.
+ * @property onExplainParts says why not, as [onExplain] does.
  */
 internal data class RowEditing(
     val availability: FeatureAvailability,
     val onExplain: () -> Unit,
-)
+    val parts: FeatureAvailability,
+    val onExplainParts: () -> Unit,
+) {
+    /** Whether [action] can be chosen. One that can't stays in the menu, faded. */
+    fun allows(action: OrderEntryAction): Boolean =
+        availability.isAvailable && (!action.isAboutParts || parts.isAvailable)
+}
 
 /**
  * One book of the order being edited: its handle, its place, what it is, and its menu. The handle drags it, as does
@@ -148,7 +159,7 @@ internal fun OrderEntryRow(
     val offered = entryActions(index, count, partAction)
     val canEdit = editing.availability.isAvailable
     val spokenActions =
-        offered.filter { canEdit }.map { action ->
+        offered.filter(editing::allows).map { action ->
             CustomAccessibilityAction(stringResource(action.label)) {
                 onAction(action)
                 true
@@ -171,21 +182,7 @@ internal fun OrderEntryRow(
                 .heightIn(min = ROW_HEIGHT),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier =
-                Modifier
-                    .size(MinTouchTarget)
-                    .alpha(if (canEdit) 1f else DISABLED_CONTENT_ALPHA)
-                    .pointerInput(row.entryId, drag, canEdit) { if (canEdit) dragOrderRow(row.entryId, drag) },
-            contentAlignment = Alignment.Center,
-        ) {
-            // Nothing to say: a screen reader moves the row with its actions.
-            Icon(
-                ListenUpIcons.DragIndicatorFilled,
-                contentDescription = null,
-                tint = if (isLifted) colors.onPrimaryContainer else colors.onSurfaceVariant,
-            )
-        }
+        DragHandle(entryId = row.entryId, drag = drag, isLifted = isLifted, canEdit = canEdit)
         // Beside the handle, not around it: held still, a handle inside this would be dragged by both.
         Row(
             modifier =
@@ -201,7 +198,7 @@ internal fun OrderEntryRow(
                 row = row,
                 isLifted = isLifted,
                 onChooseAgain =
-                    if (partAction == OrderEntryAction.EditPart && canEdit) {
+                    if (partAction == OrderEntryAction.EditPart && editing.allows(partAction)) {
                         { onAction(OrderEntryAction.EditPart) }
                     } else {
                         null
@@ -209,6 +206,31 @@ internal fun OrderEntryRow(
             )
         }
         EntryMenu(title = row.title, actions = offered, editing = editing, onAction = onAction)
+    }
+}
+
+@Composable
+private fun DragHandle(
+    entryId: String,
+    drag: OrderRowDrag,
+    isLifted: Boolean,
+    canEdit: Boolean,
+) {
+    val colors = MaterialTheme.colorScheme
+    Box(
+        modifier =
+            Modifier
+                .size(MinTouchTarget)
+                .alpha(if (canEdit) 1f else DISABLED_CONTENT_ALPHA)
+                .pointerInput(entryId, drag, canEdit) { if (canEdit) dragOrderRow(entryId, drag) },
+        contentAlignment = Alignment.Center,
+    ) {
+        // Nothing to say: a screen reader moves the row with its actions.
+        Icon(
+            ListenUpIcons.DragIndicatorFilled,
+            contentDescription = null,
+            tint = if (isLifted) colors.onPrimaryContainer else colors.onSurfaceVariant,
+        )
     }
 }
 
@@ -271,6 +293,7 @@ private fun LostChapters(onChooseAgain: (() -> Unit)?) {
     FlowRow(
         modifier = action,
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+        verticalArrangement = Arrangement.Center,
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -311,13 +334,20 @@ private fun EntryMenu(
                 if (index > 0 && action.changesContents != actions[index - 1].changesContents) HorizontalDivider()
                 DropdownMenuItem(
                     text = { Text(stringResource(action.label)) },
-                    enabled = editing.availability.isAvailable,
+                    enabled = editing.allows(action),
                     onClick = {
                         haptics.press()
                         isOpen = false
                         onAction(action)
                     },
                 )
+                // Only what is wrong with this one: when nothing can be changed, the last line says so for all.
+                if (action.isAboutParts && editing.availability.isAvailable) {
+                    UnavailableReasonMenuItem(editing.parts) {
+                        isOpen = false
+                        editing.onExplainParts()
+                    }
+                }
             }
             UnavailableReasonMenuItem(editing.availability) {
                 isOpen = false

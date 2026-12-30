@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
+import com.calypsan.listenup.client.design.components.ExplainedName
 import com.calypsan.listenup.client.design.components.ExplainedOption
 import com.calypsan.listenup.client.design.components.ListenUpScaffold
 import com.calypsan.listenup.client.design.components.ListenUpTopAppBar
@@ -264,88 +265,129 @@ private fun OrderBooks(
                 ),
         )
 
-    LaunchedEffect(afterChange) {
-        val change = afterChange ?: return@LaunchedEffect
-        // An action that does anything changes the rows at once. One that did nothing leaves nothing to follow, and
-        // a later change from elsewhere mustn't be taken for it.
-        val changed =
-            withTimeoutOrNull(ACTION_SETTLES_WITHIN) { snapshotFlow { currentIds }.first { it != change.before } }
-        if (changed != null) {
-            val index = list.indexToShow(change.entryId, changed, headers = if (above != null) 2 else 1)
-            if (index != null) list.animateScrollToItem(index)
-            focus.moveTo(change.entryId)
+    afterChange?.let { change ->
+        FollowChange(
+            change = change,
+            currentIds = { currentIds },
+            list = list,
+            focus = focus,
+            headers = if (above != null) 2 else 1,
+        ) {
+            afterChange = null
         }
-        afterChange = null
     }
 
     // Hosted here, not in each row: a row scrolled away would take its explanation with it.
     ExplainedOption(stringResource(Res.string.server_support_option_order_editing), state.editing) { explain ->
-        LazyColumn(
-            state = list,
-            modifier = modifier,
-            contentPadding = PaddingValues(bottom = Spacing.xl),
-            verticalArrangement = Arrangement.spacedBy(SegmentGap),
-        ) {
-            if (above != null) item(key = DETAILS_KEY, contentType = DETAILS_KEY) { above() }
-            item(key = HEADING_KEY, contentType = HEADING_KEY) {
-                BooksHeading(
-                    count = rows.size,
-                    headingFocus = focus.heading,
-                    editing = state.editing,
-                    onAddBooks = onAddBooks,
-                )
-            }
-            if (rows.isEmpty()) {
-                item(key = "empty", contentType = "empty") { NoBooks() }
-            }
-            entryRows(
-                rows = rows,
-                drag = drag,
-                focus = focus,
-                pinnedId = afterChange?.entryId,
-                editing = RowEditing(state.editing, onExplain = { explain?.invoke() }),
-                partAction = state::partAction,
-            ) { id, action ->
-                if (action == OrderEntryAction.AddPart || action == OrderEntryAction.EditPart) {
-                    onChooseChapters(id)
-                    return@entryRows
+        ExplainedOption(ExplainedName.AddingBookParts, state.partsSupport) { explainParts ->
+            LazyColumn(
+                state = list,
+                modifier = modifier,
+                contentPadding = PaddingValues(bottom = Spacing.xl),
+                verticalArrangement = Arrangement.spacedBy(SegmentGap),
+            ) {
+                if (above != null) item(key = DETAILS_KEY, contentType = DETAILS_KEY) { above() }
+                item(key = HEADING_KEY, contentType = HEADING_KEY) {
+                    BooksHeading(
+                        count = rows.size,
+                        headingFocus = focus.heading,
+                        editing = state.editing,
+                        onAddBooks = onAddBooks,
+                    )
                 }
-                val index = ids.indexOf(id)
-                val goesTo =
-                    if (action == OrderEntryAction.Remove) ids.getOrNull(index + 1) ?: ids.getOrNull(index - 1) else id
-                afterChange = AfterChange(entryId = goesTo, before = ids)
-                when (action) {
-                    OrderEntryAction.MoveUp -> {
-                        actions.onMoveUp(id)
+                if (rows.isEmpty()) {
+                    item(key = "empty", contentType = "empty") { NoBooks() }
+                }
+                entryRows(
+                    rows = rows,
+                    drag = drag,
+                    focus = focus,
+                    pinnedId = afterChange?.entryId,
+                    editing =
+                        RowEditing(
+                            availability = state.editing,
+                            onExplain = { explain?.invoke() },
+                            parts = state.partsSupport,
+                            onExplainParts = { explainParts?.invoke() },
+                        ),
+                    partAction = state::partAction,
+                ) { id, action ->
+                    if (action.isAboutParts) {
+                        onChooseChapters(id)
+                        return@entryRows
                     }
-
-                    OrderEntryAction.MoveDown -> {
-                        actions.onMoveDown(id)
-                    }
-
-                    OrderEntryAction.MoveToTop -> {
-                        actions.onMoveToTop(id)
-                    }
-
-                    OrderEntryAction.MoveToBottom -> {
-                        actions.onMoveToBottom(id)
-                    }
-
-                    OrderEntryAction.Remove -> {
-                        actions.onRemove(id)
-                    }
-
-                    OrderEntryAction.AddPart, OrderEntryAction.EditPart -> {}
+                    val goesTo = if (action == OrderEntryAction.Remove) ids.nextTo(id) else id
+                    afterChange = AfterChange(entryId = goesTo, before = ids)
+                    actions.run(action, id)
                 }
             }
         }
     }
 }
 
+/** Brings the row that [change] was made to into view, and focus with it, once the rows have changed. */
+@Composable
+private fun FollowChange(
+    change: AfterChange,
+    currentIds: () -> List<String>,
+    list: LazyListState,
+    focus: EditorFocus,
+    headers: Int,
+    onFollowed: () -> Unit,
+) {
+    LaunchedEffect(change) {
+        // An action that does anything changes the rows at once. One that did nothing leaves nothing to follow, and
+        // a later change from elsewhere mustn't be taken for it.
+        val changed =
+            withTimeoutOrNull(ACTION_SETTLES_WITHIN) { snapshotFlow { currentIds() }.first { it != change.before } }
+        if (changed != null) {
+            val index = list.indexToShow(change.entryId, changed, headers)
+            if (index != null) list.animateScrollToItem(index)
+            focus.moveTo(change.entryId)
+        }
+        onFollowed()
+    }
+}
+
+/** The entry after [id], or else the one before it. */
+private fun List<String>.nextTo(id: String): String? {
+    val index = indexOf(id)
+    return getOrNull(index + 1) ?: getOrNull(index - 1)
+}
+
+/** Does what a row's menu says to the entry [id]. The two about parts open a page instead. */
+private fun ReadingOrderEditorActions.run(
+    action: OrderEntryAction,
+    id: String,
+) {
+    when (action) {
+        OrderEntryAction.MoveUp -> {
+            onMoveUp(id)
+        }
+
+        OrderEntryAction.MoveDown -> {
+            onMoveDown(id)
+        }
+
+        OrderEntryAction.MoveToTop -> {
+            onMoveToTop(id)
+        }
+
+        OrderEntryAction.MoveToBottom -> {
+            onMoveToBottom(id)
+        }
+
+        OrderEntryAction.Remove -> {
+            onRemove(id)
+        }
+
+        OrderEntryAction.AddPart, OrderEntryAction.EditPart -> {}
+    }
+}
+
 /** What [row]'s menu says about parts of its book: add one to a whole book, or change the one it is. */
 private fun ReadingOrderEditorUiState.Ready.partAction(row: OrderedBookRow): OrderEntryAction? =
     when {
-        !partsSupport.isAvailable -> null
         row.part != null -> OrderEntryAction.EditPart
         offersPartOf(row) -> OrderEntryAction.AddPart
         else -> null

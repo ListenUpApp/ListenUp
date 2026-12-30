@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.readingorder
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -26,6 +28,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import com.calypsan.listenup.client.design.components.LocalAskServerAgain
 import com.calypsan.listenup.client.design.theme.ListenUpTheme
 import com.calypsan.listenup.client.domain.model.BookContributor
 import com.calypsan.listenup.client.domain.model.FeatureAvailability
@@ -61,11 +64,9 @@ class AddBooksSheetTest {
     private fun render(state: AddBooksUiState = EditorFixtures.addBooks) {
         composeRule.setContent {
             ListenUpTheme(dynamicColor = false) {
-                AddBooksSheet(
-                    state = state,
-                    actions = log.actions,
-                    onDismiss = { dismissals++ },
-                )
+                CompositionLocalProvider(LocalAskServerAgain provides {}) {
+                    AddBooksSheet(state = state, actions = log.actions, onDismiss = { dismissals++ })
+                }
             }
         }
         composeRule.waitForIdle()
@@ -235,6 +236,40 @@ class AddBooksSheetTest {
         log.calls shouldBe ["chooser:${PartChooserEvent.OpenForBook("wt")}"]
     }
 
+    private val olderServer = FeatureAvailability.NeedsNewerServer("0.9.22", "0.9.20", isAdmin = false)
+
+    @Test
+    fun `on an older server the whole book goes in, and its parts say what they need`() {
+        render(withParts().copy(partsSupport = olderServer))
+
+        option("Whole book").assertIsSelected()
+        composeRule.onNode(hasClickAction() and hasText("Choose parts")).assert(hasText(NEEDS)).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Adding part of a book needs a newer server").assertExists()
+        composeRule.onNodeWithText("Ask the person who runs your server to update it.").assertExists()
+        log.calls shouldBe []
+    }
+
+    @Test
+    fun `on an older server the reason takes the place of the rest of the library`() {
+        render(searching(RestOfLibraryUi(olderServer, [])))
+
+        val reason = composeRule.onNode(hasClickAction() and hasText(NEEDS))
+        reason.assert(hasText("for books from outside the series")).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Adding books from outside the series needs a newer server").assertExists()
+    }
+
+    @Test
+    fun `a server never reached asks to connect`() {
+        render(searching(RestOfLibraryUi(FeatureAvailability.ServerUnknown, [])))
+
+        composeRule.onNode(hasClickAction() and hasText("Connect to your server to change this")).assertExists()
+        composeRule.onNodeWithText("for books from outside the series").assertDoesNotExist()
+    }
+
     @Test
     fun `Cancel closes it`() {
         render()
@@ -268,5 +303,9 @@ class AddBooksSheetTest {
         list.getUnclippedBoundsInRoot().height shouldBeGreaterThan 160.dp
         list.performScrollToNode(hasText("Add 1 book"))
         composeRule.onNodeWithText("Add 1 book").assertIsDisplayed()
+    }
+
+    private companion object {
+        const val NEEDS = "Needs ListenUp server 0.9.22 or newer"
     }
 }

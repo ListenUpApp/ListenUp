@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
@@ -27,6 +28,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -35,6 +37,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isNotEnabled
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -318,6 +321,33 @@ class ReadingOrderEditorTest {
         composeRule.onNode(hasClickAction() and hasText("Choose again")).assertTouchTargetAtLeast().performClick()
 
         log.calls shouldBe [openChooser("entry-4")]
+    }
+
+    private val olderServer = FeatureAvailability.NeedsNewerServer("0.9.22", "0.9.20", isAdmin = true)
+
+    @Test
+    fun `a server that takes no parts fades the row's part, says why, and leaves the rest of the menu`() {
+        render(dividable.copy(partsSupport = olderServer))
+
+        actionLabels("The Final Empire").contains("Add part of this book…") shouldBe false
+        openMenu("The Final Empire")
+        composeRule.onNode(hasClickAction() and hasText("Add part of this book…")).assertIsNotEnabled()
+        composeRule.onNode(hasClickAction() and hasText("Move up")).assertIsEnabled()
+        composeRule.onNodeWithText("Needs ListenUp server 0.9.22 or newer").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Adding part of a book needs a newer server").assertIsDisplayed()
+        composeRule.onNodeWithText("Update ListenUp on the server to add parts of books.").assertIsDisplayed()
+        log.calls.shouldBeEmpty()
+    }
+
+    @Test
+    fun `a server that changes no order says why once`() {
+        render(dividable.copy(partsSupport = olderServer, editing = olderServer))
+
+        openMenu("The Final Empire")
+
+        composeRule.onAllNodes(hasText("Needs ListenUp server 0.9.22 or newer") and hasAnyAncestor(isPopup())).assertCountEquals(1)
     }
 
     // ── What it shows ───────────────────────────────────────────────────────────
