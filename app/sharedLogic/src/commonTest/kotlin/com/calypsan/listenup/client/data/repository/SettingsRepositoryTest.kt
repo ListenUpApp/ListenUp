@@ -23,7 +23,9 @@ import kotlinx.coroutines.flow.StateFlow
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import com.calypsan.listenup.client.domain.model.AuthState as DomainAuthState
@@ -506,6 +508,27 @@ class SettingsRepositoryTest :
                 verifySuspend { storage.delete("server_remote_url") }
                 verifySuspend { storage.delete("active_url") }
                 verifySuspend { storage.delete("connected_library_id") }
+                verifySuspend { authSession.initializeAuthState() }
+            }
+        }
+
+        test("a disconnect finishes though the screen that asked for it goes as soon as the sign-in does") {
+            runTest {
+                val storage = createMockStorage()
+                val authSession = createMockAuthSession()
+                lateinit var screen: Job
+                everySuspend { authSession.clearAuthTokens() } calls { screen.cancel() }
+                everySuspend { authSession.clearPendingRegistration() } returns Unit
+                everySuspend { authSession.initializeAuthState() } returns Unit
+                everySuspend { storage.delete(any()) } calls { yield() }
+                everySuspend { storage.read(any()) } returns null
+                everySuspend { storage.readCredential(any()) } returns null
+                val repository = createRepository(storage = storage, authSession = authSession)
+
+                screen = launch { repository.disconnectFromServer() }
+                screen.join()
+
+                verifySuspend { storage.delete("server_url") }
                 verifySuspend { authSession.initializeAuthState() }
             }
         }
