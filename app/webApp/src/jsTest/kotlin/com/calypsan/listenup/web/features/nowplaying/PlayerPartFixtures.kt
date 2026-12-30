@@ -12,7 +12,9 @@ import com.calypsan.listenup.client.presentation.player.PlayerUiState
 import com.calypsan.listenup.client.presentation.player.PlayingPartUiState
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlin.time.Instant
 
 /** Builds [PartActions] with no-op defaults for specs. */
@@ -38,12 +40,15 @@ internal fun partActions(
 internal fun fixedPartPlayback(
     state: PlayingPartUiState = PlayingPartUiState.WholeBook,
     onLeaveEnding: () -> Unit = {},
+    actions: PartActions = partActions(),
+    jumps: Flow<UndoableJump> = emptyFlow(),
 ): PartPlayback =
     PartPlayback(
         state = MutableStateFlow(state),
+        jumps = jumps,
         onPlayFrom = { _, _ -> },
         onGoToChapter = {},
-        actions = partActions(),
+        actions = actions,
         onLeaveEnding = onLeaveEnding,
         close = {},
     )

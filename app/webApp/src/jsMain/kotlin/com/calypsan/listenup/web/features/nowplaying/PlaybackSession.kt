@@ -16,6 +16,7 @@ import com.calypsan.listenup.client.presentation.player.PlayerUiState
 import com.calypsan.listenup.client.presentation.player.PlayerViewModel
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.appCoroutineExceptionHandler
+import com.calypsan.listenup.web.features.readingorder.asJumps
 import com.calypsan.listenup.web.nav.RouteSession
 import com.calypsan.listenup.web.playback.HtmlAudioPlayer
 import kotlinx.coroutines.CoroutineScope
@@ -56,12 +57,16 @@ class PlaybackSession(
     val boostUnavailable: StateFlow<Boolean>,
     /** One-shot navigation the main button asks for: sign in, the Inbox, a book. */
     val events: Flow<PlayerEvent>,
+    /** Every "Play next" at the end of a book that left another place in the book it went on with, once each. */
+    val jumps: Flow<UndoableJump>,
     /** The one main button's action, whatever [PlayerUiState.Loaded.primary] says it is. */
     val onPrimary: () -> Unit,
     /** Play or pause what is loaded: the OS media keys, which have no notion of a Retry. */
     val onPlayPause: () -> Unit,
     /** Plays a book: [startAtMs] starts there (a chapter's start, in book ms); null resumes. */
     val onPlayBook: (bookId: BookId, startAtMs: Long?) -> Unit,
+    /** Plays a book as a whole from where it was left, though that was in a part. Call it straight from the press. */
+    val onPlayWholeBook: (BookId) -> Unit,
     val onSeek: (Long) -> Unit,
     val onSkipBack: () -> Unit,
     val onSkipForward: () -> Unit,
@@ -168,6 +173,7 @@ internal class LivePlayback(
             preparingBookId = viewModel.preparingBookId,
             boostUnavailable = audioPlayer.boostUnavailable,
             events = viewModel.events,
+            jumps = viewModel.storyStarts.asJumps(),
             onPrimary = viewModel::onPrimary,
             onPlayPause = viewModel::playPause,
             // Without a start the player goes on with a part that was left partway by itself, and does so at once: a wait
@@ -175,6 +181,7 @@ internal class LivePlayback(
             onPlayBook = { bookId, startAtMs ->
                 if (startAtMs == null) viewModel.playBook(bookId) else part.onPlayFrom(bookId, startAtMs)
             },
+            onPlayWholeBook = viewModel::playWholeBook,
             onSeek = viewModel::seekTo,
             onSkipBack = viewModel::skipBack,
             onSkipForward = viewModel::skipForward,

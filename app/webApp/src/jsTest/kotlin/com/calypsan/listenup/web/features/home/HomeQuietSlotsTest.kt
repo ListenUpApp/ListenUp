@@ -30,7 +30,7 @@ class HomeQuietSlotsTest :
                 mounts.mount {
                     NothingInProgressSlot(
                         nothingSlot(nextBook("wor")),
-                        homeActions(onPlay = { played = it }, onOpenLibrary = { browsed = true }),
+                        homeActions(onPlayWholeBook = { played = it }, onOpenLibrary = { browsed = true }),
                     )
                 }
             host.textContent.orEmpty() shouldContain "Nothing in progress"
@@ -54,7 +54,11 @@ class HomeQuietSlotsTest :
 
         test("a story as the candidate goes by its own name and length, without its book's number, and is what plays") {
             val played = mutableListOf<String>()
-            val actions = homeActions(onPlay = { played += "book $it" }, onPlayPart = { played += "story $it" })
+            val actions =
+                homeActions(
+                    onPlayWholeBook = { played += "book $it" },
+                    onPlayPart = { played += "story $it" },
+                )
             val host = mounts.mount { NothingInProgressSlot(nothingSlot(nextStory()), actions) }
 
             host.querySelector(".home-hero-t")?.textContent shouldBe "The Ferry"

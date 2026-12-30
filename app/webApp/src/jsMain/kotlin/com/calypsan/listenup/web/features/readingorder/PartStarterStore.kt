@@ -33,13 +33,16 @@ fun graphPartStarter(koin: Koin): OpenPartStarter =
         val starter = koin.get<PartStarterViewModel>()
         val store = ViewModelStore().apply { put(PART_STARTER_STORE_KEY, starter) }
         PartStarterSession(
-            jumps = starter.events.mapNotNull(::jumpOf),
+            jumps = starter.events.asJumps(),
             // Never asks first: the toast's Undo is the way back to the place the listener had.
             onPlay = { entryId -> starter.play(entryId, askFirst = false) },
             onStartOver = starter::startOver,
             close = store::clear,
         )
     }
+
+/** The starts that left another place in their book, each told with its way back. */
+internal fun Flow<PartStarterEvent>.asJumps(): Flow<UndoableJump> = mapNotNull(::jumpOf)
 
 private fun jumpOf(event: PartStarterEvent): UndoableJump? =
     when (event) {

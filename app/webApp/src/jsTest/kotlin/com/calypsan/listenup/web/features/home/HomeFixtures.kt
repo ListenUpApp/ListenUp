@@ -244,7 +244,7 @@ internal fun welcomeSlot(covers: Int = 4): HomeSlot.NewListener =
 @Suppress("LongParameterList")
 internal fun homeActions(
     onOpenBook: (String) -> Unit = {},
-    onPlay: (String) -> Unit = {},
+    onPlayWholeBook: (String) -> Unit = {},
     onPlayPart: (String) -> Unit = {},
     onOpenLibrary: () -> Unit = {},
     onOpenDiscover: () -> Unit = {},
@@ -264,7 +264,7 @@ internal fun homeActions(
 ): HomeActions =
     HomeActions(
         onOpenBook = onOpenBook,
-        onPlay = onPlay,
+        onPlayWholeBook = onPlayWholeBook,
         onPlayPart = onPlayPart,
         onOpenLibrary = onOpenLibrary,
         onOpenDiscover = onOpenDiscover,
