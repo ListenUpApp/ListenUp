@@ -147,6 +147,30 @@ internal fun placeToGoOnFrom(
     return lastPlaceIn(part, heard, place).takeIf { it > part.startMs }
 }
 
+/** When a part was heard, from its beginning on. */
+internal data class HeardWhen(
+    val startedAtMs: Long,
+    val endedAtMs: Long,
+)
+
+/**
+ * When the listener last heard [part]: from the last time they began it, however far they had come before. Null while
+ * nothing heard of it counts.
+ */
+internal fun lastHeard(
+    part: BookStretch,
+    book: BookListening,
+    mark: PartMark,
+): HeardWhen? {
+    val heard = book.countedIn(part, mark).spans
+    if (heard.isEmpty()) return null
+    val lastBegun = heard.filter { it.stretch.startMs <= part.startMs + REWOUND_MS }.maxOfOrNull { it.startedAtMs }
+    return HeardWhen(
+        startedAtMs = lastBegun ?: heard.minOf { it.startedAtMs },
+        endedAtMs = heard.maxOf { it.endedAtMs },
+    )
+}
+
 /** What was heard inside [part] and where the book was left, leaving out all from before the listener started afresh. */
 private fun BookListening.countedIn(
     part: BookStretch,

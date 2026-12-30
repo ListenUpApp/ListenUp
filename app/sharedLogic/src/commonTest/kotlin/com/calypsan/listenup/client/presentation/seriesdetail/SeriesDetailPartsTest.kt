@@ -118,7 +118,7 @@ class SeriesDetailPartsTest :
                 page.ready.resumeBook.shouldNotBeNull().run {
                     title shouldBe "The Ferry"
                     part shouldBe BookPart("ferry", "The Ferry")
-                    order shouldBe ResumeOrderUi("Mixed", 2)
+                    order shouldBe ResumeOrderUi("Mixed", number = 2, total = 3)
                     bookId shouldBe "warbreaker"
                 }
 

@@ -111,7 +111,7 @@ internal class SeriesPage(
                     .nextToRead(
                         isInProgress = { entries[it.entryId] is EntryProgressUi.InProgress },
                         isFinished = { entries[it.entryId] is EntryProgressUi.Finished },
-                    )?.let { resume(it, list.name, hasStarted) }
+                    )?.let { resume(it, list, hasStarted) }
                     ?: list.notInOrder.next()
             }
         }
@@ -133,7 +133,7 @@ internal class SeriesPage(
 
     private fun resume(
         row: OrderedBookRow,
-        orderName: String,
+        order: SeriesOrderList.Numbered,
         hasStarted: Boolean,
     ) = SeriesResumeUi(
         bookId = row.book.id.value,
@@ -141,7 +141,7 @@ internal class SeriesPage(
         seriesName = row.place.seriesName,
         sequence = row.place.sequence,
         hasStarted = hasStarted,
-        order = ResumeOrderUi(orderName, row.number),
+        order = ResumeOrderUi(order.name, row.number, order.total),
         part = row.part?.let { BookPart(entryId = row.entryId, name = it.name) },
     )
 }

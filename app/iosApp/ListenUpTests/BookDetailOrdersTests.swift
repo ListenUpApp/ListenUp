@@ -14,7 +14,7 @@ struct BookDetailOrdersTests {
             downloadService: Dependencies.shared.downloadService
         )
         let line = BookOrderLine(
-            orderId: "ultimate", orderName: "Ultimate Read Order", number: 2, total: 12, seriesId: "cosmere"
+            orderId: "ultimate", orderName: "Ultimate Read Order", number: 2, total: 12, seriesId: "cosmere", parts: []
         )
         let other = ElsewhereFixture.otherRow("in-world", "In-world chronology", maker: "Jess", number: 9, total: 18)
         observer.apply(ready(orderLines: [line], otherOrders: [other]))

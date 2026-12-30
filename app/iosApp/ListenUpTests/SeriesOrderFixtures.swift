@@ -155,7 +155,7 @@ enum SeriesOrderFixture {
     static func resume(at number: Int32?) -> SeriesResumeUi {
         SeriesResumeUi(
             bookId: "hoa", title: "The Hero of Ages", seriesName: "Mistborn Era 1", sequence: "3", hasStarted: true,
-            order: number.map { ResumeOrderUi(name: ultimate, number: $0) }, part: nil
+            order: number.map { ResumeOrderUi(name: ultimate, number: $0, total: 12) }, part: nil
         )
     }
 

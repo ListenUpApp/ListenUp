@@ -26,11 +26,12 @@ enum ElsewhereFixture {
 
     static func otherRow(
         _ id: String, _ name: String, maker: String?, number: Int32, total: Int32,
-        series: SeriesCrumb = SeriesCrumb(id: "cosmere", name: "Cosmere"), followingOn: String? = nil
+        series: SeriesCrumb = SeriesCrumb(id: "cosmere", name: "Cosmere"), followingOn: String? = nil,
+        parts: [String] = []
     ) -> BookOrderRow {
         BookOrderRow(
             orderId: id, orderName: name, makerName: maker, number: number, total: total, seriesId: series.id,
-            seriesName: series.name, followingOn: followingOn
+            seriesName: series.name, followingOn: followingOn, parts: parts
         )
     }
 

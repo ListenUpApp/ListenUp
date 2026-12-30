@@ -27,6 +27,7 @@ import com.calypsan.listenup.client.playback.TALES_MS
 import com.calypsan.listenup.client.playback.bothStories
 import com.calypsan.listenup.client.playback.chaptersOfTales
 import com.calypsan.listenup.client.playback.firstStory
+import com.calypsan.listenup.client.playback.heardBefore
 import com.calypsan.listenup.client.playback.hears
 import com.calypsan.listenup.client.playback.jumpSpec
 import com.calypsan.listenup.client.playback.lastStory
@@ -322,6 +323,19 @@ class PlayingPartViewModelTest :
                     viewModel.playNext()
                     settle()
                     rig.session.loaded.bookId shouldBe afterTales
+                }
+            }
+
+            test("says when the story was begun, days ago, and when the last of it was heard") {
+                storySpec {
+                    rig.heardBefore(0, 10 * MIN, at = 1_000L)
+                    rig.savePlace(tales, 10 * MIN, entryId = firstStory, lastPlayedAt = 1_000L)
+                    rig.hears(firstStory, to = STORY_ENDS)
+                    // The last of it isn't stored yet: no date from days ago passes for today's.
+                    ending { it.next != null }.listened.shouldBeNull()
+
+                    rig.heardBefore(10 * MIN, STORY_ENDS, at = TODAY)
+                    ending { it.listened != null }.listened shouldBe PartListened(startedAtMs = 1_000L, finishedAtMs = TODAY)
                 }
             }
 
@@ -747,3 +761,6 @@ private suspend fun JumpRig.storiesInOrder() {
         dao.upsert(story.copy(position = if (story.id == firstStory.value) 0 else 1))
     }
 }
+
+/** Later than the test's clock starts. */
+private const val TODAY = 5_000_000L

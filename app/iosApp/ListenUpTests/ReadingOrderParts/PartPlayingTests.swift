@@ -150,7 +150,7 @@ struct PartPlayingTests {
         let rows = [SeriesOrderFixture.row(1, SeriesOrderFixture.elantris, series: "Elantris"), Fixture.row(2)]
         let resume = SeriesResumeUi(
             bookId: "low", title: "Low Water", seriesName: "Tidewater", sequence: nil, hasStarted: true,
-            order: ResumeOrderUi(name: SeriesOrderFixture.ultimate, number: 2),
+            order: ResumeOrderUi(name: SeriesOrderFixture.ultimate, number: 2, total: 12),
             part: BookPart(entryId: "entry-2", name: "Low Water")
         )
         return SeriesOrderFixture.observer(

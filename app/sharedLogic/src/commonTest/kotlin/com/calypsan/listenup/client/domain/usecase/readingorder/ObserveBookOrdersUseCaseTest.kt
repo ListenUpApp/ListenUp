@@ -6,9 +6,11 @@ import com.calypsan.listenup.client.domain.model.BookOrderRow
 import com.calypsan.listenup.client.domain.model.BookOrders
 import com.calypsan.listenup.client.domain.model.ReadingOrders
 import com.calypsan.listenup.client.domain.model.SeriesHierarchy
+import com.calypsan.listenup.client.domain.model.partEntry
 import com.calypsan.listenup.client.domain.readingorder.COSMERE
 import com.calypsan.listenup.client.domain.readingorder.MEMBERSHIPS
 import com.calypsan.listenup.client.domain.readingorder.MISTBORN
+import com.calypsan.listenup.client.domain.readingorder.PartProgress
 import com.calypsan.listenup.client.domain.readingorder.STORMLIGHT
 import com.calypsan.listenup.client.domain.readingorder.choice
 import com.calypsan.listenup.client.domain.readingorder.cosmereHierarchy
@@ -83,6 +85,39 @@ class ObserveBookOrdersUseCaseTest :
 
                 bookOrders("hero").first().run { lines to others.map { it.orderId to it.followingOn } } shouldBe
                     (emptyList<BookOrderLine>() to listOf("chronology" to null, "ultimate" to "Stormlight"))
+            }
+        }
+
+        test("an order with stories of the book names them, the next ones first") {
+            runTest {
+                val ferry = partEntry("The Ferry", "hero")
+                val lamp = partEntry("The Lamp", "hero")
+                val stories = order("stories", COSMERE, "warbreaker").run { copy(entries = entries + ferry + lamp) }
+                val [bookOrders, repository] = rig(ReadingOrders([stories], mapOf(COSMERE to stories.choice)))
+
+                bookOrders("hero").test {
+                    awaitItem().lines.single().run {
+                        parts shouldBe ["The Ferry", "The Lamp"]
+                        number shouldBe 2
+                        total shouldBe 3
+                    }
+                    repository.partProgress.value = mapOf(ferry.id to PartProgress.Finished(atMs = 1))
+                    awaitItem().lines.single().parts shouldBe ["The Lamp", "The Ferry"]
+                }
+            }
+        }
+
+        test("an order with the whole book too gives the book's own place") {
+            runTest {
+                val stories =
+                    order("stories", COSMERE, "warbreaker", "hero")
+                        .run { copy(entries = [partEntry("The Ferry", "hero")] + entries) }
+                val [bookOrders] = rig(ReadingOrders([stories]))
+
+                bookOrders("hero").first().others.single().run {
+                    parts shouldBe []
+                    number shouldBe 3
+                }
             }
         }
 
