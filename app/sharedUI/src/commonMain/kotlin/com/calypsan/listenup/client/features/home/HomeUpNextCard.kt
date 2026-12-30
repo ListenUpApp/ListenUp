@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.calypsan.listenup.client.design.components.fromBook
 import com.calypsan.listenup.client.design.components.toCoverModel
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.design.theme.Spacing
@@ -31,8 +32,8 @@ import org.jetbrains.compose.resources.stringResource
 private val PlaceIcon = 14.dp
 
 /**
- * The next book in a reading order the reader follows: "Up next · 8 of 12", its title and the order. It opens,
- * selects and dims out of reach as every other Home card does.
+ * The next book in a reading order the reader follows: "Up next · 8 of 12", its title and the order. A story of a book
+ * goes by its own name, over the book it is from. It opens, selects and dims out of reach as every other Home card does.
  */
 @Composable
 internal fun HomeUpNextCard(
@@ -43,11 +44,15 @@ internal fun HomeUpNextCard(
     connectivity: HomeConnectivity,
 ) {
     val blocked = card.needsConnection(connectivity)
-    val label = stringResource(Res.string.home_up_next_a11y, card.orderName, card.title, card.number, card.total)
+    val story = card.part?.name
+    val from = story?.let { fromBook(part = it, book = card.title) }
+    val spokenName = listOfNotNull(story ?: card.title, from).joinToString(", ")
+    val label = stringResource(Res.string.home_up_next_a11y, card.orderName, spokenName, card.number, card.total)
     BookCard(
         cover = card.toCoverModel(),
         onClick = { if (selection.isActive) selection.onToggle(card.bookId) else onOpenBook(card.bookId) },
-        byline = card.orderName,
+        title = story ?: card.title,
+        byline = from ?: card.orderName,
         coverCaption = { PlaceLabel(number = card.number, total = card.total) },
         isInSelectionMode = selection.isActive,
         isSelected = card.bookId in selection.selectedIds,

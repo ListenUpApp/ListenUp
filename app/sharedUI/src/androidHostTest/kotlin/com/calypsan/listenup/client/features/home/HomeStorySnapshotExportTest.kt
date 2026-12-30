@@ -16,7 +16,9 @@ import com.calypsan.listenup.client.design.theme.ListenUpTheme
 import com.calypsan.listenup.client.domain.model.BookPart
 import com.calypsan.listenup.client.domain.model.BookPartInProgress
 import com.calypsan.listenup.client.domain.model.ContinueListeningItem
+import com.calypsan.listenup.client.domain.model.UpNextCard
 import com.calypsan.listenup.client.testing.AtFontScale
+import java.io.File
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -25,7 +27,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
 
 /**
  * Renders Continue listening with a story among the books to PNGs, so it can be looked at. Off unless LU_SNAPSHOT_DIR
@@ -39,6 +40,9 @@ class HomeStorySnapshotExportTest {
     val composeRule = createComposeRule()
 
     private val dir = System.getenv("LU_SNAPSHOT_DIR")
+
+    private val nextStory =
+        [upNextCard(title = "Winter Tales", number = 1, story = "The Lamplighter's Daughter")]
 
     @Before
     fun onlyWhenAsked() {
@@ -59,6 +63,20 @@ class HomeStorySnapshotExportTest {
     @Config(qualifiers = "w1000dp-h340dp-xhdpi")
     fun tablet() = export("android-tablet", HomeWidth.Expanded)
 
+    @Test
+    fun upNextPhone() = export("android-up-next-phone", HomeWidth.Compact, upNext = nextStory)
+
+    @Test
+    fun upNextPhoneDark() = export("android-up-next-phone-dark", HomeWidth.Compact, isDark = true, upNext = nextStory)
+
+    @Test
+    @Config(qualifiers = "w390dp-h560dp-xhdpi")
+    fun upNextPhoneLargeText() = export("android-up-next-phone-large-text", HomeWidth.Compact, fontScale = 2f, upNext = nextStory)
+
+    @Test
+    @Config(qualifiers = "w1000dp-h380dp-xhdpi")
+    fun upNextTablet() = export("android-up-next-tablet", HomeWidth.Expanded, upNext = nextStory)
+
     private fun item(
         id: String,
         title: String,
@@ -75,6 +93,7 @@ class HomeStorySnapshotExportTest {
         width: HomeWidth,
         isDark: Boolean = false,
         fontScale: Float = 1f,
+        upNext: List<UpNextCard> = [],
     ) {
         composeRule.setContent {
             AtFontScale(fontScale) {
@@ -88,7 +107,7 @@ class HomeStorySnapshotExportTest {
                                         item("moby-dick", "Moby-Dick", "Herman Melville"),
                                         item("saltmarsh", "Saltmarsh", "Odile Fenwick", story = "Saltmarsh"),
                                     ],
-                                upNext = [],
+                                upNext = upNext,
                                 width = width,
                                 selection = HomeSelection.None,
                                 onOpenBook = {},

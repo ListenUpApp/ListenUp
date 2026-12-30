@@ -129,7 +129,7 @@ private fun statusLabel(
         else -> null
     }
 
-/** "17. Edgedancer, from Winter Tales, chapters 73 to 89. 39 percent". "Ch 73–89" and "39%" are for the eye. */
+/** "17. Salt and Ivory, from Winter Tales, chapters 73 to 89. 39 percent". "Ch 73–89" and "39%" are for the eye. */
 @Composable
 private fun spokenPart(
     row: OrderedBookRow,

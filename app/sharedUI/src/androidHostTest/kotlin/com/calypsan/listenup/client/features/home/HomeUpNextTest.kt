@@ -4,21 +4,27 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.domain.model.ContinueListeningItem
@@ -38,11 +44,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 
 /** The next book in a followed reading order comes first in Continue listening, on every width. */
 @Config(qualifiers = Windows.PHONE)
@@ -99,6 +100,29 @@ class HomeUpNextTest {
         composeRule.onNodeWithText("Ultimate Read Order", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithContentDescription(label).performClick()
         opened shouldBe ["next-in-ultimate"]
+    }
+
+    @Test
+    fun `a story goes by its own name and says which book it is from, on screen and in its label`() {
+        render([upNextCard(title = "Low Water", number = 1, story = "The Ferryman's Bell")])
+        composeRule.onNodeWithText("Up next · 1 of 12", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText("The Ferryman's Bell", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText("from Low Water", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onAllNodesWithText("Ultimate Read Order", useUnmergedTree = true).assertCountEquals(0)
+        composeRule
+            .onNodeWithContentDescription(
+                "Up next in Ultimate Read Order: The Ferryman's Bell, from Low Water, book 1 of 12",
+            ).performClick()
+        opened shouldBe ["next-in-ultimate"]
+    }
+
+    @Test
+    fun `a story called the same as its book is part of the book`() {
+        render([upNextCard(title = "Saltmarsh", number = 1, story = "Saltmarsh")])
+        composeRule.onNodeWithText("Part of the book", useUnmergedTree = true).assertIsDisplayed()
+        composeRule
+            .onNodeWithContentDescription("Up next in Ultimate Read Order: Saltmarsh, Part of the book, book 1 of 12")
+            .assertExists()
     }
 
     @Test

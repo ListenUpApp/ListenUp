@@ -62,6 +62,7 @@ import org.jetbrains.compose.resources.stringResource
 internal fun StoriesPage(
     state: PartChooserUiState.Stories,
     onEvent: (PartChooserEvent) -> Unit,
+    onBack: () -> Unit,
 ) {
     ChooserLayout(
         list = rememberLazyListState(),
@@ -69,7 +70,7 @@ internal fun StoriesPage(
             ChooserBar(
                 title = stringResource(Res.string.part_chooser_parts_title),
                 stepsBack = state.stepsBack,
-                onBack = { onEvent(state.backEvent) },
+                onBack = onBack,
             )
         },
         above = {},
