@@ -37,9 +37,9 @@ private struct ProfileView: View {
             .task(id: scenePhase) {
                 if scenePhase == .active { try? await KoinHelper.shared.getSignInDecision().decideOnScreen() }
             }
-            .onChange(of: auth.state, initial: true) { connectIfSignedIn() }
+            .onChange(of: auth.state, initial: true) { connect() }
             .onChange(of: scenePhase) {
-                connectIfSignedIn()
+                connect()
                 guard place.closesOnLeaving(isShared: isShared) else { return }
                 switch scenePhase {
                 case .background where TelevisionPlayer.isListening:
@@ -80,10 +80,11 @@ private struct ProfileView: View {
         }
     }
 
-    /// Asking again while a connection is open does nothing.
-    private func connectIfSignedIn() {
-        guard auth.state == .authenticated, scenePhase != .background else { return }
-        SyncSessionController.television.activate()
+    /// Asking again while a connection is open does nothing. With a lapsed session nothing is sent, but it goes on
+    /// when its own server is back at this address.
+    private func connect() {
+        guard auth.state.isInLibrary, scenePhase != .background else { return }
+        SyncSessionController.television.activate(isSignedOut: auth.state == .sessionLapsed)
     }
 }
 

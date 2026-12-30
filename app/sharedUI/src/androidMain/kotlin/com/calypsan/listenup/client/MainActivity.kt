@@ -49,7 +49,6 @@ import com.calypsan.listenup.client.design.theme.ListenUpTheme
 import com.calypsan.listenup.client.device.DeviceContext
 import com.calypsan.listenup.client.di.activatePlaybackController
 import com.calypsan.listenup.client.di.openProfileGraph
-import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.model.ThemeMode
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.InstanceRepository
@@ -74,7 +73,6 @@ import com.calypsan.listenup.client.shortcuts.ShortcutActions
 import com.calypsan.listenup.core.BookId
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.android.awaitFrame
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.get
 import org.koin.android.ext.android.getKoin
@@ -182,10 +180,7 @@ class MainActivity : ComponentActivity() {
         // teardown half lives in the same window — see SyncLifecyclePolicy for why
         // onPause was the wrong signal for it.
         val syncLifecycle =
-            SyncLifecyclePolicy(syncRepository) {
-                // A lapsed session counts too. Nothing is sent for it, but its own server may come back.
-                authSession.authState.map { it is AuthState.Authenticated || it is AuthState.SessionLapsed }
-            }
+            SyncLifecyclePolicy(syncRepository) { authSession.authState }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { syncLifecycle.runWhileStarted() }
         }

@@ -243,6 +243,8 @@ internal class SyncEngine(
      * cancellability comes from the engine job being a child of [scope].
      */
     suspend fun start(currentUserId: String) {
+        // Whoever wants the engine asks again once the session goes on.
+        if (authGate.isParked("start")) return
         val job =
             startMutex.withLock {
                 if (currentUser == currentUserId &&

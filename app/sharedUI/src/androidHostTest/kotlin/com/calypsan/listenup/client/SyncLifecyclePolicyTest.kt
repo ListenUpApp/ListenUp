@@ -1,6 +1,9 @@
 package com.calypsan.listenup.client
 
+import com.calypsan.listenup.api.dto.auth.SessionId
+import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.model.ScanProgressState
 import com.calypsan.listenup.client.domain.model.SyncState
 import com.calypsan.listenup.client.domain.repository.SyncRepository
@@ -29,7 +32,7 @@ class SyncLifecyclePolicyTest :
         test("connecting happens once per authenticated STARTED window") {
             runTest {
                 val repository = RecordingSyncRepository()
-                val authenticated = MutableStateFlow(true)
+                val authenticated = MutableStateFlow<AuthState>(signedIn("s1"))
                 val policy = SyncLifecyclePolicy(repository) { authenticated }
 
                 val window = launch { policy.runWhileStarted() }
@@ -37,10 +40,28 @@ class SyncLifecyclePolicyTest :
 
                 repository.connectCount shouldBe 1
 
-                // A repeat emission of the same value must not re-connect.
-                authenticated.value = true
+                // The same person with new tokens must not re-connect.
+                authenticated.value = signedIn("s2")
                 runCurrent()
                 repository.connectCount shouldBe 1
+
+                window.cancelAndJoin()
+            }
+        }
+
+        test("a lapsed session is looked after too, and connects again once it goes on") {
+            runTest {
+                val repository = RecordingSyncRepository()
+                val state = MutableStateFlow<AuthState>(AuthState.SessionLapsed(UserId("u1")))
+                val policy = SyncLifecyclePolicy(repository) { state }
+
+                val window = launch { policy.runWhileStarted() }
+                runCurrent()
+                repository.connectCount shouldBe 1
+
+                state.value = signedIn("s1")
+                runCurrent()
+                repository.connectCount shouldBe 2
 
                 window.cancelAndJoin()
             }
@@ -49,7 +70,7 @@ class SyncLifecyclePolicyTest :
         test("leaving the STARTED window disconnects exactly once") {
             runTest {
                 val repository = RecordingSyncRepository()
-                val authenticated = MutableStateFlow(true)
+                val authenticated = MutableStateFlow<AuthState>(signedIn("s1"))
                 val policy = SyncLifecyclePolicy(repository) { authenticated }
 
                 val window = launch { policy.runWhileStarted() }
@@ -69,7 +90,7 @@ class SyncLifecyclePolicyTest :
         test("an unauthenticated window never connects but still disconnects on exit") {
             runTest {
                 val repository = RecordingSyncRepository()
-                val authenticated = MutableStateFlow(false)
+                val authenticated = MutableStateFlow<AuthState>(AuthState.NeedsServerUrl)
                 val policy = SyncLifecyclePolicy(repository) { authenticated }
 
                 val window = launch { policy.runWhileStarted() }
@@ -84,6 +105,8 @@ class SyncLifecyclePolicyTest :
         }
     })
 
+private fun signedIn(session: String) = AuthState.Authenticated(UserId("u1"), SessionId(session))
+
 /** In-memory [SyncRepository] that counts the two calls this policy is responsible for. */
 private class RecordingSyncRepository : SyncRepository {
     var connectCount = 0
@@ -92,10 +115,10 @@ private class RecordingSyncRepository : SyncRepository {
         private set
 
     override val syncState: StateFlow<SyncState> = MutableStateFlow(SyncState.Idle)
-    override val serverScanning: StateFlow<Boolean> = MutableStateFlow(false)
+    override val serverScanning: StateFlow<Boolean> = MutableStateFlow<AuthState>(AuthState.NeedsServerUrl)
     override val scanProgress: StateFlow<ScanProgressState?> = MutableStateFlow(null)
-    override val buildingInitialLibrary: StateFlow<Boolean> = MutableStateFlow(false)
-    override val firstCatchUpRunning: StateFlow<Boolean> = MutableStateFlow(false)
+    override val buildingInitialLibrary: StateFlow<Boolean> = MutableStateFlow<AuthState>(AuthState.NeedsServerUrl)
+    override val firstCatchUpRunning: StateFlow<Boolean> = MutableStateFlow<AuthState>(AuthState.NeedsServerUrl)
 
     override suspend fun sync(): AppResult<Unit> = AppResult.Success(Unit)
 

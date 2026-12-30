@@ -328,10 +328,11 @@ private fun connectSyncWhenAuthenticated(
     val syncRepository = koin.get<SyncRepository>()
     scope.launch {
         authSession.authState
-            .map { it is AuthState.Authenticated || it is AuthState.SessionLapsed }
+            // A lapsed session sends nothing, but goes on when its own server is back.
+            .map { state -> (state is AuthState.Authenticated).takeIf { it || state is AuthState.SessionLapsed } }
             .distinctUntilChanged()
-            .collect { hasLibrary ->
-                if (!hasLibrary) return@collect
+            .collect { isLive ->
+                if (isLive == null) return@collect
                 try {
                     syncRepository.connectRealtime()
                 } catch (e: CancellationException) {

@@ -164,6 +164,39 @@ class SyncEngineAuthGateTest :
             }
         }
 
+        test("an engine asked to start with a lapsed session sends nothing, and starts when asked again") {
+            runBlocking {
+                val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+                val db = createInMemoryTestDatabase()
+                try {
+                    val queue =
+                        PendingOperationQueue(
+                            dao = db.pendingOperationV2Dao(),
+                            sender = PendingOperationSender { AppResult.Success(Unit) },
+                        )
+                    val fakeSse = GateFakeSse()
+                    val catchUp = GateCountingCatchUp()
+                    val authState = MutableStateFlow<AuthState>(AuthState.SessionLapsed(UserId("u1")))
+                    val store = SyncCursorStore(db.syncCursorDao())
+                    val registry = ClientSyncDomainRegistry()
+                    val engine =
+                        gatedEngine(registry, queue, SyncEngineState(), store, catchUp, fakeSse, scope, authState)
+
+                    engine.start(currentUserId = "u1")
+                    fakeSse.connected shouldBe false
+                    catchUp.catchUpAllCalls.get() shouldBe 0
+
+                    authState.value = AuthState.Authenticated(UserId("u1"), SessionId("s1"))
+                    engine.start(currentUserId = "u1")
+                    fakeSse.connected shouldBe true
+
+                    engine.stopAndJoin()
+                } finally {
+                    db.closeAfterCancelling(scope)
+                }
+            }
+        }
+
         // Every wake (foreground, pull-to-refresh, a reconnect edge) funnels into recoverRealtime and
         // lifecycleReconcile. While lapsed each one reopened the firehose and caught up every domain: about
         // 60 authenticated handshakes per wake, every one refused, until the listener signed in again.
