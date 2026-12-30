@@ -17,6 +17,8 @@ extension ProfileHost {
     static func putProfileAway() async {
         await TelevisionPlayer.close()
         ScreenRest.shared.covers = []
+        GlobalErrorObserver.deactivate()
+        ErrorAlertCenter.shared.clear()
         ImageServerBase.shared.stopObserving()
         ImagePipeline.shared.cache.removeAll(caches: .memory)
     }

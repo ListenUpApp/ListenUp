@@ -38,7 +38,7 @@ final class GlobalErrorObserver {
 
     private let bridge = FlowBridge()
 
-    init(center: ErrorAlertCenter, errorBus: ErrorBus = Dependencies.shared.errorBus) {
+    init(center: ErrorAlertCenter, errorBus: ErrorBus = KoinHelper.shared.getErrorBus()) {
         bridge.bind(errorBus.errors) { [weak center] error in
             // Logged as well as shown: the on-screen sentence is for the reader, the log line is for
             // whoever has to find out why. `debugInfo` carries the per-instance technical detail that

@@ -79,6 +79,9 @@ struct LibraryTabs: View {
         .signInAgain(isPresented: $player.isSigningIn, isSignedOut: isSignedOut)
         .environment(places)
         .environment(bookMenu)
+        // Something they asked for and didn't get, a rating that wasn't saved for example, is said over any page.
+        .errorAlertHost(.shared, isFrontWindow: true)
+        .onAppear { GlobalErrorObserver.activate() }
         .onChange(of: places.place) { before, now in
             guard now == .nowPlaying else { return }
             places.place = before
