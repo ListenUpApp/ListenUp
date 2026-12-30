@@ -2858,7 +2858,7 @@ One beautiful library.</string>
     <string name="profiles_password_label">Your ListenUp password</string>
     <string name="profiles_password_locked_text">Enter %1$s’s ListenUp password, then choose a new PIN.</string>
     <string name="profiles_password_locked_title">Too many tries</string>
-    <string name="profiles_password_no_pin_text">Soon more than one person will share this %2$s, so each of you needs a PIN. Enter %1$s’s ListenUp password, then choose one.</string>
+    <string name="profiles_password_no_pin_text">More than one person uses this %2$s, so each of you needs a PIN. Enter %1$s’s ListenUp password, then choose one.</string>
     <string name="profiles_password_no_pin_title">First, a PIN for %1$s</string>
     <string name="profiles_password_no_server">ListenUp can’t reach your server. Try again in a moment.</string>
     <string name="profiles_password_too_many">Too many tries. Wait a few minutes, then try again.</string>

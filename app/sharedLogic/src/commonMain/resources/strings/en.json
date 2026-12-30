@@ -3407,7 +3407,7 @@
     "password_forgot_text": "Then you’ll choose a new PIN. Use %1$s’s ListenUp password.",
     "password_elsewhere": "Or change your PIN in ListenUp on another device, and this screen will ask for the new one.",
     "password_no_pin_title": "First, a PIN for %1$s",
-    "password_no_pin_text": "Soon more than one person will share this %2$s, so each of you needs a PIN. Enter %1$s’s ListenUp password, then choose one.",
+    "password_no_pin_text": "More than one person uses this %2$s, so each of you needs a PIN. Enter %1$s’s ListenUp password, then choose one.",
     "password_label": "Your ListenUp password",
     "password_wrong": "That password isn’t right. Try again.",
     "password_too_many": "Too many tries. Wait a few minutes, then try again.",

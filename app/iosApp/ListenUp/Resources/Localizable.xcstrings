@@ -31434,7 +31434,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Soon more than one person will share this %2$@, so each of you needs a PIN. Enter %1$@’s ListenUp password, then choose one."
+            "value": "More than one person uses this %2$@, so each of you needs a PIN. Enter %1$@’s ListenUp password, then choose one."
           }
         }
       }
