@@ -301,7 +301,7 @@ private fun Hero(
  * button names the book — "Continue The Hero of Ages", or "Start The Final Empire" on a series not
  * yet begun (`series.continue_title` / `series.start_title`) — and says where it sits underneath
  * (`series.continue_where`). So does any page in a reading order someone made, flat ones included, since "Book 3" would
- * sit beside that order's own numbers: over "Ultimate Read Order · Book 8", or the book's place in its series once
+ * sit beside that order's own numbers: over "Ultimate Read Order · 8 of 28", or the book's place in its series once
  * Continue has moved on to the books outside the order. Start or Continue is the ViewModel's word on every page —
  * [com.calypsan.listenup.client.presentation.seriesdetail.SeriesResumeUi.hasStarted] — so a series
  * with Book 1 finished continues Book 2, the same as Android and iOS. A part of a book is named and played as itself.
@@ -333,27 +333,17 @@ private fun ResumeAction(
         }
         if (named != null) {
             Span(attrs = { classes("sd-resume-where") }) {
-                Text(resumePlace(named, state.order.list))
+                Text(resumePlace(named))
             }
         }
     }
 }
 
-/**
- * Where the resumed book sits: its place in the order the page follows, else in its series. A part's is "Ultimate Read
- * Order · 17 of 28", since it is not the 17th book of anything.
- */
-private fun resumePlace(
-    resume: SeriesResumeUi,
-    list: SeriesOrderList,
-): String {
-    val order = resume.order
-    return when {
-        order == null -> resume.sequence?.let { bookOfSeries(resume.seriesName, it) } ?: resume.seriesName
-        resume.part != null && list is SeriesOrderList.Numbered -> "${order.name} · ${order.number} of ${list.total}"
-        else -> bookOfSeries(order.name, order.number.toString())
-    }
-}
+/** Where what is resumed sits: its place in the order the page follows, else in its series. */
+private fun resumePlace(resume: SeriesResumeUi): String =
+    resume.order?.let { facts(it.name, "${it.number} of ${it.total}") }
+        ?: resume.sequence?.let { bookOfSeries(resume.seriesName, it) }
+        ?: resume.seriesName
 
 @Composable
 private fun StatPill(

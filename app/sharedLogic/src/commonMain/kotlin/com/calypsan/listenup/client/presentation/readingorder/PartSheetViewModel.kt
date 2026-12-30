@@ -7,6 +7,7 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
+import com.calypsan.listenup.client.domain.readingorder.BookReadingState
 import com.calypsan.listenup.client.domain.readingorder.EntryNote
 import com.calypsan.listenup.client.domain.readingorder.PartMark
 import com.calypsan.listenup.client.domain.readingorder.PartProgress
@@ -73,8 +74,16 @@ class PartSheetViewModel internal constructor(
 
     private fun observeSheet(part: ReadingOrderEntry.Part): Flow<PartSheetUiState> {
         val listening =
-            combine(readingOrders.observePartProgress([part]), positions.observe(part.bookId)) { progress, place ->
-                PartListening(progress[part.id] ?: PartProgress.NotStarted, place, goesOnAt(part, place) != null)
+            combine(
+                readingOrders.observePartProgress([part]),
+                readingOrders.observeReadingStates([part.bookId]),
+                positions.observe(part.bookId),
+            ) { progress, books, place ->
+                PartListening(
+                    progress = progress[part.id] ?: PartProgress.NotStarted,
+                    isBookFinished = books[part.bookId] is BookReadingState.Finished,
+                    goesOn = goesOnAt(part, place) != null,
+                )
             }
         return combine(
             flow = books.observeBookListItems([part.bookId.value]),
@@ -93,7 +102,7 @@ class PartSheetViewModel internal constructor(
                 durationMs = row.durationMs,
                 progress = listening.progress.toEntryProgress(row.durationMs),
                 finishedAtMs = (listening.progress as? PartProgress.Finished)?.atMs,
-                isFinishedWithBook = listening.progress is PartProgress.Finished && listening.place?.isFinished == true,
+                isFinishedWithBook = listening.progress is PartProgress.Finished && listening.isBookFinished,
                 play = listening.play,
                 marking = marking,
             )
@@ -136,7 +145,7 @@ class PartSheetViewModel internal constructor(
 /** How the listener stands with a part. [goesOn] is whether picking it goes on from a place inside it. */
 private data class PartListening(
     val progress: PartProgress,
-    val place: PlaybackPosition?,
+    val isBookFinished: Boolean,
     val goesOn: Boolean,
 ) {
     val play: PartPlayOffer

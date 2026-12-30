@@ -138,7 +138,7 @@ internal object LanternCoast {
                     seriesName = SERIES,
                     sequence = null,
                     hasStarted = true,
-                    order = ResumeOrderUi("Slowly, by lamplight", bell.number),
+                    order = ResumeOrderUi("Slowly, by lamplight", bell.number, total = rows.size),
                     part = BookPart(bell.entryId, bell.title),
                 ),
             order =

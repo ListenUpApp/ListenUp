@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.playback
 
+import com.calypsan.listenup.client.domain.readingorder.HeardWhen
 import com.calypsan.listenup.client.domain.readingorder.SavedPlace
 import com.calypsan.listenup.core.ReadingOrderEntryId
 import kotlinx.coroutines.flow.Flow
@@ -21,6 +22,9 @@ internal interface PartsOnRecord {
         part: PlayingPart,
         saved: SavedPlace?,
     ): Long?
+
+    /** When the listener last heard [part], live, or null while nothing they heard of it counts. */
+    fun observeLastHeard(part: PlayingPart): Flow<HeardWhen?>
 }
 
 /**

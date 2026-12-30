@@ -278,8 +278,17 @@ class SeriesDetailReadingOrderTest :
                         seriesName = "Mistborn Era 2",
                         sequence = "1",
                         hasStarted = true,
-                        order = ResumeOrderUi("Ultimate Read Order", 4),
+                        order = ResumeOrderUi("Ultimate Read Order", number = 4, total = 4),
                     )
+            }
+        }
+
+        test("on a sub-series' page Continue counts in the whole order, not in what the page has of it") {
+            runTest {
+                val page = openPage("mistborn", following("cosmere", ultimate.choice))
+
+                page.numbered.rows.size shouldBe 3
+                page.ready.resumeBook?.order shouldBe ResumeOrderUi("Ultimate Read Order", number = 2, total = 4)
             }
         }
 

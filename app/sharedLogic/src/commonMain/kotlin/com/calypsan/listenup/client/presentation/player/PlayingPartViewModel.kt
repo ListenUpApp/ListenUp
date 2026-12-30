@@ -114,13 +114,23 @@ class PlayingPartViewModel internal constructor(
                 }
             }.flatMapLatest { ending -> ending.next.withBook().map { ending to it } }
             .let { endings ->
-                combine(endings, question, session.partEndedWithTimer) { [ending, next], question, isTimerUp ->
+                combine(
+                    flow = endings,
+                    flow2 = question,
+                    flow3 = session.partEndedWithTimer,
+                    flow4 = partsOnRecord.observeLastHeard(ended),
+                ) { [ending, next], question, isTimerUp, heard ->
                     PartEnded(
                         part = ended,
                         next = next,
                         completedOrder = ending.completed,
                         book = ending.offerFor(ended, question),
                         isTimerUp = isTimerUp,
+                        // The last of it is stored in a moment. Until then this is a time from before.
+                        listened =
+                            heard
+                                ?.takeIf { it.endedAtMs >= ended.chosenAtMs }
+                                ?.run { PartListened(startedAtMs, endedAtMs) },
                     )
                 }
             }
@@ -506,6 +516,8 @@ sealed interface PlayingPartUiState {
  * @property next what the reading order goes on with, or null when it has nothing left, or isn't followed.
  * @property completedOrder the name of the followed order that has nothing left after the part, or null.
  * @property isTimerUp whether the sleep timer was up there too.
+ * @property listened when they heard it this time, for "Finished today · 6h 17m · 8 Dec – 14 Dec". Null when that isn't
+ *   known: show the length alone.
  */
 data class PartEnded(
     val part: PlayingPart,
@@ -513,6 +525,13 @@ data class PartEnded(
     val completedOrder: String?,
     val book: PartEndedBook,
     val isTimerUp: Boolean,
+    val listened: PartListened? = null,
+)
+
+/** When a listener began a part, and when they heard the last of it. */
+data class PartListened(
+    val startedAtMs: Long,
+    val finishedAtMs: Long,
 )
 
 /** An end of a part. */

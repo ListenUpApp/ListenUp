@@ -65,7 +65,7 @@ internal object CosmereOrders {
     fun ultimate(): SeriesDetailUiState.Ready =
         groupedCosmere().let { page ->
             page.copy(
-                resumeBook = page.resumeBook?.copy(order = ResumeOrderUi(ULTIMATE, 4)),
+                resumeBook = page.resumeBook?.copy(order = ResumeOrderUi(ULTIMATE, 4, total = 12)),
                 order =
                     SeriesOrderUi(
                         selected = ultimateChoice,
@@ -97,7 +97,7 @@ internal object CosmereOrders {
     ): SeriesDetailUiState.Ready =
         ultimate().withNumbered { copy(name = name) }.let { page ->
             page.copy(
-                resumeBook = page.resumeBook?.copy(order = ResumeOrderUi(name, 4)),
+                resumeBook = page.resumeBook?.copy(order = ResumeOrderUi(name, 4, total = 12)),
                 order =
                     page.order.copy(
                         selected = SeriesOrderChoiceUi.UserMade("in-world"),
@@ -156,7 +156,7 @@ internal object CosmereOrders {
                                 isNotInOrderCollapsed = true,
                             ),
                     ),
-                resumeBook = page.resumeBook?.copy(order = ResumeOrderUi(ULTIMATE, 4)),
+                resumeBook = page.resumeBook?.copy(order = ResumeOrderUi(ULTIMATE, 4, total = 12)),
             )
         }.withEntryProgress()
 
@@ -177,7 +177,7 @@ internal object CosmereOrders {
         ultimate()
             .withNumbered {
                 copy(rows = rows + OrderedBookRow("entry-again", 9, era1Books[2], eraOneBook("3")), total = 9)
-            }.let { it.copy(resumeBook = it.resumeBook?.copy(order = ResumeOrderUi(ULTIMATE, 9))) }
+            }.let { it.copy(resumeBook = it.resumeBook?.copy(order = ResumeOrderUi(ULTIMATE, 9, total = 12))) }
             .withEntryProgress()
 
     /** Cosmere once its order is finished: Continue has moved on to The Well of Ascension, outside it. */

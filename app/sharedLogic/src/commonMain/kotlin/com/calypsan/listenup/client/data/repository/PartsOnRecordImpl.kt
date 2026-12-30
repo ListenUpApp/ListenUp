@@ -8,7 +8,9 @@ import com.calypsan.listenup.client.data.local.db.ReadingOrderPartEntity
 import com.calypsan.listenup.client.data.local.db.ReadingOrderPartMarkDao
 import com.calypsan.listenup.client.domain.readingorder.BookListening
 import com.calypsan.listenup.client.domain.readingorder.BookStretch
+import com.calypsan.listenup.client.domain.readingorder.HeardWhen
 import com.calypsan.listenup.client.domain.readingorder.SavedPlace
+import com.calypsan.listenup.client.domain.readingorder.lastHeard
 import com.calypsan.listenup.client.domain.readingorder.placeToGoOnFrom
 import com.calypsan.listenup.client.playback.PartsOnRecord
 import com.calypsan.listenup.client.playback.PlayingPart
@@ -16,6 +18,8 @@ import com.calypsan.listenup.client.playback.toPlayingPart
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 /** [PartsOnRecord] from Room, so a part starts without the network. */
@@ -55,4 +59,17 @@ internal class PartsOnRecordImpl(
             entryId = part.entryId,
         )
     }
+
+    override fun observeLastHeard(part: PlayingPart): Flow<HeardWhen?> =
+        combine(
+            listeningEventDao.observeHeardSpans([part.bookId]),
+            playbackPositionDao.observeReadingProgress([part.bookId]),
+            markDao.observeLive(),
+        ) { spans, places, marks ->
+            lastHeard(
+                part = BookStretch(part.startMs, part.endMs),
+                book = listeningByBook(spans, places)[part.bookId] ?: BookListening(),
+                mark = marks.firstOrNull { it.entryId == part.entryId.value }.toMark(),
+            )
+        }.distinctUntilChanged()
 }

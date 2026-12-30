@@ -246,14 +246,14 @@ class SeriesOrderedBooksTest :
             val root = page(CosmereOrders.ultimate())
 
             root.texts(".sd-actions button") shouldBe ["Continue The Hero of Ages"]
-            root.texts(".sd-resume-where") shouldBe ["Ultimate Read Order · Book 4"]
+            root.texts(".sd-resume-where") shouldBe ["Ultimate Read Order · 4 of 12"]
         }
 
         test("a flat page names the book and its place too, once it follows an order") {
             val root = page(CosmereOrders.eraOne())
 
             root.texts(".sd-actions button") shouldBe ["Continue The Hero of Ages"]
-            root.texts(".sd-resume-where") shouldBe ["Ultimate Read Order · Book 4"]
+            root.texts(".sd-resume-where") shouldBe ["Ultimate Read Order · 4 of 12"]
         }
 
         test("a flat page past the end of its order still names the book, over its place in the series") {
