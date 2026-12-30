@@ -28205,6 +28205,28 @@
         }
       }
     },
+    "part.play_next_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play next: %1$@"
+          }
+        }
+      }
+    },
+    "part.play_next_a11y_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play Next: %1$@"
+          }
+        }
+      }
+    },
     "part.play_title_ios": {
       "extractionState": "manual",
       "localizations": {

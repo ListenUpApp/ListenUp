@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.design.components
 
 import androidx.compose.runtime.Composable
+import com.calypsan.listenup.client.domain.model.NextInSeries
 import com.calypsan.listenup.client.domain.readingorder.EntryNote
 import com.calypsan.listenup.client.domain.readingorder.partNote
 import listenup.composeapp.generated.resources.Res
@@ -19,3 +20,7 @@ internal fun fromBook(
     } else {
         stringResource(Res.string.part_from, book)
     }
+
+/** Under the name of a story that comes next: the book it is from. Null for a book. */
+@Composable
+internal fun NextInSeries.fromLine(): String? = part?.let { fromBook(part = it.name, book = title) }

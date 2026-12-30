@@ -23,6 +23,7 @@ import androidx.compose.ui.test.performKeyInput
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.client.features.devicesignin.RoomTheme
 import com.calypsan.listenup.client.features.home.nextBook
+import com.calypsan.listenup.client.features.home.storyAsNext
 import com.calypsan.listenup.client.features.nowplaying.NO_COVER
 import com.calypsan.listenup.client.features.nowplaying.PartActions
 import com.calypsan.listenup.client.features.nowplaying.bookChapterRows
@@ -401,6 +402,18 @@ class TvPlayerScreenTest {
         composeRule.onNodeWithText("Play next book").assertIsFocused()
         press("Up", "Right", "Right", "Right", "Left", "OK")
         calls shouldContainExactly ["rate 3"]
+    }
+
+    @Test
+    fun `at the end of a book the next may be a story, named with the book it is from and no number`() {
+        show(finished(next = true).run { copy(finished = finished?.copy(nextBook = storyAsNext())) })
+        composeRule.onNodeWithText("Next in Ultimate Read Order").assertExists()
+        composeRule.onNodeWithText("The Ferryman's Bell").assertExists()
+        composeRule.onNodeWithText("from Low Water", substring = true).assertExists()
+        composeRule.onNodeWithText("Book 2", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Play next").assertIsFocused()
+        press("OK")
+        calls shouldContainExactly ["card PlayNextBook"]
     }
 
     @Test
