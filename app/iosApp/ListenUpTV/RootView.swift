@@ -26,6 +26,8 @@ private struct ProfileView: View {
     @State private var welcome = WelcomeHold()
     /// Whether they left the app with a book playing.
     @State private var hasLeft = false
+    /// Whether others have a profile here too. That can't change while this one is open.
+    @State private var isShared = IosProfiles.shared.screens.isShared
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -38,7 +40,7 @@ private struct ProfileView: View {
             .onChange(of: auth.state, initial: true) { connectIfSignedIn() }
             .onChange(of: scenePhase) {
                 connectIfSignedIn()
-                guard place == .library else { return }
+                guard place.closesOnLeaving(isShared: isShared) else { return }
                 switch scenePhase {
                 case .background where TelevisionPlayer.isListening:
                     hasLeft = true
@@ -46,7 +48,7 @@ private struct ProfileView: View {
                 case .background: LeavingTheApp.closeLibrary()
                 case .active:
                     // What they left playing has ended, and somebody else may have the remote now.
-                    if hasLeft, !TelevisionPlayer.isListening { IosProfiles.shared.screens.switchProfile() }
+                    if hasLeft, !TelevisionPlayer.isListening { showPeople() }
                     hasLeft = false
                 default: break
                 }
@@ -56,15 +58,21 @@ private struct ProfileView: View {
 
     private var place: Place { Place(auth.state, isWelcoming: welcome.isCodeOnScreen) }
 
+    private func showPeople() { IosProfiles.shared.screens.switchProfile() }
+
+    /// Back from a page that keeps this person out of their library leads to the others, where there are any.
+    private var onBack: (() -> Void)? { isShared ? showPeople : nil }
+
     @ViewBuilder
     private var page: some View {
         switch place {
         case .opening: OpeningView()
-        case .server: SelectServerView()
-        case .serverNotSetUp: ServerNotSetUpView()
-        case .signIn: SignInView(welcome: welcome, isInLibrary: auth.state.isInLibrary)
+        case .server: SelectServerView(onBack: onBack)
+        case .serverNotSetUp: ServerNotSetUpView(onBack: onBack)
+        case .signIn: SignInView(welcome: welcome, isInLibrary: auth.state.isInLibrary, onBack: onBack)
         case .waitingForApproval:
             WaitingForApprovalView(userId: auth.pendingApprovalUserId, email: auth.pendingApprovalEmail)
+                .onExitCommand(perform: onBack)
         case .library: LibraryTabs(isSignedOut: auth.state == .sessionLapsed)
         }
     }
@@ -101,6 +109,10 @@ enum Place: Equatable {
         case .authenticated, .sessionLapsed: isWelcoming ? .signIn : .library
         }
     }
+
+    /// Whether the profile closes as its person leaves the app. On a television others use too it does on every page,
+    /// so that nobody opens the app on somebody else's way in.
+    func closesOnLeaving(isShared: Bool) -> Bool { self == .library || isShared }
 }
 
 extension AuthStateKind {

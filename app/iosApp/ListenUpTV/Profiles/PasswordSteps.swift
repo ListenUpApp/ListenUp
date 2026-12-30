@@ -92,9 +92,10 @@ struct JoinView: View {
     private var content: some View {
         switch place {
         case .opening, .library: OpeningLibraryView(face: nil).onExitCommand(perform: onBack)
-        case .server: SelectServerView().onExitCommand(perform: onBack)
-        case .serverNotSetUp: ServerNotSetUpView().onExitCommand(perform: onBack)
-        case .signIn: SignInView(welcome: welcome, isInLibrary: auth.state.isInLibrary, joining: onBack)
+        case .server: SelectServerView(onBack: onBack)
+        case .serverNotSetUp: ServerNotSetUpView(onBack: onBack)
+        case .signIn:
+            SignInView(welcome: welcome, isInLibrary: auth.state.isInLibrary, isJoining: true, onBack: onBack)
         // They can't stay without an account that works, and nobody should wait here in front of others' libraries.
         case .waitingForApproval:
             MessageView(

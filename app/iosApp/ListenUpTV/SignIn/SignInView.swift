@@ -6,18 +6,27 @@ struct SignInView: View {
     let welcome: WelcomeHold
     /// Whether somebody has just been signed in.
     let isInLibrary: Bool
-    /// Set for someone new on a television others already use: the way back to them.
-    let joining: (() -> Void)?
+    /// Whether this is someone new on a television others already use.
+    let isJoining: Bool
+    /// False over an open library, which belongs to its server.
+    let offersOtherServer: Bool
+    /// The way back to the others who use this television, if there are any.
+    let onBack: (() -> Void)?
 
     @State private var observer: DeviceCodeObserver
     @State private var isTypingPassword = false
 
-    init(welcome: WelcomeHold, isInLibrary: Bool, joining: (() -> Void)? = nil) {
+    init(
+        welcome: WelcomeHold, isInLibrary: Bool, isJoining: Bool = false, offersOtherServer: Bool = true,
+        onBack: (() -> Void)? = nil
+    ) {
         self.welcome = welcome
         self.isInLibrary = isInLibrary
-        self.joining = joining
+        self.isJoining = isJoining
+        self.offersOtherServer = offersOtherServer
+        self.onBack = onBack
         _observer = State(initialValue: DeviceCodeObserver(
-            viewModel: KoinHelper.shared.getDeviceCodeViewModel(hasOthers: joining != nil)
+            viewModel: KoinHelper.shared.getDeviceCodeViewModel(hasOthers: isJoining)
         ))
     }
 
@@ -55,17 +64,22 @@ struct SignInView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .focusable()
         case .notSupported:
-            PasswordView(serverName: observer.serverName, onSignedIn: signedInByPassword)
-                .onExitCommand(perform: joining)
+            passwordView.onExitCommand(perform: onBack)
         default:
             NavigationStack {
-                CodeView(observer: observer, isJoining: joining != nil) { isTypingPassword = true }
-                    .onExitCommand(perform: joining)
-                    .navigationDestination(isPresented: $isTypingPassword) {
-                        PasswordView(serverName: observer.serverName, onSignedIn: signedInByPassword)
-                    }
+                CodeView(observer: observer, isJoining: isJoining, offersOtherServer: offersOtherServer) {
+                    isTypingPassword = true
+                }
+                .onExitCommand(perform: onBack)
+                .navigationDestination(isPresented: $isTypingPassword) { passwordView }
             }
         }
+    }
+
+    private var passwordView: some View {
+        PasswordView(
+            serverName: observer.serverName, offersOtherServer: offersOtherServer, onSignedIn: signedInByPassword
+        )
     }
 
     /// They typed their own name: nobody needs telling who it was.

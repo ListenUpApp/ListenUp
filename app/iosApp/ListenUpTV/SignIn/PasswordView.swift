@@ -4,6 +4,7 @@ import SwiftUI
 /// Signing in with an address and a password, on the system's keyboard. A nearby iPhone offers to type.
 struct PasswordView: View {
     let serverName: String?
+    var offersOtherServer = true
     let onSignedIn: () -> Void
 
     @State private var viewModel = LoginViewModelWrapper(viewModel: KoinHelper.shared.getLoginViewModel())
@@ -38,7 +39,7 @@ struct PasswordView: View {
                     }
                 }
                 .disabled(!isReady)
-                ChangeServerButton()
+                if offersOtherServer { ChangeServerButton() }
             }
         }
         .frame(maxWidth: 1080)

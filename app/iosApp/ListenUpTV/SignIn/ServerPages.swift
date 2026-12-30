@@ -3,6 +3,9 @@ import SwiftUI
 
 /// Which server to use: those found on the network, or one typed in.
 struct SelectServerView: View {
+    /// The way back to the others who use this television, if there are any.
+    var onBack: (() -> Void)?
+
     @Environment(\.scenePhase) private var scenePhase
     @State private var viewModel = ServerSelectViewModelWrapper(
         viewModel: KoinHelper.shared.getServerSelectViewModel()
@@ -27,6 +30,8 @@ struct SelectServerView: View {
             .frame(maxHeight: .infinity, alignment: .top)
             .padding(.top, 120)
             .defaultFocus($focus, .typed)
+            // On this page, not around all of them: from the address, Back leads here.
+            .onExitCommand(perform: onBack)
             .navigationDestination(isPresented: $isTyping) { ServerAddressView() }
         }
         .onAppear {
@@ -208,6 +213,9 @@ private struct ServerAddressView: View {
 
 /// A server nobody has set up. That takes a keyboard, so it is done elsewhere.
 struct ServerNotSetUpView: View {
+    /// The way back to the others who use this television, if there are any.
+    var onBack: (() -> Void)?
+
     var body: some View {
         MessageView(title: String(localized: "tv.not_set_up"), text: String(localized: "tv.not_set_up_text")) {
             Button(String(localized: "common.try_again").titleStyled) {
@@ -220,7 +228,9 @@ struct ServerNotSetUpView: View {
                 }
             }
             ChangeServerButton()
+            if let onBack { Button(String(localized: "profiles.back_to_list").titleStyled, action: onBack) }
         }
+        .onExitCommand(perform: onBack)
     }
 }
 

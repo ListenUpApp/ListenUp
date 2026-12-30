@@ -6,6 +6,7 @@ struct CodeView: View {
     let observer: DeviceCodeObserver
     /// Whether others already use this television.
     var isJoining = false
+    var offersOtherServer = true
     let onPassword: () -> Void
 
     /// Swaps the picture and the words, so neither wears its shape into the panel.
@@ -68,7 +69,7 @@ struct CodeView: View {
             }
             HStack(spacing: 32) {
                 passwordButton.disabled(observer.page == .unreachable)
-                ChangeServerButton()
+                if offersOtherServer { ChangeServerButton() }
             }
             .padding(.top, Spacing.m)
         }

@@ -141,7 +141,8 @@ private struct SigningInAgain: ViewModifier {
     func body(content: Content) -> some View {
         content
             .fullScreenCover(isPresented: $isPresented) {
-                SignInView(welcome: welcome, isInLibrary: !isSignedOut).background(.black)
+                SignInView(welcome: welcome, isInLibrary: !isSignedOut, offersOtherServer: false)
+                    .background(.black)
             }
             .onChange(of: isSignedOut || welcome.isCodeOnScreen) { _, isStillNeeded in
                 if !isStillNeeded { isPresented = false }
