@@ -16,12 +16,19 @@ import dev.mokkery.mock
 import dev.mokkery.verifySuspend
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -230,10 +237,10 @@ class ImageRepositoryImplTest :
                     )
 
                 repeat(1_500) { repo.ensureBookCoverCached(BookId("book-$it")) }
-                repeat(50) {
-                    repo.ensureContributorImageCached("person-$it")
-                    repo.ensureSeriesCoverCached("series-$it")
-                    repo.ensureUserAvatarCached("user-$it")
+                repeat(50) { number ->
+                    repo.ensureContributorImageCached("person-$number")
+                    repo.ensureSeriesCoverCached("series-$number")
+                    repo.ensureUserAvatarCached("user-$number")
                 }
                 advanceUntilIdle()
 
@@ -250,12 +257,74 @@ class ImageRepositoryImplTest :
                 advanceUntilIdle()
                 ["passed", "wanted again", "on the screen", "wanted again"].forEach(rig.repo::ensureSeriesCoverCached)
 
-                repeat(6) {
-                    rig.gates[it].complete(Unit)
+                repeat(6) { place ->
+                    rig.gates[place].complete(Unit)
                     advanceUntilIdle()
                 }
 
                 rig.started.drop(3) shouldBe ["wanted again", "on the screen", "passed"]
+            }
+        }
+
+        test("a fetch whose connection was closed under it leaves the others their turn") {
+            runTest {
+                val arrived = mutableListOf<String>()
+                val repo =
+                    repositoryFetchingCovers(this) { id ->
+                        if (id.startsWith("cut-off")) throw CancellationException("Parent job is Completed")
+                        arrived += id
+                        AppResult.Success(true)
+                    }
+
+                repeat(10) { repo.ensureBookCoverCached(BookId("waiting-$it")) }
+                repeat(5) { repo.ensureBookCoverCached(BookId("cut-off-$it")) }
+                advanceUntilIdle()
+
+                arrived.size shouldBe 10
+            }
+        }
+
+        test("when the app's scope ends, what waits is no longer fetched") {
+            runTest {
+                val started = mutableListOf<String>()
+                val appScope = CoroutineScope(coroutineContext + Job())
+                val repo =
+                    repositoryFetchingCovers(appScope) { id ->
+                        started += id
+                        delay(1.seconds)
+                        AppResult.Success(true)
+                    }
+
+                repeat(10) { repo.ensureBookCoverCached(BookId("book-$it")) }
+                runCurrent()
+                appScope.cancel()
+                advanceUntilIdle()
+
+                started.size shouldBe 3
+            }
+        }
+
+        test("fetches that never end give their places back after half a minute, and may be asked for again") {
+            runTest {
+                val started = mutableListOf<String>()
+                var arrivedAt: Duration? = null
+                val repo =
+                    repositoryFetchingCovers(this) { id ->
+                        started += id
+                        if (id.startsWith("stuck")) awaitCancellation()
+                        arrivedAt = testScheduler.currentTime.milliseconds
+                        AppResult.Success(true)
+                    }
+
+                repeat(3) { repo.ensureBookCoverCached(BookId("stuck-$it")) }
+                runCurrent()
+                repo.ensureBookCoverCached(BookId("waiting"))
+                advanceUntilIdle()
+                arrivedAt shouldBe 30.seconds
+
+                repo.ensureBookCoverCached(BookId("stuck-0"))
+                advanceUntilIdle()
+                started.count { it == "stuck-0" } shouldBe 2
             }
         }
 
@@ -283,3 +352,18 @@ class ImageRepositoryImplTest :
             }
         }
     })
+
+private fun repositoryFetchingCovers(
+    appScope: CoroutineScope,
+    fetch: suspend (String) -> AppResult<Boolean>,
+): ImageRepositoryImpl {
+    val imageDownloader: ImageDownloaderContract = mock()
+    everySuspend { imageDownloader.downloadCover(any()) } calls { args -> fetch(args.arg<BookId>(0).value) }
+    return ImageRepositoryImpl(
+        imageDownloader = imageDownloader,
+        imageStorage = mock(),
+        imageApi = mock(),
+        appScope = appScope,
+        serverSupport = FakeServerSupport(),
+    )
+}
