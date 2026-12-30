@@ -91,6 +91,8 @@ enum RestingPainter {
             group.addTask {
                 for var request in requests where !Task.isCancelled {
                     request.options.insert(.disableMemoryCache)
+                    // Behind every cover that somebody is looking at.
+                    request.priority = .low
                     // What a file holds may be older than what the cache's key says.
                     if request.url?.isFileURL == true { request.options.insert(.disableDiskCache) }
                     if let image = try? await ImagePipeline.shared.image(for: request).cgImage { return image }
