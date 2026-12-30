@@ -433,6 +433,10 @@ internal class SyncEngine(
      * that died while backgrounded. [reconnect] resumes from the stored `Last-Event-Id`, so no events
      * are missed. [lifecycleReconcile] runs regardless (it's the debounced catch-up + digest pass).
      *
+     * On a live connection it first sends what is still queued, waits or not: someone who comes back to the app, or
+     * asks it to sync, shouldn't have to sit out the wait of an edit the server failed to take earlier. A re-opened
+     * connection does the same by itself (see [ensureDrainScheduling]).
+     *
      * URL re-resolution and any streaming-client rebuild are the repository seam's responsibility
      * (it owns [com.calypsan.listenup.client.data.connection.ConnectionCoordinator]); this method
      * owns the firehose lifecycle + reconcile. [forceReconcile] bypasses the reconcile debounce for
@@ -442,6 +446,8 @@ internal class SyncEngine(
         if (state.value.connection !is ConnectionState.Connected) {
             logger.info { "recoverRealtime: firehose is ${state.value.connection}; re-opening" }
             reconnect()
+        } else if (canReachServer()) {
+            runDrain(ignoringWaits = true)
         }
         lifecycleReconcile(force = forceReconcile)
     }

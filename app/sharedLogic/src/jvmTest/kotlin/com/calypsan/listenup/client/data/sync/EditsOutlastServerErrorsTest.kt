@@ -102,6 +102,20 @@ class EditsOutlastServerErrorsTest :
             }
         }
 
+        test("coming back to the app sends a waiting edit without sitting out its wait") {
+            withDevice { device ->
+                device.server.wellAt = 30.seconds.inWholeMilliseconds
+                device.launchApp()
+                device.rename(TAG_ID, EDITED)
+                val _ = device.namesShownFor(35.seconds)
+                device.server.names[TAG_ID] shouldBe BEFORE
+
+                device.comeBackToApp()
+
+                device.server.names[TAG_ID] shouldBe EDITED
+            }
+        }
+
         test("an edit the server never takes leaves the queue, holds up no other, and can still be sent by hand") {
             withDevice { device ->
                 device.server.wellAt = Long.MAX_VALUE
@@ -240,6 +254,8 @@ private class Device(
         state.setConnection(ConnectionState.Connected(lastEventId = null))
         test.runCurrent()
     }
+
+    suspend fun comeBackToApp() = engine.recoverRealtime()
 
     suspend fun failuresOf(entityId: String): Int? =
         db
