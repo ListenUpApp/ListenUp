@@ -1,5 +1,11 @@
 package com.calypsan.listenup.client.navigation.entries
 
+import io.kotest.matchers.shouldBe
+import com.calypsan.listenup.client.presentation.profiles.LeaveToAdd
+import com.calypsan.listenup.client.design.LocalDeviceProfiles
+import com.calypsan.listenup.client.design.DeviceProfiles
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.activity.ComponentActivity
 import io.kotest.matchers.collections.shouldBeEmpty
 import com.calypsan.listenup.client.presentation.startup.LibraryReadiness
 import com.calypsan.listenup.client.features.devicesignin.RemoteButton
@@ -16,7 +22,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.isFocused
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
@@ -40,7 +46,7 @@ import java.io.File
 @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi-notouch-dpad")
 class TvLibraryMessagesTest {
     @get:Rule
-    val composeRule = createComposeRule()
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val calls = mutableListOf<String>()
 
@@ -71,6 +77,56 @@ class TvLibraryMessagesTest {
         picture("android-tv-no-library")
         press("OK", "Right", "OK")
         calls shouldContainExactly ["again", "out"]
+    }
+
+    private fun back() {
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+    }
+
+    private fun showNoLibrary(isShared: Boolean) =
+        show {
+            val profiles =
+                DeviceProfiles(
+                    isShared = isShared,
+                    firstName = "Ines",
+                    device = "TV",
+                    switchProfile = { calls += "switch" },
+                    signOut = {},
+                    leaveToAdd = { LeaveToAdd.NOT_NOW },
+                )
+            CompositionLocalProvider(LocalDeviceProfiles provides profiles) {
+                NoLibraryYet(readiness, onTryAgain = { calls += "again" }, onSignOut = { calls += "out" })
+            }
+        }
+
+    @Test
+    fun `while the server is asked again no key signs out behind the loader, and Back still leads to the others`() {
+        readiness = LibraryReadiness.NeedsSetup
+        showNoLibrary(isShared = true)
+        press("OK")
+        become(LibraryReadiness.Checking)
+        press("Right", "OK")
+        calls shouldContainExactly ["again"]
+        back()
+        calls shouldContainExactly ["again", "switch"]
+        become(LibraryReadiness.NeedsSetup)
+        text("Try again").assertIsFocused()
+    }
+
+    @Test
+    fun `Back leads to the others from a check that failed too`() {
+        readiness = LibraryReadiness.CheckFailed
+        showNoLibrary(isShared = true)
+        back()
+        calls shouldContainExactly ["switch"]
+    }
+
+    @Test
+    fun `on a television of one's own Back leaves the app`() {
+        readiness = LibraryReadiness.NeedsSetup
+        showNoLibrary(isShared = false)
+        composeRule.activity.onBackPressedDispatcher.hasEnabledCallbacks() shouldBe false
     }
 
     private var readiness by mutableStateOf<LibraryReadiness>(LibraryReadiness.Ready)

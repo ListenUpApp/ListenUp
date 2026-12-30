@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.navigation.entries
 
+import com.calypsan.listenup.client.design.signOutOr
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -49,7 +50,7 @@ internal fun TvSettingsEntry(
                     sleep = settings::setDefaultSleepTimerMin,
                     rewindOnResume = settings::setAutoRewindEnabled,
                     openLicenses = { routes.backStack.add(Licenses) },
-                    signOut = settings::signOut,
+                    signOut = profiles.signOutOr(alone = settings::signOut),
                     switchProfile = profiles?.takeIf { it.isShared }?.switchProfile,
                 ),
             frame = routes.frame(Settings),

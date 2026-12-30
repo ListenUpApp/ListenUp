@@ -26,13 +26,11 @@ internal fun EntryProviderScope<NavKey>.librarySetupEntry(
 ) {
     entry<LibrarySetup> {
         if (LocalDeviceContext.current.isLeanback) {
-            val retry = startupViewModel::retryLibrarySetupCheck
-            // Asking again can fail as well.
-            if (readiness() is LibraryReadiness.CheckFailed) {
-                LibraryCheckFailedScreen(onTryAgain = retry, onSignOut = onSignOut)
-            } else {
-                NoLibraryScreen(onTryAgain = retry, onSignOut = onSignOut)
-            }
+            NoLibraryYet(
+                readiness = readiness(),
+                onTryAgain = startupViewModel::retryLibrarySetupCheck,
+                onSignOut = onSignOut,
+            )
             return@entry
         }
         com.calypsan.listenup.client.features.setup.LibrarySetupScreen(
