@@ -129,24 +129,40 @@ private fun finishedMeta(
         finishedOn = shortDayMonth(finishedAtMs, zone),
     )
 
-/** The next book, in a reading order or the series: its cover, its title and its place there. Play next book is the card's button. */
+/** The next book, in a reading order or the series: its place there. Play next book is the card's button. */
 @Composable
 private fun NextBook(next: NextInSeries) {
+    NextUpRow(
+        coverTitle = next.title,
+        bookId = next.bookId,
+        coverHash = next.coverHash,
+        label = nextBookLabel(next),
+        title = next.title,
+        place = (next.order?.number?.toString() ?: next.sequenceLabel)?.let(NowPlayingWords::nextBook),
+    )
+}
+
+/** What comes next, on a card that says something is over: its cover, [label] for where it is from, and its [place]. */
+@Composable
+internal fun NextUpRow(
+    coverTitle: String,
+    bookId: String,
+    coverHash: String?,
+    label: String,
+    title: String,
+    place: String?,
+) {
     Div(attrs = { classes("np-card-next") }) {
         Cover(
-            title = next.title,
-            imageUrl = coverUrl(next.bookId, next.coverHash, width = NEXT_COVER * 2),
+            title = coverTitle,
+            imageUrl = coverUrl(bookId, coverHash, width = NEXT_COVER * 2),
             size = NEXT_COVER,
             decorative = true,
         )
         Span(attrs = { classes("np-card-next-text") }) {
-            Span(attrs = { classes("np-card-next-k") }) { Text(nextBookLabel(next)) }
-            Span(attrs = { classes("np-card-next-t") }) { Text(next.title) }
-            (next.order?.number?.toString() ?: next.sequenceLabel)?.let {
-                Span(
-                    attrs = { classes("np-card-next-n") },
-                ) { Text(NowPlayingWords.nextBook(it)) }
-            }
+            Span(attrs = { classes("np-card-next-k") }) { Text(label) }
+            Span(attrs = { classes("np-card-next-t") }) { Text(title) }
+            place?.let { Span(attrs = { classes("np-card-next-n") }) { Text(it) } }
         }
     }
 }

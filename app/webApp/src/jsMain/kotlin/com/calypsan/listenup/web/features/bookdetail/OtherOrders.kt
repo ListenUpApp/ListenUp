@@ -118,7 +118,7 @@ private fun OtherOrder(
     row: BookOrderRow,
     onOpen: () -> Unit,
 ) {
-    val place = "Book ${row.number} of ${row.total}"
+    val place = partNames(row.parts) ?: "Book ${row.number} of ${row.total}"
     val maker = row.makerName?.let { "by $it" }
     val following = row.followingOn?.let(::followingOn)
     AppLink(
@@ -131,7 +131,7 @@ private fun OtherOrder(
     ) {
         Span(attrs = { classes("sd-ord-text") }) {
             Span(attrs = { classes("sd-ord-name") }) { Text(row.orderName) }
-            // en.json's book.order_row_place and book.order_row_place_by
+            // en.json's book.order_row_place, book.order_row_place_by and book.order_row_parts_by
             Span(attrs = { classes("sd-ord-detail") }) { Text(listOfNotNull(place, maker).joinToString(" · ")) }
             following?.let {
                 Span(attrs = { classes("bd-ord-fol") }) {

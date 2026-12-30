@@ -40,7 +40,10 @@ internal fun BookOrderLines(
     }
 }
 
-/** "Book 4 of 12 in Ultimate Read Order" (en.json's `book.order_place`), with the order's name standing out. */
+/**
+ * "Book 4 of 12 in Ultimate Read Order" (en.json's `book.order_place`), or "The Ferry, Lucky Tom and 7 more in Winter, in
+ * order" (`book.order_parts_in`) where the order holds parts of the book, with the order's name standing out.
+ */
 @Composable
 private fun FollowedOrder(
     line: BookOrderLine,
@@ -53,11 +56,23 @@ private fun FollowedOrder(
     }) {
         Icon(WebIcon.ListOrdered, size = ORDER_ICON_SIZE)
         Span {
-            Text("Book ${line.number} of ${line.total} in ")
+            Text("${partNames(line.parts) ?: "Book ${line.number} of ${line.total}"} in ")
             Em { Text(line.orderName) }
         }
     }
 }
+
+/**
+ * "The Ferry", "The Ferry and Lucky Tom" or "The Ferry, Lucky Tom and 7 more" (en.json's `book.order_parts_two` and
+ * `book.order_parts_more`), or null for an order that holds the whole book.
+ */
+internal fun partNames(parts: List<String>): String? =
+    when (parts.size) {
+        0 -> null
+        1 -> parts.first()
+        2 -> "${parts.first()} and ${parts.last()}"
+        else -> "${parts.take(NAMED).joinToString(", ")} and ${parts.size - NAMED} more"
+    }
 
 /** en.json's `book.order_also_in` under a followed line, and `book.order_in` on its own. */
 internal fun otherOrdersText(
@@ -67,5 +82,8 @@ internal fun otherOrdersText(
     val orders = if (count == 1) "1 reading order" else "$count reading orders"
     return if (isBelowFollowed) "Also in $orders" else "In $orders"
 }
+
+/** How many parts are named before the rest are counted. */
+private const val NAMED = 2
 
 private const val ORDER_ICON_SIZE = 18

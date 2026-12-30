@@ -181,7 +181,10 @@ private fun ReadyCard(
     }
 }
 
-/** The next book in a reading order the reader follows: "Up next · 8 of 12", its title and the order's name. */
+/**
+ * What is next in a reading order the reader follows: "Up next · 8 of 12", then the book and the order's name, or the
+ * story and the book it is from.
+ */
 @Composable
 private fun UpNextHomeCard(
     card: UpNextCard,
@@ -203,8 +206,10 @@ private fun UpNextHomeCard(
             Icon(WebIcon.ListOrdered, size = UP_NEXT_ICON_SIZE)
             Span { Text(HomeWords.upNextPlace(card.number, card.total)) }
         }
-        Span(attrs = { classes("home-card-t") }) { Text(card.title) }
-        Span(attrs = { classes("home-card-a") }) { Text(card.orderName) }
+        Span(attrs = { classes("home-card-t") }) { Text(card.part?.name ?: card.title) }
+        Span(attrs = { classes("home-card-a") }) {
+            Text(card.part?.let { HomeWords.from(part = it.name, book = card.title) } ?: card.orderName)
+        }
         if (needsConnection) NeedsConnection()
     }
 }

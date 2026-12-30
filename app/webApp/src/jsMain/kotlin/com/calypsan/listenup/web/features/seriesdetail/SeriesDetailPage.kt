@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.seriesdetail
 
+import com.calypsan.listenup.client.presentation.seriesdetail.OrderedBookRow
 import com.calypsan.listenup.web.design.ButtonSize
 import com.calypsan.listenup.web.design.ButtonKind
 import com.calypsan.listenup.web.design.Button
@@ -57,6 +58,8 @@ fun SeriesDetailPage(
     onOpenLibrary: () -> Unit,
     onOpenBook: (String) -> Unit,
     onPlayBook: (String) -> Unit,
+    onPlayPart: (entryId: String) -> Unit,
+    onOpenPart: (OrderedBookRow) -> Unit,
     onEdit: () -> Unit,
     onOpenSeries: (String) -> Unit,
     onToggleSection: (String) -> Unit,
@@ -91,6 +94,8 @@ fun SeriesDetailPage(
                     SeriesPageActions(
                         onOpenBook,
                         onPlayBook,
+                        onPlayPart,
+                        onOpenPart,
                         onEdit,
                         onOpenSeries,
                         onToggleSection,
@@ -150,6 +155,8 @@ private fun WayBack(
 internal class SeriesPageActions(
     val onOpenBook: (String) -> Unit,
     val onPlayBook: (String) -> Unit,
+    val onPlayPart: (entryId: String) -> Unit,
+    val onOpenPart: (OrderedBookRow) -> Unit,
     val onEdit: () -> Unit,
     val onOpenSeries: (String) -> Unit,
     val onToggleSection: (String) -> Unit,
@@ -220,8 +227,7 @@ private fun SectionedBooks(
                 SeriesBookRow(
                     book = book,
                     seriesId = state.seriesId,
-                    progress = state.bookProgress[book.id],
-                    isFinished = book.id in state.finishedBookIds,
+                    progress = state.progressOf(book),
                     onOpen = { actions.onOpenBook(book.id.value) },
                 )
             }
@@ -268,7 +274,7 @@ private fun Hero(
                 }
             }
 
-            ResumeAction(state, actions.onPlayBook)
+            ResumeAction(state, actions)
         }
 
         // Icon-only, so the accessible name is the attribute rather than the content — the same
@@ -299,15 +305,15 @@ private fun Hero(
  * button names the book — "Continue The Hero of Ages", or "Start The Final Empire" on a series not
  * yet begun (`series.continue_title` / `series.start_title`) — and says where it sits underneath
  * (`series.continue_where`). So does any page in a reading order someone made, flat ones included, since "Book 3" would
- * sit beside that order's own numbers: over "Ultimate Read Order · Book 8", or the book's place in its series once
+ * sit beside that order's own numbers: over "Ultimate Read Order · 8 of 28", or the book's place in its series once
  * Continue has moved on to the books outside the order. Start or Continue is the ViewModel's word on every page —
  * [com.calypsan.listenup.client.presentation.seriesdetail.SeriesResumeUi.hasStarted] — so a series
- * with Book 1 finished continues Book 2, the same as Android and iOS.
+ * with Book 1 finished continues Book 2, the same as Android and iOS. A part of a book is named and played as itself.
  */
 @Composable
 private fun ResumeAction(
     state: SeriesDetailUiState.Ready,
-    onPlayBook: (String) -> Unit,
+    actions: SeriesPageActions,
 ) {
     val target = state.resumeTarget ?: return
     val verb = if (state.resumeBook?.hasStarted == true) "Continue" else "Start"
@@ -321,7 +327,11 @@ private fun ResumeAction(
             "$verb Book $position"
         }
     Div(attrs = { classes("sd-actions") }) {
-        Button(kind = ButtonKind.Primary, onClick = { onPlayBook(target.value) }) {
+        val part = state.resumeBook?.part
+        Button(
+            kind = ButtonKind.Primary,
+            onClick = { if (part != null) actions.onPlayPart(part.entryId) else actions.onPlayBook(target.value) },
+        ) {
             Icon(WebIcon.Play, size = PLAY_ICON_SIZE)
             Text(label)
         }
@@ -333,15 +343,11 @@ private fun ResumeAction(
     }
 }
 
-/** Where the resumed book sits: its place in the order the page follows, else in its series. */
-private fun resumePlace(resume: SeriesResumeUi): String {
-    val order = resume.order
-    return if (order != null) {
-        bookOfSeries(order.name, order.number.toString())
-    } else {
-        resume.sequence?.let { bookOfSeries(resume.seriesName, it) } ?: resume.seriesName
-    }
-}
+/** Where what is resumed sits: its place in the order the page follows, else in its series. */
+private fun resumePlace(resume: SeriesResumeUi): String =
+    resume.order?.let { facts(it.name, "${it.number} of ${it.total}") }
+        ?: resume.sequence?.let { bookOfSeries(resume.seriesName, it) }
+        ?: resume.seriesName
 
 @Composable
 private fun StatPill(

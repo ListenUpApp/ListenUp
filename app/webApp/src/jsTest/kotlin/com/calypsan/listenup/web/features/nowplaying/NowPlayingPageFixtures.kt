@@ -10,6 +10,7 @@ import com.calypsan.listenup.client.presentation.player.PlayerContributor
 import com.calypsan.listenup.client.presentation.player.PlayerProgress
 import com.calypsan.listenup.client.presentation.player.PlayerSeriesRef
 import com.calypsan.listenup.client.presentation.player.PlayerUiState
+import com.calypsan.listenup.client.presentation.player.PlayingPartUiState
 import com.calypsan.listenup.client.presentation.player.PrimaryControl
 import org.w3c.dom.HTMLElement
 
@@ -39,6 +40,7 @@ internal fun nowPlayingActions(
     onExtendSleepTimer: (Int) -> Unit = {},
     onSetBoost: (Float) -> Unit = {},
     onResetBoost: () -> Unit = {},
+    part: PartActions = partActions(),
 ): NowPlayingActions =
     NowPlayingActions(
         onCollapse = onCollapse,
@@ -64,6 +66,7 @@ internal fun nowPlayingActions(
         onExtendSleepTimer = onExtendSleepTimer,
         onSetBoost = onSetBoost,
         onResetBoost = onResetBoost,
+        part = part,
     )
 
 /** Renders [TransportBar] with no-op callback defaults for specs. */
@@ -72,6 +75,7 @@ internal fun nowPlayingActions(
 internal fun testTransportBar(
     state: PlayerUiState.Loaded,
     progress: PlayerProgress,
+    playingPart: PlayingPartUiState = PlayingPartUiState.WholeBook,
     onPrimary: () -> Unit = {},
     onSeek: (Long) -> Unit = {},
     onSkipBack: () -> Unit = {},
@@ -94,6 +98,7 @@ internal fun testTransportBar(
     TransportBar(
         state = state,
         progress = progress,
+        playingPart = playingPart,
         onPrimary = onPrimary,
         onSeek = onSeek,
         onSkipBack = onSkipBack,

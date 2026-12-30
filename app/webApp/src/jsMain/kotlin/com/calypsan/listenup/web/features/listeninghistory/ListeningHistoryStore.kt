@@ -3,11 +3,12 @@ package com.calypsan.listenup.web.features.listeninghistory
 import androidx.lifecycle.ViewModelStore
 import com.calypsan.listenup.client.domain.history.HistoryPlace
 import com.calypsan.listenup.client.domain.history.ListeningTotals
-import com.calypsan.listenup.client.playback.JumpUndo
 import com.calypsan.listenup.client.presentation.history.BookListeningViewModel
 import com.calypsan.listenup.client.presentation.history.ListeningHistoryEvent
 import com.calypsan.listenup.client.presentation.history.ListeningHistoryUiState
 import com.calypsan.listenup.client.presentation.history.ListeningHistoryViewModel
+import com.calypsan.listenup.web.features.nowplaying.UndoableJump
+import com.calypsan.listenup.web.features.nowplaying.toldAs
 import com.calypsan.listenup.web.nav.RouteSession
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,25 +16,11 @@ import kotlinx.coroutines.flow.mapNotNull
 import org.koin.core.Koin
 import org.koin.core.parameter.parametersOf
 
-/**
- * Playback was sent to [place]; [awaitPlaying] waits until it plays from there, and answers false when it never does.
- * [undo] takes the jump back, even after the page that asked has closed; offer it only if by then it [canUndo],
- * and until [awaitSpent] answers. The listener closing the offer is [letGo].
- */
-class HistoryJump(
-    val place: HistoryPlace,
-    val awaitPlaying: suspend () -> Boolean,
-    val canUndo: () -> Boolean,
-    val awaitSpent: suspend () -> Unit,
-    val letGo: () -> Unit,
-    val undo: () -> Unit,
-)
-
 /** An open history: every book's or one book's, with the sitting the reader has open. */
 class ListeningHistorySession(
     val state: StateFlow<ListeningHistoryUiState>,
     /** Every jump [onPlayFrom] made, once each. */
-    val jumps: Flow<HistoryJump>,
+    val jumps: Flow<UndoableJump>,
     /** Reads the history again after it failed. */
     val onRetry: () -> Unit,
     /** Opens the sitting with this key. */
@@ -64,25 +51,13 @@ fun graphListeningHistory(koin: Koin): OpenListeningHistory =
         )
     }
 
-private fun jumpOf(event: ListeningHistoryEvent): HistoryJump? =
+private fun jumpOf(event: ListeningHistoryEvent): UndoableJump? =
     when (event) {
-        is ListeningHistoryEvent.Jumped -> jumpTo(event.place, event.undo)
+        is ListeningHistoryEvent.Jumped -> event.undo.toldAs(HistoryWords.playingFrom(event.place))
 
         // Only an asking jump announces this, and none here asks.
         is ListeningHistoryEvent.WouldLosePlace -> null
     }
-
-private fun jumpTo(
-    place: HistoryPlace,
-    undo: JumpUndo,
-) = HistoryJump(
-    place = place,
-    awaitPlaying = { undo.awaitPlaying() },
-    canUndo = { undo.canUndo() },
-    awaitSpent = { undo.awaitSpent() },
-    letGo = { undo.letGo() },
-    undo = { undo.undo() },
-)
 
 /** What one book's page says of the listener's time with it. */
 class BookListeningSession(

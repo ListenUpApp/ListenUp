@@ -5,9 +5,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import com.calypsan.listenup.client.presentation.seriesdetail.OrderedBookRow
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderChoiceUi
 import com.calypsan.listenup.client.presentation.seriesedit.SeriesEditNavAction
@@ -15,6 +17,9 @@ import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.web.WebGraph
 import com.calypsan.listenup.web.design.ShowActionToast
 import com.calypsan.listenup.web.features.nowplaying.PlaybackSession
+import com.calypsan.listenup.web.features.readingorder.PartDialog
+import com.calypsan.listenup.web.features.readingorder.PartDialogActions
+import com.calypsan.listenup.web.features.readingorder.PartStarterSession
 import com.calypsan.listenup.web.features.readingorder.ReadingOrderEditorRoute
 import com.calypsan.listenup.web.features.seriesedit.OpenSeriesEdit
 import com.calypsan.listenup.web.features.seriesedit.SeriesEditPage
@@ -46,6 +51,7 @@ internal fun SeriesRouteContent(
     router: Router,
     graph: WebGraph,
     playback: PlaybackSession,
+    partStarter: PartStarterSession,
     onToast: (String) -> Unit,
     onActionToast: ShowActionToast,
 ) {
@@ -92,12 +98,15 @@ internal fun SeriesRouteContent(
         )
         return
     }
+    var openedPart by remember(session) { mutableStateOf<OrderedBookRow?>(null) }
     SeriesDetailPage(
         state = session.state.collectAsState().value,
         onEdit = { router.navigate(Routes.seriesEdit(seriesId)) },
         onOpenLibrary = { router.navigate(Routes.library) },
         onOpenBook = { id -> router.navigate(Routes.Book.detail(id)) },
         onPlayBook = { id -> playback.onPlayBook(BookId(id), null) },
+        onPlayPart = partStarter.onPlay,
+        onOpenPart = { openedPart = it },
         // Pushed, not popped to: Back from the ancestor still returns to this series.
         onOpenSeries = { id -> router.navigate(Routes.series(id)) },
         onOpenContributor = { id -> router.navigate(Routes.Contributor.detail(id)) },
@@ -117,6 +126,30 @@ internal fun SeriesRouteContent(
         addSubSeries = session.addSubSeries.collectAsState().value,
         onAddSubSeriesEvent = session.onAddSubSeriesEvent,
     )
+    openedPart?.let { row ->
+        val close = { openedPart = null }
+        PartDialog(
+            entryId = row.entryId,
+            book = row.book,
+            openPartDialog = graph.openPartDialog,
+            actions =
+                PartDialogActions(
+                    onPlay = {
+                        partStarter.onPlay(row.entryId)
+                        close()
+                    },
+                    onStartOver = {
+                        partStarter.onStartOver(row.entryId)
+                        close()
+                    },
+                    onOpenBook = { id ->
+                        close()
+                        router.navigate(Routes.Book.detail(id))
+                    },
+                    onClose = close,
+                ),
+        )
+    }
 }
 
 /** Opens the editor of an order the reader has just made, to choose its books. */

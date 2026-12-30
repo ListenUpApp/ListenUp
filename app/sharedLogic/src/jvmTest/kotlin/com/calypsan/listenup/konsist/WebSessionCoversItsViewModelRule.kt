@@ -218,6 +218,9 @@ private val EXCUSED =
         "BookDetailViewModel.onOpenDocument",
         // For a television, which shows shelves without editing them. Web takes a book off on the shelf's own page.
         "BookDetailViewModel.removeBookFromShelf",
+        // Waits for the place on record before it plays, and a browser only makes a sound within the tap. The player's
+        // own playBook goes on with a part that was left partway too, and starts at once: see LivePlayback.
+        "PlayingPartViewModel.play",
         // Emits navigate-to-sign-in for clients whose sign-in is a screen. Web answers a lapse
         // with a sheet over the page the reader is already on — see ConnectionHealthStore.
         "ConnectionHealthViewModel.signIn",

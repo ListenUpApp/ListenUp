@@ -188,8 +188,7 @@ internal fun GroupedBooks(
                                     SeriesBookRow(
                                         book = book,
                                         seriesId = section.seriesId,
-                                        progress = state.bookProgress[book.id],
-                                        isFinished = book.id in state.finishedBookIds,
+                                        progress = state.progressOf(book),
                                         onOpen = { actions.onOpenBook(book.id.value) },
                                     )
                                 }

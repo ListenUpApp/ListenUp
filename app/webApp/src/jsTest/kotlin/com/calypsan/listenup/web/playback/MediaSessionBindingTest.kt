@@ -9,6 +9,7 @@ import com.calypsan.listenup.client.presentation.player.PlayerUiState
 import com.calypsan.listenup.web.design.coverUrl
 import com.calypsan.listenup.web.features.nowplaying.PlaybackSession
 import com.calypsan.listenup.web.features.nowplaying.chapterRows
+import com.calypsan.listenup.web.features.nowplaying.fixedPartPlayback
 import com.calypsan.listenup.web.features.nowplaying.loadedPlayerState
 import com.calypsan.listenup.web.features.nowplaying.playerProgress
 import io.kotest.core.spec.style.FunSpec
@@ -164,6 +165,7 @@ private fun session(
         state = state,
         progress = progress,
         playingPart = playingPart,
+        part = fixedPartPlayback(),
         loadedBook = flowOf(LoadedBook.NothingLoaded),
         overlay = MutableStateFlow(PlayerOverlay.None),
         preparingBookId = MutableStateFlow<String?>(null),

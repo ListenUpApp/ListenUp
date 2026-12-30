@@ -25,12 +25,14 @@ fun fixedPlayback(
     preparingBookId: String? = null,
     boostUnavailable: Boolean = false,
     loadedBook: Flow<LoadedBook> = flowOf(state.asLoadedBook()),
+    part: PartPlayback = fixedPartPlayback(),
 ): OpenPlayback =
     {
         PlaybackSession(
             state = MutableStateFlow(state),
             progress = MutableStateFlow(progress),
             playingPart = flowOf(null),
+            part = part,
             loadedBook = loadedBook,
             overlay = MutableStateFlow(PlayerOverlay.None),
             preparingBookId = MutableStateFlow(preparingBookId),

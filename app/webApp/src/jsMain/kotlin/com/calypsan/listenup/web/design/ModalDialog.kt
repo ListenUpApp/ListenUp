@@ -183,9 +183,13 @@ private class ShownDialog(
 
     private val onFocusIn: (Event) -> Unit = { event -> lastFocused = event.target as? HTMLElement }
 
-    // A press on the backdrop lands on the dialog itself, outside its box.
+    // A press on the backdrop lands on the dialog itself, outside its box. So does the click that ends a selection
+    // dragged out of one of its fields, which began inside and is no press outside.
+    private var beganInside = false
+    private val onPressStart: (Event) -> Unit = { event -> beganInside = event.target != dialog }
+
     private val onPress: (Event) -> Unit = { event ->
-        if (event.target == dialog && (event as MouseEvent).isOutside(dialog)) onDismiss()
+        if (!beganInside && event.target == dialog && (event as MouseEvent).isOutside(dialog)) onDismiss()
     }
 
     init {
@@ -193,7 +197,10 @@ private class ShownDialog(
         dialog.addEventListener("cancel", onCancel)
         dialog.addEventListener("close", onClose)
         dialog.addEventListener("focusin", onFocusIn)
-        if (dismissOnOutsidePress) dialog.addEventListener("click", onPress)
+        if (dismissOnOutsidePress) {
+            dialog.addEventListener("mousedown", onPressStart)
+            dialog.addEventListener("click", onPress)
+        }
     }
 
     /** Shows the dialog again, with focus where it was unless the caller has since taken that away. */
@@ -208,6 +215,7 @@ private class ShownDialog(
         dialog.removeEventListener("cancel", onCancel)
         dialog.removeEventListener("close", onClose)
         dialog.removeEventListener("focusin", onFocusIn)
+        dialog.removeEventListener("mousedown", onPressStart)
         dialog.removeEventListener("click", onPress)
         if (dialog.open) dialog.close()
         returnTo.restore()
