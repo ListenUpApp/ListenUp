@@ -49,13 +49,24 @@ struct PartChaptersPage: View {
     @AccessibilityFocusState private var focus: Int?
     @State private var isSearching = false
 
-    /// At the accessibility sizes the two ends are as tall as a phone, so they scroll with the list.
+    /// At the accessibility sizes the two ends are as tall as a phone, so they and the name scroll with the list.
     private var endsScroll: Bool { typeSize.isAccessibilitySize }
 
     var body: some View {
         ScrollViewReader { proxy in
             list.onChange(of: chooser.reveal, initial: true) { _, reveal in
                 if let reveal { Task { await show(reveal, in: proxy) } }
+            }
+        }
+        // Over the list, which opens at the part's own chapters. A search needs the room.
+        .safeAreaBar(edge: .top) {
+            if page.chosen != nil, !endsScroll, !isSearching {
+                nameField(label: String(localized: "common.name"))
+                    .padding(.horizontal, Spacing.m)
+                    .padding(.vertical, Spacing.xs)
+                    .background(Color.luSurface2, in: .rect(cornerRadius: Radius.m))
+                    .padding(.horizontal, Spacing.m)
+                    .padding(.vertical, Spacing.xs)
             }
         }
         .safeAreaBar(edge: .bottom) {
@@ -65,6 +76,7 @@ struct PartChaptersPage: View {
                     .padding(.vertical, Spacing.xs)
             }
         }
+        .animation(reduceMotion ? nil : .default, value: page.chosen == nil)
         .searchable(
             text: Binding(get: { chooser.query.text }, set: { chooser.search($0) }),
             isPresented: $isSearching,
@@ -94,19 +106,10 @@ struct PartChaptersPage: View {
                     Label(String(localized: "series.order_chapters_changed"), systemImage: "exclamationmark.triangle")
                 }
             }
-            if page.chosen != nil {
-                Section(String(localized: "common.name")) {
-                    AppTextField(
-                        placeholder: String(localized: "common.name"),
-                        text: Binding(get: { chooser.name.text }, set: { chooser.typeName($0) }),
-                        entry: .words,
-                        error: page.isNameTooLong ? PartChooserText.nameTooLong : nil,
-                        clearable: true,
-                        submitLabel: .done
-                    )
-                }
-            }
             if endsScroll {
+                if page.chosen != nil {
+                    Section(String(localized: "common.name")) { nameField() }
+                }
                 Section { PartEndsPanel(page: page, onChoose: choose) }
             }
             Section {
@@ -127,7 +130,18 @@ struct PartChaptersPage: View {
         }
         .listStyle(.insetGrouped)
         .scrollDismissesKeyboard(.interactively)
-        .animation(reduceMotion ? nil : .default, value: page.chosen == nil)
+    }
+
+    private func nameField(label: String? = nil) -> some View {
+        AppTextField(
+            placeholder: String(localized: "common.name"),
+            text: Binding(get: { chooser.name.text }, set: { chooser.typeName($0) }),
+            entry: .words,
+            label: label,
+            error: page.isNameTooLong ? PartChooserText.nameTooLong : nil,
+            clearable: true,
+            submitLabel: .done
+        )
     }
 
     private func choose(_ end: PartChooserEnd) {
@@ -138,6 +152,8 @@ struct PartChaptersPage: View {
     /// Brings a chapter into view, and VoiceOver to it. A row out of sight isn't there to focus until the list has
     /// scrolled to it.
     private func show(_ reveal: ChapterReveal, in proxy: ScrollViewProxy) async {
+        // As the page opens, where the name scrolls with the chapters, the list stays at the name.
+        guard reveal.takesFocus || !endsScroll else { return }
         withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo(reveal.chapterId, anchor: .center) }
         guard reveal.takesFocus else { return }
         try? await Task.sleep(for: .milliseconds(50))
@@ -213,6 +229,8 @@ private struct PartEndsPanel: View {
                 end(.first)
                 end(.last)
             }
+            // Two boxes side by side are as tall as the taller.
+            .fixedSize(horizontal: false, vertical: true)
             Text(PartChooserText.summary(page)).font(.subheadline)
             ForEach(Array(page.overlaps.prefix(Self.mostOverlaps).enumerated()), id: \.offset) { _, overlap in
                 Text(PartChooserText.overlap(overlap))
@@ -233,10 +251,10 @@ private struct PartEndsPanel: View {
                 Text(PartChooserText.value(of: end, in: page))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(isOn ? Color.luTintInk : Color.primary)
-                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity, minHeight: TapTarget.minimum, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: TapTarget.minimum, maxHeight: .infinity, alignment: .topLeading)
             .padding(.horizontal, Spacing.s)
             .padding(.vertical, Spacing.xs)
             .background(Color.luSurface2, in: .rect(cornerRadius: Radius.m))

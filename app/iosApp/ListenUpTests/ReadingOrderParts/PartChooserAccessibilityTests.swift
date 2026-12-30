@@ -75,6 +75,20 @@ struct PartChooserAccessibilityTests {
         #expect(hosted.stop(labelled: "Add")?.traits.contains(.notEnabled) == false, "\(hosted.tree)")
     }
 
+    /// The list opens at the part's own chapters, far down a long book, and the name is there all the same.
+    @Test(arguments: [DynamicTypeSize.large, .accessibility3])
+    func editingAPartOpensWithItsNameInView(dynamicTypeSize: DynamicTypeSize) async throws {
+        let state = Fixture.chapters(first: 6, last: 6, purpose: PartChooserPurpose.Change, name: "Spring Tide")
+        let hosted = await page(state, size: CGSize(width: 393, height: 640), dynamicTypeSize: dynamicTypeSize)
+        defer { hosted.close() }
+        await hosted.settle()
+        let name = try #require(
+            hosted.stops.first { $0.label == "Name" && $0.value == "Spring Tide" }, "\(hosted.tree)"
+        )
+        let save = try #require(hosted.stop(labelled: PartChooserText.finish(.change)), "\(hosted.tree)")
+        #expect(name.frame.minY >= save.frame.maxY - 0.5 && name.frame.maxY <= 640, "\(hosted.tree)")
+    }
+
     @Test func aNameThatIsTooLongSaysSoAndCannotBeAdded() async {
         let long = String(repeating: "a", count: 201)
         let hosted = await page(Fixture.chapters(first: 4, name: long, isNameTooLong: true))
