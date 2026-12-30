@@ -41,7 +41,8 @@ import com.calypsan.listenup.client.presentation.player.SleepCountdowns
 // Horizontal screen margin, matching the rest of the player surfaces.
 private val SCREEN_MARGIN = 24.dp
 
-// What everything but the cover takes, down to the end of the transport, under a title of two lines.
+// What everything but the cover takes, down to the end of the transport, under a title of two lines: the cover leaves
+// that much while an offer stands.
 private val CONTROLS_HEIGHT = 400.dp
 
 /**
@@ -91,7 +92,11 @@ fun CompactNowPlaying(
         LocalCompositionProbe.current("CompactNowPlaying")
         // Capped by available height as well as width, so the controls below fit without scrolling where they can.
         val heightForCover =
-            min((maxHeight + offerRoom) * 0.40f - offerRoom, maxHeight - CONTROLS_HEIGHT).coerceAtLeast(0.dp)
+            if (offerRoom > 0.dp) {
+                min((maxHeight + offerRoom) * 0.40f - offerRoom, maxHeight - CONTROLS_HEIGHT).coerceAtLeast(0.dp)
+            } else {
+                maxHeight * 0.40f
+            }
         val coverSize = min(min(maxWidth * 0.82f, PlayerCoverSide), heightForCover)
         val scroll = rememberScrollState()
 
