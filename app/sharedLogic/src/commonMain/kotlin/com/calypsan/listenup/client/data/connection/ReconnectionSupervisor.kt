@@ -98,7 +98,8 @@ internal class ReconnectionSupervisor(
         // Somebody may have chosen another server while this one was being asked.
         if (serverConfig.getActiveUrl() != active) return false
         if (serverId == ownId) {
-            if (parking.parked.value) parking.unpark()
+            // Storage knows whether one is parked. The state may have been decided before that was read.
+            if (authSession.authState.value !is AuthState.Authenticated) parking.unpark()
             return false
         }
         if (authSession.authState.value is AuthState.Authenticated) {

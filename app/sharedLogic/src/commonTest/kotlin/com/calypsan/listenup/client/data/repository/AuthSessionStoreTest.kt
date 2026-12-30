@@ -47,6 +47,9 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TestTimeSource
+import kotlin.time.TimeSource
 
 private fun createTestServerInfo(
     setupRequired: Boolean,
@@ -255,6 +258,7 @@ private fun storeAt(
     storage: SecureStorage,
     serverHere: suspend () -> ServerHere,
     dropConnections: suspend () -> Unit = {},
+    timeSource: TimeSource = TimeSource.Monotonic,
 ) = AuthSessionStore(
     secureStorage = storage,
     serverConfig = configuredServer(),
@@ -263,6 +267,7 @@ private fun storeAt(
     scope = CoroutineScope(Dispatchers.Unconfined),
     serverHere = serverHere,
     dropConnections = dropConnections,
+    timeSource = timeSource,
 )
 
 /**
@@ -285,7 +290,6 @@ class AuthSessionStoreTest :
                 store.clearSessionCredentials()
 
                 store.authState.value shouldBe AuthState.SessionLapsed(UserId("user001"))
-                store.parked.value shouldBe true
                 store.getAccessToken() shouldBe null
                 store.getRefreshToken() shouldBe null
                 store.getSessionId() shouldBe null
@@ -296,12 +300,10 @@ class AuthSessionStoreTest :
                 val restarted = storeAt(storage, { here })
                 restarted.initializeAuthState()
                 restarted.authState.value shouldBe AuthState.SessionLapsed(UserId("user001"))
-                restarted.parked.value shouldBe true
 
                 restarted.unpark()
 
                 restarted.authState.value shouldBe AuthState.Authenticated(UserId("user001"), SessionId("session789"))
-                restarted.parked.value shouldBe false
                 storage.data.filterKeys { it != "open_registration" } shouldBe
                     mapOf(
                         "access_token" to "access123",
@@ -321,7 +323,6 @@ class AuthSessionStoreTest :
                 store.clearSessionCredentials()
                 store.unpark()
 
-                store.parked.value shouldBe false
                 store.authState.value shouldBe AuthState.SessionLapsed(UserId("user001"))
                 storage.data.keys shouldBe setOf("user_id")
             }
@@ -407,6 +408,23 @@ class AuthSessionStoreTest :
             }
         }
 
+        test("a session that went on is over once its own server goes on refusing it") {
+            runTest {
+                val storage = BlippingStorage(mutableMapOf())
+                val time = TestTimeSource()
+                val store = storeAt(storage, { ServerHere.Own }, timeSource = time)
+                store.initializeAuthState()
+                store.park()
+                store.unpark()
+
+                time += 1.minutes
+                store.clearSessionCredentials()
+
+                store.authState.value shouldBe AuthState.SessionLapsed(UserId("user001"))
+                storage.data.keys shouldBe setOf("user_id")
+            }
+        }
+
         test("a new sign-in ends a parked session, and so does signing out") {
             runTest {
                 val signIn: suspend (AuthSessionStore) -> Unit = { store ->
@@ -421,7 +439,6 @@ class AuthSessionStoreTest :
 
                     end(store)
 
-                    store.parked.value shouldBe false
                     storage.data.keys.none { it.startsWith("parked_") } shouldBe true
                 }
             }

@@ -39,6 +39,7 @@ import kotlinx.coroutines.withContext
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 import com.calypsan.listenup.client.domain.model.AuthState as DomainAuthState
 
@@ -68,6 +69,7 @@ internal class AuthSessionStore(
     private val scope: CoroutineScope,
     private val serverHere: suspend () -> ServerHere = { ServerHere.Own },
     private val dropConnections: suspend () -> Unit = {},
+    private val timeSource: TimeSource = TimeSource.Monotonic,
 ) : AuthSession,
     ServerChoice,
     SessionParking {
@@ -109,8 +111,8 @@ internal class AuthSessionStore(
         if (authState.compareAndSet(DomainAuthState.NeedsServerUrl, before)) hasTurnedBack = true
     }
 
-    override val parked: StateFlow<Boolean>
-        field = MutableStateFlow(false)
+    /** When a parked session last went on. */
+    private var wentOnAt: TimeMark? = null
 
     override suspend fun currentAuthEpoch(): Long = credentialMutex.withLock { authEpoch }
 
@@ -223,7 +225,6 @@ internal class AuthSessionStore(
         authEpoch++
         val refusal = deleteEach([KEY_ACCESS_TOKEN, KEY_REFRESH_TOKEN, KEY_SESSION_ID, KEY_USER_ID] + PARKED_KEYS)
         refusal?.let { throw it }
-        parked.value = false
 
         authState.value = DomainAuthState.NeedsLogin(openRegistration = getCachedOpenRegistration())
     }
@@ -246,6 +247,10 @@ internal class AuthSessionStore(
     override suspend fun clearSessionCredentials() {
         if (isKept()) return
         credentialMutex.withLock {
+            if (wentOnAt?.let { it.elapsedNow() < LATE_REFUSALS } == true) {
+                logger.info { "Refused just as the session went on; the next refusal counts" }
+                return
+            }
             val userId =
                 try {
                     secureStorage.readCredential(KEY_USER_ID)
@@ -288,8 +293,8 @@ internal class AuthSessionStore(
     }
 
     /**
-     * Parks the session, or answers false when there is no whole one. Not cancellable, like [unpark]: whoever watches
-     * [parked] may be what called this, and would stop it half-way.
+     * Parks the session, or answers false when there is no whole one. Not cancellable, like [unpark]: closing the
+     * connections may stop whoever called this, and half a session is none.
      */
     private suspend fun parkWhole(): Boolean =
         withContext(NonCancellable) {
@@ -308,26 +313,28 @@ internal class AuthSessionStore(
         secureStorage.save(KEY_PARKED_REFRESH_TOKEN, refresh)
         secureStorage.save(KEY_PARKED_SESSION_ID, sessionId)
         secureStorage.save(KEY_PARKED_ACCESS_TOKEN, access)
-        parked.value = true
         endSessionLocked(userId)
         return true
     }
 
     override suspend fun unpark() =
         withContext(NonCancellable) {
-            credentialMutex.withLock {
-                if (secureStorage.readCredential(KEY_ACCESS_TOKEN) == null) goOnWithParked()
-                forgetParked()
-            }
-            dropConnectionsSoon()
+            val isBack =
+                credentialMutex.withLock {
+                    secureStorage.readCredential(KEY_ACCESS_TOKEN) == null && goOnWithParked()
+                }
+            if (isBack) dropConnectionsSoon()
         }
 
-    /** Puts the parked tokens back under the [credentialMutex], in the order [saveAuthTokens] writes them. */
-    private suspend fun goOnWithParked() {
-        val access = secureStorage.readCredential(KEY_PARKED_ACCESS_TOKEN) ?: return
-        val refresh = secureStorage.readCredential(KEY_PARKED_REFRESH_TOKEN) ?: return
-        val sessionId = secureStorage.readCredential(KEY_PARKED_SESSION_ID) ?: return
-        val userId = secureStorage.readCredential(KEY_USER_ID) ?: return
+    /**
+     * Puts the parked tokens back under the [credentialMutex], in the order [saveAuthTokens] writes them, or answers
+     * false when there are none.
+     */
+    private suspend fun goOnWithParked(): Boolean {
+        val access = secureStorage.readCredential(KEY_PARKED_ACCESS_TOKEN) ?: return false
+        val refresh = secureStorage.readCredential(KEY_PARKED_REFRESH_TOKEN) ?: return false
+        val sessionId = secureStorage.readCredential(KEY_PARKED_SESSION_ID) ?: return false
+        val userId = secureStorage.readCredential(KEY_USER_ID) ?: return false
         logger.info { "This library's own server is back; its session goes on" }
         secureStorage.save(KEY_REFRESH_TOKEN, refresh)
         secureStorage.save(KEY_SESSION_ID, sessionId)
@@ -335,7 +342,10 @@ internal class AuthSessionStore(
         val restored = DomainAuthState.Authenticated(UserId(userId), SessionId(sessionId))
         // Somebody may be choosing a server meanwhile, and turn back.
         if (beforeChoosing is DomainAuthState.SessionLapsed) beforeChoosing = restored
+        wentOnAt = timeSource.markNow()
         authState.update { if (it is DomainAuthState.SessionLapsed) restored else it }
+        forgetParked()
+        return true
     }
 
     /**
@@ -349,7 +359,6 @@ internal class AuthSessionStore(
     /** What storage refuses to delete stays unused: a parked session never replaces one that is there. */
     private suspend fun forgetParked() {
         deleteEach(PARKED_KEYS)?.let { logger.warn(it) { "Couldn't delete a parked session" } }
-        parked.value = false
     }
 
     /** Not awaited: the caller may be running on one of them. */
@@ -471,7 +480,6 @@ internal class AuthSessionStore(
         // banner offers sign-in (M2/M3). A fresh install has no userId and falls through to the
         // login screen — the one locked cold-start exception.
         if (userId != null) {
-            parked.value = secureStorage.read(KEY_PARKED_ACCESS_TOKEN) != null
             return DomainAuthState.SessionLapsed(UserId(userId))
         }
 
@@ -697,6 +705,12 @@ internal class AuthSessionStore(
     }
 
     private companion object {
+        /**
+         * How long after a session went on a refusal may still be about what was asked without it. One that is really
+         * over is refused again after that.
+         */
+        val LATE_REFUSALS = 10.seconds
+
         /** Waits between cold-start reads while secure storage is unreadable: ~5 s in all. */
         val UNREADABLE_RETRY_DELAYS = [250.milliseconds, 1.seconds, 4.seconds]
 

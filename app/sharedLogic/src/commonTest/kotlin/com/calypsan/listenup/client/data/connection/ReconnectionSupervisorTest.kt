@@ -45,18 +45,15 @@ private class FakeParking(
     private val onUnpark: () -> Unit = {},
 ) : SessionParking {
     val calls = mutableListOf<String>()
-    override val parked = MutableStateFlow(false)
 
     override suspend fun park() {
         calls += "park"
         onPark()
-        parked.value = true
     }
 
     override suspend fun unpark() {
         calls += "unpark"
         onUnpark()
-        parked.value = false
     }
 }
 
