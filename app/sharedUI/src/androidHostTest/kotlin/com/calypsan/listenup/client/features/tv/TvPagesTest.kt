@@ -184,12 +184,24 @@ class TvPagesTest {
     @Test
     fun `without a connection OK asks again, and plays the moment it can`() {
         showBook(book(PrimaryAction.UnavailableOffline))
-        composeRule.onNodeWithText("Needs a connection").assertExists()
+        composeRule.onNodeWithText("Can't reach your server").assertExists()
+        assertOnText("Try again")
         press("OK")
         calls shouldContainExactly ["again"]
         content = book()
         composeRule.waitForIdle()
         calls shouldContainExactly ["again", "play"]
+    }
+
+    @Test
+    fun `asking again says that it looks for the server, and after a while that there is still none`() {
+        showBook(book(PrimaryAction.UnavailableOffline))
+        composeRule.mainClock.autoAdvance = false
+        press("OK")
+        composeRule.mainClock.advanceTimeBy(1_000L)
+        composeRule.onNodeWithText("Looking for your server").assertExists()
+        composeRule.mainClock.advanceTimeBy(10_000L)
+        composeRule.onNodeWithText("Can't reach your server").assertExists()
     }
 
     @Test

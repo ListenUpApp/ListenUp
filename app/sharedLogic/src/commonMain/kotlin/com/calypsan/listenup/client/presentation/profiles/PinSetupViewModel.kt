@@ -169,7 +169,8 @@ class PinSetupViewModel internal constructor(
             // It may have been set or changed on another device since. Without the server the copy here has to do.
             val _ = pins.refresh()
             hadPin = isPinHere()
-            if (state.value == PinSetupUiState.Starting) state.value = firstStep()
+            val step = firstStep()
+            if (state.value == PinSetupUiState.Starting) state.value = step
         }
     }
 
@@ -372,10 +373,11 @@ class PinSetupViewModel internal constructor(
         }
     }
 
-    private fun firstStep(): PinSetupUiState =
+    private suspend fun firstStep(): PinSetupUiState =
         when {
             !hadPin -> passwordStep(PasswordReason.NO_PIN_YET)
             goal == PinGoal.ADD_SOMEONE -> PinSetupUiState.ReadyToAdd
+            isLocked() -> passwordStep(PasswordReason.TOO_MANY_TRIES)
             else -> PinSetupUiState.EnterCurrentPin(isOnline = network.isOnline())
         }
 
@@ -470,6 +472,13 @@ class PinSetupViewModel internal constructor(
     private suspend fun isPinHere(): Boolean =
         try {
             lock.isSet()
+        } catch (_: SecureStorageUnavailableException) {
+            false
+        }
+
+    private suspend fun isLocked(): Boolean =
+        try {
+            lock.needsPassword()
         } catch (_: SecureStorageUnavailableException) {
             false
         }

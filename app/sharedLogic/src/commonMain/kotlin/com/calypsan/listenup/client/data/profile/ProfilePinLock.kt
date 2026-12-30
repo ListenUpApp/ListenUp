@@ -76,7 +76,7 @@ internal class ProfilePinLock(
     private suspend fun check(pin: String): PinAnswer {
         val stored = storage.readCredential(KEY_PIN_RECORD) ?: return PinAnswer.NoPin
         val record = decode(stored) ?: return PinAnswer.PasswordNeeded
-        val wrongBefore = storage.readCredential(KEY_PIN_WRONG_TRIES)?.let { it.toIntOrNull() ?: MAX_WRONG_TRIES } ?: 0
+        val wrongBefore = wrongTries()
         if (wrongBefore >= MAX_WRONG_TRIES) return PinAnswer.PasswordNeeded
 
         // Written down before it is checked, so killing the app at the right moment doesn't win a free try.
@@ -94,6 +94,16 @@ internal class ProfilePinLock(
             PinAnswer.Wrong(MAX_WRONG_TRIES - wrongNow)
         }
     }
+
+    private suspend fun wrongTries(): Int =
+        storage.readCredential(KEY_PIN_WRONG_TRIES)?.let { it.toIntOrNull() ?: MAX_WRONG_TRIES } ?: 0
+
+    /** Whether no PIN can open the profile any more, not even the right one. False without a PIN. Costs no try. */
+    suspend fun needsPassword(): Boolean =
+        oneAtATime.withLock {
+            val stored = storage.readCredential(KEY_PIN_RECORD)
+            stored != null && (decode(stored) == null || wrongTries() >= MAX_WRONG_TRIES)
+        }
 
     /** Whether this device has a PIN for the profile, tried too often or not. */
     suspend fun isSet(): Boolean = storage.readCredential(KEY_PIN_RECORD) != null

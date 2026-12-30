@@ -29,6 +29,7 @@ final class DeviceScreensObserver {
     func enterPin(_ pin: String) { screens.enterPin(pin: pin) }
     func tryPinAgain() { screens.tryPinAgain() }
     func forgotPin() { screens.forgotPin() }
+    func forgotPin(of id: String) { screens.forgotPinOf(id: id) }
     func enterPassword(_ password: String) { screens.enterPassword(password: password) }
     func forgotPassword() { screens.forgotPassword() }
     func passwordReset() { screens.passwordReset() }

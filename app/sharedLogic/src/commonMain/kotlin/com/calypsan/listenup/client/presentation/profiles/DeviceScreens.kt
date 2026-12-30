@@ -145,7 +145,20 @@ class DeviceScreens internal constructor(
         when {
             face.needsSignIn -> screen.value = people(PeopleQuestion.SignInAgain(face))
             device.opensWithoutPin(home) -> openOnlyPerson(home, face)
-            else -> screen.value = DeviceScreen.EnterPin(face)
+            else -> act { askToLetIn(home, face) }
+        }
+    }
+
+    /** The keypad, or the password straight away where no PIN would be taken any more. */
+    private suspend fun askToLetIn(
+        home: ProfileHome,
+        face: ProfileFace,
+        isAlreadyHere: Boolean = false,
+    ) {
+        if (device.needsPassword(home)) {
+            askPassword(home, PasswordReason.TOO_MANY_TRIES)
+        } else {
+            screen.value = DeviceScreen.EnterPin(face, isAlreadyHere = isAlreadyHere)
         }
     }
 
@@ -258,6 +271,17 @@ class DeviceScreens internal constructor(
         if (isActing) return
         screen.value =
             DeviceScreen.EnterPassword(asked.face, PasswordReason.FORGOT_PIN, isOnline = online.value)
+    }
+
+    /** [forgotPin] of the person with [id], from the list, for a keypad with no room to ask it. */
+    fun forgotPinOf(id: String) {
+        val face = shownFace(id) ?: return
+        val home = homeOf(id) ?: return
+        if (face.needsSignIn || device.opensWithoutPin(home)) return choose(id)
+        act {
+            val isLocked = device.needsPassword(home)
+            askPassword(home, if (isLocked) PasswordReason.TOO_MANY_TRIES else PasswordReason.FORGOT_PIN)
+        }
     }
 
     fun enterPassword(password: String) {
@@ -422,7 +446,7 @@ class DeviceScreens internal constructor(
                 }
 
                 is DeviceAnswer.AlreadyHere -> {
-                    faceOf(answer.home)?.let { screen.value = DeviceScreen.EnterPin(it, isAlreadyHere = true) }
+                    faceOf(answer.home)?.let { askToLetIn(answer.home, it, isAlreadyHere = true) }
                 }
 
                 is DeviceAnswer.Failed -> {

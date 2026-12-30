@@ -11,6 +11,8 @@ struct HomeView: View {
     )
     /// The card in focus, by row: one book may be in several.
     @FocusState private var focused: Spot?
+    /// Whether something else of the page has it: the words over an empty page, or a button under them.
+    @FocusState private var isOnWords: Bool
     @State private var wash = CoverWash()
     @State private var landing = HomeLanding()
     /// Counts the times the focus goes to the first card.
@@ -31,8 +33,10 @@ struct HomeView: View {
             .onChange(of: loaded, initial: true) { _, card in observer.follow(loaded: card) }
             .onChange(of: page) { before, page in
                 ScreenRest.shared.covers = page.covers
-                if landing.isDue(from: before, to: page, isOnCard: focused != nil) { landings += 1 }
+                landing.pageChanged(from: before, to: page, at: .now)
+                if landing.isDue(from: before, to: page, isHere: isHere) { landings += 1 }
             }
+            .onChange(of: isHere) { if !isHere { landing.focusLeft(at: .now) } }
             .task(id: landings) { await land() }
             .onReceive(NotificationCenter.default.publisher(for: UIFocusSystem.didUpdateNotification)) { update in
                 let context = update.userInfo?[UIFocusSystem.focusUpdateContextUserInfoKey] as? UIFocusUpdateContext
@@ -50,6 +54,8 @@ struct HomeView: View {
         if !Task.isCancelled { focused = page.firstRow.flatMap(first(of:)) }
     }
 
+    private var isHere: Bool { focused != nil || isOnWords }
+
     private var page: HomePage { observer.page.seen(isSignedOut: isSignedOut) }
 
     private var loaded: HomeCard? { TelevisionPlayer.loadedCard }
@@ -59,7 +65,7 @@ struct HomeView: View {
         switch page {
         case .loading:
             // With nothing to hold the focus, the sidebar would take it and open.
-            ProgressView().accessibilityLabel(String(localized: "tv.loading_a11y")).focusable()
+            ProgressView().accessibilityLabel(String(localized: "tv.loading_a11y")).focusable().focused($isOnWords)
         case .failed:
             MessageView(title: String(localized: "home.couldnt_load"), text: String(localized: "tv.failed_text")) {
                 tryAgain
@@ -71,7 +77,7 @@ struct HomeView: View {
         case .arriving(let arrived, let soFar):
             ScrollView {
                 VStack(alignment: .leading, spacing: 60) {
-                    ArrivingView(arrived: arrived).focusable(soFar == nil)
+                    ArrivingView(arrived: arrived).focusable(soFar == nil).focused($isOnWords)
                     if let soFar { row(soFar) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -112,11 +118,12 @@ struct HomeView: View {
             landing = HomeLanding()
             observer.tryAgain()
         }
+        .focused($isOnWords)
     }
 
     @ViewBuilder
     private func wayOn(from notice: HomeNotice) -> some View {
-        if notice == .signedOut { SignInButton() } else { tryAgain }
+        if notice == .signedOut { SignInButton().focused($isOnWords) } else { tryAgain }
     }
 
     @ViewBuilder

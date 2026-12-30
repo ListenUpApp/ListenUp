@@ -6,6 +6,7 @@ import com.calypsan.listenup.api.dto.auth.DeviceSignInStatus
 import com.calypsan.listenup.api.dto.auth.DeviceSignInTicket
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.AuthError
+import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.getOrNull
 import com.calypsan.listenup.client.data.sync.reconnectDelayMillis
@@ -43,6 +44,9 @@ private const val LONGEST_PAUSE_AFTER = 4
 
 /** A connection lost for less than this isn't mentioned, so that a hiccup doesn't make the code flicker. */
 private val UNMENTIONED_LOSS = 5.seconds
+
+/** How long a first answer may take before the screen says that none comes. A request gives up much later than that. */
+private val UNEXPLAINED_WAIT = 10.seconds
 
 /**
  * Keeps a code on the screen of a device nobody is signed in to, until somebody approves it on another one.
@@ -89,6 +93,10 @@ class DeviceCodeViewModel internal constructor(
             .transformLatest { next ->
                 if (next.isConnectionLost()) delay(UNMENTIONED_LOSS)
                 emit(next)
+                if (next == DeviceCodeUiState.GettingCode) {
+                    delay(UNEXPLAINED_WAIT)
+                    emit(DeviceCodeUiState.CantGetCode(TransportError.Timeout()))
+                }
             }.stateIn(viewModelScope, WhileSubscribedForUi, DeviceCodeUiState.GettingCode)
 
     private fun DeviceCodeUiState.isConnectionLost() =

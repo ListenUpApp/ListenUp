@@ -96,7 +96,7 @@ class DeviceScreensTest :
             test("it says who was listening last") {
                 onList {
                     people().lastId shouldBe "original"
-                    screens.choose("ben")
+                    choose("ben")
                     screens.enterPin(DEVICE_PIN)
                     settle()
                     screens.switchProfile()
@@ -138,7 +138,7 @@ class DeviceScreensTest :
                     val seen = mutableListOf<DeviceScreen>()
                     test.backgroundScope.launch { screens.screen.collect { seen += it } }
                     app.onOpen = { delay(1.seconds) }
-                    screens.choose("ben")
+                    choose("ben")
                     screens.enterPin(DEVICE_PIN)
                     settle()
 
@@ -150,7 +150,7 @@ class DeviceScreensTest :
 
             test("a wrong one says how many are left, and warns when being offline makes it worse") {
                 onList {
-                    screens.choose("ben")
+                    choose("ben")
                     screens.enterPin("0000")
                     settle()
                     keypad().problem shouldBe PinProblem.Wrong(triesLeft = 2, isOffline = false)
@@ -165,7 +165,7 @@ class DeviceScreensTest :
             test("after three only the password helps, and the screen carries on once back online") {
                 onList {
                     online.value = false
-                    screens.choose("ben")
+                    choose("ben")
                     repeat(3) {
                         screens.enterPin("0000")
                         settle()
@@ -179,9 +179,37 @@ class DeviceScreensTest :
                 }
             }
 
+            test("once locked the keypad doesn't come back: picking the face, or a forgotten PIN, asks for the password") {
+                onList {
+                    lockBen()
+                    screens.back() shouldBe true
+
+                    choose("ben")
+                    password().reason shouldBe PasswordReason.TOO_MANY_TRIES
+                    screens.back() shouldBe true
+
+                    screens.forgotPinOf("ben")
+                    settle()
+                    password().reason shouldBe PasswordReason.TOO_MANY_TRIES
+                    screens.back() shouldBe true
+                    people().faces.map { it.name } shouldContainExactly ["Anna", "Ben"]
+                }
+            }
+
+            test("a PIN forgotten on the list leads to the password, and Back from there to the keypad") {
+                onList {
+                    screens.forgotPinOf("ben")
+                    settle()
+                    password().reason shouldBe PasswordReason.FORGOT_PIN
+
+                    screens.back() shouldBe true
+                    keypad().problem shouldBe null
+                }
+            }
+
             test("storage that can't be read is not a wrong PIN") {
                 onList {
-                    screens.choose("ben")
+                    choose("ben")
                     app.storage.isUnavailable = true
                     screens.enterPin(DEVICE_PIN)
                     settle()
@@ -198,7 +226,7 @@ class DeviceScreensTest :
 
             test("a second tap while one PIN is being checked does nothing") {
                 onList {
-                    screens.choose("ben")
+                    choose("ben")
                     screens.enterPin("0000")
                     screens.enterPin("0000")
                     settle()
@@ -209,19 +237,19 @@ class DeviceScreensTest :
             test("a library that won't open leads back to the list, which says so") {
                 onList {
                     app.onOpen = { error("its database is broken") }
-                    screens.choose("ben")
+                    choose("ben")
                     screens.enterPin(DEVICE_PIN)
                     settle()
                     people().notice shouldBe PeopleNotice.CouldNotOpen("Ben")
                     people().faces.last().needsSignIn shouldBe false
 
-                    screens.choose("ben")
+                    choose("ben")
                     screens.enterPin(DEVICE_PIN)
                     settle()
                     people().faces.last().needsSignIn shouldBe true
 
                     app.onOpen = {}
-                    screens.choose("ben")
+                    choose("ben")
                     people().question.shouldBeInstanceOf<PeopleQuestion.SignInAgain>()
                     screens.answerYes()
                     settle()
@@ -233,7 +261,7 @@ class DeviceScreensTest :
         context("a forgotten PIN") {
             test("the password, then a new PIN twice, opens the library") {
                 onList {
-                    screens.choose("ben")
+                    choose("ben")
                     screens.forgotPin()
                     password().reason shouldBe PasswordReason.FORGOT_PIN
 
@@ -254,7 +282,7 @@ class DeviceScreensTest :
 
             test("Back steps to the keypad, and after the password to the list") {
                 onList {
-                    screens.choose("ben")
+                    choose("ben")
                     screens.forgotPin()
                     screens.back() shouldBe true
                     keypad().face.name shouldBe "Ben"
@@ -274,7 +302,7 @@ class DeviceScreensTest :
             test("it is fetched as soon as they are picked, and the old one no longer opens anything") {
                 onList {
                     ben.accountPin = "5555"
-                    screens.choose("ben")
+                    choose("ben")
                     settle()
 
                     keypad().isNewPin shouldBe true
@@ -305,7 +333,7 @@ class DeviceScreensTest :
             test("the same PIN as before changes nothing, and a locked profile stays locked") {
                 onList {
                     ben.accountPin = "5555"
-                    screens.choose("ben")
+                    choose("ben")
                     settle()
                     repeat(3) {
                         screens.enterPin("0000")
@@ -349,7 +377,7 @@ class DeviceScreensTest :
 
             test("going back to the list leaves nobody's profile open") {
                 onList {
-                    screens.choose("ben")
+                    choose("ben")
                     settle()
                     app.current shouldBe bensHome
 
@@ -362,7 +390,7 @@ class DeviceScreensTest :
 
             test("a password being checked is not interrupted by a new PIN") {
                 onList {
-                    screens.choose("ben")
+                    choose("ben")
                     settle()
                     screens.forgotPin()
                     screens.enterPassword(DEVICE_PASSWORD)
@@ -377,7 +405,7 @@ class DeviceScreensTest :
         context("a forgotten password") {
             test("once reset it signs them in, and only a new PIN is left to choose") {
                 onList {
-                    screens.choose("ben")
+                    choose("ben")
                     screens.forgotPin()
                     screens.forgotPassword()
                     settle()
@@ -399,7 +427,7 @@ class DeviceScreensTest :
 
             test("Back returns to the password, and leaves nobody's profile open but the one looked at") {
                 onList {
-                    screens.choose("ben")
+                    choose("ben")
                     screens.forgotPin()
                     screens.forgotPassword()
                     settle()
@@ -648,8 +676,14 @@ private class OnScreens(
         settle()
     }
 
+    /** Picks a face, and waits for the page that follows. */
+    suspend fun choose(id: String) {
+        screens.choose(id)
+        settle()
+    }
+
     suspend fun lockBen() {
-        screens.choose("ben")
+        choose("ben")
         repeat(3) {
             screens.enterPin("0000")
             settle()
