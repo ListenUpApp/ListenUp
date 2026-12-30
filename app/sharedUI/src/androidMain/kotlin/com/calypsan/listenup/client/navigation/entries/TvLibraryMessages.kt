@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.navigation.entries
 
 import com.calypsan.listenup.client.design.util.PlatformBackHandler
 import com.calypsan.listenup.client.design.LocalDeviceProfiles
+import com.calypsan.listenup.client.design.signOutOr
 import listenup.composeapp.generated.resources.startup_setup_check_failed_title
 import listenup.composeapp.generated.resources.startup_setup_check_failed_message
 import com.calypsan.listenup.client.presentation.startup.LibraryReadiness
@@ -108,10 +109,10 @@ private fun NoWayInScreen(
     onTryAgain: () -> Unit,
     onSignOut: () -> Unit,
 ) {
-    val profiles = LocalDeviceProfiles.current?.takeIf { it.isShared }
-    PlatformBackHandler(enabled = profiles != null) { profiles?.switchProfile?.invoke() }
+    val profiles = LocalDeviceProfiles.current
+    PlatformBackHandler(enabled = profiles?.isShared == true) { profiles?.switchProfile?.invoke() }
     RoomMessage(title = title, texts = [text]) {
         MainButton(stringResource(Res.string.common_try_again), onClick = onTryAgain)
-        QuietButton(stringResource(Res.string.common_sign_out), onClick = onSignOut)
+        QuietButton(stringResource(Res.string.common_sign_out), onClick = profiles.signOutOr(alone = onSignOut))
     }
 }

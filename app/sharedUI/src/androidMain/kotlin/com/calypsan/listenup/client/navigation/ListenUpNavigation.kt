@@ -1,6 +1,5 @@
 package com.calypsan.listenup.client.navigation
 
-import com.calypsan.listenup.client.design.signOutOr
 import com.calypsan.listenup.client.features.tv.UnderTvBanner
 import com.calypsan.listenup.client.navigation.entries.signInAgainEntries
 import androidx.navigation3.scene.SceneStrategy
@@ -237,7 +236,7 @@ private val NavKey?.coversPlayer get() = this is DocumentViewer || this is PinSe
 
 /** Lets every screen of the library reach the people it shares the device with. */
 @Composable
-private fun ProvideDeviceProfiles(
+internal fun ProvideDeviceProfiles(
     screens: DeviceScreens,
     users: UserRepository = koinInject(),
     device: DeviceContext = koinInject(),
@@ -423,8 +422,6 @@ private fun AuthenticatedNavigation(
     // consumes it are never composed at the same time.
     val pendingSelectionExit = remember { PendingSelectionExit() }
 
-    val profiles = LocalDeviceProfiles.current
-
     // Hoisted sign-out action shared by shell and settings entries. Delegates to LogoutUseCase —
     // the single sign-out choke point (engine stop, RPC invalidation, library-data + pending-op
     // clear, token clear, user clear) — so this nav-level action can't drift from what Settings'
@@ -437,7 +434,7 @@ private fun AuthenticatedNavigation(
             currentDestination = { currentShellDestination },
             onDestinationChange = { currentShellDestination = it },
             readiness = { readiness },
-            onSignOut = profiles.signOutOr { scope.launch { signOut(logoutUseCase, errorBus) } },
+            onSignOut = { scope.launch { signOut(logoutUseCase, errorBus) } },
             onOpenSearch = openSearch,
             holdsUnsavedWork = { unsavedWork.isHeld },
         )
@@ -700,10 +697,11 @@ private fun authenticatedNavEntries(
     )
     librarySetupEntry(
         backStack = backStack,
-        startupViewModel = startupViewModel,
         scope = scope,
         syncRepository = syncRepository,
         readiness = shell.readiness,
+        onTryAgain = startupViewModel::retryLibrarySetupCheck,
+        onSetupComplete = startupViewModel::onLibrarySetupComplete,
         onSignOut = shell.onSignOut,
     )
     destinationEntries(

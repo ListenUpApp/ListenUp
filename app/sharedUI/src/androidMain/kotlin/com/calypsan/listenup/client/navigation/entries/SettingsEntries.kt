@@ -44,7 +44,7 @@ internal fun EntryProviderScope<NavKey>.settingsEntries(
 ) {
     entry<Settings> {
         tvRoutes()?.let { routes ->
-            TvSettingsEntry(routes)
+            TvSettingsEntry(frame = routes.frame(Settings), openLicenses = { backStack.add(Licenses) })
             return@entry
         }
         SettingsScreen(
