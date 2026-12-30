@@ -50,6 +50,9 @@ internal class PlayerPart(
     /** The listener picked the book [bookId] itself. */
     fun chooseBook(bookId: BookId) = parts.chooseBook(bookId, nowMillis())
 
+    /** The player turns to [bookId], whatever that is played as. */
+    fun turnTo(bookId: BookId) = parts.turnTo(bookId)
+
     /** The listener picked the book [bookId] itself, and it has to be loaded: the part of it falls silent first. */
     fun leaveForBook(bookId: BookId) {
         if (engine.loadedBookId.value == bookId) engine.pause()

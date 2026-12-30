@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.presentation.player
 
+import com.calypsan.listenup.client.playback.onRecord
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.ViewModelStore
 import com.calypsan.listenup.api.dto.ServerFeature
@@ -211,6 +212,56 @@ class PlayingPartViewModelTest :
                 rig.player.advancePosition(STORY_STARTS + 5_000L)
                 settle()
                 viewModel.endReachedBySkip(isForward = false) shouldBe PartEdge.Start
+            }
+        }
+
+        context("another book is played while the story is paused") {
+            test("the story is gone from the screen while that book loads, and its chapters are that book's own") {
+                storySpec {
+                    rig.hears(firstStory, to = HALF_WAY)
+                    rig.pause()
+                    val leftAt = rig.place(tales).positionMs
+                    rig.server.hold()
+                    rig.session.session.playBook(anotherBook, null)
+                    settle()
+
+                    rig.session.session.playingPart.value
+                        .shouldBeNull()
+                    state() shouldBe PlayingPartUiState.WholeBook
+                    viewModel.goToChapter(0)
+                    settle()
+                    rig.server.release()
+                    settle()
+                    rig.session.session.currentBookId shouldBe anotherBook
+                    rig.place(tales).positionMs shouldBe leftAt
+                }
+            }
+
+            test("and stays gone when that book can't be loaded") {
+                storySpec {
+                    rig.hears(firstStory, to = HALF_WAY)
+                    rig.pause()
+                    rig.server.fails = true
+                    rig.session.session.playBook(anotherBook, null)
+                    settle()
+
+                    state() shouldBe PlayingPartUiState.WholeBook
+                    viewModel.goToChapter(0)
+                    settle()
+                    rig.session.session.currentBookId shouldBe anotherBook
+                }
+            }
+
+            test("a part of a book that is not the loaded one is neither shown nor acted on") {
+                storySpec {
+                    rig.playing(anotherBook, 5 * MIN)
+                    rig.tracker.parts.choose(rig.onRecord(firstStory))
+                    state() shouldBe PlayingPartUiState.WholeBook
+                    viewModel.endReachedBySkip(isForward = false).shouldBeNull()
+                    viewModel.listenAgain()
+                    settle()
+                    rig.session.session.currentBookId shouldBe anotherBook
+                }
             }
         }
 

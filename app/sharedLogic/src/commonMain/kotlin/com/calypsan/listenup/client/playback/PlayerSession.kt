@@ -429,6 +429,7 @@ class PlayerSession(
         isListener: Boolean,
     ) {
         awaitedStarts.replacedBy(bookId)
+        part.turnTo(bookId)
         // A plain Play of the loaded, not-prepared book honours where the listener moved it.
         val pending = pendingStart.value.takeIf { stage.value?.bookId == bookId }
         val start = startAtMs?.let(PlaybackStart::At) ?: pending ?: PlaybackStart.Resume
