@@ -58,7 +58,7 @@ internal fun PartChooserUiState.Stories.finishLabel(): String {
     return "${if (isUse) "Use" else "Add"} ${partCount(chosenCount)}"
 }
 
-/** What stands under First chapter or Last chapter: "73 · Edgedancer", or that there is none yet. */
+/** What stands under First chapter or Last chapter: "73 · The Ferry", or that there is none yet. */
 internal fun PartChooserUiState.Chapters.chosenAt(end: PartEnd): String {
     val chapter = if (end == PartEnd.First) first else last
     return when {
@@ -76,7 +76,7 @@ internal fun PartChooserUiState.Chapters.progressLine(): String =
         else -> facts(chapterCount(chapterCount), shortLength(durationMs))
     }
 
-/** "Edgedancer to Chapter 16. 17 chapters, 6 hours 17 minutes.", or null while nothing is chosen. */
+/** "The Ferry to Chapter 16. 17 chapters, 6 hours 17 minutes.", or null while nothing is chosen. */
 internal fun PartChooserUiState.Chapters.spokenChoice(): String? {
     val from = first ?: return null
     val to = last ?: from

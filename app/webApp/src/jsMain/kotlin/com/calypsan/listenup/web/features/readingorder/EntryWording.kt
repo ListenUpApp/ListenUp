@@ -14,7 +14,7 @@ import kotlin.js.Date
 
 // What an entry of a reading order says about itself, wherever it is listed: en.json's `part.*`, word for word.
 
-/** "from Winter Tales · Ch 73–89" for a part, "Mistborn Era 1 · Book 3" for a book. */
+/** "from Winter Tales · Ch 73–89" for a part, "Lantern Coast · Book 3" for a book. */
 internal fun entryLine(row: OrderedBookRow): String = lineOf(row.origin, row.part?.chapters)
 
 /** The same of a part away from its order. */
@@ -29,7 +29,7 @@ internal fun spokenLine(
     chapters: ShownChapters?,
 ): String = spokenLineOf(note.words(), chapters)
 
-/** "from Winter Tales", "Part of the book", "Discworld · Book 4", "Outside this series". */
+/** "from Winter Tales", "Part of the book", "Lantern Coast · Book 4", "Outside this series". */
 internal fun EntryNote.words(): String =
     when (this) {
         is EntryNote.FromBook -> "from $bookTitle"
@@ -41,7 +41,7 @@ internal fun EntryNote.words(): String =
 /** "Ch 73–89". */
 internal fun chaptersShort(chapters: ShownChapters): String = "Ch ${chapters.label}"
 
-/** "17. Edgedancer, from Arcanum Unbounded, chapters 73 to 89. 39 percent. Up next.": a part's row, said aloud. */
+/** "17. The Ferry, from Winter Tales, chapters 73 to 89. 39 percent. Up next.": a part's row, said aloud. */
 internal fun spokenEntry(
     row: OrderedBookRow,
     progress: EntryProgressUi?,

@@ -66,7 +66,7 @@ private fun addable(
     isSelected: Boolean = false,
 ) = AddableBookUi(seriesBook(id, title, null), sequence, numberInOrder, isSelected)
 
-/** The books "Add books" offers for Cosmere on its board. */
+/** The books "Add books" offers for Cosmere. */
 internal fun cosmereBooks(isSecretHistoryChosen: Boolean = false): AddBooksUiState.Ready =
     AddBooksUiState.Ready(
         seriesName = "Cosmere",
