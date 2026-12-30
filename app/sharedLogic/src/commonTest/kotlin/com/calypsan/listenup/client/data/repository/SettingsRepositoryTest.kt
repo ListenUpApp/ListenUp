@@ -241,7 +241,7 @@ class SettingsRepositoryTest :
             }
         }
 
-        test("forgetting a server's address removes all three, drops an account asked for there, and publishes that there is none") {
+        test("forgetting a server's address removes all three and an account asked for there, and publishes it") {
             runTest {
                 val disk = InMemorySecureStorage()
                 val keys = ["server_url", "active_url", "server_remote_url"]
