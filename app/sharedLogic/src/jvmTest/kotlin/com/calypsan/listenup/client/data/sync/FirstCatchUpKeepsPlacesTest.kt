@@ -24,6 +24,10 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 
@@ -135,6 +139,28 @@ class FirstCatchUpKeepsPlacesTest :
                 reconcile()
 
                 places() shouldContainExactlyInAnyOrder STARTED
+            }
+        }
+
+        test("what one listener could not be sent excuses no loss of the next") {
+            withDevice { server ->
+                server.holdsStartedBooksBehindDeletedOnes()
+                catchUpAll()
+                val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+                val engine = engine(scope)
+                try {
+                    server.countsExtra = 1
+                    engine.start("first listener")
+                    server.countsExtra = 0
+                    lose("b1")
+
+                    engine.start("second listener")
+
+                    places() shouldContainExactlyInAnyOrder STARTED
+                } finally {
+                    engine.stopAndJoin()
+                    scope.cancel()
+                }
             }
         }
 
@@ -262,6 +288,19 @@ private class SyncingDevice(
 
     suspend fun catchUpAll() {
         val _ = catchUp.catchUpAll(registry)
+    }
+
+    fun engine(scope: CoroutineScope): SyncEngine {
+        val state = SyncEngineState()
+        val stream = FakeIdempotencySyncStreamClient(state)
+        return buildStartTestEngine(
+            db = db,
+            state = state,
+            catchUp = catchUp,
+            sse = stream,
+            scope = scope,
+            reconciler = reconciler,
+        )
     }
 
     suspend fun reconcile() = reconciler.reconcileAll()

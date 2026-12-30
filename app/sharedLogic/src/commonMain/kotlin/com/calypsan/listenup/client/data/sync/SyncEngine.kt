@@ -297,7 +297,11 @@ internal class SyncEngine(
         // library for the first time (Home's "first sync"), whether that begins now or was cut off before.
         state
             .markFirstCatchUp(store.getCursor(SyncDomains.CONTRIBUTORS.name) == null) {
-                catchUpMutex.withLock { catchUp.catchUpAll(registry) }
+                catchUpMutex.withLock {
+                    // Under the lock, so that no pass begun before this start can write to it afterwards.
+                    reconciler.startOver()
+                    catchUp.catchUpAll(registry)
+                }
             }.onFailure { error -> logger.warn { "Startup catch-up did not complete: ${error.code}" } }
         // Step 3: seed the firehose resume cursor.
         syncStreamClient.seedLastEventId(store.highestCursor())

@@ -40,9 +40,12 @@ internal class SyncReconciler(
 
     /**
      * Per domain, how many of the server's rows were still missing after everything had been read again: rows this
-     * version can't read, say. Being short of those is no reason to read it all once more in this run of the app.
+     * version can't read, say. Being short of those is no reason to read it all once more, until [startOver].
      */
     private val outOfReach = mutableMapOf<String, Int>()
+
+    /** Forgets what an earlier listener or server could not send. */
+    fun startOver() = outOfReach.clear()
 
     /**
      * Asks the next [reconcileAll] to re-read every domain that has no digest from zero. Called when
