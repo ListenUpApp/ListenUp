@@ -29,8 +29,9 @@ internal class NsdDiscoveryService(
     private val nsdManager = context.getSystemService(Context.NSD_SERVICE) as NsdManager
     private val servers = DiscoveredServers()
 
+    /** Whose browse this is, from the moment it is asked for: the system says that it runs only a while later. */
+    @Volatile
     private var discoveryListener: NsdManager.DiscoveryListener? = null
-    private var isDiscovering = false
     private val resolveExecutors = ResolveExecutorOwner()
 
     /** Pre-API-34 resolves, one at a time: the legacy resolver fails an overlapping one. */
@@ -71,23 +72,24 @@ internal class NsdDiscoveryService(
     override fun observeLocalNetworkDenied(): Flow<Boolean> = flowOf(false)
 
     override fun startDiscovery() {
-        if (isDiscovering) {
+        if (discoveryListener != null) {
             logger.debug { "Discovery already running" }
             return
         }
 
         logger.info { "Starting mDNS discovery for service type: '$SERVICE_TYPE'" }
 
-        discoveryListener =
+        val listener =
             object : NsdManager.DiscoveryListener {
                 override fun onDiscoveryStarted(serviceType: String) {
                     logger.info { "mDNS discovery started successfully for: '$serviceType'" }
-                    isDiscovering = true
                 }
 
                 override fun onDiscoveryStopped(serviceType: String) {
                     logger.info { "mDNS discovery stopped for: '$serviceType'" }
-                    isDiscovering = false
+                    // The end of a browse that another has followed by now says nothing about that one.
+                    if (discoveryListener !== this) return
+                    discoveryListener = null
                     // Mirrors stopDiscovery: the system can stop discovery without going through it.
                     unregisterPendingResolutions()
                 }
@@ -112,7 +114,7 @@ internal class NsdDiscoveryService(
                     logger.error {
                         "mDNS discovery start FAILED: errorCode=$errorCode ($errorName), serviceType='$serviceType'"
                     }
-                    isDiscovering = false
+                    if (discoveryListener === this) discoveryListener = null
                 }
 
                 override fun onStopDiscoveryFailed(
@@ -124,28 +126,29 @@ internal class NsdDiscoveryService(
                 }
             }
 
+        discoveryListener = listener
         try {
-            nsdManager.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, discoveryListener)
+            nsdManager.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
         } catch (e: Exception) {
             logger.error(e) { "Failed to start discovery" }
-            isDiscovering = false
+            discoveryListener = null
         }
     }
 
     override fun stopDiscovery() {
-        if (!isDiscovering || discoveryListener == null) {
+        val listener = discoveryListener
+        if (listener == null) {
             logger.debug { "Discovery not running, nothing to stop" }
             return
         }
 
         logger.info { "Stopping mDNS discovery" }
         try {
-            nsdManager.stopServiceDiscovery(discoveryListener)
+            nsdManager.stopServiceDiscovery(listener)
         } catch (e: Exception) {
             logger.error(e) { "Failed to stop discovery" }
         }
         discoveryListener = null
-        isDiscovering = false
         // Resolutions still in flight belong to the discovery that just stopped. The executor they
         // deliver on is NOT shut down — NsdManager may still post to it (see ResolveExecutorOwner).
         unregisterPendingResolutions()
