@@ -192,20 +192,22 @@ class ChangeServerTest :
             }
         }
 
-        test("three people: a new id at their address isn't refused, and nothing is cleared for it") {
-            runTest {
-                val shelf = shelf().with(bensHome, catsHome)
-                shelf.storage.save("user_id", "u-anna")
-                val anna = Launch(shelf, this, annasHome).start()
-                anna.settings.setLibraryServerId(checkNotNull(homeServer.instanceId))
-                anna.auth.begin()
+        test("three people: a new id at their address isn't refused, from home or outside, and clears nothing") {
+            for (address in [homeServer.url, checkNotNull(homeServer.remoteUrl)]) {
+                runTest {
+                    val shelf = shelf().with(bensHome, catsHome)
+                    shelf.storage.save("user_id", "u-anna")
+                    val anna = Launch(shelf, this, annasHome).start()
+                    anna.settings.setLibraryServerId(checkNotNull(homeServer.instanceId))
+                    anna.auth.begin()
 
-                anna.choose(homeServer.url, ANOTHER_ID).shouldBeNull()
+                    anna.choose(address, ANOTHER_ID).shouldBeNull()
 
-                shelf.everyonesServer() shouldBe [homeServer.url, homeServer.instanceId]
-                shelf.registry.server() shouldBe homeServer
-                anna.signOuts shouldBe 0
-                anna.auth.authState.value shouldBe AuthState.SessionLapsed(UserId("u-anna"))
+                    shelf.everyonesServer() shouldBe [address, homeServer.instanceId]
+                    shelf.registry.server() shouldBe homeServer
+                    anna.signOuts shouldBe 0
+                    anna.auth.authState.value shouldBe AuthState.SessionLapsed(UserId("u-anna"))
+                }
             }
         }
 

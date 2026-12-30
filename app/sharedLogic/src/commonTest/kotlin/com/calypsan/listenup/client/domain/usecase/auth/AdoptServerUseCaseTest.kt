@@ -138,12 +138,14 @@ class AdoptServerUseCaseTest :
 
         test("a different server at the address in use clears nothing, whichever address that is") {
             runTest {
-                for (url in ["http://a.local:8080", "https://books.example.com"]) {
+                val atHome = "http://a.local:8080" to ["url:http://a.local:8080"]
+                val outside = "https://books.example.com"
+                for ([url, events] in [atHome, outside to ["follow:$outside", "url:$outside"]]) {
                     val rig = Rig(previousId = "server-a", libraryFrom = null)
 
                     rig.adopt(url = url, instanceId = "server-b")
 
-                    rig.events shouldBe ["url:$url"]
+                    rig.events shouldBe events
                     rig.connectedId shouldBe "server-a"
                     rig.libraryServerId shouldBe "server-a"
                 }

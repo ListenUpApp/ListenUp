@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.data.auth
 
+import com.calypsan.listenup.api.dto.auth.SessionId
+import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.dto.ServerInfo
 import com.calypsan.listenup.api.dto.auth.RegistrationPolicy
 import com.calypsan.listenup.api.error.TransportError
@@ -29,6 +31,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
+private const val OUTSIDE = "https://books.example.com"
 private const val SERVER_A = "http://a.local:8080"
 private const val SERVER_B = "http://b.local:8080"
 
@@ -113,7 +116,10 @@ private class MovingProcess(
 
     private val adoptServer = AdoptServerUseCase(settings, localSignOut = session::clearAuthTokens)
 
-    suspend fun moveTo(server: String) = adoptServer(url = server, instanceId = "id of $server")
+    suspend fun moveTo(
+        server: String,
+        instanceId: String = "id of $server",
+    ) = adoptServer(url = server, instanceId = instanceId)
 }
 
 private fun serverInfo(setupRequired: Boolean) =
@@ -265,6 +271,32 @@ class MovingServerSignInTest :
                 process.decision.start()
                 runCurrent()
                 isReadAgain shouldBe false
+            }
+        }
+
+        test("choosing the server's own address from outside keeps the session, whoever answers there") {
+            runTest {
+                for (answering in ["id of $SERVER_A", "a new id"]) {
+                    val disk =
+                        MovingDisk().apply {
+                            data["server_url"] = SERVER_A
+                            data["server_remote_url"] = OUTSIDE
+                            data["access_token"] = "access"
+                            data["refresh_token"] = "refresh"
+                            data["session_id"] = "session"
+                            data["user_id"] = "anna"
+                        }
+                    val process = MovingProcess(disk, backgroundScope)
+                    process.session.initializeAuthState()
+
+                    process.moveTo(OUTSIDE, instanceId = answering)
+
+                    process.session.authState.value shouldBe
+                        AuthState.Authenticated(UserId("anna"), SessionId("session"))
+                    disk.data["refresh_token"] shouldBe "refresh"
+                    disk.data["server_url"] shouldBe OUTSIDE
+                    disk.data["library_server_id"] shouldBe "id of $SERVER_A"
+                }
             }
         }
 
