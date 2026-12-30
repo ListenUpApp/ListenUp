@@ -115,7 +115,7 @@ class SeriesOrderedBooksTest {
                 place = BookPlaceUi("Cosmere", isAlsoIn = true, sequence = null),
             )
         val page = CosmereOrders.withList { copy(rows = rows + alsoIn, notInOrder = []) }
-        render(page.copy(resumeBook = page.resumeBook?.copy(order = ResumeOrderUi(CosmereOrders.ULTIMATE, 8))))
+        render(page.copy(resumeBook = page.resumeBook?.copy(order = ResumeOrderUi(CosmereOrders.ULTIMATE, 8, total = 12))))
 
         row("Warbreaker").assertTextEquals("8", "Warbreaker", "Also in Cosmere · Up next")
     }
@@ -142,7 +142,7 @@ class SeriesOrderedBooksTest {
         render(
             page.copy(
                 entryProgress = emptyMap(),
-                resumeBook = page.resumeBook?.copy(order = ResumeOrderUi(CosmereOrders.ULTIMATE, 2)),
+                resumeBook = page.resumeBook?.copy(order = ResumeOrderUi(CosmereOrders.ULTIMATE, 2, total = 12)),
             ),
         )
 
@@ -162,7 +162,7 @@ class SeriesOrderedBooksTest {
                 page.resumeBook?.copy(
                     bookId = "wb",
                     title = "Salt and Ivory",
-                    order = ResumeOrderUi(CosmereOrders.ULTIMATE, 4),
+                    order = ResumeOrderUi(CosmereOrders.ULTIMATE, 4, total = 12),
                     part = BookPart(entryId = story.entryId, name = "Salt and Ivory"),
                 ),
         )

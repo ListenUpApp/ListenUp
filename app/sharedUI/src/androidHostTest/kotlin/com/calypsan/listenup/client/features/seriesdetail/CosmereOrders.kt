@@ -111,7 +111,7 @@ internal object CosmereOrders {
     val ultimate: SeriesDetailUiState.Ready =
         Cosmere.parentPage().let { page ->
             page.copy(
-                resumeBook = page.resumeBook?.copy(order = ResumeOrderUi(ULTIMATE, 3)),
+                resumeBook = page.resumeBook?.copy(order = ResumeOrderUi(ULTIMATE, 3, total = 12)),
                 entryProgress = progressOf(ultimateRows),
                 order =
                     SeriesOrderUi(
@@ -217,7 +217,7 @@ internal object CosmereOrders {
                     title = "The Final Empire",
                     sequence = "1",
                     hasStarted = false,
-                    order = ResumeOrderUi(ULTIMATE, 2),
+                    order = ResumeOrderUi(ULTIMATE, 2, total = 12),
                 ),
         )
 }
