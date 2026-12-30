@@ -18,6 +18,7 @@ import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.dto.auth.AuthSession as Session
 import com.calypsan.listenup.api.dto.auth.DeviceInfo
 import com.calypsan.listenup.api.dto.auth.LoginRequest
+import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.data.connection.ServerAtAddress
 import com.calypsan.listenup.client.data.connection.ServerHere
 import com.calypsan.listenup.client.data.remote.RpcChannel
@@ -280,6 +281,7 @@ class SharedDeviceE2ETest :
                             current.awaitState { it is AuthState.SessionLapsed }
                             device.showList()
                             val app = if (isRestarted) restarted() else this
+                            app.isRefusedAsItOpens = true
                             for ([home, pin] in pins) {
                                 app.device.open(home, pin) shouldBe DeviceAnswer.Done
                                 app.showLibrary()
@@ -737,6 +739,9 @@ private class OneApp(
 ) : ProfileGraphs {
     lateinit var current: KoinApplication
         private set
+
+    /** Whether something asks the server before the stored sign-in has been read, as a photo to load may. */
+    var isRefusedAsItOpens = false
     val folder = Path(hardware.root.absolutePath)
     val registry = ProfileRegistry(folder)
     val device =
@@ -758,7 +763,12 @@ private class OneApp(
 
     override suspend fun open(home: ProfileHome): ProfileAccount {
         current = hardware.open(home, url)
-        current.koin.get<AuthSession>().initializeAuthState()
+        if (isRefusedAsItOpens) {
+            current.isRefused()
+            val _ = current.koin.get<SignInDecision>().awaitDecided()
+        } else {
+            current.koin.get<AuthSession>().initializeAuthState()
+        }
         return account()
     }
 

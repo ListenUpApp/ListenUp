@@ -369,6 +369,44 @@ class AuthSessionStoreTest :
             }
         }
 
+        test("a parked session goes on even if something was refused before it was read") {
+            runTest {
+                val storage = BlippingStorage(mutableMapOf())
+                val closed = storeAt(storage, { ServerHere.Another("server-b") })
+                closed.initializeAuthState()
+                closed.park()
+                val store = storeAt(storage, { ServerHere.Own })
+
+                store.clearSessionCredentials()
+                store.unpark()
+
+                store.authState.value shouldBe AuthState.Authenticated(UserId("user001"), SessionId("session789"))
+            }
+        }
+
+        test("a refusal from before the session went on doesn't end it") {
+            runTest {
+                val storage = BlippingStorage(mutableMapOf())
+                var goOn: suspend () -> Unit = {}
+                val store =
+                    storeAt(
+                        storage,
+                        {
+                            goOn()
+                            ServerHere.Own
+                        },
+                    )
+                store.initializeAuthState()
+                store.park()
+                goOn = { store.unpark() }
+
+                store.clearSessionCredentials()
+
+                store.authState.value.shouldBeInstanceOf<AuthState.Authenticated>()
+                store.getRefreshToken() shouldBe RefreshToken("refresh456")
+            }
+        }
+
         test("a new sign-in ends a parked session, and so does signing out") {
             runTest {
                 val signIn: suspend (AuthSessionStore) -> Unit = { store ->
