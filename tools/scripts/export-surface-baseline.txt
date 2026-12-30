@@ -973,6 +973,7 @@ ReadingOrderError
 ReadingOrderError_SealedType
 ReadingStage
 ReadingStage_SealedType
+RecentBooks
 RecentlyAddedUiBook
 RecentlyAddedUiState
 RecentlyAddedUiState_SealedType

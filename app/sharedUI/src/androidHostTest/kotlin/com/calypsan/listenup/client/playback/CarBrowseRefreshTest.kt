@@ -20,11 +20,10 @@ import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.automotive.BrowseTree
 import com.calypsan.listenup.client.automotive.BrowseTreeProvider
-import com.calypsan.listenup.client.automotive.CONTINUE_LISTENING_LIMIT
 import com.calypsan.listenup.client.automotive.CarSignIn
+import com.calypsan.listenup.client.automotive.OpenContinueListening
 import com.calypsan.listenup.client.automotive.refreshAfterFirstSync
 import com.calypsan.listenup.client.automotive.refreshAtWallChanges
-import com.calypsan.listenup.client.automotive.refreshContinueListening
 import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.model.BookListItem
@@ -42,6 +41,7 @@ import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.domain.repository.InboxRepository
 import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackPreferences
+import com.calypsan.listenup.client.domain.repository.RecentBooks
 import com.calypsan.listenup.client.domain.repository.SearchRepository
 import com.calypsan.listenup.client.domain.repository.SeriesRepository
 import com.calypsan.listenup.client.localization.SystemStringsHolder
@@ -69,9 +69,12 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Test
@@ -110,6 +113,7 @@ class CarBrowseRefreshTest {
             everySuspend { auth.initializeAuthState() } calls { decisions++ }
         }
     private val carSignIn = CarSignIn(SignInDecision(auth, scope), states, scope)
+    private val recentBooks = NamedBooks(inProgress)
     private val callback = sessionCallback()
     private val service = Robolectric.buildService(BrowsedService::class.java).create().get()
 
@@ -120,7 +124,6 @@ class CarBrowseRefreshTest {
                 .build()
         scope.launch { service.session.refreshAtWallChanges(states) }
         scope.launch { service.session.refreshAfterFirstSync(firstSyncRunning) }
-        scope.launch { service.session.refreshContinueListening(home.observeRecentBooks(CONTINUE_LISTENING_LIMIT)) }
     }
 
     @After
@@ -313,6 +316,23 @@ class CarBrowseRefreshTest {
         car.answers shouldBe answers + 1
     }
 
+    @Test
+    fun `the recent books are followed only while a car has Continue Listening open`() {
+        states.value = signedIn
+        idle()
+        val car = connectedCar()
+        car.open(BrowseTree.ROOT)
+        recentBooks.followers shouldBe 0
+
+        car.open(BrowseTree.CONTINUE_LISTENING)
+        idle()
+        recentBooks.followers shouldBe 1
+
+        car.close(BrowseTree.CONTINUE_LISTENING)
+        idle()
+        recentBooks.followers shouldBe 0
+    }
+
     private fun inStory(
         name: String,
         percent: Int,
@@ -469,6 +489,7 @@ class CarBrowseRefreshTest {
                     failedStartReasons = testFailedStartReasons(),
                 ),
             carSignIn = carSignIn,
+            openContinueListening = OpenContinueListening(recentBooks, scope),
             serviceScope = scope,
             transport = mock<PlaybackTransport>(),
             parts = PlayingParts(),
@@ -542,6 +563,8 @@ internal class Car(
     /** What the car's screen says in place of a library, or null while there is nothing to say. */
     fun message(context: Context): String? = MediaControllerCompat(context, browser.sessionToken).playbackState?.errorMessage?.toString()
 
+    fun close(node: String) = browser.unsubscribe(node)
+
     fun connect() = browser.connect()
 
     /** Looks [id] up, as the car does to resume one it remembers. The titles found, null for an error, as they arrive. */
@@ -588,6 +611,22 @@ internal class Car(
         )
         idle()
     }
+}
+
+/** The books of [items], told of again once one is called something else, as [RecentBooks] has it. */
+private class NamedBooks(
+    private val items: Flow<List<ContinueListeningItem>>,
+) : RecentBooks {
+    /** How many follow them now. */
+    var followers = 0
+        private set
+
+    override fun observe(limit: Int): Flow<List<ContinueListeningBook>> =
+        items
+            .map { shelf -> shelf.filterIsInstance<ContinueListeningItem.Ready>().map { it.book } }
+            .distinctUntilChangedBy { books -> books.map { it.shownTitle } }
+            .onStart { followers++ }
+            .onCompletion { followers-- }
 }
 
 /** Continue Listening as [items] has it; the rest of Home is never read. */

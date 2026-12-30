@@ -220,6 +220,7 @@ val androidModule =
             ListenUpShortcutManager(
                 context = androidContext(),
                 homeRepository = get(),
+                recentBooks = get(),
                 scope = get(),
             )
         }

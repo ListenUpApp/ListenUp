@@ -1,8 +1,10 @@
 package com.calypsan.listenup.client.di
 
 import com.calypsan.listenup.client.data.repository.LoadedBookRepositoryImpl
+import com.calypsan.listenup.client.data.repository.RecentBooksImpl
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
+import com.calypsan.listenup.client.domain.repository.RecentBooks
 import com.calypsan.listenup.client.domain.repository.UserPreferencesRepository
 import com.calypsan.listenup.client.playback.BedtimeDismissalStore
 import com.calypsan.listenup.client.playback.BedtimeSettings
@@ -115,6 +117,17 @@ internal val playerModule =
         }
         // What Play of a book plays, for everything that names it.
         single { WhatPlays(session = get(), positions = get(), partsOnRecord = get()) }
+        // What the launcher, iOS's quick actions and a car's open list offer.
+        single<RecentBooks> {
+            RecentBooksImpl(
+                playerStates = get<PlayerSession>().state,
+                homeRepository = get(),
+                bookRepository = get(),
+                positionDao = get(),
+                partDao = get(),
+                partMarkDao = get(),
+            )
+        }
         // What the home-screen widgets show.
         single {
             ObserveNowListening(

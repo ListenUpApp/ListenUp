@@ -4,14 +4,11 @@ package com.calypsan.listenup.client.domain.repository
 
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.valueOrNull
-import com.calypsan.listenup.client.core.resubscribeOnFailure
 import com.calypsan.listenup.client.domain.model.ContinueListeningBook
 import com.calypsan.listenup.client.domain.model.ContinueListeningItem
 import com.calypsan.listenup.client.domain.model.LibraryShowcase
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.distinctUntilChangedBy
-import kotlinx.coroutines.flow.map
 
 private val homeRepositoryLogger = KotlinLogging.logger {}
 
@@ -47,16 +44,6 @@ interface HomeRepository {
         getContinueListening(limit = limit)
             .valueOrNull { homeRepositoryLogger.warn { "getRecentBooksOrEmpty: ${it.debugInfo ?: it.message}" } }
             .orEmpty()
-
-    /**
-     * Up to [limit] "continue listening" books for a list outside the app (the launcher's shortcuts, iOS's quick
-     * actions): now, and again whenever it would list or name them differently, never for time passing alone.
-     */
-    fun observeRecentBooks(limit: Int): Flow<List<ContinueListeningBook>> =
-        observeContinueListening(limit)
-            .map { items -> items.filterIsInstance<ContinueListeningItem.Ready>().map { it.book } }
-            .distinctUntilChangedBy { books -> books.map { it.bookId to it.shownTitle } }
-            .resubscribeOnFailure("recentBooks")
 
     /**
      * Observe continue listening books from local database.

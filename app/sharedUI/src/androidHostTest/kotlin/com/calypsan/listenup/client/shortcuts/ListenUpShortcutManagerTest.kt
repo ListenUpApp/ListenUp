@@ -13,6 +13,7 @@ import com.calypsan.listenup.client.domain.model.ContinueListeningBook
 import com.calypsan.listenup.client.domain.model.ContinueListeningItem
 import com.calypsan.listenup.client.domain.model.LibraryShowcase
 import com.calypsan.listenup.client.domain.repository.HomeRepository
+import com.calypsan.listenup.client.domain.repository.RecentBooks
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
@@ -28,7 +29,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -65,6 +65,7 @@ class ListenUpShortcutManagerTest {
 
                     override fun observeContinueListening(limit: Int): Flow<List<ContinueListeningItem>> = flowOf([])
                 },
+            recentBooks = recentBooks(flowOf([])),
             scope = CoroutineScope(Dispatchers.Unconfined),
         )
     }
@@ -86,6 +87,7 @@ class ListenUpShortcutManagerTest {
 
                             override fun observeContinueListening(limit: Int): Flow<List<ContinueListeningItem>> = flowOf([])
                         },
+                    recentBooks = recentBooks(flowOf([])),
                     scope = CoroutineScope(Dispatchers.Unconfined),
                 )
 
@@ -242,6 +244,7 @@ class ListenUpShortcutManagerTest {
             ListenUpShortcutManager(
                 context = context,
                 homeRepository = emptyHomeRepository(),
+                recentBooks = recentBooks(flowOf([])),
                 scope = CoroutineScope(job),
             ).clearShortcuts()
             job.children.forEach { it.join() }
@@ -256,16 +259,14 @@ class ListenUpShortcutManagerTest {
         runTest {
             val context = RuntimeEnvironment.getApplication()
             val shelf = MutableStateFlow([inStory("Night Signal")])
-            val home =
-                object : HomeRepository {
-                    override suspend fun getContinueListening(limit: Int) = AppResult.Success(shelf.value)
-
-                    override fun observeLibraryShowcase(coverLimit: Int): Flow<LibraryShowcase> = emptyFlow()
-
-                    override fun observeContinueListening(limit: Int): Flow<List<ContinueListeningItem>> =
-                        shelf.map { books -> books.map { ContinueListeningItem.Ready(it.bookId, it) } }
-                }
-            val following = launch(Dispatchers.Default) { ListenUpShortcutManager(context, home, this).followContinueListening() }
+            val manager =
+                ListenUpShortcutManager(
+                    context = context,
+                    homeRepository = emptyHomeRepository(),
+                    recentBooks = recentBooks(shelf),
+                    scope = this,
+                )
+            val following = launch(Dispatchers.Default) { manager.followContinueListening() }
             shortcutCalled(context, "Night Signal").longLabel shouldBe "Night Signal - from The Long Orbit"
 
             shelf.value = [inStory("Dusk")]
@@ -306,6 +307,11 @@ class ListenUpShortcutManagerTest {
         )
 
     // ──────────────────────────────── helpers ─────────────────────────────────────
+
+    private fun recentBooks(shelf: Flow<List<ContinueListeningBook>>): RecentBooks =
+        object : RecentBooks {
+            override fun observe(limit: Int) = shelf
+        }
 
     private fun emptyHomeRepository(): HomeRepository =
         object : HomeRepository {

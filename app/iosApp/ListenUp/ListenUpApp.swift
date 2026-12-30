@@ -232,7 +232,7 @@ private struct RootView: View {
     private func updateQuickActions(for state: AuthStateKind) {
         quickActions.resolve(authState: state, playback: PlaybackController())
         if state == .authenticated {
-            recentShortcuts.follow(dependencies.homeRepository)
+            recentShortcuts.follow(dependencies.recentBooks)
         } else if state.isSignedOut {
             recentShortcuts.clear()
         }

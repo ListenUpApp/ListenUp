@@ -16,11 +16,10 @@ import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import com.calypsan.listenup.client.automotive.BrowseTreeProvider
-import com.calypsan.listenup.client.automotive.CONTINUE_LISTENING_LIMIT
 import com.calypsan.listenup.client.automotive.CarSignIn
+import com.calypsan.listenup.client.automotive.OpenContinueListening
 import com.calypsan.listenup.client.automotive.refreshAfterFirstSync
 import com.calypsan.listenup.client.automotive.refreshAtWallChanges
-import com.calypsan.listenup.client.automotive.refreshContinueListening
 import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.data.repository.ShortcutAction
 import com.calypsan.listenup.client.data.repository.ShortcutActionManager
@@ -149,6 +148,7 @@ class PlaybackService :
 
     /** The sign-in as a browsing car waits for it, until [onUnbind] says the car has gone. */
     internal val carSignIn by profile.held { CarSignIn(signInDecision, authSession.authState, serviceScope) }
+    private val openContinueListening by profile.held { OpenContinueListening(get(), serviceScope) }
     private val voiceIntentResolver: VoiceIntentResolver by profile.held { get() }
     private val homeRepository: HomeRepository by profile.held { get() }
     private val castPreparer: CastPreparer by profile.held { get() }
@@ -447,6 +447,7 @@ class PlaybackService :
                             },
                         ),
                     carSignIn = carSignIn,
+                    openContinueListening = openContinueListening,
                     serviceScope = serviceScope,
                     transport = this,
                     parts = progressTracker.parts,
@@ -547,16 +548,13 @@ class PlaybackService :
     }
 
     /**
-     * Keeps a browsing car in step with the sign-in, the first sync and what was played last: [refreshAtWallChanges],
-     * [refreshAfterFirstSync], [refreshContinueListening].
+     * Keeps a browsing car in step with the sign-in and the first sync: [refreshAtWallChanges],
+     * [refreshAfterFirstSync].
      */
     private fun keepBrowsingCarsCurrent() {
         val session = mediaLibrarySession ?: return
         serviceScope.launch { session.refreshAtWallChanges(authSession.authState) }
         serviceScope.launch { session.refreshAfterFirstSync(syncRepository.firstCatchUpRunning) }
-        serviceScope.launch {
-            session.refreshContinueListening(homeRepository.observeRecentBooks(CONTINUE_LISTENING_LIMIT))
-        }
     }
 
     /**
@@ -656,7 +654,10 @@ class PlaybackService :
     override fun onUnbind(intent: Intent?): Boolean {
         if (intent?.action == MediaBrowserService.SERVICE_INTERFACE) {
             sessions.carLeft()
-            if (openProfileGraph() != null) carSignIn.leave()
+            if (openProfileGraph() != null) {
+                carSignIn.leave()
+                openContinueListening.allClosed()
+            }
         }
         return true
     }

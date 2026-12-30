@@ -55,7 +55,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 internal fun mockImageStorage(): ImageStorage = mock<ImageStorage> { every { exists(any()) } returns false }
 
-internal fun realBookRepository(db: ListenUpDatabase): BookRepositoryImpl {
+internal fun realBookRepository(
+    db: ListenUpDatabase,
+    imageStorage: ImageStorage = mockImageStorage(),
+): BookRepositoryImpl {
     val transactionRunner = RoomTransactionRunner(db)
     val genreRepository = mock<GenreRepository> { every { observeGenresForBook(any()) } returns MutableStateFlow([]) }
     val tagRepository =
@@ -73,7 +76,7 @@ internal fun realBookRepository(db: ListenUpDatabase): BookRepositoryImpl {
         searchDao = db.searchDao(),
         collectionBookDao = db.collectionBookDao(),
         transactionRunner = transactionRunner,
-        imageStorage = mockImageStorage(),
+        imageStorage = imageStorage,
         joinSources = BookDetailJoinSources(genreRepository, tagRepository, moodRepository),
         networkMonitor = mock<NetworkMonitor> { every { isOnline() } returns false },
         channel = RpcChannel.forTest(mock<BookService>()),

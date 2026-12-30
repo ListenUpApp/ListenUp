@@ -10,6 +10,7 @@ import com.calypsan.listenup.client.composeapp.R
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.ContinueListeningBook
 import com.calypsan.listenup.client.domain.repository.HomeRepository
+import com.calypsan.listenup.client.domain.repository.RecentBooks
 import com.calypsan.listenup.client.localization.words
 import com.calypsan.listenup.core.IODispatcher
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -52,6 +53,7 @@ private const val MAX_ICON_SIZE = 128
 class ListenUpShortcutManager(
     private val context: Context,
     private val homeRepository: HomeRepository,
+    private val recentBooks: RecentBooks,
     private val scope: CoroutineScope,
 ) {
     /**
@@ -76,7 +78,7 @@ class ListenUpShortcutManager(
      * another part of one is played, or one is finished. Runs until it is cancelled.
      */
     suspend fun followContinueListening() {
-        homeRepository.observeRecentBooks(ShortcutActions.MAX_BOOK_SHORTCUTS).collect(::publish)
+        recentBooks.observe(ShortcutActions.MAX_BOOK_SHORTCUTS).collect(::publish)
     }
 
     /**

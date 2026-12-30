@@ -106,7 +106,13 @@ private suspend fun JumpRig.isCalledAndPlays(
     entryId: ReadingOrderEntryId?,
 ) {
     session.playedName.of(tales) shouldBe name
-    (session.whatPlays.observe(tales).first().part?.name ?: "The Great Gatsby") shouldBe name
+    (
+        session.whatPlays
+            .observe(tales)
+            .first()
+            .part
+            ?.name ?: "The Great Gatsby"
+    ) shouldBe name
     session.session.playBookFor(CallerStart(tales))
     testScope.runCurrent()
     session.loaded.phase shouldBe PlayerPhase.Playing

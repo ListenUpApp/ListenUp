@@ -78,6 +78,7 @@ final class Dependencies: Sendable {
     // MARK: - Library services
 
     var homeRepository: HomeRepository { resolve { KoinHelper.shared.getHomeRepository() } }
+    var recentBooks: any RecentBooks { resolve { KoinHelper.shared.getRecentBooks() } }
     var imageStorage: ImageStorage { resolve { KoinHelper.shared.getImageStorage() } }
     var imageRepository: ImageRepository { resolve { KoinHelper.shared.getImageRepository() } }
     var userProfileRepository: UserProfileRepository { resolve { KoinHelper.shared.getUserProfileRepository() } }

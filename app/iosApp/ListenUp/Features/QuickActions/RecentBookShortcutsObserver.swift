@@ -42,12 +42,12 @@ final class RecentBookShortcutsObserver {
         publish([])
     }
 
-    /// Publishes `repository`'s recent books now, and again whenever they or their names change. Idempotent.
-    func follow(_ repository: HomeRepository) {
+    /// Publishes `recentBooks` now, and again whenever they or their names change. Idempotent.
+    func follow(_ recentBooks: any RecentBooks) {
         guard following == nil else { return }
         let bridge = FlowBridge()
         following = bridge
-        bridge.bind(repository.observeRecentBooks(limit: Int32(RecentBookQuickActions.maxItems))) { [weak self] books in
+        bridge.bind(recentBooks.observe(limit: Int32(RecentBookQuickActions.maxItems))) { [weak self] books in
             self?.show(books.map(RecentBook.init(from:)))
         }
     }
