@@ -100,6 +100,41 @@ class PartStarterViewModelTest :
             }
         }
 
+        test("a paused part tells of the place another device got to in the book since, which playing it overwrites") {
+            starterSpec { starter ->
+                hears(firstStory, to = 30 * MIN)
+                pause()
+                savePlace(tales, 90 * MIN, lastPlayedAt = NEWEST)
+                // That was before now, so what the listener picks here stands.
+                idle(NEWEST)
+                testScope.runCurrent()
+
+                starter.events.test {
+                    starter.play(firstStory.value, askFirst = false)
+                    testScope.runCurrent()
+                    val started = awaitItem().shouldBeInstanceOf<PartStarterEvent.Started>()
+                    started.left.shouldNotBeNull().bookMs shouldBe 90 * MIN
+                    tracker.parts.of(tales)?.entryId shouldBe firstStory
+                }
+            }
+        }
+
+        test("a place another device got to in the same part is no place lost") {
+            starterSpec { starter ->
+                hears(firstStory, to = 30 * MIN)
+                pause()
+                savePlace(tales, 40 * MIN, lastPlayedAt = NEWEST, entryId = firstStory)
+                testScope.runCurrent()
+
+                starter.events.test {
+                    starter.play(firstStory.value, askFirst = false)
+                    testScope.runCurrent()
+                    awaitItem().shouldBeInstanceOf<PartStarterEvent.Started>().left.shouldBeNull()
+                    player.positionMs.value shouldBe 40 * MIN
+                }
+            }
+        }
+
         test("Start over begins at the part's first chapter, and Undo goes back to where it was left") {
             starterSpec { starter ->
                 hears(firstStory, to = 30 * MIN)
