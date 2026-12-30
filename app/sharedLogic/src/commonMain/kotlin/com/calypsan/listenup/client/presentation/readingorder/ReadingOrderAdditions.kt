@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.presentation.readingorder
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderPart
 import com.calypsan.listenup.api.error.ReadingOrderError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.api.result.onSuccess
 import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
 import com.calypsan.listenup.client.domain.repository.AddableBookSearch
@@ -52,6 +53,9 @@ internal class ReadingOrderAdditions(
 
     /** The additions that can still be undone. */
     private val undoable = mutableMapOf<PartsAddedToken, AddedEntries>()
+
+    /** What stands in the place of an entry that left: a book's stories, or the book again once they were undone. */
+    private val successors = mutableMapOf<ReadingOrderEntryId, List<ReadingOrderEntryId>>()
 
     /** Adds what is chosen in the list of books at the end of the order, and starts the list afresh. */
     fun addSelected(contents: ReadingOrderContents.Open) {
@@ -153,6 +157,7 @@ internal class ReadingOrderAdditions(
         return orders
             .splitBook(id = id, entryId = book.entryId, parts = choice.parts, keepsBook = !choice.bookLeaves)
             .asAdded(choice.parts, instead = ReplacedBook(book.bookId, above).takeIf { choice.bookLeaves })
+            .onSuccess { if (choice.bookLeaves) successors[book.entryId] = it.ids }
     }
 
     private fun <T : Any> closeAfter(saved: AppResult<T>): T? =
@@ -191,9 +196,45 @@ internal class ReadingOrderAdditions(
             if (result is AppResult.Failure && result.error !is ReadingOrderError.NotFound) return result
         }
         val book = added.instead ?: return null
-        val after = book.above.nearestIn(entries())?.id
-        return orders.restoreBook(id, book.bookId, after) as? AppResult.Failure
+        val after = nearest(book.above, entries())?.id
+        return when (val result = orders.restoreBook(id, book.bookId, after)) {
+            is AppResult.Success -> {
+                val restored = entries().filter { it is ReadingOrderEntry.WholeBook && it.bookId == book.bookId }
+                added.ids.forEach { successors[it] = restored.map(ReadingOrderEntry::id) }
+                null
+            }
+
+            is AppResult.Failure -> {
+                result
+            }
+        }
     }
+
+    /**
+     * Which of [entries] something goes back behind that had [above] over it, the nearest first: the nearest that is
+     * still there, or what stands in its place, or null when none is. A book that was itself put back since is known by
+     * its book, its entry being new.
+     */
+    fun nearest(
+        above: List<ReadingOrderEntry>,
+        entries: List<ReadingOrderEntry>,
+    ): ReadingOrderEntry? {
+        val byId = entries.associateBy { it.id }
+        return above.firstNotNullOfOrNull { wanted ->
+            standingFor(wanted.id, byId)
+                ?: entries.firstOrNull { entry ->
+                    wanted is ReadingOrderEntry.WholeBook && entry is ReadingOrderEntry.WholeBook &&
+                        entry.bookId == wanted.bookId
+                }
+        }
+    }
+
+    private fun standingFor(
+        entryId: ReadingOrderEntryId,
+        entries: Map<ReadingOrderEntryId, ReadingOrderEntry>,
+    ): ReadingOrderEntry? =
+        entries[entryId]
+            ?: successors[entryId].orEmpty().asReversed().firstNotNullOfOrNull { standingFor(it, entries) }
 
     private fun offerUndo(
         added: AddedEntries,
@@ -228,19 +269,6 @@ private data class ReplacedBook(
     val bookId: BookId,
     val above: List<ReadingOrderEntry>,
 )
-
-/**
- * Which of [entries] something goes back behind, these being what was above it, the nearest first: the nearest that is
- * still there, or null when none is. A book that has itself been put back since is known by its book, its entry being new.
- */
-internal fun List<ReadingOrderEntry>.nearestIn(entries: List<ReadingOrderEntry>): ReadingOrderEntry? =
-    firstNotNullOfOrNull { wanted ->
-        entries.firstOrNull { it.id == wanted.id }
-            ?: entries.firstOrNull { entry ->
-                wanted is ReadingOrderEntry.WholeBook && entry is ReadingOrderEntry.WholeBook &&
-                    entry.bookId == wanted.bookId
-            }
-    }
 
 private fun AppResult<List<ReadingOrderEntryId>>.asAdded(
     parts: List<ReadingOrderPart>,

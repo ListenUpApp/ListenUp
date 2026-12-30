@@ -357,6 +357,48 @@ class ReadingOrderEditorPartsTest :
             }
         }
 
+        test("Undo of a split goes behind the stories that the book above it was split into since") {
+            runTest {
+                val editor = openWithTales(collection = winterTales, divides = setOf("salt-road", "old-quay"))
+                editor.viewModel.partsAdded.test {
+                    editor.splitWhole("ultimate-1")
+                    val lower = awaitItem()
+                    editor.splitWhole("ultimate-0")
+                    val upper = awaitItem()
+                    val stories = editor.titles.take(3)
+
+                    editor.viewModel.undoPartsAdded(lower.undo)
+                    editor.testScope.advanceUntilIdle()
+                    editor.titles shouldContainExactly stories + listOf("old-quay", "fog-signals", "glass-boats")
+
+                    editor.viewModel.undoPartsAdded(upper.undo)
+                    editor.testScope.advanceUntilIdle()
+                    editor.titles shouldContainExactly ["salt-road", "old-quay", "fog-signals", "glass-boats"]
+                }
+            }
+        }
+
+        test("a book removed from under the stories of a split goes back under the book, once the split is undone") {
+            runTest {
+                val editor = openWithTales(collection = winterTales)
+                val before = editor.titles
+                editor.viewModel.partsAdded.test {
+                    editor.splitWhole("ultimate-1")
+                    val added = awaitItem()
+                    editor.viewModel.events.test {
+                        editor.viewModel.removeEntry("ultimate-2")
+                        editor.testScope.advanceUntilIdle()
+                        val removed = awaitItem().shouldBeInstanceOf<ReadingOrderEditorEvent.Removed>()
+                        editor.viewModel.undoPartsAdded(added.undo)
+                        editor.testScope.advanceUntilIdle()
+                        editor.viewModel.undoRemove(removed.undo)
+                        editor.testScope.advanceUntilIdle()
+                    }
+                }
+                editor.titles shouldContainExactly before
+            }
+        }
+
         test("the switch decides whether the book leaves, whatever is chosen after it") {
             runTest {
                 val editor = openWithTales(collection = winterTales)
