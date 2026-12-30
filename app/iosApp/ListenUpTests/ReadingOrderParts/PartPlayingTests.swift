@@ -63,7 +63,7 @@ struct PartPlayingTests {
         starts.warn()
         let question = try #require(starts.starter.question)
         #expect(PartText.title(question) == "Play Low Water?")
-        #expect(PartText.message(question) == "You’re at Ch 3 · 12:40 in \(Fixture.book) now.")
+        #expect(PartText.message(question) == "You’re at Ch\u{00A0}3 · 12:40 in \(Fixture.book) now.")
         starts.starter.playAnyway(question)
         #expect(starts.starter.question == nil)
         #expect(starts.calls.last == .play("entry-2", asksFirst: false))
@@ -81,7 +81,7 @@ struct PartPlayingTests {
 
     @Test func theStatusSaysHowFarTheListenerIs() throws {
         let part = PartDetails(SheetFixture.ready())
-        #expect(part.place == "from \(Fixture.book) · Ch 4–6")
+        #expect(part.place == "from \(Fixture.book) · Ch\u{00A0}4–6")
         #expect(part.spokenPlace == "from \(Fixture.book), chapters 4 to 6")
         #expect(part.status == "Not started · \(DurationFormatting.abbreviated(ms: 138 * 60_000))")
         #expect(part.fraction == nil)

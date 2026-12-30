@@ -178,7 +178,7 @@ struct PartChooserTextTests {
 
     @Test func aChapterSaysItsNumberAndLength() {
         let chapters = page(Fixture.chapters()).chapters
-        #expect(PartChooserText.detail(chapters[4]) == "Ch 4 · 46m")
+        #expect(PartChooserText.detail(chapters[4]) == "Ch\u{00A0}4 · 46m")
         #expect(PartChooserText.detail(chapters[0]) == "46m")
         #expect(PartChooserText.spoken(chapters[4], total: 8) == "Low Water. Chapter 4 of 8, 46 minutes.")
         #expect(PartChooserText.spoken(chapters[0], total: 8) == "Foreword, 46 minutes")
@@ -242,7 +242,7 @@ struct ReadingOrderPartsTests {
     @Test func aPartGoesByItsNameAndSaysWhereItIsFrom() {
         let rows = observer().rows
         #expect(rows.map(\.title) == ["Elantris", "Low Water", Fixture.book])
-        #expect(rows[1].place == "from \(Fixture.book) · Ch 4–6")
+        #expect(rows[1].place == "from \(Fixture.book) · Ch\u{00A0}4–6")
         #expect(rows[1].spokenPlace == "from \(Fixture.book), chapters 4 to 6")
         #expect(rows.map(\.isPart) == [false, true, false])
         // A book of one chapter has no part to choose.
@@ -255,7 +255,7 @@ struct ReadingOrderPartsTests {
             SeriesOrderFixture.row(1, SeriesOrderFixture.elantris, series: "Tidewater", part: part, note: note)
         }
         let one = place(EntryNotePartOfTheBook.shared, Fixture.part(first: 4, last: 4))
-        #expect(SeriesOrderText.place(of: one) == "Part of the book · Ch 4")
+        #expect(SeriesOrderText.place(of: one) == "Part of the book · Ch\u{00A0}4")
         #expect(SeriesOrderText.spokenPlace(of: one) == "Part of the book, chapter 4")
         let guest = place(EntryNoteOtherSeries(seriesName: "Harbour Lights", sequenceLabel: "2"), nil)
         #expect(SeriesOrderText.place(of: guest) == "Harbour Lights · Book 2")
