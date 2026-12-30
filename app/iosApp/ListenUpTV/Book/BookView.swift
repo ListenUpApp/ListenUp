@@ -9,10 +9,15 @@ struct BookView: View {
     @State private var sheet: Sheet?
     /// A click without a connection asks again, and plays the moment it can, unless they have gone on to something else.
     @State private var isWaiting = false
+    /// Whether the page says that it looks for the server, for a while after they asked.
+    @State private var isLooking = false
     @FocusState private var focused: Spot?
 
     @Environment(LibraryPlaces.self) private var places
+    @Environment(\.isSignedOut) private var isSignedOut
     @Environment(\.dynamicTypeSize) private var textSize
+
+    private static let saysItLooks: Duration = .seconds(10)
 
     private enum Spot: Hashable { case play, chapters, shelf, about, other(String) }
 
@@ -38,7 +43,26 @@ struct BookView: View {
                 play()
             }
             .onChange(of: focused) { if focused != .play { isWaiting = false } }
-            .onDisappear { isWaiting = false }
+            .onDisappear {
+                isWaiting = false
+                isLooking = false
+            }
+            .task(id: isLooking) {
+                guard isLooking else { return }
+                try? await Task.sleep(for: Self.saysItLooks)
+                if !Task.isCancelled { isLooking = false }
+            }
+            .onChange(of: trouble) { _, trouble in if let trouble { VoiceOverAnnouncement.post(trouble) } }
+    }
+
+    /// Why the book can't play now, if the page knows of something.
+    private var trouble: String? {
+        switch observer.state.page?.firstStep(isSignedOut: isSignedOut) {
+        case .signIn: String(localized: "shell.session_lapsed_title")
+        case .askAgain:
+            isLooking ? String(localized: "tv.looking_for_server") : String(localized: "tv.server_unreachable")
+        case .play, nil: nil
+        }
     }
 
     private func play() { TelevisionPlayer.current.play(bookId) }
@@ -94,8 +118,8 @@ struct BookView: View {
             Text(page.voiceAndLength).font(.callout).foregroundStyle(.secondary)
             if let series = page.series { Text(series.place).font(.callout).foregroundStyle(.secondary) }
             if let about = page.about { description(about) }
-            if page.action == .unavailable {
-                Label(String(localized: "tv.server_unreachable"), systemImage: "wifi.slash")
+            if let trouble {
+                Label(trouble, systemImage: isSignedOut ? "person.crop.circle.badge.exclamationmark" : "wifi.slash")
                     .font(.callout)
                     .padding(.top, Spacing.s)
             }
@@ -120,15 +144,7 @@ struct BookView: View {
 
     private func buttons(_ page: BookPage) -> some View {
         HStack(spacing: 28) {
-            Button(playWords(page), systemImage: "play.fill") {
-                if page.action == .unavailable {
-                    isWaiting = true
-                    observer.tryAgain()
-                } else {
-                    play()
-                }
-            }
-            .focused($focused, equals: .play)
+            firstButton(page).focused($focused, equals: .play)
             if !page.chapters.isEmpty {
                 Button(String(localized: "book.detail_chapters"), systemImage: "list.bullet") { sheet = .chapters }
                     .focused($focused, equals: .chapters)
@@ -137,6 +153,26 @@ struct BookView: View {
                 .focused($focused, equals: .shelf)
         }
         .focusSection()
+    }
+
+    /// One button whatever it does, so that it keeps the focus when that changes.
+    private func firstButton(_ page: BookPage) -> some View {
+        let step = page.firstStep(isSignedOut: isSignedOut)
+        let label: (words: String, symbol: String) = switch step {
+        case .play: (playWords(page), "play.fill")
+        case .askAgain: (String(localized: "common.try_again").titleStyled, "arrow.clockwise")
+        case .signIn: (String(localized: "auth.sign_in").titleStyled, "person.crop.circle")
+        }
+        return Button(label.words, systemImage: label.symbol) {
+            switch step {
+            case .play: play()
+            case .askAgain:
+                isWaiting = true
+                isLooking = true
+                observer.tryAgain()
+            case .signIn: TelevisionPlayer.current.isSigningIn = true
+            }
+        }
     }
 
     private func playWords(_ page: BookPage) -> String {

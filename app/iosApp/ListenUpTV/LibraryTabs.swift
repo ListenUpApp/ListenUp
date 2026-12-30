@@ -78,6 +78,7 @@ struct LibraryTabs: View {
         .fullScreenCover(isPresented: $player.isOpen) { PlayerView(player: player).background(.black) }
         .signInAgain(isPresented: $player.isSigningIn, isSignedOut: isSignedOut)
         .environment(places)
+        .environment(\.isSignedOut, isSignedOut)
         .environment(bookMenu)
         // Something they asked for and didn't get, a rating that wasn't saved for example, is said over any page.
         .errorAlertHost(.shared, isFrontWindow: true)
@@ -91,6 +92,11 @@ struct LibraryTabs: View {
             if player.observer.closesNowPlaying { player.isOpen = false }
         }
     }
+}
+
+extension EnvironmentValues {
+    /// Whether the sign-in of whoever's library is open has lapsed, for a page opened on the way.
+    @Entry var isSignedOut = false
 }
 
 /// Whose library is open.
