@@ -2562,6 +2562,8 @@ One beautiful library.</string>
     <string name="part_resume_left">Resume · %1$s left in this part</string>
     <string name="part_start">Start of this part</string>
     <string name="part_start_of">Start of %1$s</string>
+    <string name="part_start_over">Start over</string>
+    <string name="part_start_over_ios">Start Over</string>
     <string name="part_timer_stopped">Your sleep timer stopped here.</string>
     <string name="part_transport_a11y">%1$s. %2$s, %3$s. %4$s</string>
     <string name="part_undo">Undo</string>
@@ -2585,6 +2587,7 @@ One beautiful library.</string>
     <string name="part_chooser_make_first_a11y_ios">Makes it the first chapter.</string>
     <string name="part_chooser_make_last_a11y">make it the last chapter</string>
     <string name="part_chooser_make_last_a11y_ios">Makes it the last chapter.</string>
+    <string name="part_chooser_name_too_long">Use %1$d characters or fewer.</string>
     <string name="part_chooser_not_chosen">Not chosen</string>
     <string name="part_chooser_not_chosen_ios">Not Chosen</string>
     <string name="part_chooser_overlap">Chapters %1$d to %2$d are also in %3$s. That’s fine.</string>
@@ -3115,9 +3118,12 @@ One beautiful library.</string>
     <string name="series_order_add_search_ios">Search %1$s</string>
     <string name="series_order_added">Added %1$d books</string>
     <string name="series_order_added_mixed">Added %1$d to the order</string>
+    <string name="series_order_added_mixed_undo_a11y">Undo: added %1$d to the order</string>
     <string name="series_order_added_one">Added 1 book</string>
     <string name="series_order_added_part">Added %1$s</string>
     <string name="series_order_added_parts">Added %1$d parts</string>
+    <string name="series_order_added_parts_undo_a11y">Undo: added %1$d parts</string>
+    <string name="series_order_added_undo_a11y">Undo: added %1$s</string>
     <string name="series_order_all">All reading orders</string>
     <string name="series_order_all_in_here">All of its books are in %1$s.</string>
     <string name="series_order_all_ios">All Reading Orders…</string>
