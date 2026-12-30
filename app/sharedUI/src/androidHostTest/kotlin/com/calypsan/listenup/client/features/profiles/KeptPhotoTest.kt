@@ -36,7 +36,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 private const val PHONE = "w412dp-h915dp-xhdpi"
-private const val TELEVISION = "w960dp-h540dp-land-television-notouch-dpad-xhdpi"
+private const val TELEVISION = "w960dp-h540dp-land-television-xhdpi-notouch-dpad"
 
 /** The shirt in [portrait], a colour nothing else on these screens has. */
 private val Shirt = Color.rgb(0, 170, 60)
@@ -134,6 +134,7 @@ class KeptPhotoTest {
     fun `the keypad on a phone`() {
         show(DeviceType.Phone) { Keypad() }
         awaitPhoto()
+        export("phone-pin")
     }
 
     @Test
@@ -141,6 +142,7 @@ class KeptPhotoTest {
     fun `the keypad on a television`() {
         show(DeviceType.Tv) { Keypad() }
         awaitPhoto()
+        export("tv-pin")
     }
 
     @Composable
