@@ -14,7 +14,7 @@ private let playing = PartState.playing(part, canComeBack: true)
 private func next(_ partName: String? = nil) -> AfterPart {
     AfterPart(
         orderName: "Tidewater, in order", number: 18, total: 28,
-        book: BookRow(id: "lamp", title: "The Lamplighter", authorNames: "", hasDocuments: false),
+        book: BookRow(id: "lamp", title: "The Lamplighter", authorNames: "", hasDocuments: false, coverPath: nil),
         partName: partName, durationMs: 60_000
     )
 }
