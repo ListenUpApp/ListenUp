@@ -30,7 +30,7 @@ private val logger = KotlinLogging.logger {}
 private const val MAX_ITEMS_PER_LEVEL = 100
 
 /** The continue-listening shelf stays a small curated row — a deliberate product choice. */
-private const val CONTINUE_LISTENING_LIMIT = 8
+internal const val CONTINUE_LISTENING_LIMIT = 8
 
 /**
  * Provides browse tree data for Android Auto.

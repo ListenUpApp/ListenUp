@@ -20,12 +20,16 @@ import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.automotive.BrowseTree
 import com.calypsan.listenup.client.automotive.BrowseTreeProvider
+import com.calypsan.listenup.client.automotive.CONTINUE_LISTENING_LIMIT
 import com.calypsan.listenup.client.automotive.CarSignIn
 import com.calypsan.listenup.client.automotive.refreshAfterFirstSync
 import com.calypsan.listenup.client.automotive.refreshAtWallChanges
+import com.calypsan.listenup.client.automotive.refreshContinueListening
 import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.model.BookListItem
+import com.calypsan.listenup.client.domain.model.BookPart
+import com.calypsan.listenup.client.domain.model.BookPartInProgress
 import com.calypsan.listenup.client.domain.model.ContinueListeningBook
 import com.calypsan.listenup.client.domain.model.ContinueListeningItem
 import com.calypsan.listenup.client.domain.model.Contributor
@@ -41,8 +45,8 @@ import com.calypsan.listenup.client.domain.repository.PlaybackPreferences
 import com.calypsan.listenup.client.domain.repository.SearchRepository
 import com.calypsan.listenup.client.domain.repository.SeriesRepository
 import com.calypsan.listenup.client.localization.SystemStringsHolder
-import com.calypsan.listenup.client.voice.VoiceIntentResolver
 import com.calypsan.listenup.client.testing.testFailedStartReasons
+import com.calypsan.listenup.client.voice.VoiceIntentResolver
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ContributorId
 import com.calypsan.listenup.core.FolderId
@@ -116,6 +120,7 @@ class CarBrowseRefreshTest {
                 .build()
         scope.launch { service.session.refreshAtWallChanges(states) }
         scope.launch { service.session.refreshAfterFirstSync(firstSyncRunning) }
+        scope.launch { service.session.refreshContinueListening(home.observeRecentBooks(CONTINUE_LISTENING_LIMIT)) }
     }
 
     @After
@@ -289,6 +294,32 @@ class CarBrowseRefreshTest {
         idle()
         car.shown shouldBe mapOf(BrowseTree.ROOT to [BrowseTree.LIBRARY])
     }
+
+    @Test
+    fun `a car parked on Continue Listening is given the next story of a book, and not each step within one`() {
+        states.value = signedIn
+        inProgress.value = [inStory("The Snow Queen", percent = 98)]
+        idle()
+        val car = connectedCar()
+        car.open(BrowseTree.CONTINUE_LISTENING)
+        val answers = car.answers
+
+        inProgress.value = [inStory("The Snow Queen", percent = 99)]
+        idle()
+        car.answers shouldBe answers
+
+        inProgress.value = [inStory("The Tin Soldier", percent = 1)]
+        idle()
+        car.answers shouldBe answers + 1
+    }
+
+    private fun inStory(
+        name: String,
+        percent: Int,
+    ) = ContinueListeningItem.Ready(
+        "b1",
+        book("b1").copy(part = BookPartInProgress(BookPart(name, name), percent = percent, remainingMs = 60_000L)),
+    )
 
     // A Media3 browser is sent nothing as it subscribes: being told the children changed is what makes it ask.
     @Test

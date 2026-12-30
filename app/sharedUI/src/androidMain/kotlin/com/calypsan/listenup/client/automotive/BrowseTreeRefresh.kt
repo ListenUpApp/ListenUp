@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.automotive
 
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import com.calypsan.listenup.client.domain.model.AuthState
+import com.calypsan.listenup.client.domain.model.ContinueListeningBook
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -44,6 +45,15 @@ internal suspend fun MediaLibrarySession.refreshAfterFirstSync(firstSyncRunning:
         logger.info { "First sync ended — refreshing the Auto browse tree" }
         refreshEveryNode()
     }
+}
+
+/**
+ * Has the cars browsing this session ask for Continue Listening again each time [recentBooks] lists or names its books
+ * differently, until the caller's scope is cancelled: the next story of a book starts with the car parked on the list.
+ */
+internal suspend fun MediaLibrarySession.refreshContinueListening(recentBooks: Flow<List<ContinueListeningBook>>) {
+    // The first value is how things stand, not a change.
+    recentBooks.drop(1).collect { refreshNode(BrowseTree.CONTINUE_LISTENING) }
 }
 
 /** Has every car browsing this session ask for its tree again. */

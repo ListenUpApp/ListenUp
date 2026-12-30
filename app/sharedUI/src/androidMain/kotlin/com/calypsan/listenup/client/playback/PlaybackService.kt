@@ -16,10 +16,15 @@ import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import com.calypsan.listenup.client.automotive.BrowseTreeProvider
+import com.calypsan.listenup.client.automotive.CONTINUE_LISTENING_LIMIT
 import com.calypsan.listenup.client.automotive.CarSignIn
 import com.calypsan.listenup.client.automotive.refreshAfterFirstSync
 import com.calypsan.listenup.client.automotive.refreshAtWallChanges
+import com.calypsan.listenup.client.automotive.refreshContinueListening
 import com.calypsan.listenup.client.data.auth.SignInDecision
+import com.calypsan.listenup.client.data.repository.ShortcutAction
+import com.calypsan.listenup.client.data.repository.ShortcutActionManager
+import com.calypsan.listenup.client.device.DeviceContext
 import com.calypsan.listenup.client.di.activatePlaybackController
 import com.calypsan.listenup.client.di.openProfileGraph
 import com.calypsan.listenup.client.domain.repository.AuthSession
@@ -35,9 +40,6 @@ import com.calypsan.listenup.client.voice.VoiceIntentResolver
 import com.calypsan.listenup.core.error.ErrorBus
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.lang.ref.WeakReference
-import listenup.composeapp.generated.resources.Res
-import listenup.composeapp.generated.resources.profiles_outside_car
-import org.jetbrains.compose.resources.getString
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -45,9 +47,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
-import com.calypsan.listenup.client.data.repository.ShortcutAction
-import com.calypsan.listenup.client.data.repository.ShortcutActionManager
-import com.calypsan.listenup.client.device.DeviceContext
+import listenup.composeapp.generated.resources.Res
+import listenup.composeapp.generated.resources.profiles_outside_car
+import org.jetbrains.compose.resources.getString
 import org.koin.android.ext.android.get
 import org.koin.android.ext.android.getKoin
 import org.koin.core.context.GlobalContext
@@ -544,11 +546,17 @@ class PlaybackService :
         if (isProfileOpen) refreshSystemStrings()
     }
 
-    /** Keeps a browsing car in step with the sign-in and the first sync: [refreshAtWallChanges], [refreshAfterFirstSync]. */
+    /**
+     * Keeps a browsing car in step with the sign-in, the first sync and what was played last: [refreshAtWallChanges],
+     * [refreshAfterFirstSync], [refreshContinueListening].
+     */
     private fun keepBrowsingCarsCurrent() {
         val session = mediaLibrarySession ?: return
         serviceScope.launch { session.refreshAtWallChanges(authSession.authState) }
         serviceScope.launch { session.refreshAfterFirstSync(syncRepository.firstCatchUpRunning) }
+        serviceScope.launch {
+            session.refreshContinueListening(homeRepository.observeRecentBooks(CONTINUE_LISTENING_LIMIT))
+        }
     }
 
     /**
