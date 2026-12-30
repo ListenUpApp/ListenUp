@@ -311,7 +311,7 @@ class PlayingPartViewModel internal constructor(
         val entryId = next.partEntryId
         pick {
             if (entryId == null) {
-                session.playBook(BookId(next.bookId), startAtMs = null)
+                session.playWholeBook(BookId(next.bookId))
             } else {
                 partsOnRecord.find(entryId)?.let(session.partPlay::play)
             }
@@ -409,7 +409,7 @@ class PlayingPartViewModel internal constructor(
     }
 
     private fun PlayingPart?.playOr(bookId: BookId) =
-        if (this == null) session.playBook(bookId, startAtMs = null) else session.partPlay.play(this)
+        if (this == null) session.playWholeBook(bookId) else session.partPlay.play(this)
 }
 
 /** Whether the reader has finished the book that [part], which has ended, is in. */
