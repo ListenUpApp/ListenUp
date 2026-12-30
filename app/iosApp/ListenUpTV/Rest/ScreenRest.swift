@@ -17,6 +17,8 @@ final class ScreenRest {
 
     @ObservationIgnored private var darkness: UIWindow?
     @ObservationIgnored private weak var lit: UIWindow?
+    /// Had the focus when the screen went dark: the library, or an alert over it.
+    @ObservationIgnored private weak var focused: UIWindow?
 
     func touched() { touches += 1 }
 
@@ -33,6 +35,7 @@ final class ScreenRest {
     func rest() {
         guard !isResting, let scene = lit?.windowScene, scene.activationState == .foregroundActive else { return }
         isResting = true
+        focused = scene.keyWindow
         let window = UIWindow(windowScene: scene)
         window.windowLevel = .alert + 1
         window.rootViewController = RestingController { [weak self] in self?.wake() }
@@ -47,7 +50,7 @@ final class ScreenRest {
         darkness?.isHidden = true
         darkness?.rootViewController = nil
         darkness = nil
-        lit?.makeKeyAndVisible()
+        (focused ?? lit)?.makeKeyAndVisible()
     }
 }
 
@@ -123,6 +126,10 @@ struct RestsWhenLeftAlone: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background { WindowReader { rest.watch($0) } }
+            // The system's keyboard has a window of its own, whose touches never come by here.
+            .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidChangeNotification)) { _ in
+                rest.touched()
+            }
             .task(id: Wait(touches: rest.touches, isListening: isListening, isOnScreen: scenePhase == .active)) {
                 // Whoever comes back to the app finds it as they left it.
                 guard scenePhase == .active else {
