@@ -153,7 +153,7 @@ struct PartStoriesAccessibilityTests {
         for _ in 0..<20 where hosted.navigationBar?.topItem?.hidesBackButton != true { await hosted.settle() }
         #expect(hosted.navigationBar?.topItem?.hidesBackButton == true)
         await hosted.settle()
-        // A bar's button declines `accessibilityActivate()` and VoiceOver taps it instead, which a hosted view can't do.
+        // A hosted bar button declines `accessibilityActivate()`, so the way back is asked of the chooser itself.
         let back = hosted.stops(labelled: "Back")
         #expect(back.count == 1 && back.first?.isButton == true, "\(hosted.tree)")
         rig.chooser.chooseStories()
