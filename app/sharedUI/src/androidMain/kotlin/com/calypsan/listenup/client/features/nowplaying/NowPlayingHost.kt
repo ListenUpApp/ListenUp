@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.features.nowplaying
 
+import com.calypsan.listenup.client.presentation.readingorder.PartStarterViewModel
+import org.koin.compose.viewmodel.koinViewModel
 import androidx.compose.animation.core.MutableTransitionState
 import com.calypsan.listenup.client.features.nowplaying.morph.BarHome
 import com.calypsan.listenup.client.features.nowplaying.morph.NowPlayingStage
@@ -275,6 +277,7 @@ internal fun TvNowPlayingHost(
     viewModel: PlayerViewModel,
     parts: PlayingPartViewModel,
     onBarFootprintChanged: (Dp) -> Unit,
+    partStarter: PartStarterViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val overlay by viewModel.overlay.collectAsStateWithLifecycle()
@@ -294,7 +297,7 @@ internal fun TvNowPlayingHost(
                     Modifier.align(Alignment.BottomCenter).padding(nowPlayingToolbarPadding(besideRail = false)),
             )
         }
-        TvPlayerHost(viewModel, parts, onHome = onOpenHome)
+        TvPlayerHost(viewModel, parts, partStarter, onHome = onOpenHome)
         // The open player has panels of its own.
         if (!isExpanded) {
             OverlayDispatch(

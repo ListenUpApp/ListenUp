@@ -90,7 +90,7 @@ class TvHomeScreenTest {
             reel =
                 ReelActions(
                     play = { calls += "play $it" },
-                    playPart = { calls += "play story $it" },
+                    playPart = { entryId, bookTitle -> calls += "play story $entryId of $bookTitle" },
                     open = { calls += "open $it" },
                 ),
             rows =
@@ -260,9 +260,9 @@ class TvHomeScreenTest {
         show(tvHomeContent(sources(homeReady(finishedSlot(next = storyAsNext()), [readyItem("low-water")]))))
         assertOn("The Ferryman's Bell, from Low Water")
         press("OK")
-        calls shouldContainExactly ["play story entry-in-low-water"]
+        calls shouldContainExactly ["play story entry-in-low-water of Low Water"]
         press("Right", "OK")
-        calls shouldContainExactly ["play story entry-in-low-water", "play low-water"]
+        calls shouldContainExactly ["play story entry-in-low-water of Low Water", "play low-water"]
     }
 
     @Test

@@ -28183,7 +28183,7 @@
         }
       }
     },
-    "part.play_message_ios": {
+    "part.play_message": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -28227,7 +28227,7 @@
         }
       }
     },
-    "part.play_title_ios": {
+    "part.play_title": {
       "extractionState": "manual",
       "localizations": {
         "en": {

@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.navigation.entries
 
+import com.calypsan.listenup.client.features.tv.TvLostPlacePanel
+import com.calypsan.listenup.client.features.tv.rememberTvStoryStarter
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,9 +41,7 @@ import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.presentation.discover.DiscoverViewModel
 import com.calypsan.listenup.client.presentation.home.HomeViewModel
 import com.calypsan.listenup.client.presentation.player.PlayerUiState
-import com.calypsan.listenup.client.presentation.readingorder.PartStarterEvent
 import com.calypsan.listenup.client.presentation.readingorder.PartStarterViewModel
-import kotlinx.coroutines.flow.filterIsInstance
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -102,13 +102,8 @@ private fun TvHomeEntry(
     val context = LocalContext.current
     val hasMicrophone = remember(context) { context.canHear() }
 
-    LaunchedEffect(partStarter, player) {
-        partStarter.events.filterIsInstance<PartStarterEvent.Started>().collect { started ->
-            // Nothing here offers the way back, so the next start mustn't go back past this one.
-            started.undo.letGo()
-            player.expand()
-        }
-    }
+    val stories =
+        rememberTvStoryStarter(events = partStarter.events, play = partStarter::play, onStarted = player::expand)
 
     val content =
         remember(homeState, fresh, recent, others, loaded) {
@@ -135,7 +130,7 @@ private fun TvHomeEntry(
                     TvPerson(it.id.value, name ?: it.displayName)
                 },
             isPlaying = isPlaying,
-            isCovered = isPlayerOpen && book != null,
+            isCovered = (isPlayerOpen && book != null) || stories.question != null,
             hasMicrophone = hasMicrophone,
             actions =
                 TvHomeActions(
@@ -156,7 +151,7 @@ private fun TvHomeEntry(
                     reel =
                         ReelActions(
                             play = routes::play,
-                            playPart = { partStarter.play(it, askFirst = false) },
+                            playPart = stories::start,
                             open = routes::openBook,
                         ),
                     rows =
@@ -169,6 +164,7 @@ private fun TvHomeEntry(
                         ),
                 ),
         )
+        TvLostPlacePanel(stories)
     }
 }
 

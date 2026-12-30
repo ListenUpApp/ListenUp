@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.features.bookdetail.components
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,6 +29,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -40,6 +47,7 @@ import com.calypsan.listenup.client.domain.model.BookDownloadStatus
 import com.calypsan.listenup.client.domain.model.DownloadFailureReason
 import com.calypsan.listenup.client.features.bookdetail.DownloadSplitTrailingButton
 import com.calypsan.listenup.client.features.bookdetail.DownloadLabelledButton
+import com.calypsan.listenup.client.features.bookdetail.shortDownloadLabel
 import com.calypsan.listenup.client.presentation.bookdetail.PrimaryAction
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.book_detail_add_to_shelf
@@ -65,6 +73,12 @@ import org.jetbrains.compose.resources.stringResource
  * share one Resume. The rev 7 board drew 72 dp, which is not an M3E size.
  */
 private val ActionHeight = 56.dp
+
+/** Between the labelled buttons. */
+private val GroupSpacing = 8.dp
+
+/** What stands beside the label in one of them: its two edges, the icon and the gap after it, and a little to spare. */
+private val BesideLabel = 24.dp * 2 + 24.dp + 8.dp + 2.dp
 
 /**
  * Book Detail's action row. On a tablet ([labelled]) it is an M3E **standard** button group (spec A15, M3E addendum):
@@ -246,68 +260,82 @@ private fun PhoneActionRow(
 
 /**
  * Tablet: an M3E standard button group on one row, every segment labelled. Download and Add to shelf take their own
- * width so their labels are never cut short (board: `flex: 0 0 auto`); Resume takes the rest, at least half the row.
- * A downloaded book's segment reads "Remove" so the row still fits (Simon, 2026-10-19).
+ * width so their labels are never cut short; Resume takes the rest. A downloaded book's segment reads "Remove" so the
+ * row still fits. Where the labels are too long for one row, as at large text, Resume has a row of its own.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun TabletActionGroup(
     actions: ListenActions,
     modifier: Modifier,
 ) {
-    val shelfName = stringResource(Res.string.book_detail_add_to_shelf)
+    val needed = widthOfOneRow(actions)
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        // A ButtonGroup crashes when its buttons don't fit in one row.
+        if (needed <= maxWidth) TabletButtonGroup(actions) else WrappedButtons(actions)
+    }
+}
+
+/** The width that the labelled buttons take side by side, with every label whole. */
+@Composable
+private fun widthOfOneRow(actions: ListenActions): Dp {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val labelStyle = MaterialTheme.typography.labelLarge
+    val labels =
+        listOfNotNull(
+            primaryText(actions.label) to primaryTextStyle(),
+            actions.download?.let { shortDownloadLabel(it.kind) to labelStyle },
+            stringResource(Res.string.book_detail_add_to_shelf) to labelStyle,
+        )
+    val words =
+        labels.sumOf { [label, style] ->
+            measurer.measure(text = label, style = style, maxLines = 1, softWrap = false).size.width
+        }
+    return with(density) { words.toDp() } + BesideLabel * labels.size + GroupSpacing * (labels.size - 1)
+}
+
+@Composable
+private fun WrappedButtons(actions: ListenActions) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(GroupSpacing),
+        verticalArrangement = Arrangement.spacedBy(GroupSpacing),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        PrimaryButton(actions, Modifier.fillMaxWidth(), maxLines = 2)
+        LabelledDownloadButton(actions)
+        LabelledShelfButton(actions)
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun TabletButtonGroup(actions: ListenActions) {
     val resumeSource = remember { MutableInteractionSource() }
     val downloadSource = remember { MutableInteractionSource() }
     val shelfSource = remember { MutableInteractionSource() }
     ButtonGroup(
         overflowIndicator = {},
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(GroupSpacing),
         verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
     ) {
         customItem(
             buttonGroupContent = {
-                Button(
-                    onClick = actions.onPrimary,
-                    enabled = actions.primaryEnabled,
-                    shapes = ButtonDefaults.shapes(),
-                    interactionSource = resumeSource,
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .animateWidth(resumeSource)
-                            .heightIn(min = ActionHeight),
-                ) { PrimaryContent(actions.label) }
+                PrimaryButton(actions, Modifier.weight(1f).animateWidth(resumeSource), resumeSource)
             },
             menuContent = {},
         )
-        actions.download?.let { download ->
+        if (actions.download != null) {
             customItem(
                 buttonGroupContent = {
-                    DownloadLabelledButton(
-                        action = download,
-                        enabled = actions.downloadEnabled,
-                        onTap = actions.onDownloadTap,
-                        minHeight = ActionHeight,
-                        interactionSource = downloadSource,
-                        modifier = Modifier.animateWidth(downloadSource),
-                    )
+                    LabelledDownloadButton(actions, Modifier.animateWidth(downloadSource), downloadSource)
                 },
                 menuContent = {},
             )
         }
         customItem(
             buttonGroupContent = {
-                FilledTonalButton(
-                    onClick = actions.onAddToShelf,
-                    shapes = ButtonDefaults.shapes(),
-                    interactionSource = shelfSource,
-                    modifier = Modifier.animateWidth(shelfSource).heightIn(min = ActionHeight),
-                ) {
-                    Icon(ListenUpIcons.PlaylistAdd, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(shelfName, maxLines = 1)
-                }
+                LabelledShelfButton(actions, Modifier.animateWidth(shelfSource), shelfSource)
             },
             menuContent = {},
         )
@@ -316,7 +344,64 @@ private fun TabletActionGroup(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun PrimaryContent(label: PrimaryLabel) {
+private fun PrimaryButton(
+    actions: ListenActions,
+    modifier: Modifier = Modifier,
+    interactions: MutableInteractionSource? = null,
+    maxLines: Int = 1,
+) {
+    Button(
+        onClick = actions.onPrimary,
+        enabled = actions.primaryEnabled,
+        shapes = ButtonDefaults.shapes(),
+        interactionSource = interactions,
+        modifier = modifier.heightIn(min = ActionHeight),
+    ) { PrimaryContent(actions.label, maxLines) }
+}
+
+/** Nothing where downloads are unsupported. */
+@Composable
+private fun LabelledDownloadButton(
+    actions: ListenActions,
+    modifier: Modifier = Modifier,
+    interactions: MutableInteractionSource = remember { MutableInteractionSource() },
+) {
+    val download = actions.download ?: return
+    DownloadLabelledButton(
+        action = download,
+        enabled = actions.downloadEnabled,
+        onTap = actions.onDownloadTap,
+        minHeight = ActionHeight,
+        interactionSource = interactions,
+        modifier = modifier,
+    )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun LabelledShelfButton(
+    actions: ListenActions,
+    modifier: Modifier = Modifier,
+    interactions: MutableInteractionSource? = null,
+) {
+    FilledTonalButton(
+        onClick = actions.onAddToShelf,
+        shapes = ButtonDefaults.shapes(),
+        interactionSource = interactions,
+        modifier = modifier.heightIn(min = ActionHeight),
+    ) {
+        Icon(ListenUpIcons.PlaylistAdd, contentDescription = null)
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(Res.string.book_detail_add_to_shelf), maxLines = 1)
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun PrimaryContent(
+    label: PrimaryLabel,
+    maxLines: Int = 1,
+) {
     when (label) {
         // M3E's contained wait indicator, the audit's replacement for an indeterminate circular spinner.
         PrimaryLabel.Preparing -> {
@@ -334,19 +419,20 @@ private fun PrimaryContent(label: PrimaryLabel) {
     Spacer(Modifier.width(8.dp))
     // The Button merges its children into one accessible node and the icon is decorative, so this Text is the
     // whole announced name: "Preparing…" replaces "Resume" so a screen reader never says Resume while it loads.
-    Text(
-        text =
-            stringResource(
-                when (label) {
-                    PrimaryLabel.Play -> Res.string.book_detail_play
-                    PrimaryLabel.Resume -> Res.string.book_detail_resume
-                    PrimaryLabel.ListenAgain -> Res.string.book_detail_listen_again
-                    PrimaryLabel.UnavailableOffline -> Res.string.book_detail_unavailable_offline
-                    PrimaryLabel.Preparing -> Res.string.book_detail_preparing
-                },
-            ),
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.SemiBold,
-        maxLines = 1,
-    )
+    Text(text = primaryText(label), style = primaryTextStyle(), maxLines = maxLines, textAlign = TextAlign.Center)
 }
+
+@Composable
+private fun primaryTextStyle(): TextStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+
+@Composable
+private fun primaryText(label: PrimaryLabel): String =
+    stringResource(
+        when (label) {
+            PrimaryLabel.Play -> Res.string.book_detail_play
+            PrimaryLabel.Resume -> Res.string.book_detail_resume
+            PrimaryLabel.ListenAgain -> Res.string.book_detail_listen_again
+            PrimaryLabel.UnavailableOffline -> Res.string.book_detail_unavailable_offline
+            PrimaryLabel.Preparing -> Res.string.book_detail_preparing
+        },
+    )
