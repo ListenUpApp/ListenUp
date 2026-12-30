@@ -53,6 +53,9 @@ internal class FakeDevice(
         private set
     val accounts = mutableMapOf<String, FakeAccount>()
     val registry = ProfileRegistry(folder)
+
+    /** The address in the device's storage, which every profile sees. */
+    var deviceServer: KnownServer? = null
     val device =
         SharedDevice(
             registry = registry,
@@ -104,7 +107,7 @@ internal class FakeDevice(
         steps += "open ${home.name}"
         onOpen(home)
         if (home is ProfileHome.Own) SystemFileSystem.createDirectories(profileFolder(folder, home))
-        return accounts.getOrPut(home.name) { FakeAccount(lock(home), null) }
+        return accounts.getOrPut(home.name) { FakeAccount(lock(home), null).also { it.onServer = deviceServer } }
     }
 
     override fun account() = accounts.getValue(checkNotNull(current).name)
