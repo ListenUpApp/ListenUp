@@ -178,6 +178,7 @@ internal val playerModule =
                 serverReachability = get(),
                 playbackPreferences = get(),
                 sheetState = get(),
+                partsOnRecord = get(),
                 errorBus = get(),
             )
         }

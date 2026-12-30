@@ -10,6 +10,7 @@ import app.cash.turbine.Event
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.calypsan.listenup.api.dto.auth.UserId
+import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.result.AppResult
@@ -17,19 +18,29 @@ import com.calypsan.listenup.client.TestData
 import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.model.BookDocument
 import com.calypsan.listenup.client.domain.model.BookSeries
+import com.calypsan.listenup.client.domain.model.partEntry
+import com.calypsan.listenup.client.domain.readingorder.STORMLIGHT
+import com.calypsan.listenup.client.domain.readingorder.order
+import com.calypsan.listenup.client.domain.readingorder.resolver
+import com.calypsan.listenup.client.domain.usecase.readingorder.FollowedReading
 import com.calypsan.listenup.client.playback.BedtimeSettings
 import com.calypsan.listenup.client.playback.BedtimeWindow
 import com.calypsan.listenup.client.playback.EnginePhase
+import com.calypsan.listenup.client.playback.KnownParts
+import com.calypsan.listenup.client.playback.NoPartsOnRecord
 import com.calypsan.listenup.client.playback.PLAYBACK_DROP_GRACE
+import com.calypsan.listenup.client.playback.PartsOnRecord
 import com.calypsan.listenup.client.playback.PREPARING_UI_DELAY
 import com.calypsan.listenup.client.playback.PlaybackStart
 import com.calypsan.listenup.client.playback.PlayerPhase
+import com.calypsan.listenup.client.playback.playingPart
 import com.calypsan.listenup.client.playback.threeChapters
 import com.calypsan.listenup.client.playback.PlayerSessionState
 import com.calypsan.listenup.client.playback.SleepTimerMode
 import com.calypsan.listenup.client.playback.SleepTimerState
 import com.calypsan.listenup.client.test.fake.positionFor
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.ReadingOrderId
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -39,6 +50,7 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -274,6 +286,37 @@ class PlayerViewModelTest :
                     }
                 } finally {
                     rig.close()
+                }
+            }
+        }
+
+        test("a story that is next plays as the story, inside the tap") {
+            runTest {
+                val glass = playingPart(BookId("tales"), 100_000, 200_000, bookDurationMs = 300_000, entryId = "glass")
+                withStoryNext(KnownParts(glass)) { rig ->
+                    rig.vm.playNextBook()
+                    // Before anything else has run: a browser lets a page start sound only inside the tap.
+                    rig.s.parts
+                        .of(BookId("tales"))
+                        ?.entryId shouldBe glass.entryId
+                    rig.s.session.currentBookId shouldBe BookId("tales")
+                    runCurrent()
+                    rig.s.engine.loads
+                        .last() shouldBe (BookId("tales") to PlaybackStart.Part)
+                }
+            }
+        }
+
+        test("a story that has just gone from the order says so, and never plays its whole book") {
+            runTest {
+                withStoryNext(NoPartsOnRecord) { rig ->
+                    rig.errorBus.errors.test {
+                        rig.vm.playNextBook()
+                        awaitItem().shouldBeInstanceOf<PlaybackError.CouldNotStart>()
+                    }
+                    rig.s.session.currentBookId shouldBe BookId("b1")
+                    rig.s.engine.loads
+                        .none { it.first == BookId("tales") } shouldBe true
                 }
             }
         }
@@ -685,3 +728,39 @@ class PlayerViewModelTest :
 /** Return the newest item received so far, which must be Loaded. */
 private fun ReceiveTurbine<PlayerUiState>.expectMostRecentLoaded(): PlayerUiState.Loaded =
     expectMostRecentItem().shouldBeInstanceOf<PlayerUiState.Loaded>()
+
+/** `b1` has just ended in the player, and the order followed goes on with the story `glass` of `tales`. */
+private suspend fun TestScope.withStoryNext(
+    partsOnRecord: PartsOnRecord,
+    block: suspend (PlayerViewModelRig) -> Unit,
+) {
+    val glass = partEntry("glass", "tales", startMs = 100_000, endMs = 200_000, name = "The Glass Boat")
+    val mixed = order("mine", STORMLIGHT, "b1").run { copy(entries = entries + glass) }
+    val mine = ReadingOrderChoice.UserMade(ReadingOrderId("mine"))
+    val readable = setOf(BookId("b1"), BookId("tales"))
+    val rig =
+        PlayerViewModelRig(
+            testScope = this,
+            storedBookId = "b1",
+            followedReading = FollowedReading(resolver([mixed], mapOf(STORMLIGHT to mine), readable = readable).followed()),
+            partsOnRecord = partsOnRecord,
+        )
+    try {
+        rig.s.withBook("tales")
+        rig.s.withBook("b1")
+        rig.vm.uiState.test {
+            runCurrent()
+            rig.s.positions.setPosition(positionFor("b1", positionMs = 300_000, isFinished = true, finishedAtMs = 2_000))
+            runCurrent()
+            rig.vm.uiState.value
+                .shouldBeInstanceOf<PlayerUiState.Loaded>()
+                .finished
+                ?.nextBook
+                ?.bookId shouldBe "tales"
+            block(rig)
+            cancelAndIgnoreRemainingEvents()
+        }
+    } finally {
+        rig.close()
+    }
+}

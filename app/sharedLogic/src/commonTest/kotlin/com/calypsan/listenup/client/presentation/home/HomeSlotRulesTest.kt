@@ -3,6 +3,8 @@ package com.calypsan.listenup.client.presentation.home
 import com.calypsan.listenup.client.domain.model.ContinueListeningBook
 import com.calypsan.listenup.client.domain.model.ContinueListeningItem
 import com.calypsan.listenup.client.domain.model.LoadedBook
+import com.calypsan.listenup.client.domain.model.BookPart
+import com.calypsan.listenup.client.domain.model.NextInOrder
 import com.calypsan.listenup.client.domain.model.NextInSeries
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.repository.Reachability
@@ -255,6 +257,33 @@ class HomeSlotRulesTest :
                 seriesCandidateOf([null, started, done, fresh], positions) shouldBe fresh
             }
 
+            test("a story of a book that was left elsewhere, or is finished, is still to come") {
+                val story = nextStory("tales", entryId = "glass")
+                val leftInAnother = position("tales", positionMs = 500L).copy(readingOrderEntryId = "lantern")
+                val asABook = position("tales", positionMs = 500L)
+                [leftInAnother, asABook, finished("tales", 900)].forEach { place ->
+                    seriesCandidateOf([story], mapOf("tales" to place)) shouldBe story
+                }
+            }
+
+            test("a story that was left partway is not something to begin") {
+                val place = position("tales", positionMs = 500L).copy(readingOrderEntryId = "glass")
+                val other = next("fresh")
+                seriesCandidateOf([nextStory("tales", entryId = "glass"), other], mapOf("tales" to place)) shouldBe other
+            }
+
+            test("a whole book of an order is not started by one of its stories, but is finished when it is marked so") {
+                val whole = next("tales").copy(order = NextInOrder("Harbour order", 3))
+                val inAStory = position("tales", positionMs = 500L).copy(readingOrderEntryId = "glass")
+                seriesCandidateOf([whole], mapOf("tales" to inAStory)) shouldBe whole
+                seriesCandidateOf([whole], mapOf("tales" to inAStory.copy(isFinished = true))).shouldBeNull()
+            }
+
+            test("the next of a series is started by any place in it, as ever") {
+                val inAStory = position("tales", positionMs = 500L).copy(readingOrderEntryId = "glass")
+                seriesCandidateOf([next("tales")], mapOf("tales" to inAStory)).shouldBeNull()
+            }
+
             test("is null when every series is caught up") {
                 seriesCandidateOf([null, null], emptyMap()).shouldBeNull()
             }
@@ -391,6 +420,11 @@ private fun book(id: String) =
 private fun ready(id: String) = ContinueListeningItem.Ready(id, book(id))
 
 private fun loading(id: String) = ContinueListeningItem.Loading(id)
+
+private fun nextStory(
+    bookId: String,
+    entryId: String,
+) = next(bookId).copy(order = NextInOrder("Harbour order", 2), part = BookPart(entryId, "Story $entryId"))
 
 private fun next(id: String) =
     NextInSeries(

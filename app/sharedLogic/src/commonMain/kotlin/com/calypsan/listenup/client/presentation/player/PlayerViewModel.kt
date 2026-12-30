@@ -22,15 +22,17 @@ import com.calypsan.listenup.client.domain.repository.ServerReachability
 import com.calypsan.listenup.client.domain.repository.UserPreferencesRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.domain.usecase.series.ObserveNextInSeriesUseCase
+import com.calypsan.listenup.client.playback.PartsOnRecord
 import com.calypsan.listenup.client.playback.PlayerEngine
 import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.playback.PlayerSession
-import com.calypsan.listenup.client.playback.playWholeBook
 import com.calypsan.listenup.client.playback.PlayerSessionState
 import com.calypsan.listenup.client.playback.SleepTimerMode
 import com.calypsan.listenup.client.playback.SleepTimerState
 import com.calypsan.listenup.client.playback.SpeedStep
+import com.calypsan.listenup.client.playback.playWholeBook
 import com.calypsan.listenup.client.presentation.WhileSubscribedForUi
+import com.calypsan.listenup.client.presentation.readingorder.PartsAtHand
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.error.ErrorBus
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -56,7 +58,7 @@ import kotlinx.coroutines.launch
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @Suppress("TooManyFunctions", "LongParameterList") // one function per user intent; one input per source
-class PlayerViewModel(
+class PlayerViewModel internal constructor(
     private val session: PlayerSession,
     engine: PlayerEngine,
     private val bookRepository: BookRepository,
@@ -72,8 +74,11 @@ class PlayerViewModel(
     serverReachability: ServerReachability,
     playbackPreferences: PlaybackPreferences,
     private val sheetState: PlayerSheetState,
+    partsOnRecord: PartsOnRecord,
     private val errorBus: ErrorBus,
 ) : ViewModel() {
+    private val parts = PartsAtHand(partsOnRecord, viewModelScope, errorBus)
+
     private val eventChannel = Channel<PlayerEvent>(Channel.BUFFERED)
 
     /** One-shot navigation for the platform. */
@@ -475,10 +480,18 @@ class PlayerViewModel(
         session.playBook(BookId(loaded.book.id), null)
     }
 
-    /** Play the next book in the series or the reading order: the book itself, as the end of a part goes on to one. */
+    /**
+     * Play what comes next in the series or the reading order: the part of a book when that is what the order goes on
+     * to, else the book itself. A part that has just gone from the order says so, and its whole book doesn't play.
+     */
     fun playNextBook() {
         val next = (uiState.value as? PlayerUiState.Loaded)?.finished?.nextBook ?: return
-        session.playWholeBook(BookId(next.bookId))
+        val part = next.part
+        if (part == null) {
+            session.playWholeBook(BookId(next.bookId))
+        } else {
+            parts.withPart(part.entryId, session.partPlay::play)
+        }
     }
 
     /** Rate the finished book in half stars (2..10). A failure goes to the error bus. */

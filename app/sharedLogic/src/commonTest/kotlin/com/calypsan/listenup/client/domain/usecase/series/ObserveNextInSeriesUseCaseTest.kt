@@ -3,9 +3,12 @@ package com.calypsan.listenup.client.domain.usecase.series
 import app.cash.turbine.test
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
 import com.calypsan.listenup.client.TestData
+import com.calypsan.listenup.client.domain.model.BookPart
 import com.calypsan.listenup.client.domain.model.NextInOrder
 import com.calypsan.listenup.client.domain.model.SeriesWithBooks
+import com.calypsan.listenup.client.domain.model.partEntry
 import com.calypsan.listenup.client.domain.readingorder.BookReadingState
+import com.calypsan.listenup.client.domain.readingorder.EntryNote
 import com.calypsan.listenup.client.domain.readingorder.STORMLIGHT
 import com.calypsan.listenup.client.domain.readingorder.order
 import com.calypsan.listenup.client.domain.readingorder.resolver
@@ -14,6 +17,7 @@ import com.calypsan.listenup.client.domain.usecase.readingorder.FollowedReading
 import com.calypsan.listenup.client.test.fake.FakeBookRepository
 import com.calypsan.listenup.client.test.fake.FakeInboxRepository
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.ReadingOrderId
 import dev.mokkery.answering.returns
 import dev.mokkery.every
@@ -142,6 +146,47 @@ class ObserveNextInSeriesUseCaseTest :
                     val next = awaitItem()!!
                     next.bookId shouldBe "b2"
                     next.order.shouldBeNull()
+                }
+            }
+        }
+
+        test("a story that is next in the order comes with its own name, note and length") {
+            runTest {
+                val stories =
+                    [
+                        partEntry("glass", "tales", startMs = 60_000, endMs = 660_000, name = "The Glass Boat"),
+                        partEntry("own", "tales", startMs = 660_000, endMs = 900_000, name = "Harbour Tales"),
+                    ]
+                val mixed = order("mine", STORMLIGHT, "way-of-kings").run { copy(entries = entries + stories) }
+                val followed = resolver([mixed], mapOf(STORMLIGHT to mine), readable = setOf(BookId("tales"))).followed()
+                val reading = MutableStateFlow(FollowedReading(followed))
+                val [useCase, books, _] = rig(MutableStateFlow(series), reading)
+                books.setBooks([TestData.bookListItem(id = "tales", title = "Harbour Tales", duration = 36_000_000)])
+                useCase("way-of-kings").test {
+                    val next = awaitItem()!!
+                    next.bookId shouldBe "tales"
+                    next.title shouldBe "Harbour Tales"
+                    next.part shouldBe BookPart("glass", "The Glass Boat")
+                    next.name shouldBe "The Glass Boat"
+                    next.note shouldBe EntryNote.FromBook("Harbour Tales")
+                    next.durationMs shouldBe 600_000
+                    next.order shouldBe NextInOrder("mine", number = 2)
+
+                    val heard = mapOf(ReadingOrderEntryId("glass") to BookReadingState.Finished(1))
+                    reading.value = FollowedReading(followed, partStates = heard)
+                    awaitItem()!!.note shouldBe EntryNote.PartOfTheBook
+                }
+            }
+        }
+
+        test("a whole book that is next has its title for a name, and no note") {
+            runTest {
+                val [useCase, _, _] = rig(MutableStateFlow(series))
+                useCase("b1").test {
+                    val next = awaitItem()!!
+                    next.part.shouldBeNull()
+                    next.name shouldBe "Words of Radiance"
+                    next.note.shouldBeNull()
                 }
             }
         }
