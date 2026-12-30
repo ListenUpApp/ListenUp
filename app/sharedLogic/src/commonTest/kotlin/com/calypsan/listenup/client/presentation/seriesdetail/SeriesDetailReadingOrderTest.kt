@@ -282,10 +282,17 @@ class SeriesDetailReadingOrderTest :
 
         test("on a sub-series' page Continue counts in the whole order, not in what the page has of it") {
             runTest {
-                val page = openPage("mistborn", following("cosmere", ultimate.choice))
+                val page =
+                    openPage(
+                        seriesId = "lantern",
+                        readingOrders =
+                            ReadingOrders([harbourOrder], mapOf(SeriesId("harbour") to harbourOrder.choice)),
+                        books = harbourLibrary,
+                        series = harbourSeries,
+                    )
 
                 page.numbered.rows.size shouldBe 3
-                page.ready.resumeBook?.order shouldBe ResumeOrderUi("Ultimate Read Order", number = 2, total = 4)
+                page.ready.resumeBook?.order shouldBe ResumeOrderUi("All of the harbour", number = 2, total = 4)
             }
         }
 

@@ -7,6 +7,7 @@ import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.model.ReadingOrders
+import com.calypsan.listenup.client.domain.model.Series
 import com.calypsan.listenup.client.domain.model.User
 import com.calypsan.listenup.client.domain.repository.ImageRepository
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
@@ -88,8 +89,9 @@ internal fun TestScope.openPage(
     makingOrders: FeatureAvailability = FeatureAvailability.Available,
     guests: List<BookListItem> = [],
     chapters: Map<String, List<Chapter>> = emptyMap(),
+    series: List<Series> = cosmereSeries,
 ): OpenPage {
-    val seriesRepository = cosmereRepository(MutableStateFlow(books), held)
+    val seriesRepository = cosmereRepository(MutableStateFlow(books), held, series)
     val imageRepository: ImageRepository = mock()
     every { imageRepository.seriesCoverExists(any()) } returns false
     val positions = MutableStateFlow<Map<BookId, PlaybackPosition>>(emptyMap())
