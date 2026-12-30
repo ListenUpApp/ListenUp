@@ -22,14 +22,14 @@ private fun results(hits: List<SearchHit>) =
 
 class TvSearchContentTest :
     FunSpec({
-        test("four books, and three of each other kind") {
+        test("everything that was found, for a television has no page with the rest") {
             val all = [SearchHitType.BOOK, SearchHitType.SERIES, SearchHitType.CONTRIBUTOR].flatMap { hits(it, 9) }
 
             val found = results(all).onTelevision().shouldBeInstanceOf<TvSearchContent.Found>()
 
-            found.books.map { it.id } shouldBe ["BOOK1", "BOOK2", "BOOK3", "BOOK4"]
-            found.series.map { it.id } shouldBe ["SERIES1", "SERIES2", "SERIES3"]
-            found.people.map { it.id } shouldBe ["CONTRIBUTOR1", "CONTRIBUTOR2", "CONTRIBUTOR3"]
+            found.books.map { it.id } shouldBe (1..9).map { "BOOK$it" }
+            found.series.map { it.id } shouldBe (1..9).map { "SERIES$it" }
+            found.people.map { it.id } shouldBe (1..9).map { "CONTRIBUTOR$it" }
         }
 
         test("a tag alone is nothing found, for a television has no page to open it on") {

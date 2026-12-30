@@ -66,7 +66,7 @@ class SharedDeviceTest :
                     app.lock(bensHome).forget()
                     app.device.showList()
 
-                    app.device.open(bensHome, DEVICE_PIN) shouldBe DeviceAnswer.PasswordNeeded
+                    app.device.open(bensHome, DEVICE_PIN) shouldBe DeviceAnswer.PinNeeded(bensHome)
                     app.current shouldBe null
                 }
             }
@@ -283,6 +283,21 @@ class SharedDeviceTest :
                 }
             }
 
+            test("the new person starts where the device has moved, though the app stopped before the list heard of it") {
+                runTest {
+                    val moved = homeServer.copy(url = "http://192.168.1.99:8080", instanceId = "i-2")
+                    val app = FakeDevice(this).shared()
+                    app.registry.rememberServer(homeServer)
+                    app.registry.markNobodyOpen()
+                    val restarted = app.restarted()
+                    restarted.deviceServer = moved
+
+                    restarted.device.startAdding() shouldBe DeviceAnswer.Done
+
+                    restarted.account().server() shouldBe moved
+                }
+            }
+
             test("the password they signed in with proves their new PIN, so nobody asks for it twice") {
                 runTest {
                     val app = FakeDevice(this).shared()
@@ -465,6 +480,20 @@ class SharedDeviceTest :
                     val app = FakeDevice(this, alwaysAsks = true).shared()
                     app.restarted().device.openOnlyPerson(annasHome) shouldBe DeviceAnswer.NotNow
                 }
+            }
+        }
+
+        test("whoever is signed out on a shared device stays listed, and gets in with their password") {
+            runTest {
+                val app = FakeDevice(this, alwaysAsks = true).shared()
+                app.device.showList()
+                app.device.open(bensHome, DEVICE_PIN) shouldBe DeviceAnswer.Done
+                app.accounts.getValue("ben").signedIn = null
+                testScheduler.runCurrent()
+                app.device.showList()
+
+                app.listed(bensHome).person shouldBe benHimself
+                app.device.openWithPassword(bensHome, DEVICE_PASSWORD) shouldBe DeviceAnswer.Done
             }
         }
 

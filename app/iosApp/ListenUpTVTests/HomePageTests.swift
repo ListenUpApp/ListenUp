@@ -120,7 +120,87 @@ struct HomePageTests {
     @Test func listeningThatCouldNotLoadIsSaid() {
         var all = sources(.init(notice: .listeningNotLoaded))
         all.fresh = .ready([card("a")])
-        #expect(HomePage(all) == .rows([], notice: .listeningNotLoaded))
+        #expect(HomePage(all) == .stopped(.listeningNotLoaded, soFar: nil))
+    }
+
+    @Test func aLibraryStopsArrivingWhenTheServerIsGone() {
+        var all = sources(.init(isArriving: true, notice: .serverUnreachable))
+        #expect(HomePage(all) == .stopped(.serverUnreachable, soFar: nil))
+        all.recent = .ready([card("a")])
+        #expect(HomePage(all) == .stopped(.serverUnreachable, soFar: HomeRow(.soFar, .books([card("a")]))))
+    }
+
+    @Test func withoutTheServerNothingIsCalledEmpty() {
+        #expect(HomePage(sources(.init(notice: .offline))) == .stopped(.offline, soFar: nil))
+    }
+
+    @Test func somebodySignedOutIsToldWhereNothingElseHelps() {
+        let soFar = HomeRow(.soFar, .books([card("a")]))
+        #expect(HomePage.empty.seen(isSignedOut: true) == .stopped(.signedOut, soFar: nil))
+        #expect(HomePage.failed("No.").seen(isSignedOut: true) == .stopped(.signedOut, soFar: nil))
+        #expect(HomePage.arriving(nil, soFar: soFar).seen(isSignedOut: true) == .stopped(.signedOut, soFar: soFar))
+        #expect(
+            HomePage.stopped(.serverUnreachable, soFar: soFar).seen(isSignedOut: true)
+                == .stopped(.signedOut, soFar: soFar)
+        )
+        #expect(HomePage.empty.seen(isSignedOut: false) == .empty)
+        let rows = HomePage(sources(.init(inProgress: [card("a")])))
+        #expect(rows.seen(isSignedOut: true) == rows)
+    }
+
+    @Test func coversStayWhileALibraryArrives() {
+        func page(_ recent: [String], after before: HomePage) -> HomePage {
+            var all = sources(.init(isArriving: true))
+            all.recent = .ready(recent.map(card))
+            return HomePage(all, shown: before.coversSoFar)
+        }
+        let first = page(["b", "a"], after: .loading)
+        let second = page(["d", "c", "b"], after: first)
+        #expect(second.coversSoFar.map(\.id) == ["b", "a", "d", "c"])
+        let full = page((0..<10).map { "later \($0)" }, after: second)
+        #expect(full.coversSoFar.count == HomePage.mostInFirstRow)
+        #expect(full.coversSoFar.prefix(4) == second.coversSoFar[...])
+    }
+
+    // MARK: - Where the focus goes
+
+    private var arriving: HomePage { .arriving(nil, soFar: nil) }
+    private var soFar: HomePage { .arriving(nil, soFar: HomeRow(.soFar, .books([card("a")]))) }
+    private var whole: HomePage { HomePage(sources(.init(inProgress: [card("a")]))) }
+
+    @Test func theFocusGoesToTheFirstCardAsCoversComeAndAsTheLibraryDoes() {
+        let landing = HomeLanding()
+        #expect(!landing.isDue(from: .loading, to: arriving, isHere: false))
+        #expect(landing.isDue(from: arriving, to: soFar, isHere: false))
+        #expect(landing.isDue(from: soFar, to: whole, isHere: false))
+        #expect(landing.isDue(from: .loading, to: whole, isHere: false))
+        #expect(!landing.isDue(from: soFar, to: soFar, isHere: false))
+        #expect(!landing.isDue(from: whole, to: whole, isHere: false))
+    }
+
+    @Test func whoeverMovedTheFocusKeepsIt() {
+        var landing = HomeLanding()
+        landing.personMoved()
+        #expect(!landing.isDue(from: arriving, to: whole, isHere: false))
+        // The card they were on is gone with the page it was on.
+        #expect(landing.isDue(from: soFar, to: whole, isHere: true))
+    }
+
+    @Test func openingTheSidebarIsMoving() {
+        let start = ContinuousClock.now
+        var landing = HomeLanding()
+        landing.pageChanged(from: .loading, to: arriving, at: start)
+        landing.pageChanged(from: arriving, to: arriving, at: start + .seconds(3))
+        landing.focusLeft(at: start + .seconds(3))
+        #expect(!landing.isDue(from: arriving, to: whole, isHere: false))
+    }
+
+    @Test func losingTheFocusToAnotherPageIsNotMoving() {
+        let start = ContinuousClock.now
+        var landing = HomeLanding()
+        landing.pageChanged(from: arriving, to: soFar, at: start)
+        landing.focusLeft(at: start + .milliseconds(50))
+        #expect(landing.isDue(from: soFar, to: whole, isHere: false))
     }
 
     @Test func aFailureSaysWhy() {

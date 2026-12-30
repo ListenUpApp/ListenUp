@@ -563,6 +563,9 @@ tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
             .get()
             .asFile
     environment("TMPDIR", nativeTestTmpDir.absolutePath)
+    // A spec that boots the real server reads the real defaults, which announce it on the network
+    // this machine is on, where every ListenUp app nearby would list it.
+    environment("LISTENUP_MDNS_ENABLED", "false")
     // The ONLY lane that names its tests as they start, because it is the only one where a hang
     // is otherwise anonymous. On 2026-08-19 this task produced a single "> Task :server:linuxX64Test"
     // line and then 25 silent minutes until the job ceiling killed an orphaned test.kexe — nothing

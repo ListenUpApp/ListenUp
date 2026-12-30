@@ -389,9 +389,11 @@ private fun ServerConnectError.toHttpStatus(): HttpStatusCode =
         is ServerConnectError.VerificationFailed -> HttpStatusCode.ServiceUnavailable
 
         // Client-local: the wire never carries these variants. Branches exist for
-        // exhaustiveness only; if either ever reaches the server, treat it as a
+        // exhaustiveness only; if one ever reaches the server, treat it as a
         // malformed client request.
         is ServerConnectError.LocalNetworkPermissionDenied -> HttpStatusCode.BadRequest
+
+        is ServerConnectError.OthersUseAnotherServer -> HttpStatusCode.BadRequest
 
         is ServerConnectError.TlsFailure -> HttpStatusCode.BadRequest
     }

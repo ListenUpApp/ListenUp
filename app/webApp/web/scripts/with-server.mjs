@@ -248,6 +248,8 @@ try {
         LISTENUP_HOME: home,
         PORT: String(port),
         LISTENUP_LIBRARY_PATH: seedLibrary,
+        // Otherwise every ListenUp app on this network lists the test server while the run lasts.
+        LISTENUP_MDNS_ENABLED: 'false',
       },
       stdio: 'inherit',
     },

@@ -44,6 +44,8 @@ private val logger = KotlinLogging.logger {}
  * @param engineState firehose connection state; a reconnect to the same server invalidates the
  *   stale RPC proxy caches (see [start]). Defaults to an idle holder so existing call sites that
  *   don't drive reconnects (tests) need no change; production wires the live engine state.
+ * @param isChoosingServer whether somebody is looking at the list of servers. [reevaluate] then leaves the address to
+ *   them.
  * @param allowsFallback asked before the advertised remote URL becomes the active one. It probes the
  *   candidate itself, so it stands in for a separate reachability check. `reevaluate` passes `fresh = true`
  *   because it runs when the network may have changed, so a remembered "no answer" must not be reused.
@@ -57,6 +59,8 @@ class ConnectionCoordinator internal constructor(
     private val scope: CoroutineScope,
     private val localNetworkAccess: LocalNetworkAccess,
     private val engineState: SyncEngineState = SyncEngineState(),
+    private val isChoosingServer: () -> Boolean = { false },
+    private val isAnotherServer: suspend (url: String) -> Boolean = { false },
     private val allowsFallback: suspend (candidateUrl: String, currentUrl: String?, fresh: Boolean) -> Boolean,
 ) {
     private val relocationMutex = Mutex()
@@ -159,38 +163,56 @@ class ConnectionCoordinator internal constructor(
 
     /**
      * Pick the live server URL, preferring LAN.
-     *  1. If the local URL is reachable, use it.
+     *  1. If the local URL is reachable and another server isn't there, use it.
      *  2. Else, if the connected server's stable mDNS id can be relocated on the LAN (brief discovery
      *     sweep), follow it to the new address and use that.
      *  3. Else fall back to a reachable remote URL that is the same server instance.
-     *  4. Else keep the current active URL (offline-first — never clears, never blocks).
+     *  4. Else use the local URL after all if another server is there, which the library's own may be, installed again.
+     *  5. Else keep the current active URL (offline-first — never clears, never blocks).
+     *
+     * Asking takes seconds, and somebody may choose another server meanwhile. What was found out about the one before
+     * is then dropped, or it would put the device back on that one.
      */
     suspend fun reevaluate() {
+        if (isChoosingServer()) return
         val local = serverConfig.getServerUrl()?.value
+        val answers = local != null && instanceRepository.findReachableUrl([local]) == local
         if (local != null) {
-            if (instanceRepository.findReachableUrl([local]) == local) {
-                serverConfig.setActiveUrl(ServerUrl(local))
+            if (answers && !isAnotherServer(local)) {
+                activate(local)
                 return
             }
-            val relocated = relocateLocalViaDiscovery()
+            val relocated = relocateLocalViaDiscovery(from = local)
             if (relocated != null) {
-                serverConfig.setActiveUrl(ServerUrl(relocated))
+                activate(relocated)
                 return
             }
         }
         val remote = serverConfig.getRemoteUrl()?.value
         if (remote != null && allowsFallback(remote, serverConfig.getActiveUrl()?.value, true)) {
-            serverConfig.setActiveUrl(ServerUrl(remote))
+            // Not by the local address, which a relocation changes even when nothing answers there.
+            val isSameServer = serverConfig.getRemoteUrl()?.value == remote
+            if (isSameServer && !isChoosingServer()) serverConfig.setActiveUrl(ServerUrl(remote))
+        } else if (local != null && answers) {
+            activate(local)
         } else {
             logger.debug { "reevaluate: nothing reachable; keeping current active URL" }
         }
     }
 
-    private suspend fun relocateLocalViaDiscovery(): String? =
+    private suspend fun activate(local: String) {
+        if (isStillOn(local)) serverConfig.setActiveUrl(ServerUrl(local))
+    }
+
+    /** Whether the device still uses the server at [local], and nobody is choosing another. */
+    private suspend fun isStillOn(local: String) = !isChoosingServer() && serverConfig.getServerUrl()?.value == local
+
+    private suspend fun relocateLocalViaDiscovery(from: String): String? =
         relocationMutex.withLock {
             if (!canSearchLan()) return@withLock null
             val connectedId = serverConfig.getConnectedServerId() ?: return@withLock null
             val newLocal = findConnectedLocalUrl(connectedId) ?: return@withLock null
+            if (!isStillOn(from) || serverConfig.getConnectedServerId() != connectedId) return@withLock null
             serverConfig.updateLocalUrl(ServerUrl(newLocal))
             if (instanceRepository.findReachableUrl([newLocal]) == newLocal) newLocal else null
         }
@@ -221,7 +243,7 @@ class ConnectionCoordinator internal constructor(
 }
 
 /** Stable host:port identity — scheme + trailing slash dropped, lower-cased. */
-private fun hostKey(url: ServerUrl): String =
+internal fun hostKey(url: ServerUrl): String =
     url.value
         .substringAfter("://")
         .trimEnd('/')

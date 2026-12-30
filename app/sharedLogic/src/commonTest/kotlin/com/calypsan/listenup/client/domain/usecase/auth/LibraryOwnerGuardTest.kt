@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.domain.usecase.auth
 
+import com.calypsan.listenup.client.data.connection.ServerHere
 import com.calypsan.listenup.core.SecureStorage
 import com.calypsan.listenup.core.SecureStorageUnavailableException
 import io.kotest.assertions.throwables.shouldThrow
@@ -45,6 +46,8 @@ class LibraryOwnerGuardTest :
             storedUserId: String? = null,
             signOutFails: Boolean = false,
             hasPin: Boolean = false,
+            isOpen: Boolean = false,
+            here: ServerHere = ServerHere.Own,
         ) {
             val calls = mutableListOf<String>()
             var drops = 0
@@ -62,6 +65,9 @@ class LibraryOwnerGuardTest :
                     deleteDeviceFiles = { calls += "deleteFiles" },
                     hasPin = { hasPin },
                     dropConnections = { drops++ },
+                    isOpen = { isOpen },
+                    serverHere = { here },
+                    serverReplaced = { calls += "server $it" },
                 )
         }
 
@@ -106,6 +112,60 @@ class LibraryOwnerGuardTest :
                 rig.calls.shouldBeEmpty()
                 rig.storage.read(OWNER_KEY) shouldBe "alice"
                 rig.guard.beforeSignIn("alice")
+            }
+        }
+
+        test("while nobody says whose server it is, somebody new clears nothing, and the owner gets in") {
+            runTest {
+                val rig = Rig(owner = "alice", here = ServerHere.Unknown)
+
+                val _ = shouldThrow<ServerUnclearException> { rig.guard.beforeSignIn("bob") }
+                rig.guard.beforeSignIn("alice")
+
+                rig.calls.shouldBeEmpty()
+            }
+        }
+
+        test("another server doesn't get around the PIN") {
+            runTest {
+                for (whoever in ["alice", "mallory"]) {
+                    val rig = Rig(owner = "alice", hasPin = true, isOpen = false, here = ServerHere.Another("server-b"))
+
+                    val _ = shouldThrow<NotYourProfileException> { rig.guard.beforeSignIn(whoever) }
+
+                    rig.calls.shouldBeEmpty()
+                }
+            }
+        }
+
+        test("on the library's own server an open library still belongs to its owner") {
+            runTest {
+                val rig = Rig(owner = "alice", hasPin = true, isOpen = true)
+
+                val _ = shouldThrow<NotYourProfileException> { rig.guard.beforeSignIn("bob") }
+
+                rig.calls.shouldBeEmpty()
+            }
+        }
+
+        test("a new person on another server only labels their library") {
+            runTest {
+                val rig = Rig(here = ServerHere.Another("server-b"))
+
+                rig.guard.beforeSignIn("alice")
+
+                rig.calls shouldBe ["server server-b"]
+            }
+        }
+
+        test("signing in to another server from their open library starts it afresh") {
+            runTest {
+                val rig = Rig(owner = "alice", hasPin = true, isOpen = true, here = ServerHere.Another("server-b"))
+
+                rig.guard.beforeSignIn("alice-again")
+
+                rig.calls shouldBe ["signOut", "deleteFiles", "server server-b"]
+                rig.storage.read(OWNER_KEY) shouldBe "alice-again"
             }
         }
 
@@ -180,7 +240,19 @@ class LibraryOwnerGuardTest :
 
                         override suspend fun readCredential(key: String): String? = throw SecureStorageUnavailableException(key)
                     }
-                val guard = LibraryOwnerGuard(unreadable, { null }, { null }, { error("wiped") }, { error("wiped") }, { false }, {})
+                val guard =
+                    LibraryOwnerGuard(
+                        secureStorage = unreadable,
+                        persistedUserId = { null },
+                        storedUserId = { null },
+                        localSignOut = { error("wiped") },
+                        deleteDeviceFiles = { error("wiped") },
+                        hasPin = { false },
+                        dropConnections = {},
+                        isOpen = { false },
+                        serverHere = { ServerHere.Own },
+                        serverReplaced = {},
+                    )
 
                 shouldThrow<SecureStorageUnavailableException> { guard.beforeSignIn("bob") }
 

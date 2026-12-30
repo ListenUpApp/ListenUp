@@ -9,6 +9,7 @@ import com.calypsan.listenup.client.data.connection.ConnectionEvidence
 import com.calypsan.listenup.client.data.push.PushRegistrar
 import com.calypsan.listenup.client.data.remote.ApiClientFactory
 import com.calypsan.listenup.client.data.sync.domains.MirroredDomain
+import com.calypsan.listenup.client.data.auth.SessionParking
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.AvatarDownloadRepository
 import com.calypsan.listenup.client.data.repository.PendingImageUploadsImpl
@@ -89,6 +90,7 @@ class ClientSyncModuleVerifyTest :
                         ServerConfig::class,
                         CoroutineScope::class,
                         AuthSession::class,
+                        SessionParking::class,
                         AvatarDownloadRepository::class,
                         ConnectionCoordinator::class,
                         ConnectionEvidence::class,

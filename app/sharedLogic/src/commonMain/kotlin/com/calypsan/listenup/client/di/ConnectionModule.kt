@@ -1,15 +1,20 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.client.data.connection.LibraryOriginRecorder
+import com.calypsan.listenup.client.data.connection.ServerAtAddress
 import com.calypsan.listenup.client.data.connection.FallbackTrust
 import com.calypsan.listenup.client.data.connection.ConnectedServerAnswer
 import com.calypsan.listenup.client.data.connection.ServerFeatureAvailabilities
 import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
 import com.calypsan.listenup.client.data.connection.ServerSupportMonitor
+import com.calypsan.listenup.client.data.discovery.SharedDiscovery
 import com.calypsan.listenup.client.data.remote.InstanceRpcFactory
 import com.calypsan.listenup.client.data.remote.KtorInstanceRpcFactory
 import com.calypsan.listenup.client.data.remote.RpcCacheInvalidator
 import com.calypsan.listenup.client.data.repository.InstanceRepositoryImpl
 import com.calypsan.listenup.client.data.repository.ServerRepositoryImpl
+import com.calypsan.listenup.client.domain.model.AuthState
+import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.domain.repository.LocalPreferences
 import com.calypsan.listenup.client.domain.repository.ServerRepository
@@ -69,8 +74,10 @@ internal val connectionModule: Module =
 
         // ServerRepository - maps live mDNS discovery into the server picker list.
         single<ServerRepository> {
-            ServerRepositoryImpl(discoveryService = get())
+            ServerRepositoryImpl(discoveryService = get<SharedDiscovery>().user())
         }
+
+        single { SharedDiscovery(browser = get()) }
 
         // Aggregates every RemoteCache (RPC factories + the shared ApiClientFactory)
         // so logout / user-switch / server-URL change can drop them all in one sweep.
@@ -87,11 +94,12 @@ internal val connectionModule: Module =
         // its next reconnect. Started at app launch.
         single(createdAtStart = true) {
             val trust: FallbackTrust = get()
+            val authSession: AuthSession = get()
             val coordinator =
                 com.calypsan.listenup.client.data.connection.ConnectionCoordinator(
                     serverConfig = get(),
                     instanceRepository = get(),
-                    discoveryService = get(),
+                    discoveryService = get<SharedDiscovery>().user(),
                     networkMonitor = get(),
                     invalidator = get(),
                     scope =
@@ -101,12 +109,23 @@ internal val connectionModule: Module =
                         ),
                     localNetworkAccess = get(),
                     engineState = get(),
+                    isChoosingServer = { authSession.authState.value == AuthState.NeedsServerUrl },
+                    isAnotherServer = get<ServerAtAddress>()::isAnotherAt,
                     allowsFallback = { candidate, current, fresh ->
                         trust.allows(candidate, current, fresh)
                     },
                 )
             coordinator.start()
             coordinator
+        }
+
+        single(createdAtStart = true) {
+            LibraryOriginRecorder(
+                engineState = get(),
+                serverConfig = get(),
+                instanceRepository = get(),
+                scope = get(qualifier = named(APP_SCOPE)),
+            ).apply { start() }
         }
 
         // ServerSupport: what the connected server can do, kept current from app launch.

@@ -1,5 +1,16 @@
 package com.calypsan.listenup.client.presentation.profiles
 
+import com.calypsan.listenup.api.dto.image.ImageFrame
+
+/** A photo on this device that can be drawn without opening anyone's library. */
+data class FacePhoto(
+    val path: String,
+    /** How it sits in its circle; null is the centre crop. */
+    val frame: ImageFrame? = null,
+    /** Changes with the picture, for whatever remembers drawn ones. */
+    val version: String = path,
+)
+
 /** One person in the profile list. */
 data class ProfileFace(
     /** Names the profile on this device, for [DeviceScreens]. */
@@ -12,6 +23,8 @@ data class ProfileFace(
     val email: String? = null,
     /** Its data won't open: only signing in again brings it back. */
     val needsSignIn: Boolean = false,
+    /** Null for their initials. */
+    val photo: FacePhoto? = null,
 ) {
     val firstName: String get() = firstNameOf(name)
 }
@@ -164,7 +177,7 @@ enum class PasswordReason {
     FORGOT_PIN,
     TOO_MANY_TRIES,
 
-    /** They have no PIN on this device yet, and someone else is about to share it. */
+    /** They have no PIN on this device yet, and someone else shares it or is about to. */
     NO_PIN_YET,
 }
 

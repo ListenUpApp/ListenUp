@@ -29,7 +29,7 @@ internal const val READING_PROGRESS_SQL = """
            p.finishedAt AS finishedAt, COALESCE(p.lastPlayedAt, p.updatedAt) AS lastPlayedAt,
            r.id AS readingOrderEntryId, p.listeningCountsFrom AS listeningCountsFrom
       FROM playback_positions p
-      INNER JOIN books b ON b.id = p.bookId
+      INNER JOIN books b ON b.id = p.bookId AND b.deletedAt IS NULL
       LEFT JOIN reading_order_parts r ON r.id = p.readingOrderEntryId AND r.deletedAt IS NULL
      WHERE p.bookId IN (:bookIds) AND p.deletedAt IS NULL
 """
@@ -209,18 +209,12 @@ internal interface PlaybackPositionDao {
     )
 
     /**
-     * Drop every position whose book is gone or tombstoned — the Continue-Listening
-     * counterpart to the readership sweep, run from the books access-gate `afterPrune`.
-     *
-     * When a book leaves the local mirror (a real removal tombstone, or an access-loss
-     * prune), its lingering position would otherwise keep the book on the Home
-     * "Continue Listening" shelf and re-surface a book the user can no longer reach.
-     * The server still holds the row for an access-only loss, so a later re-grant
-     * re-syncs the position — this is a local hard-delete of a now-unreachable cache
-     * entry, not a destructive server write.
+     * How many of the server's places this device holds, tombstones left out: what the server's count is compared with.
+     * A row without a revision was never seen on the server: a place that is still to be sent, or a speed or volume
+     * chosen for a book that was never played.
      */
-    @Query("DELETE FROM playback_positions WHERE bookId NOT IN (SELECT id FROM books WHERE deletedAt IS NULL)")
-    suspend fun deleteWhereBookNotLive()
+    @Query("SELECT COUNT(*) FROM playback_positions WHERE deletedAt IS NULL AND revision > 0")
+    suspend fun countLive(): Int
 
     /**
      * Every position that could be on Continue Listening, most recently played first, re-emitting on any row change:
@@ -243,12 +237,16 @@ internal interface PlaybackPositionDao {
     fun observeContinueListeningCandidates(): Flow<List<PlaybackPositionEntity>>
 
     /**
-     * Observe all playback positions, EXCLUDING soft-deleted (tombstoned) rows (C-C04).
-     * Used for displaying progress indicators throughout the app.
+     * Observe all playback positions, EXCLUDING soft-deleted (tombstoned) rows (C-C04) and those of a book that is
+     * not here: deleted, out of the listener's reach, or still to come. Such a row is kept, as the server keeps it, so
+     * that the place is there when the book is. Used for displaying progress indicators throughout the app.
      *
      * @return Flow emitting list of all positions whenever any position changes
      */
-    @Query("SELECT * FROM playback_positions WHERE deletedAt IS NULL")
+    @Query(
+        "SELECT * FROM playback_positions WHERE deletedAt IS NULL " +
+            "AND bookId IN (SELECT id FROM books WHERE deletedAt IS NULL)",
+    )
     fun observeAll(): Flow<List<PlaybackPositionEntity>>
 
     /**
@@ -269,6 +267,7 @@ internal interface PlaybackPositionDao {
     /**
      * Records what a row says apart from its place: each time only ever rises, and null says nothing. Used when an
      * inbound row is otherwise stale, because none of these is listening, so they travel without a newer lastPlayedAt.
+     * So does [revision], which says that the server has a place for this book ([countLive]).
      */
     @Query(
         "UPDATE playback_positions SET " +
@@ -277,7 +276,8 @@ internal interface PlaybackPositionDao {
             "listeningCountsFrom = MAX(COALESCE(listeningCountsFrom, :listeningCountsFrom), " +
             "COALESCE(:listeningCountsFrom, listeningCountsFrom)), " +
             "partsQuestionAt = MAX(COALESCE(partsQuestionAt, :partsQuestionAt), " +
-            "COALESCE(:partsQuestionAt, partsQuestionAt)) " +
+            "COALESCE(:partsQuestionAt, partsQuestionAt)), " +
+            "revision = MAX(revision, :revision) " +
             "WHERE bookId = :bookId",
     )
     suspend fun raiseTimes(
@@ -285,6 +285,7 @@ internal interface PlaybackPositionDao {
         finishedCardDismissedAt: Long?,
         listeningCountsFrom: Long?,
         partsQuestionAt: Long?,
+        revision: Long,
     )
 
     /** Dates a finish by when it was [marked], where the row still shows the [picked] day its server can't keep. */

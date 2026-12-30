@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.domain.usecase.auth
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.core.ServerUrl
 import dev.mokkery.answering.calls
+import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
@@ -28,9 +29,13 @@ class AdoptServerUseCaseTest :
             var labelWhenForgotten: String? = null
             val config =
                 mock<ServerConfig> {
+                    everySuspend { getServerUrl() } returns ServerUrl("http://a.local:8080")
+                    everySuspend { getRemoteUrl() } returns ServerUrl("https://books.example.com")
                     everySuspend { getConnectedServerId() } calls { connectedId }
                     everySuspend { getLibraryServerId() } calls { libraryServerId }
                     everySuspend { setServerUrl(any()) } calls { [url: ServerUrl] -> events += "url:${url.value}" }
+                    everySuspend { updateLocalUrl(any()) } calls { [url: ServerUrl] -> events += "follow:${url.value}" }
+                    everySuspend { setActiveUrl(any()) } returns Unit
                     everySuspend { setConnectedServerId(any()) } calls { [id: String?] ->
                         connectedId = id
                         events += "id:${id ?: "null"}"
@@ -54,11 +59,9 @@ class AdoptServerUseCaseTest :
             }
         }
 
-        test("Change Server forgot the connection, but a different server still starts clean") {
+        test("a move that was cut short forgot the connection, but a different server still starts clean") {
             runTest {
-                // The Login page's Change Server clears the connected id (it drives IP-follow, and a
-                // disconnected app must not relocate back to the old server). The library on the
-                // device still came from server A — that, not the connection, decides.
+                // The library on the device still came from server A, and that decides, not the connection.
                 val rig = Rig(previousId = null, libraryFrom = "server-a")
 
                 rig.adopt(url = "http://b.local:8080", instanceId = "server-b")
@@ -85,7 +88,7 @@ class AdoptServerUseCaseTest :
 
                 rig.adopt(url = "http://10.0.0.9:8080", instanceId = "server-a")
 
-                rig.events shouldBe ["url:http://10.0.0.9:8080", "id:server-a"]
+                rig.events shouldBe ["follow:http://10.0.0.9:8080", "url:http://10.0.0.9:8080", "id:server-a"]
             }
         }
 
@@ -130,6 +133,36 @@ class AdoptServerUseCaseTest :
                 rig.adopt(url = "http://b.local:8080", instanceId = "server-b")
 
                 rig.labelWhenForgotten shouldBe "server-a"
+            }
+        }
+
+        test("a different server at the address in use clears nothing, whichever address that is") {
+            runTest {
+                val atHome = "http://a.local:8080" to ["url:http://a.local:8080"]
+                val outside = "https://books.example.com"
+                for ([url, events] in [atHome, outside to ["follow:$outside", "url:$outside"]]) {
+                    val rig = Rig(previousId = "server-a", libraryFrom = null)
+
+                    rig.adopt(url = url, instanceId = "server-b")
+
+                    rig.events shouldBe events
+                    rig.connectedId shouldBe "server-a"
+                    rig.libraryServerId shouldBe "server-a"
+                }
+            }
+        }
+
+        test("a library from before its origin was recorded is labelled, and one with a label is left alone") {
+            runTest {
+                val unlabelled = Rig(previousId = "server-a", libraryFrom = null)
+                unlabelled.adopt.labelLibrary()
+                unlabelled.libraryServerId shouldBe "server-a"
+
+                val another = Rig(previousId = "server-b", libraryFrom = "server-a")
+                another.adopt.labelLibrary()
+                another.libraryServerId shouldBe "server-a"
+
+                unlabelled.events + another.events shouldBe []
             }
         }
 

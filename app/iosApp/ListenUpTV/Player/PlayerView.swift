@@ -59,7 +59,9 @@ struct PlayerView: View {
         case .problem(let card): ProblemView(player: player, card: card).background { background }
         case .finished(let finished): FinishedView(player: player, finished: finished).background { background }
         case .partFinished(let ended): PartFinishedView(player: player, ended: ended).background { background }
-        case .waiting: ProgressView().focusable().background { background }
+        case .waiting:
+            ProgressView().accessibilityLabel(String(localized: "tv.loading_books_a11y")).focusable()
+                .background { background }
         }
     }
 

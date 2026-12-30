@@ -1,10 +1,15 @@
 package com.calypsan.listenup.client.data.profile
 
+import com.calypsan.listenup.api.dto.image.ImageFrame
+import com.calypsan.listenup.api.dto.image.validate
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.io.files.Path
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.encodeToJsonElement
 
 private val logger = KotlinLogging.logger {}
 
@@ -19,6 +24,15 @@ internal data class ProfilePerson(
     @SerialName("email") val email: String,
 )
 
+/** The photo [ProfilePhotos] keeps for someone. */
+@Serializable
+internal data class KeptPhoto(
+    /** Names its file: the SHA-256 of what is in it. */
+    @SerialName("version") val version: String,
+    /** How it sits in its circle; null is the centre crop. */
+    @SerialName("frame") val frame: ImageFrame? = null,
+)
+
 /** One profile on this device. */
 internal data class ListedProfile(
     val home: ProfileHome,
@@ -26,6 +40,8 @@ internal data class ListedProfile(
     val person: ProfilePerson? = null,
     /** How many times in a row it would not open. */
     val failedOpens: Int = 0,
+    /** Null while they show their initials. */
+    val photo: KeptPhoto? = null,
 )
 
 /**
@@ -55,6 +71,9 @@ internal class ProfileRegistry(
 
     /** The profile that was open last. The device's first when the file contradicts itself. */
     fun last(): ProfileHome = read().last
+
+    /** Whether [home]'s library is open, which took their PIN if they have one and others are here. */
+    fun isOpen(home: ProfileHome): Boolean = read().let { !it.nobodyOpen && it.joining == null && it.last == home }
 
     fun profiles(): List<ListedProfile> = read().profiles
 
@@ -93,10 +112,20 @@ internal class ProfileRegistry(
 
     fun rememberServer(server: KnownServer) = update { it.copy(server = server) }
 
+    /** Says who lives in [home]. The photo of whoever was named before goes, unless they are the same person. */
     fun describe(
         home: ProfileHome,
         person: ProfilePerson?,
-    ) = update { all -> all.change(home) { it.copy(person = person) } }
+    ) = update { all ->
+        all.change(home) { before ->
+            before.copy(person = person, photo = before.photo.takeIf { before.person?.userId == person?.userId })
+        }
+    }
+
+    fun keepPhoto(
+        home: ProfileHome,
+        photo: KeptPhoto?,
+    ) = update { all -> all.change(home) { it.copy(photo = photo) } }
 
     /** [home]'s library is on screen. Ends an add, too. */
     fun markOpen(home: ProfileHome) =
@@ -167,10 +196,32 @@ private data class RegistryEntry(
     @SerialName("id") val id: String?,
     @SerialName("person") val person: ProfilePerson? = null,
     @SerialName("failedOpens") val failedOpens: Int = 0,
+    /** A [KeptPhoto], read apart from the rest: a photo nobody can make sense of must not cost anyone the list. */
+    @SerialName("photo") val photo: JsonElement? = null,
 )
 
+private val photoVersion = Regex("[0-9a-f]{64}")
+
+private fun JsonElement.toKeptPhoto(): KeptPhoto? =
+    try {
+        registryJson
+            .decodeFromJsonElement<KeptPhoto>(this)
+            .takeIf { photoVersion.matches(it.version) && it.frame?.validate() == null }
+    } catch (e: IllegalArgumentException) {
+        logger.warn(e) { "A photo in the profile list can't be read" }
+        null
+    }
+
 private fun RegistryFile.toListing(): Listing {
-    val listed = profiles.map { ListedProfile(homeOf(it.id), it.person, it.failedOpens) }
+    val listed =
+        profiles.map { entry ->
+            ListedProfile(
+                home = homeOf(entry.id),
+                person = entry.person,
+                failedOpens = entry.failedOpens,
+                photo = entry.photo?.toKeptPhoto(),
+            )
+        }
     require(listed.isNotEmpty()) { "A device with no profiles" }
     val named = homeOf(open)
     return Listing(
@@ -185,7 +236,15 @@ private fun RegistryFile.toListing(): Listing {
 private fun Listing.toFile() =
     RegistryFile(
         open = last.key,
-        profiles = profiles.map { RegistryEntry(it.home.key, it.person, it.failedOpens) },
+        profiles =
+            profiles.map { listed ->
+                RegistryEntry(
+                    id = listed.home.key,
+                    person = listed.person,
+                    failedOpens = listed.failedOpens,
+                    photo = listed.photo?.let { registryJson.encodeToJsonElement(it) },
+                )
+            },
         nobodyOpen = nobodyOpen,
         joining = joining?.key,
         server = server,

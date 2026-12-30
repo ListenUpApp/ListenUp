@@ -6,7 +6,14 @@ struct CodeView: View {
     let observer: DeviceCodeObserver
     /// Whether others already use this television.
     var isJoining = false
+    var offersOtherServer = true
+    /// The way back to the others who use this television, if there are any.
+    var onBack: (() -> Void)?
     let onPassword: () -> Void
+
+    private enum Spot { case password, wayOut }
+    @FocusState private var focused: Spot?
+    @Environment(\.dismiss) private var dismiss
 
     /// Swaps the picture and the words, so neither wears its shape into the panel.
     @State private var isPictureLeading = true
@@ -21,6 +28,7 @@ struct CodeView: View {
             ) {
                 Button(String(localized: "device_sign_in.tv_new_code").titleStyled) { observer.newCode() }
                 passwordButton
+                if offersOtherServer { ChangeServerButton() }
             }
         } else {
             HStack(spacing: 100) {
@@ -35,6 +43,12 @@ struct CodeView: View {
                     if !Task.isCancelled { isPictureLeading.toggle() }
                 }
             }
+            // Without the server no password can be checked, and a button that can't be pressed keeps the focus.
+            .task(id: isLost) {
+                try? await Task.sleep(for: .milliseconds(100))
+                if !Task.isCancelled { focused = isLost ? .wayOut : .password }
+            }
+            .onChange(of: isLost) { if isLost { VoiceOverAnnouncement.post(title) } }
         }
     }
 
@@ -67,8 +81,17 @@ struct CodeView: View {
                     .accessibilityLabel("\(cantScan) \(String(localized: "device_sign_in.tv_type_spoken"))")
             }
             HStack(spacing: 32) {
-                passwordButton.disabled(observer.page == .unreachable)
-                ChangeServerButton()
+                if isLost, let wayBack {
+                    Button(wayBack.words, action: wayBack.go).focused($focused, equals: .wayOut)
+                }
+                passwordButton.disabled(isLost).focused($focused, equals: .password)
+                if offersOtherServer {
+                    if isLost, wayBack == nil {
+                        ChangeServerButton().focused($focused, equals: .wayOut)
+                    } else {
+                        ChangeServerButton()
+                    }
+                }
             }
             .padding(.top, Spacing.m)
         }
@@ -78,6 +101,15 @@ struct CodeView: View {
 
     private var passwordButton: some View {
         Button(String(localized: "device_sign_in.tv_password").titleStyled, action: onPassword)
+    }
+
+    private var isLost: Bool { observer.page == .unreachable }
+
+    /// Where Back leads from here, as a button. Nil on the first page of the app, which has nothing behind it.
+    private var wayBack: (words: String, go: () -> Void)? {
+        if let onBack { return (String(localized: "profiles.back_to_list").titleStyled, onBack) }
+        if offersOtherServer { return nil }
+        return (String(localized: "common.back").titleStyled, { dismiss() })
     }
 
     private var cantScan: String { String(localized: "device_sign_in.tv_cant_scan") }

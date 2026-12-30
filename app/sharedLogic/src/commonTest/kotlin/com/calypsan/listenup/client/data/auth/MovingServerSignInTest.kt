@@ -1,7 +1,10 @@
 package com.calypsan.listenup.client.data.auth
 
+import com.calypsan.listenup.api.dto.auth.SessionId
+import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.dto.ServerInfo
 import com.calypsan.listenup.api.dto.auth.RegistrationPolicy
+import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.repository.AuthSessionStore
 import com.calypsan.listenup.client.data.repository.SettingsRepositoryImpl
@@ -17,15 +20,18 @@ import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
+private const val OUTSIDE = "https://books.example.com"
 private const val SERVER_A = "http://a.local:8080"
 private const val SERVER_B = "http://b.local:8080"
 
@@ -108,9 +114,12 @@ private class MovingProcess(
         decision = SignInDecision(session, scope)
     }
 
-    private val adoptServer = AdoptServerUseCase(settings, session::clearAuthTokens)
+    private val adoptServer = AdoptServerUseCase(settings, localSignOut = session::clearAuthTokens)
 
-    suspend fun moveTo(server: String) = adoptServer(url = server, instanceId = "id of $server")
+    suspend fun moveTo(
+        server: String,
+        instanceId: String = "id of $server",
+    ) = adoptServer(url = server, instanceId = instanceId)
 }
 
 private fun serverInfo(setupRequired: Boolean) =
@@ -126,6 +135,91 @@ private fun serverInfo(setupRequired: Boolean) =
     )
 
 private val signInOffered = serverInfo(setupRequired = false)
+private val nobodyAnswers = AppResult.Failure(TransportError.NetworkUnavailable())
+
+/** Every state [session] shows, from the one it has now, for as long as the test runs. */
+private fun TestScope.statesOf(session: AuthSessionStore): List<AuthState> {
+    val seen = mutableListOf<AuthState>()
+    backgroundScope.launch { session.authState.collect { seen += it } }
+    runCurrent()
+    return seen
+}
+
+/**
+ * A server found without an administrator is only that until somebody makes one, and an app can stay open for days. The
+ * screen saying so may hold a form somebody has begun, so it goes only for an answer that takes its place.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class ServerNotSetUpSignInTest :
+    FunSpec({
+        fun signedOut() = MovingDisk().apply { data.remove("user_id") }
+
+        test("an app coming back asks again, and offers to sign in once the server has been set up") {
+            runTest {
+                var answer: AppResult<ServerInfo> = serverInfo(setupRequired = true)
+                val process = MovingProcess(signedOut(), backgroundScope) { answer }
+                process.decision.decideOnScreen()
+                val seen = statesOf(process.session)
+
+                answer = signInOffered
+                process.decision.decideOnScreen()
+                runCurrent()
+
+                seen shouldContainExactly [AuthState.NeedsSetup, AuthState.NeedsLogin(openRegistration = true)]
+            }
+        }
+
+        test("coming back to a server still not set up, or not answering, never takes the screen away") {
+            runTest {
+                var answer: AppResult<ServerInfo> = serverInfo(setupRequired = true)
+                val process = MovingProcess(signedOut(), backgroundScope) { answer }
+                process.decision.decideOnScreen()
+                val seen = statesOf(process.session)
+
+                process.decision.decideOnScreen()
+                answer = nobodyAnswers
+                process.decision.decideOnScreen()
+                runCurrent()
+
+                seen shouldContainExactly [AuthState.NeedsSetup]
+            }
+        }
+
+        test("an answer that comes once the listener has left that server decides nothing") {
+            runTest {
+                val late = CompletableDeferred<AppResult<ServerInfo>>()
+                var isReturning = false
+                val process =
+                    MovingProcess(signedOut(), backgroundScope) { address ->
+                        if (address == SERVER_A && isReturning) late.await() else serverInfo(setupRequired = true)
+                    }
+                process.decision.decideOnScreen()
+                isReturning = true
+                backgroundScope.launch { process.decision.decideOnScreen() }
+                runCurrent()
+
+                process.moveTo(SERVER_B)
+                process.session.initializeAuthState()
+                late.complete(signInOffered)
+                runCurrent()
+
+                process.session.authState.value shouldBe AuthState.NeedsSetup
+            }
+        }
+
+        test("a process that starts while the server can't be reached offers to sign in, never to set it up") {
+            runTest {
+                val process = MovingProcess(signedOut(), backgroundScope) { nobodyAnswers }
+                val seen = statesOf(process.session)
+
+                process.decision.decideOnScreen()
+                runCurrent()
+
+                seen.last() shouldBe AuthState.NeedsLogin()
+                seen.contains(AuthState.NeedsSetup) shouldBe false
+            }
+        }
+    })
 
 /**
  * Moving to another server forgets the old one's address before it stores the new one, so for a moment there is none.
@@ -177,6 +271,32 @@ class MovingServerSignInTest :
                 process.decision.start()
                 runCurrent()
                 isReadAgain shouldBe false
+            }
+        }
+
+        test("choosing the server's own address from outside keeps the session, whoever answers there") {
+            runTest {
+                for (answering in ["id of $SERVER_A", "a new id"]) {
+                    val disk =
+                        MovingDisk().apply {
+                            data["server_url"] = SERVER_A
+                            data["server_remote_url"] = OUTSIDE
+                            data["access_token"] = "access"
+                            data["refresh_token"] = "refresh"
+                            data["session_id"] = "session"
+                            data["user_id"] = "anna"
+                        }
+                    val process = MovingProcess(disk, backgroundScope)
+                    process.session.initializeAuthState()
+
+                    process.moveTo(OUTSIDE, instanceId = answering)
+
+                    process.session.authState.value shouldBe
+                        AuthState.Authenticated(UserId("anna"), SessionId("session"))
+                    disk.data["refresh_token"] shouldBe "refresh"
+                    disk.data["server_url"] shouldBe OUTSIDE
+                    disk.data["library_server_id"] shouldBe "id of $SERVER_A"
+                }
             }
         }
 

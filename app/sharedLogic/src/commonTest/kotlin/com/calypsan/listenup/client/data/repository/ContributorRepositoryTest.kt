@@ -84,6 +84,7 @@ class ContributorRepositoryTest :
         test("search maps local FTS rows to domain results") {
             runTest {
                 val searchDao = mock<SearchDao>(MockMode.autoUnit)
+                everySuspend { searchDao.contributorNames() } returns []
                 everySuspend { searchDao.searchContributors(any(), any()) } returns
                     [createTestContributorEntity(id = "c1", name = "Local Author")]
 
@@ -97,6 +98,7 @@ class ContributorRepositoryTest :
         test("local search reports a zero book count (counts aren't carried by the FTS row)") {
             runTest {
                 val searchDao = mock<SearchDao>(MockMode.autoUnit)
+                everySuspend { searchDao.contributorNames() } returns []
                 everySuspend { searchDao.searchContributors(any(), any()) } returns
                     [createTestContributorEntity(id = "c1", name = "Author")]
 
@@ -107,6 +109,7 @@ class ContributorRepositoryTest :
         test("a query above the minimum length routes to the local FTS DAO") {
             runTest {
                 val searchDao = mock<SearchDao>(MockMode.autoUnit)
+                everySuspend { searchDao.contributorNames() } returns []
                 everySuspend { searchDao.searchContributors(any(), any()) } returns []
 
                 createRepository(searchDao).searchContributors("brandon sanderson")
@@ -118,6 +121,7 @@ class ContributorRepositoryTest :
         test("a query with FTS special characters is quoted per-token, not stripped") {
             runTest {
                 val searchDao = mock<SearchDao>(MockMode.autoUnit)
+                everySuspend { searchDao.contributorNames() } returns []
                 everySuspend { searchDao.searchContributors(any(), any()) } returns []
 
                 createRepository(searchDao).searchContributors("test*()\":")
@@ -132,6 +136,7 @@ class ContributorRepositoryTest :
         test("a very long query is truncated and still searches locally") {
             runTest {
                 val searchDao = mock<SearchDao>(MockMode.autoUnit)
+                everySuspend { searchDao.contributorNames() } returns []
                 everySuspend { searchDao.searchContributors(any(), any()) } returns []
 
                 createRepository(searchDao).searchContributors("ab" + "a".repeat(200))

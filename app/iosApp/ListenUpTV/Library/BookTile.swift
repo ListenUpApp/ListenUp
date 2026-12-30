@@ -60,13 +60,18 @@ struct CoverProgress: View {
     }
 }
 
-/// A cover whole on a square, however tall it is, or a plain tile with the book's name where there is none.
+/// A cover whole on a square, however tall it is, or a plain tile with the book's name until it is there.
 struct CoverSquare: View {
     let book: BookRow
     var cornerRadius = Radius.l
+    /// Whether the book's name stands in for its cover. In a small square it would be cut off.
+    var showsName = true
 
     @Environment(\.displayScale) private var displayScale
     @State private var width: CGFloat = 0
+    /// A lazy grid may keep the state of every tile it has passed, and `LazyImage` its picture with it: only the memory
+    /// cache, which has a limit, may hold covers that nobody sees.
+    @State private var isOnScreen = false
 
     var body: some View {
         Color(white: 0.12)
@@ -75,14 +80,19 @@ struct CoverSquare: View {
                 LazyImage(request: request) { state in
                     if let image = state.image {
                         image.resizable().scaledToFit()
-                    } else if state.error != nil || request == nil {
+                    } else if showsName, isReady {
                         name
                     }
                 }
             }
             .clipShape(.rect(cornerRadius: cornerRadius))
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .onAppear { isOnScreen = true }
+            .onDisappear { isOnScreen = false }
     }
+
+    /// Whether the tile can ask for its cover. One that is still in memory shows at once, without the name before it.
+    private var isReady: Bool { width > 0 && isOnScreen }
 
     private var name: some View {
         VStack(alignment: .leading) {
@@ -96,14 +106,16 @@ struct CoverSquare: View {
         .background(Color(white: 0.22))
     }
 
-    /// Nil until the tile has a size, so that covers are only ever kept as small as they are shown.
+    /// Nil until the tile has a size, so that covers are only ever kept as small as they are shown, and nil again once
+    /// it has scrolled away.
     private var request: ImageRequest? {
-        guard width > 0 else { return nil }
+        guard isReady else { return nil }
         return CoverImageRequest.book(
             bookId: book.id,
             coverPath: book.coverPath,
             coverHash: book.coverHash,
             targetPixels: (width * displayScale).rounded(),
+            isShownWhole: true,
             serverBase: ImageServerBase.shared.url
         )
     }

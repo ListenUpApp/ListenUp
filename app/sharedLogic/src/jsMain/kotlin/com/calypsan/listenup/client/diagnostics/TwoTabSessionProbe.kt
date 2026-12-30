@@ -139,7 +139,7 @@ private class SimulatedTab(
             app.koin.get<AuthSession>().initializeAuthState()
             app.step()
         } finally {
-            app.close()
+            app.endAndClose()
         }
     }
 

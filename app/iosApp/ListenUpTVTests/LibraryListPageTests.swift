@@ -9,6 +9,30 @@ struct LibraryListPageTests {
         #expect(LibraryListPage(hasRows: false, isLibraryEmpty: true, isArriving: false) == .empty)
     }
 
+    @Test func withoutTheServerAnEmptyLibraryIsNotCalledEmpty() {
+        #expect(
+            LibraryListPage(hasRows: false, isLibraryEmpty: true, isArriving: true, isServerGone: true) == .unreachable
+        )
+        #expect(
+            LibraryListPage(hasRows: false, isLibraryEmpty: true, isArriving: false, isServerGone: true) == .unreachable
+        )
+        #expect(
+            LibraryListPage(hasRows: true, isLibraryEmpty: false, isArriving: true, isServerGone: true) == .rows
+        )
+    }
+
+    @Test(arguments: [LibraryListPage.arriving, .unreachable, .empty, .nothingHere, .failed("No.")])
+    func somebodySignedOutIsToldInPlaceOfAPageWithNothingOnIt(page: LibraryListPage) {
+        #expect(page.seen(isSignedOut: true) == .signedOut)
+        #expect(page.seen(isSignedOut: false) == page)
+    }
+
+    /// Their books are still here to look at, and the line at the top has the way back in.
+    @Test(arguments: [LibraryListPage.rows, .noMatch])
+    func aGridStaysForSomebodySignedOut(page: LibraryListPage) {
+        #expect(page.seen(isSignedOut: true) == page)
+    }
+
     @Test func rowsAreShownWhileMoreArrive() {
         #expect(LibraryListPage(hasRows: true, isLibraryEmpty: false, isArriving: true) == .rows)
     }

@@ -28,11 +28,11 @@ internal data class AccessGate(
     /** How this domain participates in the scoped `AccessChanged` delta — see [AccessDeltaPolicy]. */
     val delta: AccessDeltaPolicy,
     /**
-     * Optional cascade run once after ANY prune (coarse or scoped) completes — the sweep for pure
-     * caches that have no sync domain of their own (e.g. books' readership + Continue-Listening
-     * positions). Safe to run in both paths because these rows are re-fetched, never digested.
+     * Optional cascade over the ids just pruned (per bounded chunk, in the coarse and the scoped path alike) — for
+     * pure caches that have no sync domain of their own (e.g. books' readership). It gets the ids so that it never
+     * has to tell a pruned row from one that has not synced yet.
      */
-    val afterPrune: suspend () -> Unit = {},
+    val afterPrune: suspend (ids: List<String>) -> Unit = {},
     /**
      * Wire ids of live rows the server has not acknowledged (revision 0): an optimistic add whose
      * request may still be queued. Empty for a domain that never writes optimistically.

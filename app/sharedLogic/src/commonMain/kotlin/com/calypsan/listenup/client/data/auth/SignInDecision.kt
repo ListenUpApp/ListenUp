@@ -63,8 +63,11 @@ class SignInDecision(
      * comes to the front and cancel it as it leaves. If storage still can't be read once every retry of one attempt is
      * spent, the server is asked instead, as on a device with nothing stored, and the listener reaches sign-in. Nothing
      * stored is deleted, and it goes on being tried behind that screen as in [keepTrying].
+     *
+     * A server that had no administrator when it was last asked is asked again, since this process can be days old.
      */
     suspend fun decideOnScreen() {
+        auth.askAgainIfNotSetUp()
         keepTrying {
             if (auth.authState.value is AuthState.Initializing) {
                 logger.warn { "The stored sign-in can't be read; asking the server instead, deleting nothing" }

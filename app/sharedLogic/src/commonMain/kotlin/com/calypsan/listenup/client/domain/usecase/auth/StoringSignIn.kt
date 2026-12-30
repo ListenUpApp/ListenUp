@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.domain.usecase.auth
 import com.calypsan.listenup.api.dto.auth.AuthSession
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.AuthError
+import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.core.error.ErrorMapper
 import com.calypsan.listenup.client.domain.model.User
@@ -33,6 +34,9 @@ internal suspend fun <T> storingSignIn(
     } catch (e: NotYourProfileException) {
         logger.info(e) { "Someone else's profile was left alone" }
         AppResult.Failure(AuthError.NotYourProfile())
+    } catch (e: ServerUnclearException) {
+        logger.info(e) { "The library here was left alone" }
+        AppResult.Failure(accountExists ?: TransportError.NetworkUnavailable(debugInfo = e.message))
     }
 
 /**

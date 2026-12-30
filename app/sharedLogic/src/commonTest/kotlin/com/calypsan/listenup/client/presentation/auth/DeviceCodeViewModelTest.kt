@@ -30,6 +30,7 @@ import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -262,6 +263,21 @@ class DeviceCodeViewModelTest :
             }
         }
 
+        test("a server that doesn't answer at all is mentioned long before the request gives up") {
+            onDevice { server, viewModel ->
+                server.answeringTakes = 45.seconds
+                server.answer(DeviceSignInStatus.EXPIRED)
+                advanceTimeBy(9.seconds)
+                viewModel.state.value shouldBe DeviceCodeUiState.GettingCode
+
+                advanceTimeBy(2.seconds)
+                viewModel.state.value.shouldBeInstanceOf<DeviceCodeUiState.CantGetCode>()
+
+                advanceTimeBy(40.seconds)
+                viewModel.state.value shouldBe showing(2)
+            }
+        }
+
         test("a server that says to slow down is asked again when it said, and no sooner") {
             onDevice { server, viewModel ->
                 val slowDown = AuthError.RateLimited(retryAfterSeconds = 60)
@@ -285,6 +301,7 @@ private class FakeDeviceSignIn : DeviceSignInRepository {
     var collectingTakes = Duration.ZERO
     var saidOthers: Boolean? = null
     var isReachable = true
+    var answeringTakes = Duration.ZERO
     var refusal: AppError? = null
     var collected: AppResult<Session> = AppResult.Success(SIMONS)
     private var answer = CompletableDeferred<AppResult<DeviceSignInStatus>>()
@@ -299,6 +316,7 @@ private class FakeDeviceSignIn : DeviceSignInRepository {
     }
 
     override suspend fun request(hasOthers: Boolean): AppResult<DeviceSignInTicket> {
+        delay(answeringTakes)
         refusal?.let { return AppResult.Failure(it) }
         saidOthers = hasOthers
         requests++

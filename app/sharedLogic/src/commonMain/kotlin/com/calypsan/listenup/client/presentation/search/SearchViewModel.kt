@@ -292,6 +292,8 @@ class SearchViewModel(
 
     companion object {
         private const val SEARCH_DEBOUNCE_MS = 300L
-        private const val DEFAULT_RESULT_LIMIT = 30
+
+        /** How many books one search shows, all the way down its "See all"; half as many of every other kind. */
+        private const val DEFAULT_RESULT_LIMIT = 100
     }
 }

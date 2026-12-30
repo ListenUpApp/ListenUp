@@ -18,27 +18,40 @@ final class LibraryListObserver<Row: Equatable> {
     private(set) var choice = BookChoice()
 
     @ObservationIgnored private var contentRevision = ContentRevisionGate()
+    @ObservationIgnored private var loaded: LibraryUiStateLoaded?
+    @ObservationIgnored private var isServerGone = false
     private let viewModel: LibraryViewModel
+    private let reachability: ServerReachability
     private let showsStatus: Bool
     private let list: (LibraryUiStateLoaded) -> [Row]
     private let runs: (LibraryUiStateLoaded) -> [LetterSection]
     private let bridge = FlowBridge()
 
     init(
-        viewModel: LibraryViewModel = KoinHelper.shared.getLibraryViewModel(), showsStatus: Bool = false,
+        viewModel: LibraryViewModel = KoinHelper.shared.getLibraryViewModel(),
+        reachability: ServerReachability = KoinHelper.shared.getServerReachability(), showsStatus: Bool = false,
         list: @escaping (LibraryUiStateLoaded) -> [Row], letters: @escaping (LibraryUiStateLoaded) -> [LetterSection]
     ) {
         self.viewModel = viewModel
+        self.reachability = reachability
         self.showsStatus = showsStatus
         self.list = list
         runs = letters
         bridge.own(viewModel)
         bridge.bind(viewModel.uiState) { [weak self] in self?.apply($0) }
+        bridge.bind(reachability.state) { [weak self] state in
+            guard let self else { return }
+            isServerGone = if case .unreachable = state.sealedType() { true } else { false }
+            showPage()
+        }
     }
 
     func onScreenVisible() { viewModel.onScreenVisible() }
 
-    func refresh() { viewModel.onEvent(event: LibraryUiEventRefreshRequested.shared) }
+    func refresh() {
+        viewModel.onEvent(event: LibraryUiEventRefreshRequested.shared)
+        if isServerGone { Task { [reachability] in try? await reachability.retry() } }
+    }
 
     func show(_ filter: BookStatusFilter) {
         viewModel.onEvent(event: LibraryUiEventStatusFilterChanged(filter: filter))
@@ -54,8 +67,12 @@ final class LibraryListObserver<Row: Equatable> {
 
     private func apply(_ state: LibraryUiState) {
         switch state.sealedType() {
-        case .loading: page = .loading
-        case .error(let failure): page = .failed(failure.value.message)
+        case .loading:
+            loaded = nil
+            page = .loading
+        case .error(let failure):
+            loaded = nil
+            page = .failed(failure.value.message)
         case .loaded(let loadedType):
             let loaded = loadedType.value
             if contentRevision.advance(to: loaded.contentRevision) {
@@ -71,12 +88,18 @@ final class LibraryListObserver<Row: Equatable> {
                 )
                 if nextChoice != choice { choice = nextChoice }
             }
-            let next = LibraryListPage(
-                hasRows: !rows.isEmpty, isLibraryEmpty: loaded.isEmpty, isArriving: loaded.isLibraryArriving,
-                isFiltered: showsStatus && loaded.statusFilter != .all
-            )
-            if next != page { page = next }
+            self.loaded = loaded
+            showPage()
         }
+    }
+
+    private func showPage() {
+        guard let loaded else { return }
+        let next = LibraryListPage(
+            hasRows: !rows.isEmpty, isLibraryEmpty: loaded.isEmpty, isArriving: loaded.isLibraryArriving,
+            isFiltered: showsStatus && loaded.statusFilter != .all, isServerGone: isServerGone
+        )
+        if next != page { page = next }
     }
 }
 
@@ -92,6 +115,10 @@ enum LibraryListPage: Equatable {
     case loading
     /// The first books are on their way.
     case arriving
+    /// Nothing has come, and nothing can while the server is out of reach.
+    case unreachable
+    /// Nothing has come, and nothing can until they sign in again.
+    case signedOut
     /// No books on the server yet.
     case empty
     /// There are books, but nothing of this kind.
@@ -101,16 +128,27 @@ enum LibraryListPage: Equatable {
     case rows
     case failed(String)
 
-    init(hasRows: Bool, isLibraryEmpty: Bool, isArriving: Bool, isFiltered: Bool = false) {
+    init(hasRows: Bool, isLibraryEmpty: Bool, isArriving: Bool, isFiltered: Bool = false, isServerGone: Bool = false) {
         self = if hasRows {
             .rows
         } else if isFiltered, !isLibraryEmpty {
             // Before anything else: the choice has to stay in reach, or there is no way back out of it.
             .noMatch
+        } else if isServerGone, isArriving || isLibraryEmpty {
+            .unreachable
         } else if isArriving {
             .arriving
         } else {
             isLibraryEmpty ? .empty : .nothingHere
+        }
+    }
+
+    /// The page for somebody whose sign-in may have lapsed. One with a grid says so in a line at its top.
+    func seen(isSignedOut: Bool) -> LibraryListPage {
+        guard isSignedOut else { return self }
+        return switch self {
+        case .arriving, .unreachable, .empty, .nothingHere, .failed: .signedOut
+        case .loading, .signedOut, .noMatch, .rows: self
         }
     }
 }

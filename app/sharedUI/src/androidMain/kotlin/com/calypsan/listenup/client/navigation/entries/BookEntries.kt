@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.navigation.entries
 
+import com.calypsan.listenup.client.design.LocalDeviceContext
 import com.calypsan.listenup.client.navigation.tvRoutes
 import androidx.compose.material3.SnackbarHostState
 import androidx.navigation3.runtime.EntryProviderScope
@@ -115,13 +116,14 @@ internal fun EntryProviderScope<NavKey>.bookEntries(
         }
     }
     entry<DocumentViewer> { args ->
+        val isLeanback = LocalDeviceContext.current.isLeanback
         DocumentViewerScreen(
             path = args.localPath,
             title = args.title,
             onBack = {
                 backStack.popFrom(args)
             },
-            playerNavigation = remember(backStack) { backStack.playerNavigation() },
+            playerNavigation = remember(backStack, isLeanback) { backStack.playerNavigation(isLeanback) },
         )
     }
     entry<BrowseFacet> { args ->

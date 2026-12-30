@@ -108,6 +108,87 @@ class ConnectionCoordinatorTest :
             verifySuspend(exactly(0)) { serverConfig.setActiveUrl(any()) }
         }
 
+        test("a stranger's server at the home address doesn't hide the way in from outside") {
+            for ([isRemoteOurs, expected] in [true to remote, false to local]) {
+                val scope = TestScope(StandardTestDispatcher())
+                val serverConfig = remoteOnlyConfig()
+                val instance = mock<InstanceRepository> { everySuspend { findReachableUrl(any()) } returns local }
+                val coordinator =
+                    ConnectionCoordinator(
+                        serverConfig,
+                        instance,
+                        idleDiscovery(),
+                        onlineNetwork(),
+                        FakeInvalidator(),
+                        scope,
+                        localNetworkAccess = FakeLocalNetworkAccess(),
+                        isAnotherServer = { it == local },
+                        allowsFallback = { _, _, _ -> isRemoteOurs },
+                    )
+
+                scope.launch { coordinator.reevaluate() }
+                scope.testScheduler.advanceUntilIdle()
+
+                verifySuspend(exactly(1)) { serverConfig.setActiveUrl(ServerUrl(expected)) }
+            }
+        }
+
+        test("while somebody chooses a server the address is left alone, and nothing is searched") {
+            val scope = TestScope(StandardTestDispatcher())
+            val serverConfig = remoteOnlyConfig()
+            val instance = mock<InstanceRepository> { everySuspend { findReachableUrl(any()) } returns local }
+            val discovery = idleDiscovery()
+            val coordinator =
+                ConnectionCoordinator(
+                    serverConfig,
+                    instance,
+                    discovery,
+                    onlineNetwork(),
+                    FakeInvalidator(),
+                    scope,
+                    localNetworkAccess = FakeLocalNetworkAccess(),
+                    isChoosingServer = { true },
+                    allowsFallback = { _, _, _ -> true },
+                )
+
+            scope.launch { coordinator.reevaluate() }
+            scope.testScheduler.advanceUntilIdle()
+
+            verifySuspend(exactly(0)) { serverConfig.setActiveUrl(any()) }
+            verifySuspend(exactly(0)) { instance.findReachableUrl(any()) }
+            verify(exactly(0)) { discovery.startDiscovery() }
+        }
+
+        test("an answer from the server before doesn't put the device back on it once another was chosen") {
+            val scope = TestScope(StandardTestDispatcher())
+            var chosen = local
+            val serverConfig = remoteOnlyConfig()
+            everySuspend { serverConfig.getServerUrl() } calls { ServerUrl(chosen) }
+            val instance =
+                mock<InstanceRepository> {
+                    everySuspend { findReachableUrl(any()) } calls {
+                        chosen = "http://192.168.1.77:8080"
+                        local
+                    }
+                }
+            val coordinator =
+                ConnectionCoordinator(
+                    serverConfig,
+                    instance,
+                    idleDiscovery(),
+                    onlineNetwork(),
+                    FakeInvalidator(),
+                    scope,
+                    localNetworkAccess = FakeLocalNetworkAccess(),
+                    allowsFallback = { _, _, _ -> true },
+                )
+
+            scope.launch { coordinator.reevaluate() }
+            scope.testScheduler.advanceUntilIdle()
+
+            verifySuspend(exactly(0)) { serverConfig.setActiveUrl(any()) }
+        }
+
         test("a reachable remote that is the same instance is made active") {
             val scope = TestScope(StandardTestDispatcher())
             val serverConfig = remoteOnlyConfig()
@@ -310,13 +391,14 @@ class ConnectionCoordinatorTest :
                     every { startDiscovery() } returns Unit
                     every { stopDiscovery() } returns Unit
                 }
+            var localUrl = ServerUrl(staleLocal)
             val serverConfig =
                 mock<ServerConfig> {
                     every { activeUrl } returns MutableStateFlow<ServerUrl?>(null)
-                    everySuspend { getServerUrl() } returns ServerUrl(staleLocal)
+                    everySuspend { getServerUrl() } calls { localUrl }
                     everySuspend { getRemoteUrl() } returns ServerUrl(remote)
                     everySuspend { getConnectedServerId() } returns "abc"
-                    everySuspend { updateLocalUrl(any()) } returns Unit
+                    everySuspend { updateLocalUrl(any()) } calls { [url: ServerUrl] -> localUrl = url }
                     everySuspend { setActiveUrl(any()) } returns Unit
                 }
             val instance =
@@ -381,13 +463,14 @@ class ConnectionCoordinatorTest :
                     every { startDiscovery() } returns Unit
                     every { stopDiscovery() } returns Unit
                 }
+            var localUrl = ServerUrl(staleLocal)
             val serverConfig =
                 mock<ServerConfig> {
                     every { activeUrl } returns MutableStateFlow<ServerUrl?>(null)
-                    everySuspend { getServerUrl() } returns ServerUrl(staleLocal)
+                    everySuspend { getServerUrl() } calls { localUrl }
                     everySuspend { getRemoteUrl() } returns ServerUrl(remote)
                     everySuspend { getConnectedServerId() } returns "abc"
-                    everySuspend { updateLocalUrl(any()) } returns Unit
+                    everySuspend { updateLocalUrl(any()) } calls { [url: ServerUrl] -> localUrl = url }
                     everySuspend { setActiveUrl(any()) } returns Unit
                 }
             val instance =
@@ -685,14 +768,15 @@ class ConnectionCoordinatorTest :
                     every { startDiscovery() } returns Unit
                     every { stopDiscovery() } returns Unit
                 }
+            var localUrl = ServerUrl("http://old:8080")
             val serverConfig =
                 mock<ServerConfig> {
                     every { activeUrl } returns MutableStateFlow<ServerUrl?>(null)
                     everySuspend { getActiveUrl() } returns ServerUrl("http://old:8080")
-                    everySuspend { getServerUrl() } returns ServerUrl("http://old:8080")
+                    everySuspend { getServerUrl() } calls { localUrl }
                     everySuspend { getRemoteUrl() } returns ServerUrl(remote)
                     everySuspend { getConnectedServerId() } returns "abc"
-                    everySuspend { updateLocalUrl(any()) } returns Unit
+                    everySuspend { updateLocalUrl(any()) } calls { [url: ServerUrl] -> localUrl = url }
                     everySuspend { setActiveUrl(any()) } returns Unit
                 }
             val instance =

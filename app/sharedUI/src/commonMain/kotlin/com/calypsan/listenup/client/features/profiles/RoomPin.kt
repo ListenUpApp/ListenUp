@@ -237,7 +237,7 @@ internal fun RoomMessage(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (face != null) NamedAvatar(face.userId, face.name)
+                if (face != null) NamedAvatar(face)
                 header?.invoke()
                 MessageWords(title, texts)
                 FlowRow(
