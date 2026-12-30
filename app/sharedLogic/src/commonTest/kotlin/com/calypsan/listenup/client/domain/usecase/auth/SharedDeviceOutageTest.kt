@@ -15,6 +15,7 @@ import com.calypsan.listenup.api.dto.auth.UserStatus
 import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.data.connection.ServerHere
 import com.calypsan.listenup.client.data.repository.AuthSessionStore
 import com.calypsan.listenup.client.data.repository.SettingsRepositoryImpl
 import com.calypsan.listenup.client.domain.model.User
@@ -169,7 +170,7 @@ private class Device(
                         hasPin = { false },
                         dropConnections = {},
                         isOpen = { false },
-                        anotherServerHere = { null },
+                        serverHere = { ServerHere.Own },
                         serverReplaced = {},
                     )::beforeSignIn,
             )

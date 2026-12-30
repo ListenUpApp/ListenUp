@@ -18,8 +18,8 @@ import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.dto.auth.AuthSession as Session
 import com.calypsan.listenup.api.dto.auth.DeviceInfo
 import com.calypsan.listenup.api.dto.auth.LoginRequest
-import com.calypsan.listenup.client.data.auth.SessionParking
 import com.calypsan.listenup.client.data.connection.ServerAtAddress
+import com.calypsan.listenup.client.data.connection.ServerHere
 import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.data.remote.forTest
 import com.calypsan.listenup.client.data.remote.toWebSocketScheme
@@ -53,6 +53,7 @@ import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.core.ServerUrl
 import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.domain.repository.ServerConfig
+import com.calypsan.listenup.client.domain.repository.SyncRepository
 import com.calypsan.listenup.client.domain.repository.VerifiedServer
 import com.calypsan.listenup.client.domain.usecase.auth.AdoptServerUseCase
 import com.calypsan.listenup.client.presentation.auth.DeviceCodeUiState
@@ -230,16 +231,24 @@ class SharedDeviceE2ETest :
                     device.open(ben, "2222") shouldBe DeviceAnswer.Done
                     current.shelves() shouldContain "Ben's"
 
-                    for (home in [ben, ProfileHome.Original]) {
+                    current.answersAt(server.url)
+                    for (home in [ProfileHome.Original, ben]) {
                         device.showList()
                         val pin = if (home == ben) "2222" else "1111"
                         device.open(home, pin) shouldBe DeviceAnswer.Done
-                        current.answersAt(server.url)
-                        current.koin.get<SessionParking>().unpark()
-                        current.state().shouldBeInstanceOf<AuthState.Authenticated>()
+                        current.state().shouldBeInstanceOf<AuthState.SessionLapsed>()
+
+                        // What every app does with a library it opens. The session goes on by itself.
+                        current.koin.get<SyncRepository>().connectRealtime()
+
+                        withTimeout(15.seconds) {
+                            current.koin
+                                .get<AuthSession>()
+                                .authState
+                                .first { it is AuthState.Authenticated }
+                        }
                     }
-                    device.showList()
-                    device.open(ben, "2222") shouldBe DeviceAnswer.Done
+                    current.connect()
                     account().sendUnsent() shouldBe true
                 }
             }
@@ -259,7 +268,7 @@ class SharedDeviceE2ETest :
                     current.signIn("anna")
 
                     current.shelves() shouldNotContain "Anna's"
-                    current.koin.get<ServerAtAddress>().anotherId() shouldBe null
+                    current.koin.get<ServerAtAddress>().ask() shouldBe ServerHere.Own
                     device.showList()
                     device.open(ben, "2222") shouldBe DeviceAnswer.Done
                     current.isRefused()

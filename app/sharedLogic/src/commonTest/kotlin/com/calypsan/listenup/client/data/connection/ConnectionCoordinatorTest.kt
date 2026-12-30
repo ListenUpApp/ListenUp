@@ -108,6 +108,31 @@ class ConnectionCoordinatorTest :
             verifySuspend(exactly(0)) { serverConfig.setActiveUrl(any()) }
         }
 
+        test("a stranger's server at the home address doesn't hide the way in from outside") {
+            for ([isRemoteOurs, expected] in [true to remote, false to local]) {
+                val scope = TestScope(StandardTestDispatcher())
+                val serverConfig = remoteOnlyConfig()
+                val instance = mock<InstanceRepository> { everySuspend { findReachableUrl(any()) } returns local }
+                val coordinator =
+                    ConnectionCoordinator(
+                        serverConfig,
+                        instance,
+                        idleDiscovery(),
+                        onlineNetwork(),
+                        FakeInvalidator(),
+                        scope,
+                        localNetworkAccess = FakeLocalNetworkAccess(),
+                        isAnotherServer = { it == local },
+                        allowsFallback = { _, _, _ -> isRemoteOurs },
+                    )
+
+                scope.launch { coordinator.reevaluate() }
+                scope.testScheduler.advanceUntilIdle()
+
+                verifySuspend(exactly(1)) { serverConfig.setActiveUrl(ServerUrl(expected)) }
+            }
+        }
+
         test("while somebody chooses a server the address is left alone, and nothing is searched") {
             val scope = TestScope(StandardTestDispatcher())
             val serverConfig = remoteOnlyConfig()

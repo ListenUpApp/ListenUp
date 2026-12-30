@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.client.data.connection.LibraryOriginRecorder
+import com.calypsan.listenup.client.data.connection.ServerAtAddress
 import com.calypsan.listenup.client.data.connection.FallbackTrust
 import com.calypsan.listenup.client.data.connection.ConnectedServerAnswer
 import com.calypsan.listenup.client.data.connection.ServerFeatureAvailabilities
@@ -108,12 +110,22 @@ internal val connectionModule: Module =
                     localNetworkAccess = get(),
                     engineState = get(),
                     isChoosingServer = { koin.get<AuthSession>().authState.value == AuthState.NeedsServerUrl },
+                    isAnotherServer = { koin.get<ServerAtAddress>().isAnotherAt(it) },
                     allowsFallback = { candidate, current, fresh ->
                         trust.allows(candidate, current, fresh)
                     },
                 )
             coordinator.start()
             coordinator
+        }
+
+        single(createdAtStart = true) {
+            LibraryOriginRecorder(
+                engineState = get(),
+                serverConfig = get(),
+                instanceRepository = get(),
+                scope = get(qualifier = named(APP_SCOPE)),
+            ).apply { start() }
         }
 
         // ServerSupport: what the connected server can do, kept current from app launch.

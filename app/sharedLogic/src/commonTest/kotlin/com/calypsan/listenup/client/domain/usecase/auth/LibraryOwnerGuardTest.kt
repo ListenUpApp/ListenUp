@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.domain.usecase.auth
 
+import com.calypsan.listenup.client.data.connection.ServerHere
 import com.calypsan.listenup.core.SecureStorage
 import com.calypsan.listenup.core.SecureStorageUnavailableException
 import io.kotest.assertions.throwables.shouldThrow
@@ -46,7 +47,7 @@ class LibraryOwnerGuardTest :
             signOutFails: Boolean = false,
             hasPin: Boolean = false,
             isOpen: Boolean = false,
-            anotherServer: String? = null,
+            here: ServerHere = ServerHere.Own,
         ) {
             val calls = mutableListOf<String>()
             var drops = 0
@@ -65,7 +66,7 @@ class LibraryOwnerGuardTest :
                     hasPin = { hasPin },
                     dropConnections = { drops++ },
                     isOpen = { isOpen },
-                    anotherServerHere = { anotherServer },
+                    serverHere = { here },
                     serverReplaced = { calls += "server $it" },
                 )
         }
@@ -114,10 +115,21 @@ class LibraryOwnerGuardTest :
             }
         }
 
+        test("while nobody says whose server it is, somebody new clears nothing, and the owner gets in") {
+            runTest {
+                val rig = Rig(owner = "alice", here = ServerHere.Unknown)
+
+                val _ = shouldThrow<ServerUnclearException> { rig.guard.beforeSignIn("bob") }
+                rig.guard.beforeSignIn("alice")
+
+                rig.calls.shouldBeEmpty()
+            }
+        }
+
         test("another server doesn't get around the PIN") {
             runTest {
                 for (whoever in ["alice", "mallory"]) {
-                    val rig = Rig(owner = "alice", hasPin = true, isOpen = false, anotherServer = "server-b")
+                    val rig = Rig(owner = "alice", hasPin = true, isOpen = false, here = ServerHere.Another("server-b"))
 
                     val _ = shouldThrow<NotYourProfileException> { rig.guard.beforeSignIn(whoever) }
 
@@ -138,7 +150,7 @@ class LibraryOwnerGuardTest :
 
         test("a new person on another server only labels their library") {
             runTest {
-                val rig = Rig(anotherServer = "server-b")
+                val rig = Rig(here = ServerHere.Another("server-b"))
 
                 rig.guard.beforeSignIn("alice")
 
@@ -148,7 +160,7 @@ class LibraryOwnerGuardTest :
 
         test("signing in to another server from their open library starts it afresh") {
             runTest {
-                val rig = Rig(owner = "alice", hasPin = true, isOpen = true, anotherServer = "server-b")
+                val rig = Rig(owner = "alice", hasPin = true, isOpen = true, here = ServerHere.Another("server-b"))
 
                 rig.guard.beforeSignIn("alice-again")
 
@@ -238,7 +250,7 @@ class LibraryOwnerGuardTest :
                         hasPin = { false },
                         dropConnections = {},
                         isOpen = { false },
-                        anotherServerHere = { null },
+                        serverHere = { ServerHere.Own },
                         serverReplaced = {},
                     )
 

@@ -60,6 +60,7 @@ class ConnectionCoordinator internal constructor(
     private val localNetworkAccess: LocalNetworkAccess,
     private val engineState: SyncEngineState = SyncEngineState(),
     private val isChoosingServer: () -> Boolean = { false },
+    private val isAnotherServer: suspend (url: String) -> Boolean = { false },
     private val allowsFallback: suspend (candidateUrl: String, currentUrl: String?, fresh: Boolean) -> Boolean,
 ) {
     private val relocationMutex = Mutex()
@@ -162,11 +163,12 @@ class ConnectionCoordinator internal constructor(
 
     /**
      * Pick the live server URL, preferring LAN.
-     *  1. If the local URL is reachable, use it.
+     *  1. If the local URL is reachable and another server isn't there, use it.
      *  2. Else, if the connected server's stable mDNS id can be relocated on the LAN (brief discovery
      *     sweep), follow it to the new address and use that.
      *  3. Else fall back to a reachable remote URL that is the same server instance.
-     *  4. Else keep the current active URL (offline-first — never clears, never blocks).
+     *  4. Else use the local URL after all if another server is there, which the library's own may be, installed again.
+     *  5. Else keep the current active URL (offline-first — never clears, never blocks).
      *
      * Asking takes seconds, and somebody may choose another server meanwhile. What was found out about the one before
      * is then dropped, or it would put the device back on that one.
@@ -174,8 +176,9 @@ class ConnectionCoordinator internal constructor(
     suspend fun reevaluate() {
         if (isChoosingServer()) return
         val local = serverConfig.getServerUrl()?.value
+        val answers = local != null && instanceRepository.findReachableUrl([local]) == local
         if (local != null) {
-            if (instanceRepository.findReachableUrl([local]) == local) {
+            if (answers && !isAnotherServer(local)) {
                 activate(local)
                 return
             }
@@ -190,6 +193,8 @@ class ConnectionCoordinator internal constructor(
             // Not by the local address, which a relocation changes even when nothing answers there.
             val isSameServer = serverConfig.getRemoteUrl()?.value == remote
             if (isSameServer && !isChoosingServer()) serverConfig.setActiveUrl(ServerUrl(remote))
+        } else if (local != null && answers) {
+            activate(local)
         } else {
             logger.debug { "reevaluate: nothing reachable; keeping current active URL" }
         }

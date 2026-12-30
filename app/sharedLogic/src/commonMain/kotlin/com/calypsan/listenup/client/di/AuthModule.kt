@@ -104,7 +104,7 @@ internal val clientAuthModule: Module
                     // Lazy — breaks the cycle: RegistrationPolicyStream → ApiClientFactory → AuthSession.
                     policyStream = lazy { scope.get<RegistrationPolicyStream>() },
                     scope = scope.get(qualifier = named(APP_SCOPE)),
-                    isAnotherServerHere = { scope.get<ServerAtAddress>().anotherId() != null },
+                    serverHere = { scope.get<ServerAtAddress>().ask() },
                     dropConnections = { scope.get<RpcCacheInvalidator>().invalidateAll() },
                 )
             } binds [AuthSession::class, ServerChoice::class, SessionParking::class]
@@ -143,7 +143,7 @@ internal val clientAuthModule: Module
                     scope = get(qualifier = named(APP_SCOPE)),
                     clientVersion = get(qualifier = named("clientVersion")),
                     onPasswordAccepted = get<TypedPassword>()::accepted,
-                    isAnotherServerHere = { scope.get<ServerAtAddress>().anotherId() != null },
+                    serverHere = { scope.get<ServerAtAddress>().ask() },
                 )
             }
             single { TypedPassword() }
@@ -250,7 +250,7 @@ internal val clientAuthModule: Module
                         // Null in the browser, which has no PIN either.
                         scope.getOrNull<ProfileRegistry>()?.isOpen(scope.get()) ?: true
                     },
-                    anotherServerHere = { scope.get<ServerAtAddress>().anotherId() },
+                    serverHere = { scope.get<ServerAtAddress>().ask() },
                     serverReplaced = { instanceId ->
                         val config = scope.get<ServerConfig>()
                         config.setLibraryServerId(instanceId)

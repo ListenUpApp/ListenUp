@@ -14,6 +14,7 @@ import com.calypsan.listenup.core.SecureStorageUnavailableException
 import com.calypsan.listenup.core.ServerUrl
 import com.calypsan.listenup.api.dto.ServerInfo
 import com.calypsan.listenup.api.dto.auth.RegistrationPolicy
+import com.calypsan.listenup.client.data.connection.ServerHere
 import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.model.awaitsStoredSignIn
 import com.calypsan.listenup.client.domain.repository.InstanceRepository
@@ -252,7 +253,7 @@ private fun createStore(
 
 private fun storeAt(
     storage: SecureStorage,
-    isAnotherServerHere: suspend () -> Boolean,
+    serverHere: suspend () -> ServerHere,
     dropConnections: suspend () -> Unit = {},
 ) = AuthSessionStore(
     secureStorage = storage,
@@ -260,7 +261,7 @@ private fun storeAt(
     instanceRepository = createMockInstanceRepository(),
     policyStream = lazyOf(FakePolicyStream()),
     scope = CoroutineScope(Dispatchers.Unconfined),
-    isAnotherServerHere = isAnotherServerHere,
+    serverHere = serverHere,
     dropConnections = dropConnections,
 )
 
@@ -276,9 +277,9 @@ class AuthSessionStoreTest :
         test("refused by another server, a session is out of reach, and goes on once its own is back") {
             runTest {
                 val storage = BlippingStorage(mutableMapOf())
-                var isAnother = true
+                var here: ServerHere = ServerHere.Another("server-b")
                 var drops = 0
-                val store = storeAt(storage, { isAnother }, dropConnections = { drops++ })
+                val store = storeAt(storage, { here }, dropConnections = { drops++ })
                 store.initializeAuthState()
 
                 store.clearSessionCredentials()
@@ -291,8 +292,8 @@ class AuthSessionStoreTest :
                 drops shouldBe 1
 
                 // The app was closed meanwhile.
-                isAnother = false
-                val restarted = storeAt(storage, { isAnother })
+                here = ServerHere.Own
+                val restarted = storeAt(storage, { here })
                 restarted.initializeAuthState()
                 restarted.authState.value shouldBe AuthState.SessionLapsed(UserId("user001"))
                 restarted.isParked.value shouldBe true
@@ -314,7 +315,7 @@ class AuthSessionStoreTest :
         test("refused by its own server, a session is over") {
             runTest {
                 val storage = BlippingStorage(mutableMapOf())
-                val store = storeAt(storage, { false })
+                val store = storeAt(storage, { ServerHere.Own })
                 store.initializeAuthState()
 
                 store.clearSessionCredentials()
@@ -326,6 +327,48 @@ class AuthSessionStoreTest :
             }
         }
 
+        test("while nobody says whose server refused it, a session stays as it is") {
+            runTest {
+                val storage = BlippingStorage(mutableMapOf())
+                val store = storeAt(storage, { ServerHere.Unknown })
+                store.initializeAuthState()
+
+                store.clearSessionCredentials()
+
+                store.authState.value.shouldBeInstanceOf<AuthState.Authenticated>()
+                store.getRefreshToken() shouldBe RefreshToken("refresh456")
+            }
+        }
+
+        test("a session whose parking was cut short leaves no copy when its own server ends it") {
+            runTest {
+                val storage = BlippingStorage(mutableMapOf())
+                storage.data["parked_access_token"] = "access123"
+                storage.data["parked_refresh_token"] = "refresh456"
+                storage.data["parked_session_id"] = "session789"
+                val store = storeAt(storage, { ServerHere.Own })
+                store.initializeAuthState()
+
+                store.clearSessionCredentials()
+
+                storage.data.keys.none { it.startsWith("parked_") } shouldBe true
+            }
+        }
+
+        test("a refusal that comes late leaves the parked session alone") {
+            runTest {
+                val storage = BlippingStorage(mutableMapOf())
+                val store = storeAt(storage, { ServerHere.Own })
+                store.initializeAuthState()
+                store.park()
+
+                store.clearSessionCredentials()
+                store.unpark()
+
+                store.authState.value.shouldBeInstanceOf<AuthState.Authenticated>()
+            }
+        }
+
         test("a new sign-in ends a parked session, and so does signing out") {
             runTest {
                 val signIn: suspend (AuthSessionStore) -> Unit = { store ->
@@ -334,7 +377,7 @@ class AuthSessionStoreTest :
                 val signOut: suspend (AuthSessionStore) -> Unit = { store -> store.clearAuthTokens() }
                 for (end in [signIn, signOut]) {
                     val storage = BlippingStorage(mutableMapOf())
-                    val store = storeAt(storage, { true })
+                    val store = storeAt(storage, { ServerHere.Another("server-b") })
                     store.initializeAuthState()
                     store.park()
 

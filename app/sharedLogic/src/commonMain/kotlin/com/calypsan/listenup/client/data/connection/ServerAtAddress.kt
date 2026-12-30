@@ -4,32 +4,60 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 
-/**
- * Tells whether the open library's own server answers at this device's address, or another: somebody else's on their
- * network, one that got the address since, or the same one installed again.
- */
+/** Whose server answers at this device's address. */
+internal sealed interface ServerHere {
+    /** The one the open library came from, or nothing says which that is. */
+    data object Own : ServerHere
+
+    /**
+     * Not that one, but the server called [instanceId]: somebody else's on their network, one that got the address
+     * since, or the same one installed again.
+     */
+    data class Another(
+        val instanceId: String,
+    ) : ServerHere
+
+    /** Nobody says, for now. It is no reason to end anything, nor to send anything that only its own should see. */
+    data object Unknown : ServerHere
+}
+
+/** Tells whether the open library's own server answers at this device's address. */
 internal class ServerAtAddress(
     private val config: ServerConfig,
     private val instances: InstanceRepository,
 ) {
     /**
-     * The id of the server that answers, when it isn't the one the library came from. Null for its own server, and
-     * while that can't be told: nobody answers, or nothing says where the library came from.
+     * Asks whoever is at the address in use.
      *
-     * @throws com.calypsan.listenup.core.SecureStorageUnavailableException when storage can't say where it came from.
+     * @throws com.calypsan.listenup.core.SecureStorageUnavailableException when storage can't say where the library
+     *   came from.
      */
-    suspend fun anotherId(): String? {
-        val own = config.getLibraryServerId() ?: config.getConnectedServerId() ?: return null
-        val address = config.getActiveUrl() ?: return null
-        return when (val answer = instances.verifyServer(address.value)) {
+    suspend fun ask(): ServerHere {
+        val own = ownId() ?: return ServerHere.Own
+        val address = config.getActiveUrl() ?: return ServerHere.Unknown
+        return at(address.value, own)
+    }
+
+    /** Whether the server at [url] says it is another than the library's. False while it doesn't say. */
+    suspend fun isAnotherAt(url: String): Boolean {
+        val own = ownId() ?: return false
+        return at(url, own) is ServerHere.Another
+    }
+
+    private suspend fun ownId(): String? = config.getLibraryServerId() ?: config.getConnectedServerId()
+
+    private suspend fun at(
+        url: String,
+        own: String,
+    ): ServerHere =
+        when (val answer = instances.verifyServer(url)) {
             is AppResult.Success -> {
-                answer.data.serverInfo.instanceId
-                    .takeIf { it != own }
+                val id = answer.data.serverInfo.instanceId
+                if (id == own) ServerHere.Own else ServerHere.Another(id)
             }
 
             is AppResult.Failure -> {
-                null
+                ServerHere.Unknown
             }
         }
-    }
 }

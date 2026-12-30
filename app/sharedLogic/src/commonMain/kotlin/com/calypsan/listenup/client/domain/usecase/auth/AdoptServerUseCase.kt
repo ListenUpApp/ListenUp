@@ -83,6 +83,11 @@ class AdoptServerUseCase(
                 // The old id beside the new address would pass for a replaced server, which signs the listener out.
                 // After the address: an older install has only this id to say where its library came from.
                 serverConfig.setConnectedServerId(null)
+            } else if (knownServers.isNotEmpty() && !isInUse(url)) {
+                // The library's own server at another address. Following it there keeps the session, which a host the
+                // app knows nothing about would end.
+                serverConfig.updateLocalUrl(ServerUrl(url))
+                serverConfig.setActiveUrl(ServerUrl(url))
             }
             // Before the address: once the app can reach this server, what it syncs must already be labelled as its.
             serverConfig.setLibraryServerId(instanceId)

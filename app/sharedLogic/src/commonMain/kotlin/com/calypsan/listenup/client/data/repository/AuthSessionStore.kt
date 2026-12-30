@@ -9,6 +9,7 @@ import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.core.SecureStorage
 import com.calypsan.listenup.core.SecureStorageUnavailableException
 import com.calypsan.listenup.client.data.auth.SessionParking
+import com.calypsan.listenup.client.data.connection.ServerHere
 import com.calypsan.listenup.client.domain.model.awaitsStoredSignIn
 import com.calypsan.listenup.client.domain.model.listenerId
 import com.calypsan.listenup.client.domain.repository.AuthSession
@@ -51,8 +52,8 @@ private val logger = KotlinLogging.logger {}
  * Extracted from `SettingsRepositoryImpl` so the latter can focus on user
  * preferences and server-URL plumbing.
  *
- * @param isAnotherServerHere whether a server that isn't the library's own answers at this device's address. It refuses
- *   every token, which says nothing about the session.
+ * @param serverHere whose server answers at this device's address. Another than the library's own refuses every token,
+ *   which says nothing about the session.
  * @param dropConnections closes what still carries a token that isn't to be used any more.
  */
 internal class AuthSessionStore(
@@ -65,7 +66,7 @@ internal class AuthSessionStore(
     // Lazy<AuthSession>.
     policyStream: Lazy<RegistrationPolicyStream>,
     private val scope: CoroutineScope,
-    private val isAnotherServerHere: suspend () -> Boolean = { false },
+    private val serverHere: suspend () -> ServerHere = { ServerHere.Own },
     private val dropConnections: suspend () -> Unit = {},
 ) : AuthSession,
     ServerChoice,
@@ -243,7 +244,7 @@ internal class AuthSessionStore(
     }
 
     override suspend fun clearSessionCredentials() {
-        if (parkedInstead()) return
+        if (isKept()) return
         credentialMutex.withLock {
             val userId =
                 try {
@@ -251,6 +252,7 @@ internal class AuthSessionStore(
                 } catch (e: SecureStorageUnavailableException) {
                     // Someone is named there, which is not "nobody": the state says who, unless it is undecided too.
                     logger.warn { "The session ended while '${e.key}' can't be read" }
+                    forgetCopyOfLive()
                     endSessionLocked(authState.value.listenerId)
                     return
                 }
@@ -260,14 +262,22 @@ internal class AuthSessionStore(
                 clearAuthTokensLocked()
                 return
             }
+            forgetCopyOfLive()
             endSessionLocked(userId)
         }
     }
 
-    /** Parks a session that only another server refused. One that isn't whole has ended either way. */
-    private suspend fun parkedInstead(): Boolean =
+    /**
+     * Whether a refused session goes on: parked, if another server refused it, or as it is, while nobody says whose
+     * refused it. The next refusal asks again. One that isn't whole has ended either way.
+     */
+    private suspend fun isKept(): Boolean =
         try {
-            isAnotherServerHere() && parkWhole()
+            when (serverHere()) {
+                ServerHere.Own -> false
+                is ServerHere.Another -> parkWhole()
+                ServerHere.Unknown -> secureStorage.readCredential(KEY_REFRESH_TOKEN) != null
+            }
         } catch (e: SecureStorageUnavailableException) {
             logger.warn { "Can't tell whose server refused the session while '${e.key}' can't be read" }
             false
@@ -326,6 +336,14 @@ internal class AuthSessionStore(
         // Somebody may be choosing a server meanwhile, and turn back.
         if (beforeChoosing is DomainAuthState.SessionLapsed) beforeChoosing = restored
         authState.update { if (it is DomainAuthState.SessionLapsed) restored else it }
+    }
+
+    /**
+     * A live session's parked copy is left from a parking that was cut short, and ends with it. Without a live one it
+     * is the only copy, which nobody has refused.
+     */
+    private suspend fun forgetCopyOfLive() {
+        if (authState.value is DomainAuthState.Authenticated) forgetParked()
     }
 
     /** What storage refuses to delete stays unused: a parked session never replaces one that is there. */

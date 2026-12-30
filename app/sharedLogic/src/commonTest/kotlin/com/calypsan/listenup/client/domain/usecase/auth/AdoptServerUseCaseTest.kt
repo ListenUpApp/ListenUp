@@ -34,6 +34,8 @@ class AdoptServerUseCaseTest :
                     everySuspend { getConnectedServerId() } calls { connectedId }
                     everySuspend { getLibraryServerId() } calls { libraryServerId }
                     everySuspend { setServerUrl(any()) } calls { [url: ServerUrl] -> events += "url:${url.value}" }
+                    everySuspend { updateLocalUrl(any()) } calls { [url: ServerUrl] -> events += "follow:${url.value}" }
+                    everySuspend { setActiveUrl(any()) } returns Unit
                     everySuspend { setConnectedServerId(any()) } calls { [id: String?] ->
                         connectedId = id
                         events += "id:${id ?: "null"}"
@@ -86,7 +88,7 @@ class AdoptServerUseCaseTest :
 
                 rig.adopt(url = "http://10.0.0.9:8080", instanceId = "server-a")
 
-                rig.events shouldBe ["url:http://10.0.0.9:8080", "id:server-a"]
+                rig.events shouldBe ["follow:http://10.0.0.9:8080", "url:http://10.0.0.9:8080", "id:server-a"]
             }
         }
 
