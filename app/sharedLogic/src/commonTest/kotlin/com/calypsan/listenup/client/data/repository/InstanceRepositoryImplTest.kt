@@ -6,6 +6,7 @@ import com.calypsan.listenup.api.error.InternalError
 import com.calypsan.listenup.api.error.ServerConnectError
 import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.client.data.remote.InstanceRpcFactory
+import com.calypsan.listenup.client.domain.repository.VerifiedServer
 import com.calypsan.listenup.core.ServerUrl
 import com.calypsan.listenup.core.SecureStorageUnavailableException
 import com.calypsan.listenup.api.result.AppResult
@@ -272,6 +273,29 @@ class InstanceRepositoryImplTest :
             repository.getServerInfo(forceRefresh = true).shouldBeInstanceOf<AppResult.Success<ServerInfo>>()
 
             calls shouldBe 1
+        }
+
+        test("asked who answers now, a server says so itself, however recently another did") {
+            var answering = "server-a"
+            val factory =
+                object : InstanceRpcFactory {
+                    override suspend fun getServerInfo(wsBaseUrl: String): RpcResult<ServerInfo> =
+                        RpcResult.Success(serverInfo.copy(instanceId = answering))
+                }
+            val repository =
+                InstanceRepositoryImpl(
+                    getServerUrl = { null },
+                    instanceRpcFactory = factory,
+                    persistRemoteUrl = { },
+                )
+            repository.verifyServer("http://192.168.86.37:8080").shouldBeInstanceOf<AppResult.Success<VerifiedServer>>()
+
+            answering = "server-b"
+
+            repository
+                .verifyServerNow("http://192.168.86.37:8080")
+                .shouldBeInstanceOf<AppResult.Success<VerifiedServer>>()
+                .data.serverInfo.instanceId shouldBe "server-b"
         }
 
         test("getServerInfo bridges a contract Failure to core.Failure") {
