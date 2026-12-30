@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -96,12 +98,15 @@ import org.jetbrains.compose.resources.stringResource
  * Chooses books for an order: out of its series and everything under it, grouped as the series page groups them, and by
  * searching out of the rest of the library. The ones it holds already are ticked and say where. The sheet closes when
  * the editor hears that the books are in.
+ *
+ * @param list where the books are scrolled to. The caller keeps it while the sheet makes way for another page.
  */
 @Composable
 internal fun AddBooksSheet(
     state: AddBooksUiState,
     actions: ReadingOrderEditorActions,
     onDismiss: () -> Unit,
+    list: LazyListState = rememberLazyListState(),
 ) {
     val errors = rememberOverlayErrors()
     AdaptiveSheet(
@@ -121,6 +126,7 @@ internal fun AddBooksSheet(
                 WithPartsExplained(state) { parts, explainOutside ->
                     BookPicker(
                         state = state,
+                        list = list,
                         parts = parts,
                         explainOutside = explainOutside,
                         actions = actions,
@@ -163,6 +169,7 @@ private fun WithPartsExplained(
 @Composable
 private fun ColumnScope.BookPicker(
     state: AddBooksUiState.Ready,
+    list: LazyListState,
     parts: PartsOffer,
     explainOutside: (() -> Unit)?,
     actions: ReadingOrderEditorActions,
@@ -190,7 +197,7 @@ private fun ColumnScope.BookPicker(
     val allScrolls = isSheetTooShortForFixedParts()
 
     if (!allScrolls) search()
-    LazyColumn(modifier = Modifier.weight(1f, fill = false).fillMaxWidth()) {
+    LazyColumn(state = list, modifier = Modifier.weight(1f, fill = false).fillMaxWidth()) {
         if (allScrolls) item(key = "search", contentType = "search") { search() }
         seriesBooks(state, parts, actions)
         state.restOfLibrary?.let { rest ->

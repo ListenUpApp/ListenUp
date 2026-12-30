@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.features.readingorder
 
 import android.view.View
+import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.Box
@@ -32,6 +33,7 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
@@ -77,6 +79,7 @@ import com.calypsan.listenup.client.testing.TalkBackOrder
 import com.calypsan.listenup.client.testing.assertNotClipped
 import com.calypsan.listenup.client.testing.assertTouchTargetAtLeast
 import com.calypsan.listenup.client.testing.isLiveRegion
+import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.error.ErrorBus
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
@@ -253,6 +256,70 @@ class ReadingOrderEditorTest {
         log.calls.filter { it.startsWith("chooser") } shouldBe ["chooser:${PartChooserEvent.Close}"]
         log.calls.filter { it.startsWith("finish") }.shouldBeEmpty()
     }
+
+    @Test
+    fun `the system's Back asks before it drops chosen chapters`() {
+        render()
+        chooser = ChooserFixtures.chapters()
+        composeRule.waitForIdle()
+        chooser = ChooserFixtures.chapters(first = 1)
+        composeRule.waitForIdle()
+
+        composeRule.runOnIdle { backDispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+
+        log.calls.filter { it.startsWith("chooser") }.shouldBeEmpty()
+        composeRule.onNodeWithText("Discard").performClick()
+        composeRule.waitForIdle()
+        log.calls.filter { it.startsWith("chooser") } shouldBe ["chooser:${PartChooserEvent.Close}"]
+    }
+
+    @Test
+    fun `a back swipe that is let go neither asks nor leaves`() {
+        render()
+        chooser = ChooserFixtures.chapters()
+        composeRule.waitForIdle()
+        chooser = ChooserFixtures.chapters(first = 1)
+        composeRule.waitForIdle()
+
+        composeRule.runOnIdle {
+            backDispatcher.dispatchOnBackStarted(BackEventCompat(0f, 0f, 0f, BackEventCompat.EDGE_LEFT))
+            backDispatcher.dispatchOnBackProgressed(BackEventCompat(80f, 0f, 0.4f, BackEventCompat.EDGE_LEFT))
+            backDispatcher.dispatchOnBackCancelled()
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Discard").assertDoesNotExist()
+        composeRule.onNodeWithText("Choose chapters").assertIsDisplayed()
+        log.calls.filter { it.startsWith("chooser") }.shouldBeEmpty()
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h700dp")
+    fun `the list of books is where the reader left it once a part is chosen, and at its top when it opens anew`() {
+        val group = EditorFixtures.addBooks.groups.first()
+        val many = (1..60).map { n -> group.books.last().run { copy(book = book.copy(id = BookId("b$n"), title = "Volume $n")) } }
+        addBooks.value = EditorFixtures.addBooks.copy(groups = [group.copy(books = many)])
+        render()
+        composeRule.onNodeWithText("Add books").performClick()
+        composeRule.waitForIdle()
+        booksToAdd().performScrollToNode(hasText("Volume 40"))
+        composeRule.waitForIdle()
+
+        chooser = ChooserFixtures.stories(purpose = PartChooserPurpose.Use, bookLeaves = null)
+        composeRule.waitForIdle()
+        chooser = PartChooserUiState.Closed
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Volume 40").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Cancel").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNode(hasText("Add books") and hasClickAction()).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Volume 1").assertIsDisplayed()
+    }
+
+    private fun booksToAdd() = composeRule.onNode(hasScrollToNodeAction() and hasAnyDescendant(hasText("Volume", substring = true)))
 
     @Test
     fun `the list of books waits under the chooser it opened`() {

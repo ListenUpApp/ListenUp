@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -17,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -179,6 +181,9 @@ internal fun ReadingOrderEditor(
     onGone: (deletedOrder: String?) -> Unit,
 ) {
     var isAddingBooks by rememberSaveable { mutableStateOf(false) }
+    // Kept here, for the chooser takes the sheet away and brings it back. Each new Add books starts at the top.
+    var timesAdding by rememberSaveable { mutableIntStateOf(0) }
+    val booksToAdd = rememberSaveable(timesAdding, saver = LazyListState.Saver) { LazyListState() }
     var nameBeingDeleted by rememberSaveable { mutableStateOf<String?>(null) }
     val announcement =
         editorMessages(
@@ -239,7 +244,10 @@ internal fun ReadingOrderEditor(
                     state = ready,
                     announcement = announcement,
                     actions = actions,
-                    onAddBooks = { isAddingBooks = true },
+                    onAddBooks = {
+                        timesAdding++
+                        isAddingBooks = true
+                    },
                     onChooseChapters = { entryId ->
                         chosenFrom = entryId
                         actions.onPartChooser(PartChooserEvent.OpenForRow(entryId))
@@ -264,6 +272,7 @@ internal fun ReadingOrderEditor(
                 isAddingBooks = false
                 actions.onClearBookPicker()
             },
+            list = booksToAdd,
         )
     }
     ready.deletion?.takeUnless { isCounting }?.let { deletion ->
