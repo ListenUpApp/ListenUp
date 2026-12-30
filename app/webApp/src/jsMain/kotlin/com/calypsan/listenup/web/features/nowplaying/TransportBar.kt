@@ -101,7 +101,8 @@ fun TransportBar(
     var boostOpen by remember { mutableStateOf(false) }
     val bookSwitch = remember { BookSwitch() }
     val settings = state.settings
-    val part = playingPart.inBook(state).part
+    val shown = playingPart.inBook(state)
+    val part = shown.part
     val hasChapters = state.chapters.isNotEmpty()
     val sleepCountdownMs = SleepCountdowns.remainingMs(state.sleepTimer, progress, settings.speed)
     ChapterPicker(
@@ -109,7 +110,7 @@ fun TransportBar(
         chapters = state.chapters,
         chapterRemainingMs = progress.chapterRemainingMs,
         bookDurationMs = state.book.durationMs,
-        part = part,
+        playingPart = shown,
         onPick = { index ->
             onSeekToChapter(index)
             panels.chapters = null

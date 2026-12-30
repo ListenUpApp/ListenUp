@@ -123,6 +123,33 @@ class PlayerPartTest :
             page.rows() shouldBe ["4", "5", "6"]
         }
 
+        test("the whole book's list says that a chapter outside the part leaves it") {
+            [
+                true to "This leaves The Ferry. You can go back to it from the player.",
+                false to "This leaves The Ferry.",
+            ].forEach { [canComeBack, note] ->
+                val page = page(playingPart = PlayingPartUiState.Playing(WinterTales.part(), canComeBack = canComeBack))
+                page.shownText(".np-leaves").shouldBeEmpty()
+                page.find(".np-all-ch").click()
+                awaitFrame()
+                page.shownText(".np-leaves") shouldBe [note]
+                page.findAll(".np-row").map { it.getAttribute("aria-label").orEmpty() }.let { labels ->
+                    labels[0] shouldBe "Play from chapter 1: Night 1, 10:00. Leaves The Ferry."
+                    labels.count { it.endsWith("Leaves The Ferry.") } shouldBe 9
+                    labels[3] shouldBe "Play from chapter 4: Night 4, 10:00"
+                }
+            }
+        }
+
+        test("a part that has ended is not left by choosing a chapter") {
+            val page = page(playingPart = PlayingPartUiState.Ended(WinterTales.ended()))
+            page.find(".np-all-ch").click()
+            awaitFrame()
+            page.rows().size shouldBe 12
+            page.shownText(".np-leaves").shouldBeEmpty()
+            page.findAll(".np-row").none { it.getAttribute("aria-label").orEmpty().contains("Leaves") } shouldBe true
+        }
+
         test("the whole book, and a part of another book, change nothing") {
             for (state in [PlayingPartUiState.WholeBook, PlayingPartUiState.Playing(WinterTales.part())]) {
                 val page = page(state = WinterTales.book(id = "other"), playingPart = state)
@@ -152,6 +179,11 @@ class PlayerPartTest :
             awaitFrame()
             document.querySelectorAll(".chap-row").length shouldBe 3
             document.querySelector(".chap-sum")?.textContent shouldBe "3 chapters · 30m"
+
+            (document.querySelector(".chap-dlg .np-all-ch") as HTMLElement).click()
+            awaitFrame()
+            document.querySelector(".chap-dlg .np-leaves")?.textContent shouldBe "This leaves The Ferry."
+            document.querySelector(".chap-row")?.getAttribute("aria-label").orEmpty() shouldContain "Leaves The Ferry."
         }
 
         test("the tab says the part's name") {

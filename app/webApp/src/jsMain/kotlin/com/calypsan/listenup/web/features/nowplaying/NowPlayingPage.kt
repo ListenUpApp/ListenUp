@@ -237,7 +237,7 @@ fun NowPlayingPage(
     val shown = playingPart.inBook(state)
     val part = shown.part
     val card = pageCardOf(state, shown)
-    PagePickerDialogs(state, part, progress, pickers, actions, boostUnavailable)
+    PagePickerDialogs(state, shown, progress, pickers, actions, boostUnavailable)
     var pageElement by remember { mutableStateOf<HTMLElement?>(null) }
     val compact = rememberIsCompactAt(pageElement)
     Div(attrs = {
@@ -298,7 +298,7 @@ fun NowPlayingPage(
                         chapterRemainingMs = progress.chapterRemainingMs,
                         chapterFraction = progress.chapterFraction,
                         bookDurationMs = book.durationMs,
-                        part = part,
+                        playingPart = shown,
                         onPick = actions.onSeekToChapter,
                     )
                 }
@@ -595,7 +595,7 @@ private class PagePickers {
 @Composable
 private fun PagePickerDialogs(
     state: PlayerUiState.Loaded,
-    part: PlayingPart?,
+    playingPart: PlayingPartUiState,
     progress: PlayerProgress,
     pickers: PagePickers,
     actions: NowPlayingActions,
@@ -606,7 +606,7 @@ private fun PagePickerDialogs(
         open = pickers.speed != null,
         speed = settings.speed,
         defaultSpeed = settings.defaultSpeed,
-        leftAtSpeedMs = progress.leftAtSpeedMs(settings.speed, part),
+        leftAtSpeedMs = progress.leftAtSpeedMs(settings.speed, playingPart.part),
         onSet = actions.onSetSpeed,
         onStep = actions.onStepSpeed,
         onReset = actions.onResetSpeed,
@@ -638,7 +638,7 @@ private fun PagePickerDialogs(
         chapters = state.chapters,
         chapterRemainingMs = progress.chapterRemainingMs,
         bookDurationMs = state.book.durationMs,
-        part = part,
+        playingPart = playingPart,
         onPick = { index ->
             actions.onSeekToChapter(index)
             pickers.chapters = null

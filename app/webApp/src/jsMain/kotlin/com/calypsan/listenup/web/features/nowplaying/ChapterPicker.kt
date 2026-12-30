@@ -1,6 +1,6 @@
 package com.calypsan.listenup.web.features.nowplaying
 
-import com.calypsan.listenup.client.playback.PlayingPart
+import com.calypsan.listenup.client.presentation.player.PlayingPartUiState
 import com.calypsan.listenup.web.design.AdaptivePanel
 import com.calypsan.listenup.web.design.PanelPlacement
 import com.calypsan.listenup.client.core.DurationFormatter
@@ -46,8 +46,8 @@ internal fun ChapterPicker(
     placement: PanelPlacement,
     onPick: (Int) -> Unit,
     onDismiss: () -> Unit,
-    /** The part of the book that plays, whose chapters the list keeps to until all are asked for. */
-    part: PlayingPart? = null,
+    /** What plays of the book: the list keeps to a part's chapters until all are asked for. */
+    playingPart: PlayingPartUiState = PlayingPartUiState.WholeBook,
 ) {
     AdaptivePanel(
         open = open,
@@ -58,14 +58,17 @@ internal fun ChapterPicker(
     ) {
         val current = remember { RowNode() }
         val inBook = chapters.any { it.book != null }
-        val listed = rememberListedChapters(chapters, part)
+        val listed = rememberListedChapters(chapters, playingPart)
         P(attrs = { classes("chap-sum") }) {
             Text(PlayerSheetWords.chaptersSummary(listed.rows, listed.lengthMs(bookDurationMs)))
         }
+        LeavingNote(listed)
         Div(attrs = { classes("chap-list") }) {
             listed.rows.forEach { chapter ->
                 key(chapter.startMs) {
-                    UnderHeadings(chapter, inBook) { ChapterRow(chapter, chapterRemainingMs, current, onPick) }
+                    UnderHeadings(chapter, inBook) {
+                        ChapterRow(chapter, listed, chapterRemainingMs, current, onPick)
+                    }
                 }
             }
         }
@@ -92,6 +95,7 @@ internal fun ChapterPicker(
 @Composable
 private fun ChapterRow(
     chapter: PlayerChapterRow,
+    listed: ListedChapters,
     chapterRemainingMs: Long,
     current: RowNode,
     onPick: (Int) -> Unit,
@@ -109,7 +113,8 @@ private fun ChapterRow(
         // `aria-current`, not just a class: the highlight is information, and a class alone says nothing to a reader
         // who cannot see it.
         if (isCurrent) attr("aria-current", "true")
-        attr("aria-label", PlayerSheetWords.chapterRowLabel(chapter, isCurrent, chapterRemainingMs))
+        val label = PlayerSheetWords.chapterRowLabel(chapter, isCurrent, chapterRemainingMs)
+        attr("aria-label", listed.spoken(chapter, label))
         onClick { onPick(chapter.index) }
         if (isCurrent) {
             ref { element ->

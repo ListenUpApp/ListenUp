@@ -1,6 +1,6 @@
 package com.calypsan.listenup.web.features.nowplaying
 
-import com.calypsan.listenup.client.playback.PlayingPart
+import com.calypsan.listenup.client.presentation.player.PlayingPartUiState
 import org.w3c.dom.AUTO
 import org.w3c.dom.SMOOTH
 import org.w3c.dom.ScrollBehavior
@@ -54,12 +54,12 @@ internal fun NowPlayingChapterList(
     chapterRemainingMs: Long,
     chapterFraction: Float,
     bookDurationMs: Long,
-    /** The part of the book that plays, whose chapters the list keeps to until all are asked for. */
-    part: PlayingPart? = null,
+    /** What plays of the book: the list keeps to a part's chapters until all are asked for. */
+    playingPart: PlayingPartUiState = PlayingPartUiState.WholeBook,
     onPick: (Int) -> Unit,
 ) {
     if (rows.isEmpty()) return
-    val listed = rememberListedChapters(rows, part)
+    val listed = rememberListedChapters(rows, playingPart)
     val scroller = remember { NodeHolder() }
     var showsBack by remember { mutableStateOf(false) }
     var lastCurrent by remember { mutableStateOf<Int?>(null) }
@@ -88,6 +88,7 @@ internal fun NowPlayingChapterList(
                 attrs = { classes("np-listsum") },
             ) { Text(PlayerSheetWords.chaptersSummary(listed.rows, listed.lengthMs(bookDurationMs))) }
         }
+        LeavingNote(listed)
         Div(attrs = {
             classes("np-list")
             // On the element itself: an effect beside it runs before its `ref`, so it never saw the scroller and a
@@ -105,7 +106,14 @@ internal fun NowPlayingChapterList(
                     key(row.index) {
                         Li {
                             UnderHeadings(row, inBook) {
-                                ChapterRow(row, row.index == currentIndex, chapterRemainingMs, chapterFraction, onPick)
+                                ChapterRow(
+                                    row = row,
+                                    listed = listed,
+                                    isCurrent = row.index == currentIndex,
+                                    chapterRemainingMs = chapterRemainingMs,
+                                    chapterFraction = chapterFraction,
+                                    onPick = onPick,
+                                )
                             }
                         }
                     }
@@ -127,6 +135,7 @@ internal fun NowPlayingChapterList(
 @Composable
 private fun ChapterRow(
     row: PlayerChapterRow,
+    listed: ListedChapters,
     isCurrent: Boolean,
     chapterRemainingMs: Long,
     chapterFraction: Float,
@@ -149,7 +158,8 @@ private fun ChapterRow(
         attr("type", "button")
         attr("data-i", row.index.toString())
         row.number?.let { attr("data-n", it.toString()) }
-        attr("aria-label", PlayerSheetWords.chapterRowLabel(row, isCurrent, chapterRemainingMs))
+        val label = PlayerSheetWords.chapterRowLabel(row, isCurrent, chapterRemainingMs)
+        attr("aria-label", listed.spoken(row, label))
         onClick { onPick(row.index) }
     }) {
         if (part != null) {

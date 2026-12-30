@@ -21,6 +21,7 @@ import com.calypsan.listenup.web.features.home.HomeWords
 import com.calypsan.listenup.web.features.readingorder.chaptersShort
 import com.calypsan.listenup.web.features.readingorder.spokenLineOf
 import kotlinx.browser.document
+import org.jetbrains.compose.web.dom.P
 import org.jetbrains.compose.web.dom.Text
 import org.w3c.dom.HTMLElement
 
@@ -109,6 +110,22 @@ internal object PlayingPartWords {
     /** For the end of an order. */
     fun lastInOrder(orderName: String): String = "That was the last one in $orderName."
 
+    /** What choosing a chapter outside the part does, and whether there is a way back from it. */
+    fun leaves(
+        partName: String,
+        canComeBack: Boolean,
+    ): String =
+        listOfNotNull(
+            "This leaves $partName.",
+            "You can go back to it from the player.".takeIf { canComeBack },
+        ).joinToString(" ")
+
+    /** "Play from chapter 1: Night 1, 10:00. Leaves The Ferry.": a chapter outside the part, said aloud. */
+    fun spokenLeaves(
+        chapterLabel: String,
+        partName: String,
+    ): String = "$chapterLabel. Leaves $partName."
+
     /** "Back to The Ferry". */
     fun backTo(partName: String): String = "Back to $partName"
 
@@ -146,10 +163,12 @@ private fun chaptersOf(
 /** Which of the book's chapters a list shows while a part of it plays: the part's own, until the reader asks for all. */
 internal class ListedChapters(
     all: List<PlayerChapterRow>,
-    private val part: PlayingPart?,
+    playing: PlayingPartUiState,
     val showsAll: Boolean,
     val toggle: () -> Unit,
 ) {
+    private val part = playing.part
+
     private val ofPart = part?.let(all::of).orEmpty()
 
     /** Whether the part has fewer chapters than the book, so that there is something to switch between. */
@@ -161,16 +180,36 @@ internal class ListedChapters(
 
     /** How long the listed chapters are together, in a book of [bookDurationMs]. */
     fun lengthMs(bookDurationMs: Long): Long = part?.lengthMs?.takeIf { isLimited } ?: bookDurationMs
+
+    /** The part that choosing a chapter outside it leaves, while such chapters are listed. One that has ended is over. */
+    private val leaves = part.takeIf { isChoice && showsAll && playing is PlayingPartUiState.Playing }
+
+    /** Says, over the list, what choosing a chapter outside the part does. */
+    val leavingNote: String? = leaves?.let { PlayingPartWords.leaves(it.name, playing.canComeBack) }
+
+    /** What [row] is called ([label]), and for one outside the part that playing it leaves the part. */
+    fun spoken(
+        row: PlayerChapterRow,
+        label: String,
+    ): String =
+        leaves?.takeUnless { it.holds(row.startMs) }?.let { PlayingPartWords.spokenLeaves(label, it.name) } ?: label
 }
 
 /** The [ListedChapters] of a list that is on screen. Another part starts with its own chapters again. */
 @Composable
 internal fun rememberListedChapters(
     all: List<PlayerChapterRow>,
-    part: PlayingPart?,
+    playing: PlayingPartUiState,
 ): ListedChapters {
-    var showsAll by remember(part?.entryId) { mutableStateOf(false) }
-    return remember(all, part, showsAll) { ListedChapters(all, part, showsAll) { showsAll = !showsAll } }
+    var showsAll by remember(playing.part?.entryId) { mutableStateOf(false) }
+    return remember(all, playing, showsAll) { ListedChapters(all, playing, showsAll) { showsAll = !showsAll } }
+}
+
+/** "This leaves The Ferry. You can go back to it from the player.", over a list with chapters outside the part. */
+@Composable
+internal fun LeavingNote(chapters: ListedChapters) {
+    val note = chapters.leavingNote ?: return
+    P(attrs = { classes("np-leaves") }) { Text(note) }
 }
 
 /** "Show all chapters", and once they show, "Show only this part". One button, so the focus stays on it. */
