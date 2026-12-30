@@ -35,4 +35,11 @@ struct AuthenticatedImageRequestTests {
         let request = AuthenticatedImageRequest.localFile("/var/covers/book-1.jpg", processors: [])
         #expect(request.imageID == request.url?.absoluteString)
     }
+
+    @Test func onlyAPrivateLocalFileStaysOutOfTheDiskCache() {
+        let kept = AuthenticatedImageRequest.localFile("/var/face/a.jpg", processors: [], isPrivate: true)
+        #expect(kept.options.contains(.disableDiskCache))
+        let cover = AuthenticatedImageRequest.localFile("/var/covers/book-1.jpg", processors: [])
+        #expect(!cover.options.contains(.disableDiskCacheWrites))
+    }
 }
