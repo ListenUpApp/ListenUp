@@ -21,11 +21,14 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -298,6 +301,30 @@ class ImageRepositoryImplTest :
                 advanceUntilIdle()
 
                 started.size shouldBe 3
+            }
+        }
+
+        test("fetches that never end give their places back after half a minute, and may be asked for again") {
+            runTest {
+                val started = mutableListOf<String>()
+                var arrivedAt: Duration? = null
+                val repo =
+                    repositoryFetchingCovers(this) { id ->
+                        started += id
+                        if (id.startsWith("stuck")) awaitCancellation()
+                        arrivedAt = testScheduler.currentTime.milliseconds
+                        AppResult.Success(true)
+                    }
+
+                repeat(3) { repo.ensureBookCoverCached(BookId("stuck-$it")) }
+                runCurrent()
+                repo.ensureBookCoverCached(BookId("waiting"))
+                advanceUntilIdle()
+                arrivedAt shouldBe 30.seconds
+
+                repo.ensureBookCoverCached(BookId("stuck-0"))
+                advanceUntilIdle()
+                started.count { it == "stuck-0" } shouldBe 2
             }
         }
 
