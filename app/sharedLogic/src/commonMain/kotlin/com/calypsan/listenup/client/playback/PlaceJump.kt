@@ -99,8 +99,10 @@ internal class PlaceJump(
         return undoOf(point, goesOnAt = { toMs }) { toMs }
     }
 
-    /** [placeLostBy] for playing [part], which goes on where it was left. */
+    /** [placeLostBy] for playing [part], which goes on where it was left. One that plays already loses nothing. */
     suspend fun placeLostBy(part: PlayingPart): Long? {
+        val standing = session.wayBack.standing
+        if (standing?.isPlaying == true && standing.part?.entryId == part.entryId) return null
         val saved = (positions.get(part.bookId) as? AppResult.Success)?.data
         return placeLostBy(part.bookId, goesOnAt(part, saved))
     }
@@ -124,7 +126,7 @@ internal class PlaceJump(
 
     /** Play [part], and answer the way back to what its book and the player were doing. */
     fun playPart(part: PlayingPart): JumpUndo {
-        val goesOn =
+        val isLoaded =
             session.wayBack.standing
                 ?.part
                 ?.entryId == part.entryId
@@ -134,7 +136,10 @@ internal class PlaceJump(
         var startedAtMs: Long? = null
         return undoOf(
             point = point,
-            goesOnAt = { place -> if (goesOn) null else goesOnAt(part, place) },
+            goesOnAt = { place ->
+                val isOwnPlace = place.readingOrderEntryId == part.entryId.value
+                if (isLoaded && (isOwnPlace || !point.isOutrun)) null else goesOnAt(part, place)
+            },
         ) { positionMs -> startedAtMs ?: positionMs.also { startedAtMs = it } }
     }
 
@@ -341,6 +346,9 @@ private class UndoPoint(
     /** The playhead at the jump, where it knows better than the saved place; null where the saved place does. */
     val playheadMs: Long?
         get() = standingInBook?.takeIf { kept.fromElsewhere == null }?.playheadBeside(kept.saved)
+
+    /** Whether the book has a newer place than the player had it at: another device listened on. */
+    val isOutrun: Boolean get() = origin === this && standingInBook != null && playheadMs == null
 
     /**
      * Where to move the player when it still holds the book, or null when only a fresh load will do: the player had

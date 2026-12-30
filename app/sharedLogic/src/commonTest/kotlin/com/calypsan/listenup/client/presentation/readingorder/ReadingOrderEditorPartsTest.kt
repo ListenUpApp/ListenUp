@@ -9,7 +9,9 @@ import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
 import com.calypsan.listenup.client.domain.model.ReadingOrders
 import com.calypsan.listenup.client.domain.readingorder.ShownChapters
-import com.calypsan.listenup.client.presentation.seriesdetail.library
+import com.calypsan.listenup.client.presentation.seriesdetail.harbourLibrary
+import com.calypsan.listenup.client.presentation.seriesdetail.harbourOrder
+import com.calypsan.listenup.client.presentation.seriesdetail.harbourSeries
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
 import io.kotest.core.spec.style.FunSpec
@@ -43,7 +45,7 @@ class ReadingOrderEditorPartsTest :
                 val editor = openWithTales()
                 editor.on(PartChooserEvent.OpenForRow("ultimate-1"))
                 editor.chooser.run {
-                    bookTitle shouldBe "final-empire"
+                    bookTitle shouldBe "old-quay"
                     purpose shouldBe PartChooserPurpose.Add
                     marker shouldBe PartEnd.First
                     chapters.map { it.number to it.title } shouldContainExactly
@@ -174,7 +176,7 @@ class ReadingOrderEditorPartsTest :
                     added.names shouldContainExactly ["The Ferry"]
                     added.bookCount shouldBe 0
                     editor.titles shouldContainExactly
-                        ["elantris", "final-empire", "The Ferry", "secret-history", "alloy"]
+                        ["salt-road", "old-quay", "The Ferry", "fog-signals", "glass-boats"]
                     editor.viewModel.partChooser.value shouldBe PartChooserUiState.Closed
 
                     editor.viewModel.undoPartsAdded(added.undo)
@@ -182,7 +184,7 @@ class ReadingOrderEditorPartsTest :
                     editor.testScope.advanceUntilIdle()
                     expectNoEvents()
                 }
-                editor.titles shouldContainExactly ["elantris", "final-empire", "secret-history", "alloy"]
+                editor.titles shouldContainExactly ["salt-road", "old-quay", "fog-signals", "glass-boats"]
             }
         }
 
@@ -204,8 +206,8 @@ class ReadingOrderEditorPartsTest :
         test("a part of a book from the list goes in with the books chosen there, in the list's order, with one Undo") {
             runTest {
                 val editor = openWithTales()
-                editor.viewModel.toggleBook("warbreaker")
-                editor.on(PartChooserEvent.OpenForBook("well"))
+                editor.viewModel.toggleBook("tide-tables")
+                editor.on(PartChooserEvent.OpenForBook("north-pier"))
                 editor.chooser.purpose shouldBe PartChooserPurpose.Use
                 editor.on(PartChooserEvent.PickChapter(1))
                 editor.on(PartChooserEvent.PickChapter(3))
@@ -215,7 +217,7 @@ class ReadingOrderEditorPartsTest :
                     selectedCount shouldBe 2
                     selectedParts shouldBe 1
                 }
-                editor.pickable("well").run {
+                editor.pickable("north-pier").run {
                     isSelected shouldBe true
                     partNames shouldContainExactly ["The Ferry"]
                 }
@@ -227,7 +229,7 @@ class ReadingOrderEditorPartsTest :
                     added.names shouldContainExactly ["The Ferry"]
                     added.bookCount shouldBe 1
                     editor.testScope.advanceUntilIdle()
-                    editor.titles.drop(4) shouldContainExactly ["The Ferry", "warbreaker"]
+                    editor.titles.drop(4) shouldContainExactly ["The Ferry", "tide-tables"]
                     editor.picker.selectedCount shouldBe 0
 
                     editor.viewModel.undoPartsAdded(added.undo)
@@ -240,25 +242,25 @@ class ReadingOrderEditorPartsTest :
         test("a part of a book that is in the order can be added from the list too, and Change opens it as it was") {
             runTest {
                 val editor = openWithTales()
-                editor.pickable("final-empire").run {
+                editor.pickable("old-quay").run {
                     isSelectable shouldBe false
                     hasParts shouldBe true
                 }
-                editor.on(PartChooserEvent.OpenForBook("final-empire"))
+                editor.on(PartChooserEvent.OpenForBook("old-quay"))
                 editor.on(PartChooserEvent.PickChapter(1))
                 editor.on(PartChooserEvent.PickChapter(3))
                 editor.on(PartChooserEvent.Done)
 
-                editor.on(PartChooserEvent.OpenForBook("final-empire"))
+                editor.on(PartChooserEvent.OpenForBook("old-quay"))
                 editor.chooser.ends shouldBe (1 to 3)
                 editor.chooser.name shouldBe "The Ferry"
                 editor.on(PartChooserEvent.Close)
 
-                editor.viewModel.chooseWholeBook("well")
-                editor.viewModel.toggleBook("final-empire")
+                editor.viewModel.chooseWholeBook("north-pier")
+                editor.viewModel.toggleBook("old-quay")
                 advanceUntilIdle()
-                editor.pickable("final-empire").isSelected shouldBe false
-                editor.pickable("well").isSelected shouldBe true
+                editor.pickable("old-quay").isSelected shouldBe false
+                editor.pickable("north-pier").isSelected shouldBe true
             }
         }
 
@@ -289,7 +291,7 @@ class ReadingOrderEditorPartsTest :
                 editor.on(PartChooserEvent.Done)
 
                 editor.titles shouldContainExactly
-                    ["elantris", "final-empire", "The Ferry", "The Lamp", "secret-history", "alloy"]
+                    ["salt-road", "old-quay", "The Ferry", "The Lamp", "fog-signals", "glass-boats"]
             }
         }
 
@@ -305,12 +307,53 @@ class ReadingOrderEditorPartsTest :
                     val added = awaitItem()
                     added.names.size shouldBe 3
                     editor.titles shouldContainExactly
-                        ["elantris", "The Ferry", "Lucky Tom", "The Lamp", "secret-history", "alloy"]
+                        ["salt-road", "The Ferry", "Lucky Tom", "The Lamp", "fog-signals", "glass-boats"]
 
                     editor.viewModel.undoPartsAdded(added.undo)
                     editor.testScope.advanceUntilIdle()
                 }
-                editor.titles shouldContainExactly ["elantris", "final-empire", "secret-history", "alloy"]
+                editor.titles shouldContainExactly ["salt-road", "old-quay", "fog-signals", "glass-boats"]
+            }
+        }
+
+        test("Undo of a split finds the book's place again when what was above it has gone") {
+            runTest {
+                val editor = openWithTales(collection = winterTales)
+                val rest = editor.titles.drop(1)
+                editor.viewModel.partsAdded.test {
+                    editor.on(PartChooserEvent.OpenForRow("ultimate-1"))
+                    editor.on(PartChooserEvent.SelectAllStories(true))
+                    editor.on(PartChooserEvent.Done)
+                    val added = awaitItem()
+                    editor.viewModel.removeEntry("ultimate-0")
+                    editor.testScope.advanceUntilIdle()
+                    editor.viewModel.undoPartsAdded(added.undo)
+                    editor.testScope.advanceUntilIdle()
+                    editor.titles shouldContainExactly rest
+                }
+            }
+        }
+
+        test("Undo of a split goes behind a book above it that was removed before and is back") {
+            runTest {
+                val editor = openWithTales(collection = winterTales)
+                val before = editor.titles
+                editor.viewModel.events.test {
+                    editor.viewModel.removeEntry("ultimate-0")
+                    editor.testScope.advanceUntilIdle()
+                    val removed = awaitItem().shouldBeInstanceOf<ReadingOrderEditorEvent.Removed>()
+                    editor.viewModel.partsAdded.test {
+                        editor.on(PartChooserEvent.OpenForRow("ultimate-1"))
+                        editor.on(PartChooserEvent.SelectAllStories(true))
+                        editor.on(PartChooserEvent.Done)
+                        val added = awaitItem()
+                        editor.viewModel.undoRemove(removed.undo)
+                        editor.testScope.advanceUntilIdle()
+                        editor.viewModel.undoPartsAdded(added.undo)
+                        editor.testScope.advanceUntilIdle()
+                    }
+                }
+                editor.titles shouldContainExactly before
             }
         }
 
@@ -328,7 +371,7 @@ class ReadingOrderEditorPartsTest :
                 editor.on(PartChooserEvent.SelectAllStories(false))
                 editor.on(PartChooserEvent.ToggleStory(1))
                 editor.on(PartChooserEvent.Done)
-                editor.titles shouldContainExactly ["elantris", "Lucky Tom", "secret-history", "alloy"]
+                editor.titles shouldContainExactly ["salt-road", "Lucky Tom", "fog-signals", "glass-boats"]
             }
         }
 
@@ -354,15 +397,15 @@ class ReadingOrderEditorPartsTest :
         test("stories chosen in the list of books are chosen when it is opened again") {
             runTest {
                 val editor = openWithTales(collection = winterTales)
-                editor.on(PartChooserEvent.OpenForBook("well"))
+                editor.on(PartChooserEvent.OpenForBook("north-pier"))
                 editor.stories.bookLeaves.shouldBeNull()
                 editor.on(PartChooserEvent.ToggleStory(0))
                 editor.on(PartChooserEvent.ToggleStory(2))
                 editor.on(PartChooserEvent.Done)
-                editor.pickable("well").partNames shouldContainExactly ["The Ferry", "The Lamp"]
+                editor.pickable("north-pier").partNames shouldContainExactly ["The Ferry", "The Lamp"]
                 editor.picker.selectedParts shouldBe 2
 
-                editor.on(PartChooserEvent.OpenForBook("well"))
+                editor.on(PartChooserEvent.OpenForBook("north-pier"))
                 editor.stories.stories
                     .filter { it.isChosen }
                     .map { it.index } shouldContainExactly [0, 2]
@@ -370,7 +413,7 @@ class ReadingOrderEditorPartsTest :
                 editor.on(PartChooserEvent.ChooseChapters)
                 editor.on(PartChooserEvent.PickChapter(1))
                 editor.on(PartChooserEvent.Done)
-                editor.on(PartChooserEvent.OpenForBook("well"))
+                editor.on(PartChooserEvent.OpenForBook("north-pier"))
                 editor.chooser.ends shouldBe (1 to 1)
             }
         }
@@ -428,6 +471,42 @@ class ReadingOrderEditorPartsTest :
             }
         }
 
+        test("a part that lost only its last chapter asks for that, and saves nothing until it is chosen") {
+            runTest {
+                val lost =
+                    ferry.copy(
+                        last = ReadingOrderPartChapter(number = 9, title = "Gone", startMs = 1),
+                        hasLostChapters = true,
+                    )
+                val editor = openWithTales(lost)
+                editor.on(PartChooserEvent.OpenForRow("ferry"))
+                editor.chooser.run {
+                    hasLostChapters shouldBe true
+                    ends shouldBe (1 to null)
+                    marker shouldBe PartEnd.Last
+                    canFinish shouldBe false
+                }
+
+                editor.on(PartChooserEvent.Rename("The Crossing"))
+                editor.on(PartChooserEvent.Done)
+                editor.parts.single() shouldBe lost
+                editor.on(PartChooserEvent.MoveMarker(PartEnd.First))
+                editor.on(PartChooserEvent.PickChapter(2))
+                editor.chooser.canFinish shouldBe false
+
+                editor.on(PartChooserEvent.PickChapter(3))
+                editor.chooser.run {
+                    hasLostChapters shouldBe false
+                    canFinish shouldBe true
+                }
+                editor.on(PartChooserEvent.Done)
+                editor.parts.single().run {
+                    name shouldBe "The Crossing"
+                    [first.number, last.number] shouldBe [3, 4]
+                }
+            }
+        }
+
         test("a removed part comes back as the same entry, where it was") {
             runTest {
                 val editor = openWithTales(ferry)
@@ -470,7 +549,7 @@ class ReadingOrderEditorPartsTest :
                 editor.ready.partsSupport shouldBe tooOld
                 editor.picker.partsSupport shouldBe tooOld
                 editor.on(PartChooserEvent.OpenForRow("ultimate-1"))
-                editor.on(PartChooserEvent.OpenForBook("well"))
+                editor.on(PartChooserEvent.OpenForBook("north-pier"))
                 editor.viewModel.partChooser.value shouldBe PartChooserUiState.Closed
             }
         }
@@ -515,28 +594,29 @@ private val winterTales: List<Chapter> =
 private val ferry =
     ReadingOrderEntry.Part(
         id = ReadingOrderEntryId("ferry"),
-        bookId = BookId("final-empire"),
+        bookId = BookId("old-quay"),
         name = "The Ferry",
         first = ReadingOrderPartChapter(number = 2, title = "The Ferry", startMs = MINUTE),
         last = ReadingOrderPartChapter(number = 4, title = "Chapter 2", startMs = 3 * MINUTE),
         endMs = 4 * MINUTE,
     )
 
-/** The editor, with "final-empire", in the order, and "well", which isn't, holding [tales]; [parts] are in the order. */
+/** The editor, with "old-quay", in the order, and "north-pier", which isn't, holding [tales]; [parts] are in the order. */
 @OptIn(ExperimentalCoroutinesApi::class)
 private fun TestScope.openWithTales(
     vararg parts: ReadingOrderEntry.Part,
     collection: List<Chapter> = tales,
 ): OpenEditor {
-    val order = ultimate.copy(entries = ultimate.entries + parts)
-    val books = library.map { it.copy(duration = collection.sumOf(Chapter::duration)) }
+    val order = harbourOrder.copy(entries = harbourOrder.entries + parts)
+    val books = harbourLibrary.map { it.copy(duration = collection.sumOf(Chapter::duration)) }
     val editor =
         openEditor(
             readingOrders = ReadingOrders([order]),
             cosmere = books,
-            chapters = mapOf("final-empire" to collection, "well" to collection),
+            series = harbourSeries,
+            chapters = mapOf("old-quay" to collection, "north-pier" to collection),
         )
-    editor.orders.dividableBooks.value = setOf(BookId("final-empire"), BookId("well"))
+    editor.orders.dividableBooks.value = setOf(BookId("old-quay"), BookId("north-pier"))
     backgroundScope.launch { editor.viewModel.partChooser.collect { } }
     advanceUntilIdle()
     return editor

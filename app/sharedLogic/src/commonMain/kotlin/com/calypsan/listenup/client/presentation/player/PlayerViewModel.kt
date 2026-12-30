@@ -25,6 +25,7 @@ import com.calypsan.listenup.client.domain.usecase.series.ObserveNextInSeriesUse
 import com.calypsan.listenup.client.playback.PlayerEngine
 import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.playback.PlayerSession
+import com.calypsan.listenup.client.playback.playWholeBook
 import com.calypsan.listenup.client.playback.PlayerSessionState
 import com.calypsan.listenup.client.playback.SleepTimerMode
 import com.calypsan.listenup.client.playback.SleepTimerState
@@ -474,10 +475,10 @@ class PlayerViewModel(
         session.playBook(BookId(loaded.book.id), null)
     }
 
-    /** Play the next book in the series. */
+    /** Play the next book in the series or the reading order: the book itself, as the end of a part goes on to one. */
     fun playNextBook() {
         val next = (uiState.value as? PlayerUiState.Loaded)?.finished?.nextBook ?: return
-        session.playBook(BookId(next.bookId), null)
+        session.playWholeBook(BookId(next.bookId))
     }
 
     /** Rate the finished book in half stars (2..10). A failure goes to the error bus. */

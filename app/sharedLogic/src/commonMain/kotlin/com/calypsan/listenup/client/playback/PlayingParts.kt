@@ -70,6 +70,16 @@ class PlayingParts internal constructor(
         atMs: Long,
     ) = choose(PlayedAs(bookId, part = null, chosenAtMs = atMs))
 
+    /**
+     * The player turns to [bookId]: a part of another book is what is loaded no longer. What this one is played as
+     * nobody has chosen by that, so its saved place still says.
+     */
+    internal fun turnTo(bookId: BookId) {
+        if (choice.value?.bookId == bookId) return
+        choices.incrementAndGet()
+        show(PlayedAs(bookId, part = null, chosenAtMs = 0L))
+    }
+
     private fun choose(chosen: PlayedAs) {
         choices.incrementAndGet()
         show(chosen.copy(isAwaited = true))
