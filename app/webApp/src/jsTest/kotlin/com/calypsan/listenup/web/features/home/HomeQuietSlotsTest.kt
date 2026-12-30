@@ -52,6 +52,26 @@ class HomeQuietSlotsTest :
             host.textContent.orEmpty() shouldContain "Stormlight Archive, Book 2 · 48h 15m"
         }
 
+        test("a story as the candidate goes by its own name and length, without its book's number, and is what plays") {
+            val played = mutableListOf<String>()
+            val actions = homeActions(onPlay = { played += "book $it" }, onPlayPart = { played += "story $it" })
+            val host = mounts.mount { NothingInProgressSlot(nothingSlot(nextStory()), actions) }
+
+            host.querySelector(".home-hero-t")?.textContent shouldBe "The Ferry"
+            val lines = host.querySelectorAll(".home-hero-n")
+            (0 until lines.length).map { lines.item(it)?.textContent } shouldBe
+                ["from Winter Tales", "Read by Ada Finch", "Tales of the Year · 6h 17m"]
+            host.buttonsLabelled("Play").single().click()
+            played shouldBe ["story ferry"]
+        }
+
+        test("a book of an order that is in no series says its length alone") {
+            val next = nextBook(sequenceLabel = null, order = NextInOrder("Winter, in order", 7)).copy(seriesName = "")
+            val host = mounts.mount { NothingInProgressSlot(nothingSlot(next), homeActions()) }
+            val lines = host.querySelectorAll(".home-hero-n")
+            lines.item(lines.length - 1)?.textContent shouldBe "48h 15m"
+        }
+
         test("without a candidate it offers the Library and Discover") {
             var discovered = false
             val host =
