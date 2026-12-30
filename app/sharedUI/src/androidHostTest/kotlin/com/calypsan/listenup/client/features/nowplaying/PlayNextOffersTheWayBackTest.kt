@@ -105,7 +105,9 @@ class PlayNextOffersTheWayBackTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private val engine: PlayingEngine by lazy { PlayingEngine { graph.koin.get() } }
+    private val messages = SnackbarHostState()
+    private val standing = StandingOffer()
+    private val engine = PlayingEngine()
     private val graph: AppGraph =
         AppGraph(
             module {
@@ -123,6 +125,7 @@ class PlayNextOffersTheWayBackTest {
     @Before
     fun start() {
         graph.start()
+        engine.tracker = graph.koin.get()
         // The first read makes the database.
         placeIn("harbour") shouldBe null
         val path = ApplicationProvider.getApplicationContext<Context>().getDatabasePath("listenup.db").path
@@ -134,7 +137,9 @@ class PlayNextOffersTheWayBackTest {
     }
 
     @After
-    fun stop() = graph.stop()
+    fun stop() {
+        graph.stop()
+    }
 
     private fun placeIn(bookId: String): Long? = runBlocking { (positions.get(BookId(bookId)) as AppResult.Success).data?.positionMs }
 
@@ -174,9 +179,6 @@ class PlayNextOffersTheWayBackTest {
             }
         }
     }
-
-    private val messages = SnackbarHostState()
-    private val standing = StandingOffer()
 
     private fun waitFor(text: String) =
         waitUntil("\"$text\" shows") { composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
@@ -417,9 +419,9 @@ private object WithinReach : ServerReachability {
 }
 
 /** Plays a book the moment it is asked to, from its place or the start of the story. */
-private class PlayingEngine(
-    private val tracker: () -> ProgressTracker,
-) : PlayerEngine {
+private class PlayingEngine : PlayerEngine {
+    lateinit var tracker: ProgressTracker
+
     override val loadedBookId = MutableStateFlow<BookId?>(null)
     override val phase = MutableStateFlow(EnginePhase.IDLE)
     override val positionMs = MutableStateFlow(0L)
@@ -438,7 +440,7 @@ private class PlayingEngine(
         bookId: BookId,
         start: PlaybackStart,
     ): AppResult<EngineLoad> {
-        val parts = tracker().parts
+        val parts = tracker.parts
         val part = parts.of(bookId)
         parts.handOver(parts.prepared(bookId, part))
         durationMs.value = BOOK_MS
@@ -449,14 +451,14 @@ private class PlayingEngine(
         seekTo((start as? PlaybackStart.At)?.positionMs ?: part?.startMs ?: 0L)
         loadedBookId.value = bookId
         phase.value = EnginePhase.PLAYING
-        tracker().onPlaybackStarted(bookId, positionMs.value, speed.value, BOOK_MS)
+        tracker.onPlaybackStarted(bookId, positionMs.value, speed.value, BOOK_MS)
         return AppResult.Success(EngineLoad(ServerConversion.COVERED))
     }
 
     fun end() {
         seekTo(BOOK_MS)
         phase.value = EnginePhase.ENDED
-        val _ = tracker().onBookFinished(checkNotNull(loadedBookId.value), BOOK_MS, BOOK_MS)
+        val _ = tracker.onBookFinished(checkNotNull(loadedBookId.value), BOOK_MS, BOOK_MS)
     }
 
     override fun abandonLoad() = Unit
@@ -469,7 +471,7 @@ private class PlayingEngine(
         val bookId = loadedBookId.value
         if (phase.value != EnginePhase.PLAYING || bookId == null) return
         phase.value = EnginePhase.PAUSED
-        tracker().onPlaybackPaused(bookId, positionMs.value, speed.value, BOOK_MS)
+        tracker.onPlaybackPaused(bookId, positionMs.value, speed.value, BOOK_MS)
     }
 
     override fun seekTo(positionMs: Long) {

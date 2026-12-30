@@ -26,10 +26,14 @@ class AndroidKoinGraphTest {
     private val graph = AppGraph()
 
     @Before
-    fun startTheAppsGraph() = graph.start()
+    fun startTheAppsGraph() {
+        graph.start()
+    }
 
     @After
-    fun stopTheAppsGraph() = graph.stop()
+    fun stopTheAppsGraph() {
+        graph.stop()
+    }
 
     @Test
     fun `everything that plays a book resolves`() {

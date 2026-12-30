@@ -103,7 +103,7 @@ class OfferInThePlayerTest {
 
     private fun assertClearOfTheControls() {
         composeRule.onAllNodesWithText("Undo").assertCountEquals(1)
-        val offer = composeRule.onNode(isTheOffer).assertIsDisplayed().getUnclippedBoundsInRoot()
+        val offer = composeRule.onNode(theOffer).assertIsDisplayed().getUnclippedBoundsInRoot()
         val screen = composeRule.onAllNodes(isRoot()).onFirst().getUnclippedBoundsInRoot()
         withClue("the offer $offer stands above the navigation bar of $screen") {
             (offer.bottom <= screen.bottom - BAR_DP.dp) shouldBe true
@@ -157,7 +157,7 @@ class OfferInThePlayerTest {
     fun `half open on a table`() {
         show { px -> Fold(Posture.TABLETOP, IntRect(0, px(400), px(673), px(424))) }
         assertClearOfTheControls()
-        (composeRule.onNode(isTheOffer).getUnclippedBoundsInRoot().top >= 424.dp) shouldBe true
+        (composeRule.onNode(theOffer).getUnclippedBoundsInRoot().top >= 424.dp) shouldBe true
     }
 
     @Config(qualifiers = "w841dp-h673dp-land-xxhdpi")
@@ -165,7 +165,7 @@ class OfferInThePlayerTest {
     fun `half open like a book`() {
         show { px -> Fold(Posture.BOOK, IntRect(px(410), 0, px(431), px(673))) }
         assertClearOfTheControls()
-        (composeRule.onNode(isTheOffer).getUnclippedBoundsInRoot().right <= 410.dp) shouldBe true
+        (composeRule.onNode(theOffer).getUnclippedBoundsInRoot().right <= 410.dp) shouldBe true
     }
 
     @Config(qualifiers = "w411dp-h891dp-xxhdpi")
@@ -173,14 +173,14 @@ class OfferInThePlayerTest {
     fun `TalkBack announces it, and can press Undo and close it`() {
         show()
         composeRule
-            .onNode(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite) and isTheOffer)
+            .onNode(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite) and theOffer)
             .assertExists()
         composeRule.onNodeWithText("Undo").assertHasClickAction()
         composeRule.onNodeWithContentDescription("Dismiss").assertHasClickAction()
     }
 
     private companion object {
-        val isTheOffer = SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion) and hasAnyDescendant(hasText(MESSAGE))
+        val theOffer = SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion) and hasAnyDescendant(hasText(MESSAGE))
     }
 }
 
