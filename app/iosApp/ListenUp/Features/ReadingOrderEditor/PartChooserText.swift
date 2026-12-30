@@ -13,6 +13,45 @@ enum PartChooserText {
         }
     }
 
+    // MARK: - The stories
+
+    /// "Add 9" or "Use 2", or the word alone while none is chosen.
+    static func finish(_ task: PartChooserTask, count: Int) -> String {
+        switch (task, count) {
+        case (_, 0), (.change, _): finish(task)
+        case (.add, _): String(format: String(localized: "part_chooser.add_count_ios"), Int32(count))
+        case (.use, _): String(format: String(localized: "part_chooser.use_count_ios"), Int32(count))
+        }
+    }
+
+    /// "9 Stories in This Book"
+    static func stories(_ count: Int) -> String {
+        count == 1
+            ? String(localized: "part_chooser.stories_one_ios")
+            : String(format: String(localized: "part_chooser.stories_ios"), Int32(count))
+    }
+
+    /// "Ch 3–22 · 4h 12m"
+    static func detail(_ story: StoryToChoose) -> String {
+        [
+            story.chapters.map { HistoryText.unbroken(String(localized: .partChaptersShort($0.label))) },
+            HistoryText.unbroken(HistoryText.length(story.durationMs))
+        ].compactMap(\.self).joined(separator: separator)
+    }
+
+    /// "The Ferryman, chapters 1 to 3, 2 hours 18 minutes", for VoiceOver.
+    static func spoken(_ story: StoryToChoose) -> String {
+        let length = SpokenHistory.length(story.durationMs)
+        guard let chapters = story.chapters else { return "\(story.name), \(length)" }
+        let place = chapters.first == chapters.last
+            ? String(format: String(localized: "part.chapter_a11y"), story.name, Int32(chapters.first))
+            : String(
+                format: String(localized: "part.chapters_a11y"), story.name, Int32(chapters.first),
+                Int32(chapters.last)
+            )
+        return "\(place), \(length)"
+    }
+
     // MARK: - A chapter
 
     /// "Ch 77 · 19m", or "19m" for a chapter without a number.

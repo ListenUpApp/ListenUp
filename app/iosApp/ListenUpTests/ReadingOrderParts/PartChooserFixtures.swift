@@ -41,6 +41,24 @@ enum PartChooserFixture {
         )
     }
 
+    /// The stories page: The Ferryman, and Low Water.
+    static func stories(
+        chosen: Set<Int32> = [0, 1], purpose: PartChooserPurpose = PartChooserPurpose.Add, bookLeaves: Bool? = true,
+        isSaving: Bool = false
+    ) -> PartChooserUiStateStories {
+        PartChooserUiStateStories(
+            bookId: "low", bookTitle: book, purpose: purpose,
+            stories: [("The Ferryman", Int32(1)), ("Low Water", Int32(4))].enumerated().map { index, story in
+                ChooserStoryUi(
+                    index: Int32(index), name: story.0, chapters: ShownChapters(first: story.1, last: story.1 + 2),
+                    durationMs: 138 * 60_000, isChosen: chosen.contains(Int32(index))
+                )
+            },
+            chosenCount: Int32(chosen.count), bookLeaves: bookLeaves, canFinish: !chosen.isEmpty && !isSaving,
+            isSaving: isSaving
+        )
+    }
+
     /// The part "Low Water" of that book, in chapters 4 to 6.
     static func part(
         _ name: String = "Low Water", first: Int32 = 4, last: Int32 = 6, hasLostChapters: Bool = false

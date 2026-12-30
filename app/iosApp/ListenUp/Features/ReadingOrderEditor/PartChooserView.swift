@@ -1,12 +1,20 @@
 import SwiftUI
 
-/// Which chapters of a book are a part of it, chosen by the first and the last. Pushed inside the editor's sheet, over
-/// the order or over the list of books to add.
+/// Which chapters of a book are a part of it: whole stories of a collection, or chapters chosen by the first and the
+/// last. Pushed inside the editor's sheet, over the order or over the list of books to add.
 struct PartChooserView: View {
     let chooser: PartChooserObserver
 
     var body: some View {
-        if let chapters = chooser.chapters {
+        if let stories = chooser.stories {
+            PartStoriesPage(page: stories, chooser: chooser)
+                .navigationDestination(isPresented: Binding(
+                    get: { chooser.showsChapters },
+                    set: { if !$0, chooser.showsChapters { chooser.chooseStories() } }
+                )) {
+                    if let chapters = chooser.chapters { PartChaptersPage(page: chapters, chooser: chooser) }
+                }
+        } else if let chapters = chooser.chapters {
             PartChaptersPage(page: chapters, chooser: chooser)
         } else {
             LoadingStateView()
@@ -68,13 +76,19 @@ struct PartChaptersPage: View {
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button(PartChooserText.finish(page.task)) { chooser.finish() }
-                    .disabled(!page.canFinish)
+                    .disabled(!page.canFinish || page.isSaving)
             }
         }
     }
 
     private var list: some View {
         List {
+            // Opened on the chapters of a book with stories: there is no page under this one that has them.
+            if page.hasStories, chooser.stories == nil {
+                Section {
+                    Button(String(localized: "part_chooser.parts_title_ios")) { chooser.chooseStories() }
+                }
+            }
             if page.hasLostChapters {
                 Section {
                     Label(String(localized: "series.order_chapters_changed"), systemImage: "exclamationmark.triangle")

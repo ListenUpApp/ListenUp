@@ -2,14 +2,19 @@ import Foundation
 import Shared
 
 /// The chapter chooser over the reading-order editor: where the reader says which chapters of a book are a part of it.
+/// A book that looks like a collection opens on its stories, to take whole ones; the chapters are one tap on.
 ///
 /// It belongs to `ReadingOrderEditorObserver`, whose ViewModel keeps its state and does what it asks.
 @Observable
 final class PartChooserObserver {
     /// The page is on screen.
     private(set) var isOpen = false
-    /// The chapters to choose from; nil while they are read. They stay until the page has slid away.
+    /// The stories to choose from; nil until they show. Both pages keep their content until they have slid away.
+    private(set) var stories: PartStories?
+    /// The chapters to choose from; nil until they show.
     private(set) var chapters: PartChapters?
+    /// The chapters show, over the stories where there are any.
+    private(set) var showsChapters = false
     private(set) var name = EchoedText()
     private(set) var query = EchoedText()
     /// How many chapters the whole book has, whatever the search leaves in the list.
@@ -19,6 +24,8 @@ final class PartChooserObserver {
 
     /// Closed here, and the shared code hasn't said so yet: a state sent before that must not open the page again.
     private var awaitsClosed = false
+    /// Back from the chapters to the stories, and the shared code hasn't said so yet.
+    private var awaitsStories = false
     /// The chapter to bring into view once the search has closed and the whole list is back.
     private var revealAfterSearch: Int?
     /// What was chosen before the last tap on a chapter, until the shared code has answered it.
@@ -60,7 +67,40 @@ final class PartChooserObserver {
         send(PartChooserEventClose.shared)
     }
 
-    // MARK: - Choosing
+    // MARK: - The stories
+
+    /// Chooses a story, or takes it back.
+    func toggle(_ story: StoryToChoose) { send(PartChooserEventToggleStory(index: Int32(story.id))) }
+
+    /// Select All, or Select None once all are.
+    func toggleAll() {
+        guard let stories else { return }
+        send(PartChooserEventSelectAllStories(isChosen: !stories.areAllChosen))
+    }
+
+    /// Whether the whole book leaves the order as its parts come in.
+    func takeBookOut(_ leaves: Bool) {
+        stories?.bookLeaves = leaves
+        send(PartChooserEventTakeBookOut(leaves: leaves))
+    }
+
+    /// Choose Chapters Yourself.
+    func chooseChapters() {
+        awaitsStories = false
+        send(PartChooserEventChooseChapters.shared)
+    }
+
+    /// From the chapters to the stories: back to them, or to them for the first time.
+    func chooseStories() {
+        guard isOpen else { return }
+        if stories != nil {
+            showsChapters = false
+            awaitsStories = true
+        }
+        send(PartChooserEventChooseStories.shared)
+    }
+
+    // MARK: - Choosing chapters
 
     /// A tap on a chapter: it becomes the end being chosen.
     func pick(_ chapter: ChapterToChoose) {
@@ -108,12 +148,21 @@ final class PartChooserObserver {
         isOpen = true
         switch state.sealedType() {
         case .closed, .loading: break
-        case .stories: send(PartChooserEventChooseChapters.shared)
-        case .chapters(let type): show(type.value)
+        case .stories(let type):
+            stories = PartStories(type.value)
+            showsChapters = false
+            awaitsStories = false
+        case .chapters(let type):
+            guard !awaitsStories else { return }
+            showsChapters = true
+            show(type.value)
         }
     }
 
     private func startAfresh() {
+        stories = nil
+        showsChapters = false
+        awaitsStories = false
         chapters = nil
         name = EchoedText()
         query = EchoedText()

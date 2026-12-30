@@ -82,9 +82,52 @@ struct PartOverlap: Hashable {
     let chapters: ChapterRange?
 }
 
+/// One story of the book, to take whole as a part.
+struct StoryToChoose: Identifiable, Hashable {
+    /// Its place in the list.
+    let id: Int
+    let name: String
+    let chapters: ChapterRange?
+    let durationMs: Int64
+    let isChosen: Bool
+}
+
+/// The page that takes whole stories of a collection as parts.
+struct PartStories: Equatable {
+    let task: PartChooserTask
+    let stories: [StoryToChoose]
+    let chosenCount: Int
+    /// Whether the whole book leaves the order as its parts come in; nil when it isn't in the order.
+    var bookLeaves: Bool?
+    let canFinish: Bool
+    let isSaving: Bool
+
+    var areAllChosen: Bool { chosenCount == stories.count }
+}
+
+extension PartStories {
+    init(_ state: PartChooserUiStateStories) {
+        self.init(
+            task: PartChooserTask(state.purpose),
+            stories: state.stories.map { story in
+                StoryToChoose(
+                    id: Int(story.index), name: story.name, chapters: story.chapters.map { ChapterRange($0) },
+                    durationMs: story.durationMs, isChosen: story.isChosen
+                )
+            },
+            chosenCount: Int(state.chosenCount),
+            bookLeaves: state.bookLeaves,
+            canFinish: state.canFinish,
+            isSaving: state.isSaving
+        )
+    }
+}
+
 /// The page that chooses a part by its first and last chapter.
 struct PartChapters: Equatable {
     let task: PartChooserTask
+    /// Whether the book has whole stories to take instead.
+    let hasStories: Bool
     let query: String
     /// All of them, or those the search finds.
     let chapters: [ChapterToChoose]
@@ -112,6 +155,7 @@ extension PartChapters {
     init(_ state: PartChooserUiStateChapters) {
         self.init(
             task: PartChooserTask(state.purpose),
+            hasStories: state.hasStories,
             query: state.query,
             chapters: state.chapters.map { ChapterToChoose($0) },
             chosen: state.first.map { first in
