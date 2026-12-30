@@ -4,7 +4,9 @@ import com.calypsan.listenup.api.dto.image.ImageFrame
 import com.calypsan.listenup.client.domain.repository.ProfileEditRepository
 import com.calypsan.listenup.client.presentation.auth.ForgotPasswordViewModel
 import com.calypsan.listenup.client.presentation.auth.ForgotPasswordUiState
+import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
 import com.calypsan.listenup.client.data.profile.newPinRecord
+import com.calypsan.listenup.client.data.sync.MAX_RETRYABLE_ATTEMPTS
 import com.calypsan.listenup.api.dto.profile.SetPinRequest
 import com.calypsan.listenup.api.dto.profile.PinProof
 import com.calypsan.listenup.api.dto.auth.PasswordResetDecisionOutcome
@@ -85,6 +87,7 @@ import java.awt.Color
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -415,6 +418,20 @@ class SharedDeviceE2ETest :
             }
         }
 
+        test("removing someone tries what is waiting out a server error at once") {
+            onSharedDevice(server.url) {
+                val ben = annaAndBenOn(server.url)
+                url = UNREACHABLE
+                device.open(ben, "2222") shouldBe DeviceAnswer.Done
+                current.changeTagline("Written on a train")
+                current.failedJustNow()
+                device.showList()
+
+                url = server.url
+                device.remove(ben) shouldBe DeviceAnswer.Done
+            }
+        }
+
         test("the first person can leave, and nothing of theirs stays") {
             onSharedDevice(server.url) {
                 current.signIn("anna")
@@ -567,6 +584,13 @@ private suspend fun KoinApplication.answersAt(url: String) {
 
 /** What every way to a server ends in when it refuses the session's tokens. */
 private suspend fun KoinApplication.isRefused() = koin.get<AuthSession>().clearSessionCredentials()
+
+/** Leaves every waiting edit as a server error does that came a moment ago. */
+private suspend fun KoinApplication.failedJustNow() {
+    val edits = koin.get<ListenUpDatabase>().pendingOperationV2Dao()
+    val now = Clock.System.now().toEpochMilliseconds()
+    edits.nextDispatchable().forEach { edits.update(it.copy(failureCount = MAX_RETRYABLE_ATTEMPTS, lastAttemptAt = now)) }
+}
 
 private fun KoinApplication.state() = koin.get<AuthSession>().authState.value
 
