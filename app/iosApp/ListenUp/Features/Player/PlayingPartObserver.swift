@@ -10,20 +10,28 @@ final class PlayingPartObserver {
     /// Nil where nobody asks about parts here: a detached player, and the television's, which has its own.
     private let viewModel: PlayingPartViewModel?
     private let bridge = FlowBridge()
+    /// Goes on after a part, and asks first where that would lose a place.
+    let storyStarter: PartStarterObserver
 
     /// One that only ever says the book itself plays.
-    init() { viewModel = nil }
+    init() {
+        viewModel = nil
+        storyStarter = PartStarterObserver(commands: PartStarterCommands { _ in })
+    }
 
     init(viewModel: PlayingPartViewModel) {
         self.viewModel = viewModel
+        storyStarter = PartStarterObserver(commands: PartStarterCommands { viewModel.playNext(askFirst: $0) })
         bridge.own(viewModel)
         bridge.bind(viewModel.uiState) { [weak self] in self?.heard = PartState.read($0) }
+        bridge.bind(viewModel.storyStarts) { [weak self] in self?.storyStarter.apply($0) }
     }
 
     #if DEBUG
     /// Frozen at `state` and bound to nothing, for a detached player.
     init(showing state: PartState, of bookId: String?) {
         viewModel = nil
+        storyStarter = PartStarterObserver(commands: PartStarterCommands { _ in })
         heard = (state, bookId)
     }
     #endif
@@ -39,7 +47,8 @@ final class PlayingPartObserver {
 
     func perform(_ action: PartEndedAction) {
         switch action {
-        case .playNext: viewModel?.playNext()
+        case .playNext:
+            if case .ended(let ended) = heard.state { storyStarter.playNext(of: ended.next?.book.title) }
         case .keepPlaying: viewModel?.keepPlayingTheBook()
         case .markBookFinished: viewModel?.markBookFinished()
         case .undoBookFinished: viewModel?.undoMarkBookFinished()

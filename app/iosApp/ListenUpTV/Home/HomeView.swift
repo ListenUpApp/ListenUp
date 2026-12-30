@@ -25,18 +25,7 @@ struct HomeView: View {
             .background { WashView(colour: wash.colour).ignoresSafeArea() }
             .task(id: focused) { await wash.follow(book(at: focused)) }
             .onChange(of: partStarter.startCount) { TelevisionPlayer.current.isOpen = true }
-            .alert(
-                partStarter.question.map(PartText.title) ?? "",
-                isPresented: Binding(
-                    get: { partStarter.question != nil }, set: { if !$0 { partStarter.dismissQuestion() } }
-                ),
-                presenting: partStarter.question
-            ) { question in
-                Button(String(localized: "common.play")) { partStarter.playAnyway(question) }
-                Button(String(localized: "common.cancel"), role: .cancel) {}
-            } message: { question in
-                Text(PartText.message(question))
-            }
+            .asksBeforeLosingPlace(partStarter)
             .onChange(of: loaded, initial: true) { _, card in observer.follow(loaded: card) }
             .onChange(of: observer.page) { before, page in
                 ScreenRest.shared.covers = page.covers
@@ -131,6 +120,8 @@ struct HomeView: View {
             places.open(.book(card.book.id))
         } else if let part = card.entryId {
             play(part, of: card.book)
+        } else if card.isNext {
+            TelevisionPlayer.current.playWholeBook(card.book.id)
         } else {
             TelevisionPlayer.current.play(card.book.id)
         }

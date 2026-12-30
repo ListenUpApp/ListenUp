@@ -12,8 +12,12 @@ struct PlayerMainControls: View {
                 onAction: { observer.onCardAction($0) },
                 onRate: { observer.rate(halfStars: $0) }
             )
+            .asksBeforeLosingPlace(observer.storyStarter, isHere: true)
+            .onDisappear { observer.storyStarter.dismissQuestion() }
         case .partEnded(let ended):
             PartEndedCard(ended: ended, bookTitle: observer.bookTitle) { observer.parts.perform($0) }
+                .asksBeforeLosingPlace(observer.parts.storyStarter, isHere: true)
+                .onDisappear { observer.parts.storyStarter.dismissQuestion() }
         case .transport, .waiting:
             PlayerTransportControls(observer: observer).disabled(observer.slot == .waiting)
         }

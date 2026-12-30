@@ -189,6 +189,7 @@ struct HomePageTests {
         ))
         #expect(next.name == "The Heron's Alibi" && next.entryId == "alibi")
         #expect(next.from == "from Low Water and Other Stories")
+        #expect(next.isNext && !inProgress(bell).isNext)
         let listening = HomeSources.Listening(inProgress: [inProgress(bell)], next: next, upNext: [upNext(heron)])
         let page = HomePage(sources(listening))
         #expect(rows(page) == [.continueListening])

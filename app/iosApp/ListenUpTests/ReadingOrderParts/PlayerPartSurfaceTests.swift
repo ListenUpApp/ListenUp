@@ -138,6 +138,21 @@ struct PartEndedTests {
         #expect(PartEndedAction.markBookFinished.title == "Mark the Book as Finished")
     }
 
+    @Test func playNextNamesTheBookWhosePlaceItWouldLose() {
+        let parts = player(.ended(ended(next: next("Wick and Flame")))).parts
+        parts.perform(.playNext)
+        parts.storyStarter.apply(RecordedPartStarts.warning())
+        #expect(parts.storyStarter.question?.bookTitle == "The Lamplighter")
+    }
+
+    @Test func playNextAfterAWholeBookNamesItToo() {
+        let state = PlayerCardModelTests.finishedState(next: true, part: BookPart(entryId: "wick", name: "Wick"))
+        let observer = PlayerObserver.detached(state)
+        observer.onCardAction(.playNextBook)
+        observer.storyStarter.apply(RecordedPartStarts.warning())
+        #expect(observer.storyStarter.question?.bookTitle == "Words of Radiance")
+    }
+
     @Test func theLastOfAnOrderAndTheSleepTimerAreSaid() {
         #expect(ended(completed: "Tidewater, in order", isTimerUp: true).notes()
             == ["That was the last one in Tidewater, in order.", "Your sleep timer stopped here."])

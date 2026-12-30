@@ -14,6 +14,8 @@ final class PartStarterObserver {
 
     /// The book of the part asked for last, which the question names.
     private var bookTitle: String?
+    /// Whether a start may still turn into a question: looking the place up can take a moment.
+    private var mayAsk = false
 
     private let commands: PartStarterCommands
     private let announce: @MainActor (String) -> Void
@@ -38,8 +40,12 @@ final class PartStarterObserver {
     /// Plays the part of `bookTitle` from where the listener left it, else from its beginning.
     func play(_ entryId: String, of bookTitle: String?) {
         self.bookTitle = bookTitle
+        mayAsk = true
         commands.play(entryId, true)
     }
+
+    /// Plays what the end of a book or of a part goes on with. The shared player knows which part that is.
+    func playNext(of bookTitle: String?) { play("", of: bookTitle) }
 
     /// Plays the part from its beginning. The caller has asked.
     func startOver(_ entryId: String) { commands.startOver(entryId) }
@@ -50,21 +56,29 @@ final class PartStarterObserver {
         commands.play(question.entryId, false)
     }
 
-    func dismissQuestion() { question = nil }
+    /// The listener keeps their place, or has left. A question still on its way isn't asked any more.
+    func dismissQuestion() {
+        mayAsk = false
+        question = nil
+    }
 
     func apply(_ event: any PartStarterEvent) {
         switch event.sealedType() {
         case .started(let type):
             startCount += 1
-            guard let left = type.value.left else { return }
-            let words = PartText.playing(type.value.name, left: HistorySpot(from: left))
             let jump = type.value.undo
-            // Said only once it is true: with the server out of reach the player reports that instead.
+            // No button offers the way back, so the next start mustn't go back past this one.
+            guard let left = type.value.left else { return jump.letGo() }
+            let words = PartText.playing(type.value.name, left: HistorySpot(from: left))
+            // Said only once it is true: with the server out of reach the player reports that instead. What is let go
+            // of can't be waited for, so that comes after.
             Task { [announce] in
-                guard (try? await jump.awaitPlaying()) == true else { return }
-                announce(words)
+                if (try? await jump.awaitPlaying()) == true { announce(words) }
+                jump.letGo()
             }
         case .wouldLosePlace(let type):
+            guard mayAsk else { return }
+            mayAsk = false
             let warning = type.value
             question = LostPlaceQuestion(
                 entryId: warning.entryId, name: warning.name, bookTitle: bookTitle,
@@ -79,4 +93,11 @@ struct PartStarterCommands {
     /// Play a part; true asks first when a place would be lost.
     let play: (String, Bool) -> Void
     let startOver: (String) -> Void
+}
+
+extension PartStarterCommands {
+    /// For what goes on after an end: it plays whatever comes next there, and starts nothing over.
+    init(playNext: @escaping (_ asksFirst: Bool) -> Void) {
+        self.init(play: { _, asksFirst in playNext(asksFirst) }, startOver: { _ in })
+    }
 }

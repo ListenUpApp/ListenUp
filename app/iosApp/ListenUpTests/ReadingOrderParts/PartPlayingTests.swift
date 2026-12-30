@@ -24,9 +24,13 @@ final class RecordedPartStarts {
     )
 
     func warn(_ entryId: String = "entry-2") {
-        starter.apply(PartStarterEventWouldLosePlace(
+        starter.apply(Self.warning(entryId))
+    }
+
+    static func warning(_ entryId: String = "entry-2") -> PartStarterEventWouldLosePlace {
+        PartStarterEventWouldLosePlace(
             entryId: entryId, name: "Low Water", lost: HistoryFixture.place(3, 760_000, bookId: "low")
-        ))
+        )
     }
 }
 
@@ -75,6 +79,25 @@ struct PartPlayingTests {
         starts.starter.dismissQuestion()
         #expect(starts.starter.question == nil)
         #expect(starts.calls.count == 1)
+    }
+
+    /// The place is looked up first, and by then the listener may have left.
+    @Test func aQuestionThatComesTooLateIsNotAsked() {
+        starts.starter.play("entry-2", of: Fixture.book)
+        starts.starter.dismissQuestion()
+        starts.warn()
+        #expect(starts.starter.question == nil)
+    }
+
+    @Test func whatComesNextAsksFirstToo() throws {
+        var asked: [Bool] = []
+        let starter = PartStarterObserver(commands: PartStarterCommands { asked.append($0) })
+        starter.playNext(of: Fixture.book)
+        starter.apply(RecordedPartStarts.warning())
+        let question = try #require(starter.question)
+        #expect(question.bookTitle == Fixture.book)
+        starter.playAnyway(question)
+        #expect(asked == [true, false])
     }
 
     // MARK: - The sheet

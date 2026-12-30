@@ -229,12 +229,12 @@ struct HomeView: View {
         }
     }
 
-    /// Plays a book, or the part of it that comes next in an order, from where it was left.
+    /// Plays what comes next, from where it was left: a part of a book, or a book itself.
     private func play(_ bookId: String, part: PartToPlay?) {
         if let part {
             partStarter?.play(part.entryId, of: part.bookTitle)
         } else {
-            deps.playerObserver.play(bookId: bookId)
+            deps.playerObserver.playWholeBook(bookId)
         }
     }
 

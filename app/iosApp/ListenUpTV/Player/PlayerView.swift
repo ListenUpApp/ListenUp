@@ -57,8 +57,16 @@ struct PlayerView: View {
             }
             .background { background }
         case .problem(let card): ProblemView(player: player, card: card).background { background }
-        case .finished(let finished): FinishedView(player: player, finished: finished).background { background }
-        case .partFinished(let ended): PartFinishedView(player: player, ended: ended).background { background }
+        case .finished(let finished):
+            FinishedView(player: player, finished: finished)
+                .asksBeforeLosingPlace(player.observer.storyStarter)
+                .onDisappear { player.observer.storyStarter.dismissQuestion() }
+                .background { background }
+        case .partFinished(let ended):
+            PartFinishedView(player: player, ended: ended)
+                .asksBeforeLosingPlace(player.storyStarter)
+                .onDisappear { player.storyStarter.dismissQuestion() }
+                .background { background }
         case .waiting: ProgressView().focusable().background { background }
         }
     }

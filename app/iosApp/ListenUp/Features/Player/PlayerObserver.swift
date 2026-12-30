@@ -384,6 +384,8 @@ final class PlayerObserver {
     let requests = PlayerRequestRouter()
     /// What is different while it plays a part of the book.
     let parts: PlayingPartObserver
+    /// Goes on after a finished book, and asks first where that would lose a place.
+    let storyStarter: PartStarterObserver
     /// The part of the loaded book that plays, if it is not the book itself.
     var part: PartState { parts.state(of: currentBookId) }
 
@@ -417,6 +419,7 @@ final class PlayerObserver {
         viewModel = nil
         coordinator = nil
         parts = PlayingPartObserver(showing: part, of: snapshot.currentBookId)
+        storyStarter = PartStarterObserver(commands: PartStarterCommands { _ in })
         self.snapshot = snapshot
         self.sleepRemainingMs = sleepRemainingMs
         self.progress = progress
@@ -429,6 +432,8 @@ final class PlayerObserver {
         self.viewModel = viewModel
         self.coordinator = coordinator
         self.parts = parts
+        storyStarter = PartStarterObserver(commands: PartStarterCommands { viewModel.playNextBook(askFirst: $0) })
+        bridge.bind(viewModel.storyStarts) { [weak self] in self?.storyStarter.apply($0) }
         bridge.bind(viewModel.uiState) { [weak self] state in
             let next = PlayerSnapshot.from(state)
             if self?.snapshot != next { self?.snapshot = next }
@@ -545,6 +550,8 @@ final class PlayerObserver {
     func play(bookId: String, startAtMs: Int64? = nil) {
         viewModel?.playBook(bookId: BookId(value: bookId), startAtMs: startAtMs)
     }
+    /// Plays the book itself from where it was left, where `play` would go on with the part of it they were in.
+    func playWholeBook(_ bookId: String) { viewModel?.playWholeBook(bookId: BookId(value: bookId)) }
     func togglePlayback() { viewModel?.playPause() }
     /// Pauses what plays or is on its way to; a book at rest stays at rest, where `togglePlayback` would start it.
     func pause() { viewModel?.pause() }
@@ -577,7 +584,13 @@ final class PlayerObserver {
     func openCurrentBookPdf() { viewModel?.openCurrentPdf() }
     func closeBook() { viewModel?.closeBook() }
     /// A state card's button: the shared dispatcher carries it out (Retry, Dismiss, Close Book, Sign In, …).
-    func onCardAction(_ action: PlayerCardModel.Action) { viewModel?.onCardAction(action: action.kotlin) }
+    func onCardAction(_ action: PlayerCardModel.Action) {
+        if action == .playNextBook, case .finished(let finished) = card?.kind {
+            storyStarter.playNext(of: finished.next?.part?.bookTitle)
+        } else {
+            viewModel?.onCardAction(action: action.kotlin)
+        }
+    }
     /// The finished card's rating, in half stars (2...10).
     func rate(halfStars: Int) { viewModel?.rate(halfStars: Int32(halfStars)) }
     /// Go to the loaded book's detail; the shared player emits the navigation.

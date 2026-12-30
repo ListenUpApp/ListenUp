@@ -7,6 +7,8 @@ struct HomeCard: Identifiable, Equatable {
     var part: String?
     /// The part to start, by its place in the reading order, if that is what comes next.
     var entryId: String?
+    /// Whether it comes after what they finished, so that a book is meant as itself: not the part they were in.
+    var isNext = false
     /// The one thing worth knowing about the book here: what is left of it, or who wrote it.
     var line: String?
     /// How far a started book is.
