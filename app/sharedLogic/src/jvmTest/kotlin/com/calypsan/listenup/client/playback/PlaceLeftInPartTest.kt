@@ -40,7 +40,7 @@ class PlaceLeftInPartTest :
         test("so does going on as the book, whose place would be another one") {
             partSpec {
                 skipsFarIn(firstStory)
-                session.session.playBook(tales, null)
+                session.session.playWholeBook(tales)
                 testScope.runCurrent()
                 session.session.placeLeft.value
                     .shouldBeNull()

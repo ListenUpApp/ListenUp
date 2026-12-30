@@ -362,21 +362,36 @@ class PlayerSession(
      *   everyone's).
      * - Anything else starts a load, which supersedes any load in flight. A plain Play of the loaded book starts
      *   where the listener moved it before Play.
-     * - While a part of it is loaded, this leaves the part: the book plays on from there.
+     * - A book left partway through a part of it, loaded or not, goes on with that part, and one that has ended starts
+     *   over. With [startAtMs], or once the whole book is finished, it is the book itself that plays.
      */
     fun playBook(
         bookId: BookId,
         startAtMs: Long?,
+    ) = play(bookId, startAtMs, isWholeBook = startAtMs != null || hasFinishedWith(bookId))
+
+    /** [playBook] for the book itself: a part of it that is loaded is left, and the book plays on from there. */
+    internal fun playWholeBook(bookId: BookId) = play(bookId, startAtMs = null, isWholeBook = true)
+
+    /** Whether the whole of [bookId], and not only the part of it that is loaded, is over. */
+    private fun hasFinishedWith(bookId: BookId): Boolean =
+        loadedNow?.let { it.bookId == bookId && it.phase == PlayerPhase.Finished } == true &&
+            readout.savedPosition.value?.isFinishedAsBook == true
+
+    private fun play(
+        bookId: BookId,
+        startAtMs: Long?,
+        isWholeBook: Boolean,
     ) {
         onPlayer {
             // The listener's Play, of any book, makes whatever a caller began the listener's: the caller can't call it off.
             callerClaim.release()
-            val left = part.of(bookId)
+            val left = if (isWholeBook) part.of(bookId) else null
             // A plain repeat tap for the book already preparing is swallowed (a double tap).
             if (left == null && startAtMs == null && preparingBookId.value == bookId) {
                 return@onPlayer retries.askedAgain(bookId)
             }
-            if (left == null) part.chooseBook(bookId)
+            if (left == null && isWholeBook) part.chooseBook(bookId)
             val start = left?.let { part.openBook(it, startAtMs, loadedOrNull()) }
             if (start == null) beginPlay(bookId, startAtMs, isListener = true) else loadFor(bookId, start)
         }

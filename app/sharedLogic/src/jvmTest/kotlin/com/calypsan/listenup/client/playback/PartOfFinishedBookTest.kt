@@ -88,7 +88,7 @@ class PartOfFinishedBookTest :
                         if (serviceSaves) startService()
                         finishTales()
                         hears(firstStory, to = 10 * MIN)
-                        session.session.playBook(tales, null)
+                        session.session.playWholeBook(tales)
                         settle()
                         isListenedToAgain()
                         heard(30 * MIN)
@@ -125,13 +125,13 @@ class PartOfFinishedBookTest :
                         bothStories()
                         finishTales()
                         hears(firstStory, to = 10 * MIN)
-                        session.session.playBook(tales, null)
+                        session.session.playWholeBook(tales)
                         settle()
                         heard(30 * MIN)
                         pause()
                     }
                     withRig(db) {
-                        session.session.playBook(tales, null)
+                        session.session.playWholeBook(tales)
                         testScope.runCurrent()
                         player.positionMs.value shouldBe 40 * MIN
                         place(tales).positionMs shouldBe 40 * MIN
