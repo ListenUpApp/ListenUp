@@ -269,7 +269,7 @@ private fun PanesWithPanel(
         if (showsPanel) {
             NowPlayingChapterPanel(
                 rows = state.chapters,
-                part = state.partState().part,
+                part = state.partState(),
                 currentIndex = state.chapter.index,
                 bookDurationMs = state.book.durationMs,
                 progress = progress,

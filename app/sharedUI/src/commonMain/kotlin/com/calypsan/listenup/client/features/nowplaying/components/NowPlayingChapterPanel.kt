@@ -44,11 +44,11 @@ import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.features.nowplaying.chapterLeftToTheMinute
 import com.calypsan.listenup.client.features.nowplaying.chapterRowTag
 import com.calypsan.listenup.client.features.nowplaying.chaptersSummary
-import com.calypsan.listenup.client.playback.PlayingPart
 import com.calypsan.listenup.client.presentation.player.ChapterListFollow
 import com.calypsan.listenup.client.presentation.player.ChapterListMove
 import com.calypsan.listenup.client.presentation.player.PlayerChapterRow as ChapterRowState
 import com.calypsan.listenup.client.presentation.player.PlayerProgress
+import com.calypsan.listenup.client.presentation.player.PlayingPartUiState
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -84,7 +84,7 @@ private val BackButtonClearance = 16.dp
  * @param progress The playback position, read in the leaves that show it.
  * @param onSeekToChapter Play from the chapter at this zero-based index.
  * @param listState The list's scroll state; hoisted for tests.
- * @param part The part of the book that plays. The list holds its chapters, and offers the rest of the book.
+ * @param part What plays of the book. The list holds a part's own chapters, and offers the rest of the book.
  */
 @Composable
 internal fun NowPlayingChapterPanel(
@@ -95,7 +95,7 @@ internal fun NowPlayingChapterPanel(
     onSeekToChapter: (Int) -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
-    part: PlayingPart? = null,
+    part: PlayingPartUiState = PlayingPartUiState.WholeBook,
 ) {
     val listed = rememberListedChapters(rows, part)
     val currentPlace = listed.placeOf(currentIndex)
@@ -162,6 +162,7 @@ internal fun NowPlayingChapterPanel(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                LeavingNote(listed)
             }
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 LazyColumn(

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
@@ -130,15 +131,28 @@ class PlayerPartSnapshotExportTest(
             then = {
                 composeRule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Show all chapters"))
             },
-        ) {
-            ChapterPickerSheet(
-                chapters = collection().chapters,
-                playingLeft = { 18.minutes },
-                onChapterSelected = {},
-                onDismiss = {},
-                part = story(),
-            )
-        }
+        ) { ChaptersSheet() }
+
+    @Test
+    fun allChapters() =
+        export(
+            "player-5-chapters-all-phone",
+            then = {
+                val list = composeRule.onAllNodes(hasScrollAction()).onFirst()
+                list.performScrollToNode(hasText("Show all chapters"))
+                composeRule.onNodeWithText("Show all chapters").performClick()
+            },
+        ) { ChaptersSheet() }
+
+    @Composable
+    private fun ChaptersSheet() =
+        ChapterPickerSheet(
+            chapters = collection().chapters,
+            playingLeft = { 18.minutes },
+            onChapterSelected = {},
+            onDismiss = {},
+            part = PlayingPartUiState.Playing(story(), canComeBack = true),
+        )
 
     @Test
     fun ended() = end("player-6-end-phone")

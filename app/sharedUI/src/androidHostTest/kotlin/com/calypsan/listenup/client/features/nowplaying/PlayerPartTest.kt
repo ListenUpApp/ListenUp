@@ -142,13 +142,14 @@ class PlayerPartTest {
                 playingLeft = { 18.minutes },
                 onChapterSelected = log.actions.goToChapter,
                 onDismiss = {},
-                part = story(),
+                part = PlayingPartUiState.Playing(story(), canComeBack = true),
             )
         }
 
         composeRule.onNodeWithText("6 chapters · 3h 0m").assertExists()
         composeRule.onNodeWithTag(chapterRowTag(8)).assertExists()
         composeRule.onNodeWithTag(chapterRowTag(7)).assertDoesNotExist()
+        composeRule.onNodeWithText("This leaves", substring = true).assertDoesNotExist()
         composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Show all chapters"))
         composeRule.onNodeWithTag(chapterRowTag(14)).assertDoesNotExist()
 
@@ -156,6 +157,7 @@ class PlayerPartTest {
 
         composeRule.onNodeWithText("24 chapters · 12h 0m").assertExists()
         composeRule.onNodeWithText("Show all chapters").assertDoesNotExist()
+        composeRule.onNodeWithText("This leaves The Ferryman's Bell. You can go back to it from the player.").assertExists()
         composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Show only this part"))
         composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Low Water"))
         composeRule.onNodeWithTag(chapterRowTag(0)).performClick()
@@ -174,6 +176,18 @@ class PlayerPartTest {
         composeRule.onNodeWithText("Show all chapters").assertHasClickAction().performClick()
 
         composeRule.onNodeWithText("24 chapters · 12h 0m").assertExists()
+        composeRule.onNodeWithText("This leaves The Ferryman's Bell.").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-land")
+    fun `a story that has ended is not left by choosing a chapter`() {
+        ended(storyEnded())
+
+        composeRule.onNodeWithText("Show all chapters").performClick()
+
+        composeRule.onNodeWithText("24 chapters · 12h 0m").assertExists()
+        composeRule.onNodeWithText("This leaves", substring = true).assertDoesNotExist()
     }
 
     // ── Its end ─────────────────────────────────────────────────────────────────

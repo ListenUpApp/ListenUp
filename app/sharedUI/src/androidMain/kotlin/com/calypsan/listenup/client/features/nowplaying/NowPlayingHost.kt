@@ -381,7 +381,7 @@ internal fun OverlayDispatch(
                 ChapterPickerSheet(
                     chapters = loaded.chapters,
                     playingLeft = { progress().chapterLeftToTheMinute },
-                    part = loaded.partState().part,
+                    part = loaded.partState(),
                     onChapterSelected = { index ->
                         goToChapter(index)
                         viewModel.hideOverlay()
