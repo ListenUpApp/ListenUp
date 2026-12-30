@@ -110,7 +110,7 @@ internal val connectionModule: Module =
                     localNetworkAccess = get(),
                     engineState = get(),
                     isChoosingServer = { koin.get<AuthSession>().authState.value == AuthState.NeedsServerUrl },
-                    isAnotherServer = { koin.get<ServerAtAddress>().isAnotherAt(it) },
+                    isAnotherServer = { url -> koin.get<ServerAtAddress>().isAnotherAt(url) },
                     allowsFallback = { candidate, current, fresh ->
                         trust.allows(candidate, current, fresh)
                     },

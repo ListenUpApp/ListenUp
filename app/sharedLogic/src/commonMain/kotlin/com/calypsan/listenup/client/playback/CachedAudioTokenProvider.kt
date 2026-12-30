@@ -86,7 +86,7 @@ class CachedAudioTokenProvider(
 
     private val refreshMutex = Mutex()
 
-    override fun getToken(): String? = cachedToken?.value?.takeUnless { isLapsed() }
+    override fun getToken(): String? = if (isLapsed()) null else cachedToken?.value
 
     override suspend fun prepareForPlayback() {
         if (hasUsableToken()) return

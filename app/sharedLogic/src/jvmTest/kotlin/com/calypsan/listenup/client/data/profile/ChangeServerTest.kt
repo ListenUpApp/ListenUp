@@ -86,7 +86,7 @@ private class Shelf(
 
 /** One launch of the app with the profile in [home] open, not signed in. */
 private class Launch(
-    private val shelf: Shelf,
+    shelf: Shelf,
     test: TestScope,
     home: ProfileHome,
 ) {

@@ -73,7 +73,7 @@ class DeviceScreensTest :
                     val [anna, ben] = people().faces
 
                     anna.photo?.frame shouldBe frame
-                    anna.photo?.path shouldBe app.device.photoOf(app.listed(annasHome)).toString()
+                    anna.photo?.path shouldBe app.device.photoOf(app.listed(annasHome))?.toString()
                     ben.photo shouldBe null
                     choose("original")
                     keypad().face shouldBe anna

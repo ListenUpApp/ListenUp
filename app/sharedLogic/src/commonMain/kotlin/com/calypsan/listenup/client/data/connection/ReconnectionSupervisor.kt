@@ -98,7 +98,7 @@ internal class ReconnectionSupervisor(
         // Somebody may have chosen another server while this one was being asked.
         if (serverConfig.getActiveUrl() != active) return false
         if (serverId == ownId) {
-            if (parking.isParked.value) parking.unpark()
+            if (parking.parked.value) parking.unpark()
             return false
         }
         if (authSession.authState.value is AuthState.Authenticated) {

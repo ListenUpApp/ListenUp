@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
  * the other server ends it for good. When its own server is back, it goes on as if nothing had happened.
  */
 internal interface SessionParking {
-    val isParked: StateFlow<Boolean>
+    val parked: StateFlow<Boolean>
 
     /** Parks the session there is. Without one, nothing happens. */
     suspend fun park()

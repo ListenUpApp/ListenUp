@@ -162,7 +162,7 @@ class AdoptServerUseCaseTest :
                 another.adopt.labelLibrary()
                 another.libraryServerId shouldBe "server-a"
 
-                (unlabelled.events + another.events) shouldBe []
+                unlabelled.events + another.events shouldBe []
             }
         }
 

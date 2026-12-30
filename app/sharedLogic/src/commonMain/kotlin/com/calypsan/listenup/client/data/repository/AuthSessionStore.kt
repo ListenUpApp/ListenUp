@@ -109,7 +109,7 @@ internal class AuthSessionStore(
         if (authState.compareAndSet(DomainAuthState.NeedsServerUrl, before)) hasTurnedBack = true
     }
 
-    override val isParked: StateFlow<Boolean>
+    override val parked: StateFlow<Boolean>
         field = MutableStateFlow(false)
 
     override suspend fun currentAuthEpoch(): Long = credentialMutex.withLock { authEpoch }
@@ -223,7 +223,7 @@ internal class AuthSessionStore(
         authEpoch++
         val refusal = deleteEach([KEY_ACCESS_TOKEN, KEY_REFRESH_TOKEN, KEY_SESSION_ID, KEY_USER_ID] + PARKED_KEYS)
         refusal?.let { throw it }
-        isParked.value = false
+        parked.value = false
 
         authState.value = DomainAuthState.NeedsLogin(openRegistration = getCachedOpenRegistration())
     }
@@ -289,7 +289,7 @@ internal class AuthSessionStore(
 
     /**
      * Parks the session, or answers false when there is no whole one. Not cancellable, like [unpark]: whoever watches
-     * [isParked] may be what called this, and would stop it half-way.
+     * [parked] may be what called this, and would stop it half-way.
      */
     private suspend fun parkWhole(): Boolean =
         withContext(NonCancellable) {
@@ -308,7 +308,7 @@ internal class AuthSessionStore(
         secureStorage.save(KEY_PARKED_REFRESH_TOKEN, refresh)
         secureStorage.save(KEY_PARKED_SESSION_ID, sessionId)
         secureStorage.save(KEY_PARKED_ACCESS_TOKEN, access)
-        isParked.value = true
+        parked.value = true
         endSessionLocked(userId)
         return true
     }
@@ -349,7 +349,7 @@ internal class AuthSessionStore(
     /** What storage refuses to delete stays unused: a parked session never replaces one that is there. */
     private suspend fun forgetParked() {
         deleteEach(PARKED_KEYS)?.let { logger.warn(it) { "Couldn't delete a parked session" } }
-        isParked.value = false
+        parked.value = false
     }
 
     /** Not awaited: the caller may be running on one of them. */
@@ -471,7 +471,7 @@ internal class AuthSessionStore(
         // banner offers sign-in (M2/M3). A fresh install has no userId and falls through to the
         // login screen — the one locked cold-start exception.
         if (userId != null) {
-            isParked.value = secureStorage.read(KEY_PARKED_ACCESS_TOKEN) != null
+            parked.value = secureStorage.read(KEY_PARKED_ACCESS_TOKEN) != null
             return DomainAuthState.SessionLapsed(UserId(userId))
         }
 

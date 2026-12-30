@@ -285,7 +285,7 @@ class AuthSessionStoreTest :
                 store.clearSessionCredentials()
 
                 store.authState.value shouldBe AuthState.SessionLapsed(UserId("user001"))
-                store.isParked.value shouldBe true
+                store.parked.value shouldBe true
                 store.getAccessToken() shouldBe null
                 store.getRefreshToken() shouldBe null
                 store.getSessionId() shouldBe null
@@ -296,12 +296,12 @@ class AuthSessionStoreTest :
                 val restarted = storeAt(storage, { here })
                 restarted.initializeAuthState()
                 restarted.authState.value shouldBe AuthState.SessionLapsed(UserId("user001"))
-                restarted.isParked.value shouldBe true
+                restarted.parked.value shouldBe true
 
                 restarted.unpark()
 
                 restarted.authState.value shouldBe AuthState.Authenticated(UserId("user001"), SessionId("session789"))
-                restarted.isParked.value shouldBe false
+                restarted.parked.value shouldBe false
                 storage.data.filterKeys { it != "open_registration" } shouldBe
                     mapOf(
                         "access_token" to "access123",
@@ -321,7 +321,7 @@ class AuthSessionStoreTest :
                 store.clearSessionCredentials()
                 store.unpark()
 
-                store.isParked.value shouldBe false
+                store.parked.value shouldBe false
                 store.authState.value shouldBe AuthState.SessionLapsed(UserId("user001"))
                 storage.data.keys shouldBe setOf("user_id")
             }
@@ -383,7 +383,7 @@ class AuthSessionStoreTest :
 
                     end(store)
 
-                    store.isParked.value shouldBe false
+                    store.parked.value shouldBe false
                     storage.data.keys.none { it.startsWith("parked_") } shouldBe true
                 }
             }
