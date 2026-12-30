@@ -32,7 +32,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
-import androidx.window.core.layout.WindowSizeClass
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.features.nowplaying.components.NowPlayingChapterPanel
 import com.calypsan.listenup.client.features.nowplaying.components.PlayerCardOrTransport
@@ -97,6 +96,8 @@ private val COVER_DROP = 40.dp
  * @param onSeekToChapter Play from the chapter at this zero-based index (a panel row).
  * @param onChapterPanelShown Whether the chapter panel is on screen, each time that changes, and false when this
  *   layout leaves; the host closes a chapter sheet left open beneath it.
+ * @param offerRoom The height at the bottom that an offer stands in: under the cover where [offerStandsUnderCover], else
+ *   under all of it.
  */
 @Suppress("LongParameterList", "LongMethod")
 @Composable
@@ -122,12 +123,13 @@ fun WideNowPlaying(
     onRate: (Int) -> Unit,
     modifier: Modifier = Modifier,
     onChapterPanelShown: (Boolean) -> Unit = {},
+    offerRoom: Dp = 0.dp,
 ) {
-    val isShort =
-        !currentWindowAdaptiveInfoV2().windowSizeClass.isHeightAtLeastBreakpoint(
-            WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND,
-        )
-    val isBookPosture = LocalFold.current.posture == Posture.BOOK
+    val windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
+    val isShort = isShortWindow(windowSizeClass)
+    val fold = LocalFold.current
+    val coverRoom = if (offerStandsUnderCover(windowSizeClass, fold)) offerRoom else 0.dp
+    val roomBelow = offerRoom - coverRoom
     val reportPanel by rememberUpdatedState(onChapterPanelShown)
     DisposableEffect(Unit) { onDispose { reportPanel(false) } }
 
@@ -136,7 +138,13 @@ fun WideNowPlaying(
         color = MaterialTheme.colorScheme.surface,
     ) {
         // Clear the status bar, and on a phone on its side the camera cutout and the side nav bar.
-        Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(bottom = roomBelow),
+        ) {
             PlayerTopBar(
                 state = state,
                 onCollapse = onCollapse,
@@ -161,7 +169,13 @@ fun WideNowPlaying(
                 val width = maxWidth
                 val height = maxHeight
                 val panes =
-                    widePanes(maxWidth = width, maxHeight = height, isShort = isShort, isBookPosture = isBookPosture)
+                    widePanes(
+                        maxWidth = width,
+                        // An offer that comes and goes must not rearrange the player.
+                        maxHeight = height + roomBelow,
+                        isShort = isShort,
+                        isBookPosture = fold.posture == Posture.BOOK,
+                    )
                 val showsPanel = panes != WidePanes.CoverAndControls && state.chapters.isNotEmpty()
                 LaunchedEffect(showsPanel) { reportPanel(showsPanel) }
 
@@ -206,6 +220,7 @@ fun WideNowPlaying(
                         isShort = isShort,
                         maxWidth = width,
                         maxHeight = height,
+                        coverRoom = coverRoom,
                         controls = controls,
                         settingsRow = settingsRow,
                     )
@@ -313,7 +328,8 @@ private fun PlayerColumn(
 
 /**
  * Cover beside the controls, the two halves equal so book posture's hinge falls in the gap. Short (a phone on its
- * side), the settings sit under the cover so the transport fits; otherwise under the controls.
+ * side), the settings sit under the cover so the transport fits; otherwise under the controls. [coverRoom] is left free
+ * at the bottom of the cover's half.
  */
 @Suppress("LongParameterList")
 @Composable
@@ -322,6 +338,7 @@ private fun CoverBesideControls(
     isShort: Boolean,
     maxWidth: Dp,
     maxHeight: Dp,
+    coverRoom: Dp,
     controls: @Composable () -> Unit,
     settingsRow: @Composable () -> Unit,
 ) {
@@ -329,7 +346,8 @@ private fun CoverBesideControls(
     // scrolling and the artwork never clamps to a portrait sliver. When short, the secondary actions sit under the
     // cover, so the cover leaves them room.
     val halfWidth = (maxWidth - PaneGap) / 2
-    val coverHeight = if (isShort) maxHeight - SHORT_SECONDARY_ROW_ALLOWANCE else maxHeight
+    val settingsHeight = if (isShort) SHORT_SECONDARY_ROW_ALLOWANCE else 0.dp
+    val coverHeight = (maxHeight - settingsHeight - coverRoom).coerceAtLeast(0.dp)
     val coverSize = min(min(coverHeight, halfWidth), MAX_COVER_SIZE)
     Row(
         modifier = Modifier.fillMaxSize(),
@@ -337,7 +355,7 @@ private fun CoverBesideControls(
         horizontalArrangement = Arrangement.spacedBy(PaneGap),
     ) {
         Column(
-            modifier = Modifier.weight(1f).fillMaxHeight(),
+            modifier = Modifier.weight(1f).fillMaxHeight().padding(bottom = coverRoom),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

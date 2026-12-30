@@ -1,5 +1,6 @@
 import com.calypsan.listenup.gradle.failBelowDiscoveredTestCount
 import com.calypsan.listenup.gradle.forwardKotestFilterProperties
+import org.gradle.kotlin.dsl.support.serviceOf
 
 plugins {
     id("listenup.kmp.library")
@@ -265,6 +266,9 @@ kotlin {
                 implementation(libs.androidx.lifecycle.viewmodel.navigation3)
                 implementation(libs.koin.test)
 
+                // Fills the app's own database for tests that run its whole graph.
+                implementation(libs.androidx.sqlite.bundled)
+
                 // The wallpaper colour schemes Android makes at a raised contrast setting, for contrast tests.
                 implementation(libs.materialkolor.utilities)
 
@@ -276,6 +280,30 @@ kotlin {
     }
 }
 
+// SQLite built for this machine, for host tests that run the app's whole graph, its database included: the Android build
+// of the driver has it for devices only. The tests load it through testing/HostSqlite.kt.
+val hostSqlite by configurations.creating { isTransitive = false }
+dependencies { hostSqlite(libs.androidx.sqlite.bundled.jvm) }
+val unpackHostSqlite by tasks.registering(Sync::class) {
+    val osName = System.getProperty("os.name")
+    val platform =
+        if (osName.startsWith("Mac")) {
+            "osx"
+        } else if (osName.startsWith("Windows")) {
+            "windows"
+        } else {
+            "linux"
+        }
+    val processor = if (System.getProperty("os.arch") == "aarch64") "arm64" else "x64"
+    val archives = serviceOf<ArchiveOperations>()
+    from(hostSqlite.elements.map { jars -> jars.map { archives.zipTree(it) } }) {
+        include("natives/${platform}_$processor/*")
+        eachFile { path = name }
+        includeEmptyDirs = false
+    }
+    into(layout.buildDirectory.dir("host-sqlite"))
+}
+
 // Kotest's runner is the JUnit5 platform engine, so the Android host test task runs on the
 // JUnit Platform; junit-vintage-engine (added to androidHostTest) keeps the pre-existing
 // JUnit4 tests (Robolectric and Compose UI) discoverable.
@@ -285,6 +313,8 @@ tasks.withType<Test>().configureEach {
         useJUnitPlatform()
         // Kover's line data and Robolectric's Android versions stay for the whole run: 530 MB live, over the 512m default.
         maxHeapSize = "1g"
+        dependsOn(unpackHostSqlite)
+        systemProperty("listenup.hostSqlite", unpackHostSqlite.get().destinationDir.path)
         forwardKotestFilterProperties()
     }
 }

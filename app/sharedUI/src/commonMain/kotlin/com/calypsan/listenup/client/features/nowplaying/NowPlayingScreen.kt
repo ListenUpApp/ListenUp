@@ -20,6 +20,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.Alignment
+import com.calypsan.listenup.client.design.components.StandingOfferInPlayer
+import com.calypsan.listenup.client.design.components.standingOfferClearance
+import com.calypsan.listenup.client.presentation.player.MorphElement
+import com.calypsan.listenup.client.features.nowplaying.morph.morphReveal
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,7 +64,8 @@ import org.jetbrains.compose.resources.stringResource
  * Hosts the screen-level chrome — predictive-back dismissal and drag-to-dismiss — then dispatches
  * the body to an adaptive layout ([nowPlayingLayout]): [TabletopNowPlaying]
  * split at the hinge on a foldable half open on a table, [WideNowPlaying] on wide or short windows
- * and in book posture, and [CompactNowPlaying] everywhere else.
+ * and in book posture, and [CompactNowPlaying] everywhere else. Under each is room for the offer that stands
+ * ([StandingOfferInPlayer]), such as Undo after Play next.
  *
  * @param onSeekToChapter Play from the chapter at this zero-based index: a row of the wide layout's chapter panel.
  * @param onChapterPanelShown Whether the wide layout's chapter panel is on screen, each time that changes.
@@ -131,7 +145,9 @@ fun NowPlayingScreen(
     // The corners the sheet rounds toward as the back preview shrinks it off the window's edges.
     val backPreviewCorner = MaterialTheme.shapes.extraLarge.topStart
     val fold = LocalFold.current
-    val layout = nowPlayingLayout(currentWindowAdaptiveInfoV2().windowSizeClass, fold)
+    val windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
+    val layout = nowPlayingLayout(windowSizeClass, fold)
+    val offerRoom = standingOfferClearance()
     val nowPlaying = stringResource(Res.string.player_now_playing)
     val surfaceColour = MaterialTheme.colorScheme.surface
     val barColour =
@@ -205,6 +221,7 @@ fun NowPlayingScreen(
                     onMenuItem = onMenuItem,
                     onCardAction = onCardAction,
                     onRate = onRate,
+                    modifier = Modifier.padding(bottom = offerRoom),
                 )
             }
 
@@ -230,6 +247,7 @@ fun NowPlayingScreen(
                     onCardAction = onCardAction,
                     onRate = onRate,
                     onChapterPanelShown = onChapterPanelShown,
+                    offerRoom = offerRoom,
                 )
             }
 
@@ -253,8 +271,26 @@ fun NowPlayingScreen(
                     onMenuItem = onMenuItem,
                     onCardAction = onCardAction,
                     onRate = onRate,
+                    offerRoom = offerRoom,
                 )
             }
+        }
+        val isUnderCover =
+            layout == NowPlayingLayout.SideBySide && offerStandsUnderCover(windowSizeClass, fold)
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
+                    ),
+            contentAlignment = if (isUnderCover) Alignment.BottomStart else Alignment.BottomCenter,
+        ) {
+            StandingOfferInPlayer(
+                Modifier
+                    .then(if (isUnderCover) Modifier.fillMaxWidth(0.5f).padding(end = PaneGap / 2) else Modifier)
+                    .morphReveal(MorphElement.Settings),
+            )
         }
     }
 }

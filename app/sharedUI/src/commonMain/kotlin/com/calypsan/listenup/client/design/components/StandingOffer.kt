@@ -47,6 +47,9 @@ internal class StandingOffer : ViewModel() {
     /** The width of the wide shell's rail, which the offer stands beside there. */
     var shellRailWidth by mutableStateOf(0.dp)
 
+    /** Whether the open player shows the offer. It covers the page, and an offer on that would be out of reach. */
+    var isInPlayer by mutableStateOf(false)
+
     /** The [ScreenMessages] with a message up. */
     private val screensWithMessage = mutableStateSetOf<Any>()
 
@@ -100,27 +103,53 @@ internal fun StandingOfferArea(
     val withOffer = if (offerHeight > 0.dp) WindowInsets(bottom = bottomClearance() + offerHeight) else player
     Box(Modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalNowPlayingInsets provides withOffer, content = screens)
-        if (LocalStandingOffer.current != null) StandingOfferBar(isShellUp, isAllowed)
+        if (LocalStandingOffer.current?.isInPlayer == false) StandingOfferBar(isShellUp, isAllowed)
     }
 }
 
-/** The offer itself, which gives way to a message for as long as that takes: only one snackbar may show at a time. */
+/** The offer over a page. */
 @Composable
 private fun BoxScope.StandingOfferBar(
     isShellUp: Boolean,
     isAllowed: Boolean,
 ) {
     val standing = LocalStandingOffer.current ?: return
-    val isMessageShowing = LocalSnackbarHostState.current.currentSnackbarData != null || standing.isScreenShowingMessage
     val railWidth = if (isShellUp) standing.shellRailWidth else 0.dp
     val barsHeight = maxOf(bottomClearance(), if (isShellUp) standing.shellBarsHeight else 0.dp)
+    StandingOfferSnackbar(
+        standing = standing,
+        isAllowed = isAllowed,
+        modifier =
+            Modifier
+                .align(Alignment.BottomCenter)
+                .padding(start = railWidth, bottom = animatedClearance(barsHeight, label = "standingOfferPosition")),
+    )
+}
+
+/**
+ * The offer in the open player, for as long as that is on the screen. [StandingOfferArea] doesn't show it meanwhile, and
+ * has it back after: the same offer, neither lost nor made again.
+ */
+@Composable
+internal fun StandingOfferInPlayer(modifier: Modifier = Modifier) {
+    val standing = LocalStandingOffer.current ?: return
+    DisposableEffect(standing) {
+        standing.isInPlayer = true
+        onDispose { standing.isInPlayer = false }
+    }
+    StandingOfferSnackbar(standing = standing, isAllowed = true, modifier = modifier)
+}
+
+/** The offer itself, which gives way to a message for as long as that takes: only one snackbar may show at a time. */
+@Composable
+private fun StandingOfferSnackbar(
+    standing: StandingOffer,
+    isAllowed: Boolean,
+    modifier: Modifier,
+) {
+    val isMessageShowing = LocalSnackbarHostState.current.currentSnackbarData != null || standing.isScreenShowingMessage
     val density = LocalDensity.current
-    Box(
-        Modifier
-            .align(Alignment.BottomCenter)
-            .padding(start = railWidth, bottom = animatedClearance(barsHeight, label = "standingOfferPosition"))
-            .onSizeChanged { standing.height = with(density) { it.height.toDp() } },
-    ) {
+    Box(modifier.onSizeChanged { standing.height = with(density) { it.height.toDp() } }) {
         if (isAllowed && !isMessageShowing) SnackbarHost(standing.snackbars)
     }
 }
