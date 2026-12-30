@@ -110,7 +110,7 @@ class TvFormsTest {
             composeRule.waitForIdle()
             composeRule.onNode(isFocused() and !hasSetTextAction()).assertExists()
         }
-        composeRule.onNodeWithText("Sign in").assertIsFocused()
+        composeRule.onNode(isFocused() and hasText("Sign in")).assertExists()
     }
 
     @Test

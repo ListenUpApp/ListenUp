@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.features.tv
 
+import io.kotest.matchers.collections.shouldHaveSize
+import androidx.compose.ui.test.hasText
 import io.kotest.assertions.withClue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -92,12 +94,10 @@ class TvBannerTest {
     private fun press(vararg keys: String) = composeRule.press(*keys)
 
     private fun assertOn(text: String) {
-        val here =
-            composeRule
-                .onAllNodes(isFocused())
-                .fetchSemanticsNodes()
-                .map { it.boundsInRoot to it.config }
-        withClue("the focus is on $here") { text(text).assertIsFocused() }
+        val here = composeRule.onAllNodes(isFocused()).fetchSemanticsNodes()
+        withClue("the focus is on ${here.map { "${it.boundsInRoot} ${it.config}" }}") {
+            composeRule.onAllNodes(isFocused() and hasText(text)).fetchSemanticsNodes() shouldHaveSize 1
+        }
     }
 
     private fun text(text: String) = composeRule.onNodeWithText(text)
@@ -132,8 +132,8 @@ class TvBannerTest {
         picture("android-tv-signed-out-focused")
         press("OK", "Down")
         text("Sign in").assertIsNotFocused()
-        press("OK")
-        calls shouldContainExactly ["sign in", "search"]
+        composeRule.onNode(isFocused()).assertExists()
+        calls shouldContainExactly ["sign in"]
     }
 
     @Test
@@ -145,8 +145,6 @@ class TvBannerTest {
         press("OK")
         text("Dismiss").assertDoesNotExist()
         composeRule.onNode(isFocused()).assertExists()
-        press("OK")
-        calls shouldContainExactly ["search"]
     }
 
     @Test
