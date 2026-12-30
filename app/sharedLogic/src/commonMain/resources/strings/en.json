@@ -3662,6 +3662,9 @@
     "sign_out_text": "This removes your library from this TV. Your places are safe on the server.",
     "sign_out_text_shared": "This removes your library from this TV. Your places are safe on the server. Other profiles stay.",
     "not_set_up": "This server isn't set up yet",
-    "not_set_up_text": "Set it up in ListenUp on a phone or the web. Then come back here."
+    "not_set_up_text": "Set it up in ListenUp on a phone or the web. Then come back here.",
+    "change_server_question": "Change server?",
+    "change_server_text": "To come back to this one, you'll have to find it again or type its address.",
+    "looking_for_server": "Looking for your server"
   }
 }
