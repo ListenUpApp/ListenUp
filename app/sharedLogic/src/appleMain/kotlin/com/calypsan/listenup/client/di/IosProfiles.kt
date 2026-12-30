@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.io.files.Path
 import org.koin.core.module.Module
+import org.koin.dsl.module
 import kotlin.experimental.ExperimentalNativeApi
 
 /** Whether this kind of device asks who is listening at every start, even when that can only be one person. */
@@ -49,13 +50,16 @@ object IosProfiles {
     private val deviceDir by lazy { AppleStoragePaths().filesDir }
     private val registry by lazy { ProfileRegistry(deviceDir, keptProfileList(deviceDir)) }
 
+    /** Lets the open graph know who else is here. */
+    private val everyone by lazy { module { single { registry } } }
+
     /** Not the open graph's: that one remembers what it read, and must not answer for anyone else. */
     private val storage by lazy { AppleSecureStorage() }
 
     private val device by lazy {
         SharedDevice(
             registry = registry,
-            graphs = KoinProfileGraphs(::startProfileGraph),
+            graphs = KoinProfileGraphs { home -> startProfileGraph(home, [everyone]) },
             ui =
                 object : ProfileUi {
                     override suspend fun leave() {
@@ -103,7 +107,7 @@ object IosProfiles {
      */
     internal fun start(additionalModules: List<Module>) {
         registry.atStart(alwaysAsksWhoIsListening)?.let { home ->
-            startProfileGraph(home, additionalModules)
+            startProfileGraph(home, additionalModules + everyone)
             openedAtStart = true
         }
         val _ = scope.launch { device.tidyUp() }

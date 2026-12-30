@@ -3994,17 +3994,6 @@
         }
       }
     },
-    "auth.change_server_failed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This device's secure storage isn't available right now. Try again in a moment."
-          }
-        }
-      }
-    },
     "auth.check_status": {
       "extractionState": "manual",
       "localizations": {
@@ -16805,6 +16794,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "ListenUp needs local network access to find and connect to servers on your network."
+          }
+        }
+      }
+    },
+    "error.server_connect_others_use_another_server": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The others on this device use a different server. To switch, remove them from this device first."
           }
         }
       }
@@ -38133,7 +38133,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "To come back to this one, you'll have to find it again or type its address."
+            "value": "You'll stay on this one until you choose another."
           }
         }
       }

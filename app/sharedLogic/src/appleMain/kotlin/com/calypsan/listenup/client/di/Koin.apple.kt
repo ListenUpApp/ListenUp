@@ -50,6 +50,7 @@ import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.playback.AudioTokenProvider
 import com.calypsan.listenup.client.domain.repository.PlaybackPreferences
 import com.calypsan.listenup.client.data.repository.DeepLinkManager
+import com.calypsan.listenup.client.domain.repository.ServerChoice
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.domain.repository.ServerReachability
 import com.calypsan.listenup.client.domain.repository.ServerSupportRefresh
@@ -308,6 +309,8 @@ object KoinHelper {
     fun getConnectionHealthViewModel(): ConnectionHealthViewModel = resolve(ConnectionHealthViewModel::class)
 
     fun getServerConfig(): ServerConfig = resolve(ServerConfig::class)
+
+    fun getServerChoice(): ServerChoice = resolve(ServerChoice::class)
 
     fun getDeepLinkManager(): DeepLinkManager = resolve(DeepLinkManager::class)
 

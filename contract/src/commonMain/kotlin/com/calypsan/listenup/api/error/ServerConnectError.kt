@@ -119,6 +119,24 @@ sealed interface ServerConnectError : AppError {
     }
 
     /**
+     * Somebody picked another server for a device that others use too. A device has one server for everybody on it, so
+     * nothing has changed. The same server at a new address is fine, and never gets this.
+     */
+    @Serializable
+    @SerialName("ServerConnectError.OthersUseAnotherServer")
+    data class OthersUseAnotherServer(
+        override val correlationId: String? = null,
+        override val debugInfo: String? = null,
+    ) : ServerConnectError {
+        override val message: String =
+            "The others on this device use a different server. To switch, remove them from this device first."
+        override val code: String = "SERVER_CONNECT_OTHERS_USE_ANOTHER_SERVER"
+        override val isRetryable: Boolean = false
+
+        override fun withCorrelationId(id: String?): AppError = copy(correlationId = id)
+    }
+
+    /**
      * The operating system is blocking ListenUp from the user's local network because the user
      * has not allowed it — Android 17's `ACCESS_LOCAL_NETWORK` permission, or iOS's Local Network
      * privacy setting.

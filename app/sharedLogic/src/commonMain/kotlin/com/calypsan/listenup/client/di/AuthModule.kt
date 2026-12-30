@@ -10,6 +10,8 @@ import com.calypsan.listenup.client.data.remote.RpcCacheInvalidator
 import com.calypsan.listenup.client.data.remote.RotatedTokenPresenter
 import com.calypsan.listenup.client.data.remote.RpcPolicy
 import com.calypsan.listenup.client.data.remote.rpcChannel
+import com.calypsan.listenup.client.data.profile.ProfileRegistry
+import com.calypsan.listenup.client.data.profile.ServerOfEveryone
 import com.calypsan.listenup.client.data.profile.TypedPassword
 import com.calypsan.listenup.client.data.repository.AuthRepositoryImpl
 import com.calypsan.listenup.client.data.repository.AuthSessionStore
@@ -26,6 +28,7 @@ import com.calypsan.listenup.client.domain.repository.InviteRepository
 import com.calypsan.listenup.client.domain.repository.PasswordResetRepository
 import com.calypsan.listenup.client.domain.repository.RegistrationPolicyStream
 import com.calypsan.listenup.client.domain.repository.RegistrationStatusStream
+import com.calypsan.listenup.client.domain.repository.ServerChoice
 import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.domain.usecase.auth.CollectDeviceSignInUseCase
 import com.calypsan.listenup.client.domain.usecase.auth.LibraryOwnerGuard
@@ -40,7 +43,7 @@ import com.calypsan.listenup.client.playback.PlayerSession
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.koin.core.module.Module
 import org.koin.core.qualifier.named
-import org.koin.dsl.bind
+import org.koin.dsl.binds
 import org.koin.dsl.module
 
 private const val APP_SCOPE = "appScope"
@@ -99,7 +102,7 @@ internal val clientAuthModule: Module
                     policyStream = lazy { scope.get<RegistrationPolicyStream>() },
                     scope = scope.get(qualifier = named(APP_SCOPE)),
                 )
-            } bind AuthSession::class
+            } binds [AuthSession::class, ServerChoice::class]
 
             // The process's one sign-in decision: started at launch on each platform, joined by a car's browse and an
             // assistant's call in a process no screen has run in. Its scope outlives any caller, so a caller's wait
@@ -241,7 +244,13 @@ internal val clientAuthModule: Module
             // needs the whole logout chain to be tested.
             factory {
                 val scope = this
-                AdoptServerUseCase(serverConfig = get(), localSignOut = { scope.get<LogoutUseCase>().logoutLocally() })
+                // Null where a device can't be shared: the browser.
+                val everyone = getOrNull<ProfileRegistry>()?.let { ServerOfEveryone(it, home = get(), config = get()) }
+                AdoptServerUseCase(
+                    serverConfig = get(),
+                    moveEveryone = { url, instanceId -> everyone?.moveTo(url, instanceId) },
+                    localSignOut = { scope.get<LogoutUseCase>().logoutLocally() },
+                )
             }
             factory {
                 val koin = getKoin()

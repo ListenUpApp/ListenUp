@@ -391,17 +391,17 @@ private fun Buttons(
             onClick = { open(BookPanel.Shelves) },
             modifier = Modifier.button(SHELF),
         )
-        if (isOffline) {
-            Quiet(
-                text =
-                    stringResource(
-                        if (isLooking) Res.string.tv_looking_for_server else Res.string.tv_server_unreachable,
-                    ),
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
-        }
+        if (isOffline) ServerAway(isLooking)
     }
 }
+
+/** Beside the buttons while the server can't be reached. */
+@Composable
+private fun ServerAway(isLooking: Boolean) =
+    Quiet(
+        text = stringResource(if (isLooking) Res.string.tv_looking_for_server else Res.string.tv_server_unreachable),
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
 
 /** A button grows by a share of its width in focus: beside the long words of a part it takes more to stand clear. */
 @Composable

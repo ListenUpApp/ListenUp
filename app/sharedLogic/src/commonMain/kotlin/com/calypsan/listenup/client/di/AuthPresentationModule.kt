@@ -32,6 +32,7 @@ internal val authPresentationModule =
                 adoptServer = get(),
                 instanceRepository = get(),
                 localNetworkAccess = get(),
+                serverChoice = get(),
                 errorBus = get(),
                 // App-lifetime scope: selecting a server flips the global auth state, which tears this
                 // screen (and its viewModelScope) down mid-activation. The activation must outlive it.

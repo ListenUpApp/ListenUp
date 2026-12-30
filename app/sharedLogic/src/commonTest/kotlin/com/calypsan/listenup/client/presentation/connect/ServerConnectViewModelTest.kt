@@ -7,6 +7,7 @@ import com.calypsan.listenup.api.error.InternalError
 import com.calypsan.listenup.api.error.ServerConnectError
 import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.client.checkIs
+import com.calypsan.listenup.client.presentation.close
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.domain.repository.ServerConfig
@@ -25,6 +26,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -51,10 +53,11 @@ class ServerConnectViewModelTest :
             val serverConfig: ServerConfig = mock()
             val instanceRepository: InstanceRepository = mock()
             val localNetworkAccess = FakeLocalNetworkAccess()
+            var refusal: ServerConnectError? = null
 
             fun build(appScope: CoroutineScope): ServerConnectViewModel =
                 ServerConnectViewModel(
-                    adoptServer = AdoptServerUseCase(serverConfig) {},
+                    adoptServer = AdoptServerUseCase(serverConfig, moveEveryone = { _, _ -> refusal }) {},
                     instanceRepository = instanceRepository,
                     localNetworkAccess = localNetworkAccess,
                     appScope = appScope,
@@ -523,6 +526,46 @@ class ServerConnectViewModelTest :
                 verifySuspend { fixture.serverConfig.setConnectedServerId("inst-abc") }
             }
         }
+        test("a server that answers after the screen has gone is not taken") {
+            runTest {
+                val fixture = createFixture().apply { stubAdoption() }
+                val url = "http://192.168.1.100:8080"
+                val answer = CompletableDeferred<Unit>()
+                everySuspend { fixture.instanceRepository.verifyServer(any()) } calls {
+                    answer.await()
+                    AppResult.Success(verifiedServer(url))
+                }
+                val viewModel = fixture.build(CoroutineScope(testDispatcher))
+                viewModel.submitUrl(url)
+                advanceUntilIdle()
+
+                viewModel.close()
+                answer.complete(Unit)
+                advanceUntilIdle()
+
+                verifySuspend(VerifyMode.not) { fixture.serverConfig.setServerUrl(any()) }
+            }
+        }
+
+        test("a server the others on the device can't use says why") {
+            runTest {
+                val fixture = createFixture().apply { refusal = ServerConnectError.OthersUseAnotherServer() }
+                val url = "http://192.168.1.100:8080"
+                everySuspend { fixture.instanceRepository.verifyServer(any()) } returns
+                    AppResult.Success(verifiedServer(url))
+                val viewModel = fixture.build(CoroutineScope(testDispatcher))
+
+                viewModel.submitUrl(url)
+                advanceUntilIdle()
+
+                viewModel.state.value
+                    .shouldBeInstanceOf<ServerConnectUiState.Error>()
+                    .error
+                    .shouldBeInstanceOf<ServerConnectError.OthersUseAnotherServer>()
+                verifySuspend(VerifyMode.not) { fixture.serverConfig.setServerUrl(any()) }
+            }
+        }
+
         test("a verified server this device can't store is an error to retry, not an endless spinner") {
             runTest {
                 val fixture = createFixture()

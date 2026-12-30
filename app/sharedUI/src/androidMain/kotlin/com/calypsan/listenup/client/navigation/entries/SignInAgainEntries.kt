@@ -23,7 +23,7 @@ internal fun EntryProviderScope<NavKey>.signInAgainEntries(
     backStack: NavBackStack<NavKey>,
     authSession: AuthSession,
     welcome: WelcomeHold,
-    onChangeServer: suspend () -> Unit,
+    onChangeServer: () -> Unit,
 ) {
     entry<DeviceCode> {
         DeviceCodeEntry(

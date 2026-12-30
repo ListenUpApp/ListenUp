@@ -363,7 +363,6 @@
     <string name="auth_approved">Approved!</string>
     <string name="auth_cancel_registration">Cancel registration</string>
     <string name="auth_change_server">Change server</string>
-    <string name="auth_change_server_failed">This device's secure storage isn't available right now. Try again in a moment.</string>
     <string name="auth_check_status">Check status</string>
     <string name="auth_checking_automatically">Checking automatically</string>
     <string name="auth_confirm_password">Confirm password</string>
@@ -1529,6 +1528,7 @@ One beautiful library.</string>
     <string name="error_reading_order_invalid_name">Reading order names need 1 to 80 characters.</string>
     <string name="error_reading_order_name_exists">This series already has a reading order with that name.</string>
     <string name="error_server_connect_local_network_permission_denied">ListenUp needs local network access to find and connect to servers on your network.</string>
+    <string name="error_server_connect_others_use_another_server">The others on this device use a different server. To switch, remove them from this device first.</string>
     <string name="error_server_connect_tls_failure">Couldn't establish a secure connection to the server.</string>
     <string name="error_server_reference">Something went wrong on the server. Reference %1$s.</string>
     <string name="error_sync_not_found">The requested item could not be found.</string>
@@ -3467,7 +3467,7 @@ One beautiful library.</string>
     <string name="tv_cause_playback_server_unreachable">Your server isn't answering. Your place is saved.</string>
     <string name="tv_cause_playback_unsupported_format">This TV can't play the kind of file it is. It will still play on a phone or the web.</string>
     <string name="tv_change_server_question">Change server?</string>
-    <string name="tv_change_server_text">To come back to this one, you'll have to find it again or type its address.</string>
+    <string name="tv_change_server_text">You'll stay on this one until you choose another.</string>
     <string name="tv_choose_another">Choose another book</string>
     <string name="tv_couldnt_load">Couldn't load this page</string>
     <string name="tv_count_and_finished">%1$s · %2$s</string>
