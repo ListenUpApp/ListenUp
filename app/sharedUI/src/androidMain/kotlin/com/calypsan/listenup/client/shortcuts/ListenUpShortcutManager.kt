@@ -16,6 +16,7 @@ import com.calypsan.listenup.core.IODispatcher
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import listenup.composeapp.generated.resources.Res
@@ -27,6 +28,20 @@ import java.io.File
 private val logger = KotlinLogging.logger {}
 
 private const val MAX_ICON_SIZE = 128
+
+/** Held while the launcher's list is replaced or cleared: it is the device's, and outlives the library it shows. */
+private val launcherList = Any()
+
+/** Takes every recent book off the launcher. Not for the main thread. */
+internal fun clearRecentBookShortcuts(context: Context) =
+    synchronized(launcherList) {
+        try {
+            ShortcutManagerCompat.removeAllDynamicShortcuts(context)
+            logger.debug { "Cleared all dynamic shortcuts" }
+        } catch (e: Exception) {
+            logger.error(e) { "Failed to clear dynamic shortcuts" }
+        }
+    }
 
 /**
  * Manages dynamic app shortcuts for ListenUp.
@@ -55,6 +70,7 @@ class ListenUpShortcutManager(
     private val homeRepository: HomeRepository,
     private val recentBooks: RecentBooks,
     private val scope: CoroutineScope,
+    private val isLibraryOpen: () -> Boolean,
 ) {
     /**
      * Updates dynamic shortcuts with recently played books.
@@ -107,7 +123,7 @@ class ListenUpShortcutManager(
             try {
                 if (books.isEmpty()) {
                     logger.debug { "No recent books, clearing dynamic shortcuts" }
-                    clearDynamicShortcuts()
+                    clearRecentBookShortcuts(context)
                     return@withContext
                 }
 
@@ -118,7 +134,11 @@ class ListenUpShortcutManager(
                     books.mapNotNull { book ->
                         createBookShortcut(book, book.note?.words(partFrom, partOfTheBook) ?: book.authorNames)
                     }
-                setDynamicShortcuts(shortcuts)
+                // The library may have been left while the covers were read, and its person's books must not come back.
+                synchronized(launcherList) {
+                    ensureActive()
+                    if (isLibraryOpen()) setDynamicShortcuts(shortcuts)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -273,19 +293,7 @@ class ListenUpShortcutManager(
      */
     fun clearShortcuts() {
         scope.launch {
-            withContext(IODispatcher) { clearDynamicShortcuts() }
-        }
-    }
-
-    /**
-     * Clears all dynamic shortcuts.
-     */
-    private fun clearDynamicShortcuts() {
-        try {
-            ShortcutManagerCompat.removeAllDynamicShortcuts(context)
-            logger.debug { "Cleared all dynamic shortcuts" }
-        } catch (e: Exception) {
-            logger.error(e) { "Failed to clear dynamic shortcuts" }
+            withContext(IODispatcher) { clearRecentBookShortcuts(context) }
         }
     }
 

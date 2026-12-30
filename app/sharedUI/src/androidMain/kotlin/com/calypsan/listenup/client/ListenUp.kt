@@ -222,6 +222,7 @@ val androidModule =
                 homeRepository = get(),
                 recentBooks = get(),
                 scope = get(),
+                isLibraryOpen = { openProfileGraph() != null },
             )
         }
 

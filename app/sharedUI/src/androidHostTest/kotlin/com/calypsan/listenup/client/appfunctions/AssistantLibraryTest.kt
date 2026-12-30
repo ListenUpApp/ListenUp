@@ -301,6 +301,4 @@ class AssistantLibraryTest {
                     topGenres = ["Science Fiction", "Mystery"],
                 )
         }
-
-    // ── titles ───────────────────────────────────────────────────────────────────────────────────────
 }

@@ -67,6 +67,7 @@ class ListenUpShortcutManagerTest {
                 },
             recentBooks = recentBooks(flowOf([])),
             scope = CoroutineScope(Dispatchers.Unconfined),
+            isLibraryOpen = { true },
         )
     }
 
@@ -89,6 +90,7 @@ class ListenUpShortcutManagerTest {
                         },
                     recentBooks = recentBooks(flowOf([])),
                     scope = CoroutineScope(Dispatchers.Unconfined),
+                    isLibraryOpen = { true },
                 )
 
             shouldThrow<CancellationException> { cancellingManager.updateShortcutsInternal() }
@@ -246,6 +248,7 @@ class ListenUpShortcutManagerTest {
                 homeRepository = emptyHomeRepository(),
                 recentBooks = recentBooks(flowOf([])),
                 scope = CoroutineScope(job),
+                isLibraryOpen = { true },
             ).clearShortcuts()
             job.children.forEach { it.join() }
 
@@ -265,6 +268,7 @@ class ListenUpShortcutManagerTest {
                     homeRepository = emptyHomeRepository(),
                     recentBooks = recentBooks(shelf),
                     scope = this,
+                    isLibraryOpen = { true },
                 )
             val following = launch(Dispatchers.Default) { manager.followContinueListening() }
             shortcutCalled(context, "Night Signal").longLabel shouldBe "Night Signal - from The Long Orbit"
@@ -274,6 +278,30 @@ class ListenUpShortcutManagerTest {
 
             shelf.value = [inStory("Dusk").copy(part = null)]
             shortcutCalled(context, "The Long Orbit").longLabel shouldBe "The Long Orbit - Mara Ellison"
+            following.cancelAndJoin()
+        }
+
+    @Test
+    fun `books read before the library was left are not put back on the launcher`() =
+        runTest {
+            val context = RuntimeEnvironment.getApplication()
+            var isOpen = true
+            val shelf = MutableStateFlow([inStory("Night Signal")])
+            val manager =
+                ListenUpShortcutManager(
+                    context = context,
+                    homeRepository = emptyHomeRepository(),
+                    recentBooks = recentBooks(shelf),
+                    scope = this,
+                    isLibraryOpen = { isOpen.also { isOpen = false } },
+                )
+            val following = launch(Dispatchers.Default) { manager.followContinueListening() }
+            val _ = shortcutCalled(context, "Night Signal")
+
+            clearRecentBookShortcuts(context)
+            shelf.value = [inStory("Dusk")]
+            withContext(Dispatchers.Default) { delay(500.milliseconds) }
+            ShortcutManagerCompat.getDynamicShortcuts(context).size shouldBe 0
             following.cancelAndJoin()
         }
 
