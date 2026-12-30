@@ -98,15 +98,19 @@ sealed interface AddBooksUiState {
     data object Loading : AddBooksUiState
 
     /**
-     * Every book of the order's series and its sub-series, grouped as the series page groups them.
+     * Every book of the order's series and its sub-series, grouped as the series page groups them, and what the search
+     * finds in the rest of the library.
      *
      * @property seriesName the series they come from: "Add books from Cosmere".
-     * @property query the search text. A group with no match is left out, so [groups] is empty when nothing matches.
+     * @property query the search text. A book matches by its title or the name of a chapter. A group with no match is left
+     *   out, so [groups] is empty when nothing of the series matches: "No books match that search".
      * @property selectedCount how many books and parts of books are chosen, those the search hides included: "Add 3
      *   books". The button is off at 0.
      * @property selectedParts how many of them are parts: when all are, "Add 2 parts".
      * @property partsSupport whether the connected server takes parts of books. While it doesn't, "Choose parts…"
      *   can't be chosen, and it says why.
+     * @property restOfLibrary the books from outside the series, under "From the rest of your library". Null while
+     *   there is no search and none is chosen.
      */
     data class Ready(
         val seriesName: String,
@@ -115,8 +119,20 @@ sealed interface AddBooksUiState {
         val selectedCount: Int,
         val selectedParts: Int = 0,
         val partsSupport: FeatureAvailability = FeatureAvailability.Available,
+        val restOfLibrary: RestOfLibraryUi? = null,
     ) : AddBooksUiState
 }
+
+/**
+ * The books from outside the order's series that the search finds, or without a search those that are chosen.
+ *
+ * @property support whether the connected server takes them. While it doesn't, the reason takes the place of the books.
+ * @property books the books, the best match first. A row names its authors and its length.
+ */
+data class RestOfLibraryUi(
+    val support: FeatureAvailability,
+    val books: List<AddableBookUi>,
+)
 
 /**
  * One heading of the list of books to add, and the books under it.

@@ -58,6 +58,7 @@ internal val seriesPresentationModule =
                 orderId = params.get(),
                 readingOrderRepository = get(),
                 bookRepository = get(),
+                addableBooks = get(),
                 seriesRepository = get<SeriesRepository>(),
                 userRepository = get(),
                 permissionsRepository = get(),
