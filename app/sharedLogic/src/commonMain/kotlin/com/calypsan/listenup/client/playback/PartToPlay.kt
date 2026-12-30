@@ -21,23 +21,20 @@ internal class PartToPlay(
         bookId: BookId,
         place: ResolvedResumePosition?,
         start: PlaybackStart,
-        bookDurationMs: Long,
     ): PlayingPart? {
         val loaded = parts.of(bookId)
         val leftAs = place?.readingOrderEntryId?.let(::ReadingOrderEntryId)
         val isLoadedStill =
             place == null || parts.isNewerChoice(bookId, place.lastPlayedAtMs) ||
                 (loaded != null && (leftAs == loaded.entryId || (leftAs == null && place.isFinished)))
-        val part =
-            if (isLoadedStill) {
-                loaded?.let { onRecord.find(it.entryId)?.copy(chosenAtMs = it.chosenAtMs) ?: it }
-            } else {
-                leftAs
-                    ?.let { onRecord.find(it) }
-                    ?.takeIf { start !is PlaybackStart.At || it.holds(start.positionMs) }
-                    ?.copy(chosenAtMs = place.lastPlayedAtMs)
-            }
-        return part?.copy(bookDurationMs = bookDurationMs)
+        return if (isLoadedStill) {
+            loaded?.let { onRecord.find(it.entryId)?.copy(chosenAtMs = it.chosenAtMs) ?: it }
+        } else {
+            leftAs
+                ?.let { onRecord.find(it) }
+                ?.takeIf { start !is PlaybackStart.At || it.holds(start.positionMs) }
+                ?.copy(chosenAtMs = place.lastPlayedAtMs)
+        }
     }
 
     /**
