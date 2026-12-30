@@ -75,7 +75,7 @@ class DeviceScreensTest :
                     anna.photo?.frame shouldBe frame
                     anna.photo?.path shouldBe app.device.photoOf(app.listed(annasHome)).toString()
                     ben.photo shouldBe null
-                    screens.choose("original")
+                    choose("original")
                     keypad().face shouldBe anna
                 }
             }
