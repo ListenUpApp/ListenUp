@@ -233,10 +233,10 @@ private fun EnterEmailContent(
     modifier: Modifier,
 ) {
     val email = rememberTextFieldState()
-    val focusManager = LocalFocusManager.current
+    val sending = rememberFormSending()
 
     fun submit() {
-        focusManager.clearFocus()
+        sending.leaveFields()
         val address = knownEmail.ifBlank { email.text.toString().trim() }
         if (address.isNotEmpty()) onSubmit(address)
     }
@@ -265,7 +265,7 @@ private fun EnterEmailContent(
         HowItWorks()
         ListenUpButton(
             text = stringResource(Res.string.auth_forgot_password_send_request),
-            modifier = Modifier.remoteFocusRing(corner = 28.dp),
+            modifier = Modifier.focusRequester(sending.button).remoteFocusRing(corner = 28.dp),
             onClick = { submit() },
             enabled = knownEmail.isNotBlank() || email.text.isNotBlank(),
             leadingIcon = ListenUpIcons.Send,
