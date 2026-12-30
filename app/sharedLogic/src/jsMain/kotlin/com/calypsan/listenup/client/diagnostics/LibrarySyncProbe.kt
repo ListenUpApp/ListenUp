@@ -100,7 +100,7 @@ suspend fun probeLibrarySync(
     } catch (e: Exception) {
         LibrarySyncProbe(false, false, NO_BOOK_COUNT, "probe threw: ${e.message}")
     } finally {
-        app.close()
+        app.endAndClose()
     }
 }
 

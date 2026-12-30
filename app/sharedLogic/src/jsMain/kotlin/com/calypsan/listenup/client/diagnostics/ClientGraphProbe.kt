@@ -23,9 +23,12 @@ import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.FolderId
 import com.calypsan.listenup.core.LibraryId
 import com.calypsan.listenup.core.Timestamp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import org.koin.core.KoinApplication
 import org.koin.core.module.Module
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
@@ -68,7 +71,7 @@ suspend fun probeClientGraph(
             ingestedTitle = repository.getBookListItem(PROBE_BOOK_ID)?.title,
         )
     } finally {
-        app.close()
+        app.endAndClose()
     }
 }
 
@@ -119,7 +122,7 @@ suspend fun probeBookDetailPresentation(
             readyTitle = ready?.book?.title,
         )
     } finally {
-        app.close()
+        app.endAndClose()
     }
 }
 
@@ -172,7 +175,7 @@ fun probeDeviceInfo(
             deviceName = info.deviceName,
         )
     } finally {
-        app.close()
+        app.endAndClose()
     }
 }
 
@@ -232,7 +235,7 @@ fun probeRuntimeEntryPoints(
         check("UserPreferencesRepository") { app.koin.get<UserPreferencesRepository>() }
         RuntimeEntryPointProbe(failures)
     } finally {
-        app.close()
+        app.endAndClose()
     }
 }
 
@@ -263,6 +266,12 @@ internal fun browserGraph(
                 }
             } + overrides,
     )
+}
+
+/** Ends what runs in this graph, then closes it. Closing alone leaves it running, on a graph that is gone. */
+internal fun KoinApplication.endAndClose() {
+    koin.getAll<CoroutineScope>().forEach { it.cancel() }
+    close()
 }
 
 /** Writes the probe book through the sync-side ingest port, the way a sync would. */

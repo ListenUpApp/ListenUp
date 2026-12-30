@@ -89,6 +89,6 @@ suspend fun probeBlobUpload(
     } catch (e: Throwable) {
         failed(null, "probe threw: $e")
     } finally {
-        app.close()
+        app.endAndClose()
     }
 }
