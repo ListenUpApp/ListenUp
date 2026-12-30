@@ -187,7 +187,7 @@ private class Listener(
         }
         val player = rig.session.session
         when (case.choice) {
-            Choice.TheBook -> player.playBook(tales, null)
+            Choice.TheBook -> player.playWholeBook(tales)
             Choice.AnotherPart, Choice.TheSamePart -> player.partPlay.play(rig.onRecord(checkNotNull(case.chosen.entryId)))
             Choice.AChapterOutsideThePart -> player.seekToChapter(if (case.held == Sound.FirstStory) 2 else 1)
         }

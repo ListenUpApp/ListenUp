@@ -90,7 +90,7 @@ class PlayingPartViewModelTest :
                 part.name shouldBe "The Snow Queen"
                 part.leftMs(rig.session.session.positionMs.value) shouldBe STORY_ENDS - HALF_WAY
 
-                rig.session.session.playBook(tales, null)
+                rig.session.session.playWholeBook(tales)
                 state().part.shouldBeNull()
             }
         }

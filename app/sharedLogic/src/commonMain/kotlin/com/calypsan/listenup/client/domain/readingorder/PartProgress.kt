@@ -125,15 +125,25 @@ private fun SavedPlace?.isWellInto(
 
 /**
  * Where to go on in [part] when the listener picks it: the last place they reached inside it, or null when it starts at
- * its beginning, because there is none or they are done with it.
+ * its beginning, because there is none or they are done with it. A finished part they started again goes on too, until
+ * they reach its ending.
+ *
+ * @param entryId the part's entry, which the places reached in it name.
  */
 internal fun placeToGoOnFrom(
     part: BookStretch,
     book: BookListening,
     mark: PartMark,
+    entryId: ReadingOrderEntryId? = null,
 ): Long? {
-    if (partProgressOf(part, book, mark) is PartProgress.Finished) return null
+    val progress = partProgressOf(part, book, mark)
     val [heard, place] = book.countedIn(part, mark)
+    if (progress is PartProgress.Finished) {
+        return place
+            ?.takeIf {
+                it.savedAtMs > progress.atMs && it.isWellInto(part, entryId) && it.positionMs < part.endMs - ENDING_MS
+            }?.positionMs
+    }
     return lastPlaceIn(part, heard, place).takeIf { it > part.startMs }
 }
 

@@ -37,6 +37,7 @@ import com.calypsan.listenup.client.presentation.nowlistening.NowListening
 import com.calypsan.listenup.client.presentation.nowlistening.ObserveNowListening
 import com.calypsan.listenup.client.presentation.player.PlayerViewModel
 import com.calypsan.listenup.client.presentation.player.PlayingPartViewModel
+import com.calypsan.listenup.client.presentation.readingorder.PartSheetViewModel
 import com.calypsan.listenup.client.presentation.readingorder.PartStarterViewModel
 import com.calypsan.listenup.client.assistant.AssistantIntents
 import com.calypsan.listenup.client.domain.repository.HomeRepository
@@ -591,6 +592,10 @@ object KoinHelper {
 
     /** What a player shows and does differently while a part of a book plays (a fresh instance per call). */
     fun getPlayingPartViewModel(): PlayingPartViewModel = resolve(PlayingPartViewModel::class)
+
+    /** The sheet of the part [entryId] of a reading order. */
+    fun getPartSheetViewModel(entryId: String): PartSheetViewModel =
+        resolveWithParams(PartSheetViewModel::class, [entryId])
 
     /** Plays a part of a book from a screen that names one (a fresh instance per call). */
     fun getPartStarterViewModel(): PartStarterViewModel = resolve(PartStarterViewModel::class)

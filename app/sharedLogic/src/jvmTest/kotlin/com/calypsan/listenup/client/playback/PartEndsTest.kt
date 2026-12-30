@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.playback
 
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.client.test.fake.FakePlayer
+import com.calypsan.listenup.core.BookId
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
@@ -22,7 +23,7 @@ class PartEndsTest :
                         heard(2 * MIN)
                         restsUnfinishedAt(STORY_ENDS)
 
-                        session.session.playBook(tales, null)
+                        session.session.playWholeBook(tales)
                         testScope.runCurrent()
                         heard(MIN)
                         pause()
@@ -275,7 +276,7 @@ class PartEndsTest :
                     pause()
                     savePlace(tales, 90 * MIN, entryId = lastStory, lastPlayedAt = NEWEST)
                     testScope.runCurrent()
-                    session.session.playBook(tales, null)
+                    session.session.playWholeBook(tales)
                     testScope.runCurrent()
                     tracker.parts.of(tales).shouldBeNull()
                     player.positionMs.value shouldBe 90 * MIN
@@ -286,7 +287,7 @@ class PartEndsTest :
                 partSpec {
                     playing(tales, 10 * MIN)
                     pause()
-                    session.session.playBook(tales, null)
+                    session.session.playWholeBook(tales)
                     heard(MIN)
                     pause()
                     savePlace(tales, 90 * MIN, entryId = lastStory, lastPlayedAt = NEWEST)
@@ -330,6 +331,18 @@ class PartEndsTest :
                     pause()
                     place(tales).readingOrderEntryId shouldBe lastStory.value
                 }
+            }
+        }
+
+        test("Play on a book left partway through a part goes on with the part, after another book too") {
+            partSpec {
+                hears(firstStory, to = 30 * MIN)
+                pause()
+                playing(BookId("book-a"), 5 * MIN)
+                session.session.playBook(tales, null)
+                testScope.runCurrent()
+                tracker.parts.of(tales)?.entryId shouldBe firstStory
+                player.positionMs.value shouldBe 30 * MIN
             }
         }
 
