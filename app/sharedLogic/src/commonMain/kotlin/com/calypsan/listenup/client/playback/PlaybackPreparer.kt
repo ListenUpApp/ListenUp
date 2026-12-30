@@ -256,7 +256,7 @@ class PlaybackPreparer internal constructor(
         val resolved = resolveResumePosition(savedPosition, serverPosition)
         progressTracker.places.foundPlaces(bookId, local = savedPosition, server = serverPosition)
 
-        val part = partToPlay.decide(bookId, resolved, timeline.totalDurationMs)
+        val part = partToPlay.decide(bookId, resolved, start, timeline.totalDurationMs)
         val audioId = progressTracker.parts.prepared(bookId, part)
         val resumePositionMs =
             if (part != null) {

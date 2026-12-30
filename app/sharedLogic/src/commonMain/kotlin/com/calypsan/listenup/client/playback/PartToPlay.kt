@@ -14,11 +14,13 @@ internal class PartToPlay(
      * it as something else since. Their place says what that was. A book finished elsewhere leaves the part loaded: that
      * says nothing of where they are in the part.
      *
-     * A loaded part that is in no order any more plays on as it was.
+     * A loaded part that is in no order any more plays on as it was. And a [start] the listener picked outside the part
+     * their place is in, with that part not loaded, is one in the book itself.
      */
     suspend fun decide(
         bookId: BookId,
         place: ResolvedResumePosition?,
+        start: PlaybackStart,
         bookDurationMs: Long,
     ): PlayingPart? {
         val loaded = parts.of(bookId)
@@ -30,7 +32,10 @@ internal class PartToPlay(
             if (isLoadedStill) {
                 loaded?.let { onRecord.find(it.entryId)?.copy(chosenAtMs = it.chosenAtMs) ?: it }
             } else {
-                leftAs?.let { onRecord.find(it) }?.copy(chosenAtMs = place.lastPlayedAtMs)
+                leftAs
+                    ?.let { onRecord.find(it) }
+                    ?.takeIf { start !is PlaybackStart.At || it.holds(start.positionMs) }
+                    ?.copy(chosenAtMs = place.lastPlayedAtMs)
             }
         return part?.copy(bookDurationMs = bookDurationMs)
     }

@@ -1,8 +1,10 @@
 package com.calypsan.listenup.client.playback
 
 import com.calypsan.listenup.client.data.local.db.PlaybackPositionEntity
+import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
@@ -55,6 +57,28 @@ class PartUndoTest :
                 }
             }
         }
+
+        test("a book that couldn't be loaded plays from the place picked since, outside the part it was left in") {
+            partSpec {
+                talesFailToLoad()
+                session.session.seekTo(90 * MIN)
+                session.session.playPause()
+                testScope.runCurrent()
+                player.positionMs.value shouldBe 90 * MIN
+                tracker.parts.of(tales).shouldBeNull()
+            }
+        }
+
+        test("and with the part, from a place picked inside it") {
+            partSpec {
+                talesFailToLoad()
+                session.session.seekTo(40 * MIN)
+                session.session.playPause()
+                testScope.runCurrent()
+                player.positionMs.value shouldBe 40 * MIN
+                tracker.parts.of(tales)?.entryId shouldBe firstStory
+            }
+        }
     })
 
 /** Where a tablet left the book. */
@@ -74,3 +98,12 @@ private enum class Origin(
 
 private val PlaybackPositionEntity.asLeft
     get() = [positionMs, readingOrderEntryId, isFinished, finishedAt, startedAt]
+
+/** The book was left in its first story, another one played, and then it can't be loaded again. */
+@OptIn(ExperimentalCoroutinesApi::class)
+private suspend fun JumpRig.talesFailToLoad() {
+    hears(firstStory, to = 30 * MIN)
+    pause()
+    playing(BookId("book-a"), 5 * MIN)
+    loadEndsEarly(isCalledOff = false) { session.session.playBook(tales, null) }
+}
