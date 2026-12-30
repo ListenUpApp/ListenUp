@@ -233,6 +233,23 @@ class ChangeServerTest :
             }
         }
 
+        test("an account asked for on the old server isn't waited for on another one") {
+            runTest {
+                val shelf = shelf().with()
+                val anna = Launch(shelf, this, annasHome).start()
+                anna.settings.setLibraryServerId(checkNotNull(homeServer.instanceId))
+                anna.auth.savePendingRegistration("u-anna", "anna@example.com")
+                anna.auth.begin()
+
+                anna.choose(NEW_ADDRESS, ANOTHER_ID).shouldBeNull()
+
+                Launch(shelf, this, annasHome)
+                    .start()
+                    .auth.authState.value
+                    .shouldBeInstanceOf<AuthState.NeedsLogin>()
+            }
+        }
+
         test("an app that is closed while somebody chooses starts on the old server") {
             runTest {
                 val shelf = shelf().with(bensHome, catsHome)

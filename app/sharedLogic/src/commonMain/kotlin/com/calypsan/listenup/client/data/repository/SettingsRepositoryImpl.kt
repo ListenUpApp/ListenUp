@@ -317,6 +317,8 @@ internal class SettingsRepositoryImpl(
     }
 
     override suspend fun forgetServerAddress() {
+        // An account asked for there is waiting for nobody anywhere else.
+        authSession.clearPendingRegistration()
         secureStorage.delete(KEY_SERVER_URL)
         secureStorage.delete(KEY_REMOTE_URL)
         secureStorage.delete(KEY_ACTIVE_URL)
