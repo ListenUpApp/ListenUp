@@ -102,7 +102,9 @@ struct PartChooserAccessibilityTests {
         #expect(first.frame.maxY <= last.frame.minY + 1, "\(hosted.tree)")
         #expect(last.frame.maxY <= foreword.frame.minY + 1, "\(hosted.tree)")
         #expect(hosted.stop(labelled: "Add") != nil, "\(hosted.tree)")
-        #expect(hosted.stops.allSatisfy { $0.frame.minX >= -0.5 && $0.frame.maxX <= 375.5 }, "\(hosted.tree)")
+        // The search field brings a nameless element that has no place on the screen.
+        let onScreen = hosted.stops.filter { !$0.frame.isNull }
+        #expect(onScreen.allSatisfy { $0.frame.minX >= -0.5 && $0.frame.maxX <= 375.5 }, "\(hosted.tree)")
     }
 
     // MARK: - The ways to it
