@@ -65,10 +65,14 @@ class KeptPhotoTest {
     private val theo = ProfileFace(id = "b", name = "Theo Marsh", userId = "u-2")
 
     @Before
-    fun decodeFiles() = decodePhotosWithBitmapFactory()
+    fun decodeFiles() {
+        decodePhotosWithBitmapFactory()
+    }
 
     @After
-    fun tearDown() = restoreCoil()
+    fun tearDown() {
+        restoreCoil()
+    }
 
     private fun show(
         type: DeviceType,
