@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.features.shell.components
 
+import com.calypsan.listenup.client.features.devicesignin.remoteFocusRing
+import com.calypsan.listenup.client.features.devicesignin.TouchTargetsOnlyForTouch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -147,18 +149,21 @@ private fun BannerPill(
                     color = onContainer.copy(alpha = 0.85f),
                 )
             }
-            Button(
-                onClick = {
-                    haptics.press()
-                    onAction()
-                },
-                colors =
-                    ButtonDefaults.buttonColors(
-                        containerColor = onContainer,
-                        contentColor = container,
-                    ),
-            ) {
-                Text(actionLabel)
+            TouchTargetsOnlyForTouch {
+                Button(
+                    onClick = {
+                        haptics.press()
+                        onAction()
+                    },
+                    modifier = Modifier.remoteFocusRing(corner = 20.dp),
+                    colors =
+                        ButtonDefaults.buttonColors(
+                            containerColor = onContainer,
+                            contentColor = container,
+                        ),
+                ) {
+                    Text(actionLabel)
+                }
             }
             if (onClose != null) {
                 IconButton(

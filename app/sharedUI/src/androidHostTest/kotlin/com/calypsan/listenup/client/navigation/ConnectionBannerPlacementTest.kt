@@ -13,6 +13,7 @@ class ConnectionBannerPlacementTest :
     FunSpec({
         test("the banner steps aside while the Login page is on top") {
             showsConnectionBannerOver(Login) shouldBe false
+            showsConnectionBannerOver(DeviceCode) shouldBe false
         }
 
         test("the banner shows over the shell and every other page") {

@@ -106,6 +106,8 @@ private class FakeAuthSession : AuthSession {
 
     override suspend fun checkServerStatus(): AuthState = throw NotImplementedError()
 
+    override suspend fun askAgainIfNotSetUp() = throw NotImplementedError()
+
     override suspend fun refreshOpenRegistration() = throw NotImplementedError()
 
     override suspend fun savePendingRegistration(

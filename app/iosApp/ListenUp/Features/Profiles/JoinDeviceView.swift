@@ -30,7 +30,7 @@ struct JoinDeviceView: View {
         case .needsServerUrl:
             ServerFlowCoordinator().safeAreaInset(edge: .bottom) { backToList }
         case .needsSetup:
-            NavigationStack { SetupView() }.safeAreaInset(edge: .bottom) { backToList }
+            NavigationStack { SetupView(canChangeServer: false) }.safeAreaInset(edge: .bottom) { backToList }
         case .needsLogin, .signInUnreadable:
             AuthFlowCoordinator(
                 openRegistration: auth.openRegistration,

@@ -122,6 +122,13 @@ interface AuthSession {
     suspend fun checkServerStatus(): AuthState
 
     /**
+     * Asks a server found without an administrator whether it has one by now. The state stays [AuthState.NeedsSetup]
+     * meanwhile, and after an answer that says the same or can't be had, so a form begun on that screen survives. Does
+     * nothing in any other state.
+     */
+    suspend fun askAgainIfNotSetUp()
+
+    /**
      * Refresh the open registration status from the server.
      * Updates the NeedsLogin state with the latest value without showing loading state.
      * Call this when entering the login screen to ensure the "Create Account" link is shown.

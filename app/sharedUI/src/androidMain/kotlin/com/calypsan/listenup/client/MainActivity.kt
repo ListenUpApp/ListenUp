@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client
 
+import com.calypsan.listenup.client.design.LocalDeviceContext
 import com.calypsan.listenup.client.features.rest.ScreenRest
 import com.calypsan.listenup.client.features.rest.ProvideScreenRest
 import androidx.compose.ui.platform.LocalContext
@@ -487,9 +488,12 @@ fun ListenUpApp(localPreferences: LocalPreferences = koinInject()) {
                 color = MaterialTheme.colorScheme.surface,
             ) {
                 AskOpenProfilesServer {
-                    ListenUpNavigation(
-                        deviceScreens = (LocalContext.current.applicationContext as ListenUp).profiles.screens,
-                    )
+                    // For the pages before the library too, which must know that a remote works them.
+                    CompositionLocalProvider(LocalDeviceContext provides koinInject<DeviceContext>()) {
+                        ListenUpNavigation(
+                            deviceScreens = (LocalContext.current.applicationContext as ListenUp).profiles.screens,
+                        )
+                    }
                 }
             }
         }

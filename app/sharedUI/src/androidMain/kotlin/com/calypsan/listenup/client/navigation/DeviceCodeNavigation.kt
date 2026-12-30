@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.navigation
 
+import com.calypsan.listenup.client.domain.model.AuthState
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -41,12 +42,17 @@ internal class WelcomeHold {
     var isCodeOnScreen by mutableStateOf(false)
 }
 
-/** The code a phone scans to sign this device in, and the greeting once it has. */
+/**
+ * The code a phone scans to sign this device in, and the greeting once it has.
+ *
+ * @param isAgain Whether their library is still here, only the sign-in having ended.
+ */
 @Composable
 internal fun DeviceCodeEntry(
     authSession: AuthSession,
     joining: JoiningDevice?,
     welcome: WelcomeHold,
+    isAgain: Boolean = false,
     onPassword: () -> Unit,
     onNotSupported: () -> Unit,
     onBack: () -> Unit,
@@ -62,7 +68,8 @@ internal fun DeviceCodeEntry(
         welcome.isCodeOnScreen = true
         onDispose { welcome.isCodeOnScreen = false }
     }
-    LaunchedEffect(authState.isInShell, signedIn) {
+    val isSignedIn = if (isAgain) authState is AuthState.Authenticated else authState.isInShell
+    LaunchedEffect(isSignedIn, signedIn) {
         when {
             // Their PIN comes next, not their library.
             signedIn != null && joining?.isHere(signedIn.userId) == true -> {
@@ -70,7 +77,7 @@ internal fun DeviceCodeEntry(
             }
 
             // A stored sign-in that could be read after all has nobody to greet.
-            signedIn == null && authState.isInShell -> {
+            signedIn == null && isSignedIn -> {
                 delay(UnexplainedSignIn)
                 welcome.isCodeOnScreen = false
             }

@@ -72,11 +72,14 @@ internal fun EntryProviderScope<NavKey>.shellEntry(
     shell: ShellWiring,
     nowPlayingViewModel: PlayerViewModel,
     onContinueToPartialLibrary: () -> Unit,
+    onRetryLibraryCheck: () -> Unit,
     pendingSelectionExit: PendingSelectionExit,
 ) {
     entry<Shell> {
         tvRoutes()?.let { routes ->
-            TvShellEntry(routes)
+            TvLibraryGate(shell.readiness(), onTryAgain = onRetryLibraryCheck, onSignOut = shell.onSignOut) {
+                TvShellEntry(routes)
+            }
             return@entry
         }
 
@@ -180,22 +183,12 @@ internal fun EntryProviderScope<NavKey>.shellEntry(
                     )
                 },
                 libraryContent = { padding, appHeader ->
-                    LibraryScreen(
-                        onBookClick = { bookId -> backStack.add(BookDetail(bookId)) },
-                        onSeriesClick = { seriesId -> backStack.add(SeriesDetail(seriesId)) },
-                        onAuthorClick = { authorId -> backStack.add(ContributorDetail(authorId)) },
-                        onNarratorClick = { narratorId -> backStack.add(ContributorDetail(narratorId)) },
+                    LibraryTab(
+                        backStack = backStack,
                         appHeader = appHeader,
                         multiSelect = selectionModels.library,
-                        onEditSelected = { bookIds, endSelection ->
-                            pendingSelectionExit.arm(endSelection)
-                            backStack.add(BulkEdit(bookIds))
-                        },
+                        pendingSelectionExit = pendingSelectionExit,
                         onPlayBook = { bookId -> nowPlayingViewModel.playBook(BookId(bookId)) },
-                        onShareBook = rememberBookSharer(),
-                        onEditBook = { bookId -> backStack.add(BookEdit(bookId)) },
-                        // Onto the Library's own stack: Back pops to the shell with Library still selected.
-                        onOpenInbox = { backStack.add(AdminInbox) },
                         modifier = Modifier.padding(padding),
                     )
                 },
@@ -212,6 +205,36 @@ internal fun EntryProviderScope<NavKey>.shellEntry(
             )
         }
     }
+}
+
+/** The Library tab, wired to the shell's navigation and to its own selection model. */
+@Composable
+private fun LibraryTab(
+    backStack: NavBackStack<NavKey>,
+    appHeader: AppHeaderSlot,
+    multiSelect: BookMultiSelectViewModel,
+    pendingSelectionExit: PendingSelectionExit,
+    onPlayBook: (bookId: String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LibraryScreen(
+        onBookClick = { bookId -> backStack.add(BookDetail(bookId)) },
+        onSeriesClick = { seriesId -> backStack.add(SeriesDetail(seriesId)) },
+        onAuthorClick = { authorId -> backStack.add(ContributorDetail(authorId)) },
+        onNarratorClick = { narratorId -> backStack.add(ContributorDetail(narratorId)) },
+        appHeader = appHeader,
+        multiSelect = multiSelect,
+        onEditSelected = { bookIds, endSelection ->
+            pendingSelectionExit.arm(endSelection)
+            backStack.add(BulkEdit(bookIds))
+        },
+        onPlayBook = onPlayBook,
+        onShareBook = rememberBookSharer(),
+        onEditBook = { bookId -> backStack.add(BookEdit(bookId)) },
+        // Onto the Library's own stack: Back pops to the shell with Library still selected.
+        onOpenInbox = { backStack.add(AdminInbox) },
+        modifier = modifier,
+    )
 }
 
 /** The Discover tab, wired to the shell's navigation and to its own selection model. */
