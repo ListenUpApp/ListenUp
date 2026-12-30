@@ -179,6 +179,8 @@ internal val playerModule =
                 playbackPreferences = get(),
                 sheetState = get(),
                 partsOnRecord = get(),
+                placeJump = get(),
+                history = get(),
                 errorBus = get(),
             )
         }
@@ -191,6 +193,7 @@ internal val playerModule =
                 partEnding = get(),
                 partsOnRecord = get(),
                 whatPlays = get(),
+                history = get(),
                 books = get(),
                 errorBus = get(),
             )

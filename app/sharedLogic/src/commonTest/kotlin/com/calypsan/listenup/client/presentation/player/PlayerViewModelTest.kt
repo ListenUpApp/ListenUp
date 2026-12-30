@@ -1,11 +1,5 @@
 package com.calypsan.listenup.client.presentation.player
 
-import com.calypsan.listenup.core.SeriesId
-import com.calypsan.listenup.client.domain.model.SeriesWithBooks
-import com.calypsan.listenup.client.domain.model.Series
-import kotlinx.coroutines.flow.flowOf
-import dev.mokkery.answering.returns
-import dev.mokkery.every
 import app.cash.turbine.Event
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
@@ -18,6 +12,8 @@ import com.calypsan.listenup.client.TestData
 import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.model.BookDocument
 import com.calypsan.listenup.client.domain.model.BookSeries
+import com.calypsan.listenup.client.domain.model.Series
+import com.calypsan.listenup.client.domain.model.SeriesWithBooks
 import com.calypsan.listenup.client.domain.model.partEntry
 import com.calypsan.listenup.client.domain.readingorder.STORMLIGHT
 import com.calypsan.listenup.client.domain.readingorder.order
@@ -29,18 +25,22 @@ import com.calypsan.listenup.client.playback.EnginePhase
 import com.calypsan.listenup.client.playback.KnownParts
 import com.calypsan.listenup.client.playback.NoPartsOnRecord
 import com.calypsan.listenup.client.playback.PLAYBACK_DROP_GRACE
-import com.calypsan.listenup.client.playback.PartsOnRecord
 import com.calypsan.listenup.client.playback.PREPARING_UI_DELAY
+import com.calypsan.listenup.client.playback.PartsOnRecord
 import com.calypsan.listenup.client.playback.PlaybackStart
 import com.calypsan.listenup.client.playback.PlayerPhase
-import com.calypsan.listenup.client.playback.playingPart
-import com.calypsan.listenup.client.playback.threeChapters
 import com.calypsan.listenup.client.playback.PlayerSessionState
 import com.calypsan.listenup.client.playback.SleepTimerMode
 import com.calypsan.listenup.client.playback.SleepTimerState
+import com.calypsan.listenup.client.playback.playingPart
+import com.calypsan.listenup.client.playback.threeChapters
+import com.calypsan.listenup.client.presentation.readingorder.PartStarterEvent
 import com.calypsan.listenup.client.test.fake.positionFor
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderId
+import com.calypsan.listenup.core.SeriesId
+import dev.mokkery.answering.returns
+import dev.mokkery.every
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -49,6 +49,7 @@ import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -278,7 +279,7 @@ class PlayerViewModelTest :
                         )
                         runCurrent()
                         rig.s.nowMs = 10_000
-                        rig.vm.playNextBook()
+                        rig.vm.playNextBook(askFirst = false)
                         rig.s.session.currentBookId shouldBe BookId("b2")
                         // The choice of the book itself outranks the story its saved place was reached in.
                         rig.s.parts.isNewerChoice(BookId("b2"), savedAtMs = 5_000) shouldBe true
@@ -294,7 +295,7 @@ class PlayerViewModelTest :
             runTest {
                 val glass = playingPart(BookId("tales"), 100_000, 200_000, bookDurationMs = 300_000, entryId = "glass")
                 withStoryNext(KnownParts(glass)) { rig ->
-                    rig.vm.playNextBook()
+                    rig.vm.playNextBook(askFirst = false)
                     // Before anything else has run: a browser lets a page start sound only inside the tap.
                     rig.s.parts
                         .of(BookId("tales"))
@@ -307,11 +308,48 @@ class PlayerViewModelTest :
             }
         }
 
+        test("a story that is next offers the way back to the place its book was left at") {
+            runTest {
+                val glass = playingPart(BookId("tales"), 100_000, 200_000, bookDurationMs = 300_000, entryId = "glass")
+                withStoryNext(KnownParts(glass)) { rig ->
+                    rig.s.positions.setPosition(positionFor("tales", positionMs = 250_000))
+                    rig.vm.storyStarts.test {
+                        rig.vm.onCardAction(PlayerCardAction.PlayNextBook)
+                        runCurrent()
+                        val started = awaitItem().shouldBeInstanceOf<PartStarterEvent.Started>()
+                        started.left.shouldNotBeNull().bookMs shouldBe 250_000
+                    }
+                }
+            }
+        }
+
+        test("asked first, a story that is next plays only once they give up the place its book was left at") {
+            runTest {
+                val glass = playingPart(BookId("tales"), 100_000, 200_000, bookDurationMs = 300_000, entryId = "glass")
+                withStoryNext(KnownParts(glass)) { rig ->
+                    rig.s.positions.setPosition(positionFor("tales", positionMs = 250_000))
+                    rig.vm.storyStarts.test {
+                        rig.vm.playNextBook(askFirst = true)
+                        runCurrent()
+                        awaitItem()
+                            .shouldBeInstanceOf<PartStarterEvent.WouldLosePlace>()
+                            .lost.bookMs shouldBe 250_000
+                        rig.s.session.currentBookId shouldBe BookId("b1")
+
+                        rig.vm.playNextBook(askFirst = false)
+                        runCurrent()
+                        awaitItem().shouldBeInstanceOf<PartStarterEvent.Started>()
+                        rig.s.session.currentBookId shouldBe BookId("tales")
+                    }
+                }
+            }
+        }
+
         test("a story that has just gone from the order says so, and never plays its whole book") {
             runTest {
                 withStoryNext(NoPartsOnRecord) { rig ->
                     rig.errorBus.errors.test {
-                        rig.vm.playNextBook()
+                        rig.vm.playNextBook(askFirst = false)
                         awaitItem().shouldBeInstanceOf<PlaybackError.CouldNotStart>()
                     }
                     rig.s.session.currentBookId shouldBe BookId("b1")

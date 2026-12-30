@@ -9,6 +9,7 @@ import com.calypsan.listenup.client.domain.readingorder.HeardWhen
 import com.calypsan.listenup.client.domain.readingorder.UpNext
 import com.calypsan.listenup.client.domain.readingorder.savedPlaceOf
 import com.calypsan.listenup.client.domain.repository.BookRepository
+import com.calypsan.listenup.client.domain.repository.ListeningHistoryRepository
 import com.calypsan.listenup.client.domain.usecase.readingorder.PartEnding
 import com.calypsan.listenup.client.domain.usecase.readingorder.PartEndingOffer
 import com.calypsan.listenup.client.domain.usecase.readingorder.PartEndingUseCase
@@ -28,6 +29,8 @@ import com.calypsan.listenup.client.playback.isUnderWay
 import com.calypsan.listenup.client.playback.playWholeBook
 import com.calypsan.listenup.client.playback.skipTargetMs
 import com.calypsan.listenup.client.presentation.WhileSubscribedForUi
+import com.calypsan.listenup.client.presentation.readingorder.PartStarter
+import com.calypsan.listenup.client.presentation.readingorder.PartStarterEvent
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.currentEpochMilliseconds
@@ -59,11 +62,27 @@ class PlayingPartViewModel internal constructor(
     private val partEnding: PartEndingUseCase,
     private val partsOnRecord: PartsOnRecord,
     private val whatPlays: WhatPlays,
+    history: ListeningHistoryRepository,
     private val books: BookRepository,
     private val errorBus: ErrorBus,
 ) : ViewModel() {
     /** Whether the reader has finished the whole book: asked once per ending, on the page that says the part is over. */
     private val question = MutableStateFlow<BookQuestion?>(null)
+
+    private val storyStarter =
+        PartStarter(
+            partsOnRecord = partsOnRecord,
+            placeJump = placeJump,
+            history = history,
+            errorBus = errorBus,
+            scope = viewModelScope,
+        )
+
+    /**
+     * What came of [playNext] going on with a part, as [PartStarterEvent] says: offer its way back, or ask. One
+     * collector, for as long as this view model.
+     */
+    val storyStarts: Flow<PartStarterEvent> get() = storyStarter.events
 
     private val partLeft = MutableStateFlow<PartLeft?>(null)
     private var wayBack: JumpUndo? = null
@@ -162,7 +181,7 @@ class PlayingPartViewModel internal constructor(
         onPicked: () -> Unit = {},
     ) {
         pick {
-            whatPlays.of(bookId).part?.let(session.partPlay::play) ?: session.playBook(bookId, startAtMs = null)
+            whatPlays.of(bookId).part?.let(placeJump::goOnWith) ?: session.playBook(bookId, startAtMs = null)
             onPicked()
         }
     }
@@ -302,19 +321,27 @@ class PlayingPartViewModel internal constructor(
 
     // ── The end of a part ────────────────────────────────────────────────────────────────────────────
 
-    /**
-     * Go on to what comes next in the reading order. A part that has just gone from the order plays nothing: its whole
-     * book is not what the page offered, and what it offers instead shows in a moment.
-     */
+    /** [playNext] without asking first, for a player that offers the way back. */
     fun playNext() {
+        playNext(askFirst = false)
+    }
+
+    /**
+     * Go on to what comes next in the reading order. A part starts as every other does: its way back is in
+     * [storyStarts], and with [askFirst] one that would lose a place in its book only asks there. The answer is to call
+     * this again without it. A whole book goes on from where it was left, so its place stays.
+     *
+     * A part that has just gone from the order plays nothing and says so: its whole book is not what the page offered,
+     * and what it offers instead shows in a moment.
+     */
+    fun playNext(askFirst: Boolean) {
         val next = uiState.value.ending?.next ?: return
         val entryId = next.partEntryId
-        pick {
-            if (entryId == null) {
-                session.playWholeBook(BookId(next.bookId))
-            } else {
-                partsOnRecord.find(entryId)?.let(session.partPlay::play)
-            }
+        picking?.cancel()
+        if (entryId == null) {
+            session.playWholeBook(BookId(next.bookId))
+        } else {
+            storyStarter.play(entryId, askFirst)
         }
     }
 
@@ -325,7 +352,7 @@ class PlayingPartViewModel internal constructor(
 
     /** Hear the part that has ended again, from its start. */
     fun listenAgain() {
-        loadedPart?.let(session.partPlay::play)
+        loadedPart?.let(placeJump::goOnWith)
     }
 
     /** Yes, the whole book is finished. That is saved once the page is left, so until then it can be taken back. */

@@ -1,9 +1,8 @@
 package com.calypsan.listenup.client.presentation.player
 
-import com.calypsan.listenup.client.playback.WhatPlays
-import com.calypsan.listenup.client.playback.onRecord
-import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewModelScope
+import app.cash.turbine.test
 import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.api.dto.auth.SessionId
 import com.calypsan.listenup.api.dto.auth.UserId
@@ -18,7 +17,6 @@ import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
 import com.calypsan.listenup.client.domain.usecase.readingorder.ObserveFollowedReadingUseCase
 import com.calypsan.listenup.client.domain.usecase.readingorder.PartEndingUseCase
-import com.calypsan.listenup.client.playback.playWholeBook
 import com.calypsan.listenup.client.playback.JumpRig
 import com.calypsan.listenup.client.playback.MIN
 import com.calypsan.listenup.client.playback.PartsOnRecord
@@ -27,6 +25,7 @@ import com.calypsan.listenup.client.playback.STORY_ENDS
 import com.calypsan.listenup.client.playback.STORY_STARTS
 import com.calypsan.listenup.client.playback.SleepTimerMode
 import com.calypsan.listenup.client.playback.TALES_MS
+import com.calypsan.listenup.client.playback.WhatPlays
 import com.calypsan.listenup.client.playback.bothStories
 import com.calypsan.listenup.client.playback.chaptersOfTales
 import com.calypsan.listenup.client.playback.firstStory
@@ -34,12 +33,17 @@ import com.calypsan.listenup.client.playback.heardBefore
 import com.calypsan.listenup.client.playback.hears
 import com.calypsan.listenup.client.playback.jumpSpec
 import com.calypsan.listenup.client.playback.lastStory
+import com.calypsan.listenup.client.playback.onRecord
+import com.calypsan.listenup.client.playback.playWholeBook
 import com.calypsan.listenup.client.playback.realPartsOnRecord
+import com.calypsan.listenup.client.playback.story
 import com.calypsan.listenup.client.playback.tales
+import com.calypsan.listenup.client.presentation.readingorder.PartStarterEvent
 import com.calypsan.listenup.client.test.db.realBookRepository
 import com.calypsan.listenup.client.test.db.realReadingOrderRepository
 import com.calypsan.listenup.client.test.db.realSeriesRepository
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
+import com.calypsan.listenup.client.test.fake.FakeListeningHistoryPlaces
 import com.calypsan.listenup.client.test.fake.UP_TO_DATE_SERVER
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
@@ -55,8 +59,8 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
-import kotlinx.coroutines.CompletableDeferred
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -65,6 +69,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.job
@@ -79,6 +85,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 private const val HALF_WAY = 30 * MIN
 private val afterTales = BookId("book-c")
 private val anotherBook = BookId("book-a")
+private val coda = ReadingOrderEntryId("coda")
 
 /**
  * A story of a book in a reading order, through the real player over a real Room table. The book is "book-b": a preface,
@@ -393,6 +400,55 @@ class PlayingPartViewModelTest :
                 }
             }
 
+            test("goes on with a story of another book inside the tap, and offers the way back to where that was left") {
+                storySpec {
+                    storyOfNextBook()
+                    rig.hears(firstStory, to = STORY_ENDS)
+                    ending { it.next?.partEntryId == coda }
+                    viewModel.storyStarts.test {
+                        viewModel.playNext()
+                        rig.tracker.parts
+                            .of(anotherBook)
+                            ?.entryId shouldBe coda
+                        settle()
+                        val started = awaitItem().shouldBeInstanceOf<PartStarterEvent.Started>()
+                        started.left.shouldNotBeNull().bookMs shouldBe 90 * MIN
+
+                        started.undo.undo()
+                        settle()
+                        rig.place(anotherBook).run { positionMs to readingOrderEntryId } shouldBe (90 * MIN to null)
+                    }
+                }
+            }
+
+            test("asked first, says which place a story of another book would lose, and plays nothing") {
+                storySpec {
+                    storyOfNextBook()
+                    rig.hears(firstStory, to = STORY_ENDS)
+                    ending { it.next?.partEntryId == coda }
+                    viewModel.storyStarts.test {
+                        viewModel.playNext(askFirst = true)
+                        settle()
+                        awaitItem().shouldBeInstanceOf<PartStarterEvent.WouldLosePlace>().lost.bookMs shouldBe 90 * MIN
+                        rig.session.loaded.bookId shouldBe tales
+                    }
+                }
+            }
+
+            test("goes on with a whole book from where that was left, though it was in a story: no place is lost") {
+                storySpec {
+                    rig.savePlace(afterTales, 40 * MIN, entryId = ReadingOrderEntryId("elsewhere"))
+                    orders.markPartFinished(lastStory).shouldBeInstanceOf<AppResult.Success<*>>()
+                    rig.hears(firstStory, to = STORY_ENDS)
+                    ending { it.next?.bookId == afterTales.value }
+                    viewModel.playNext()
+                    settle()
+                    rig.session.loaded.bookId shouldBe afterTales
+                    rig.session.session.positionMs.value shouldBe 40 * MIN
+                    state().part.shouldBeNull()
+                }
+            }
+
             test("says when the story was begun, days ago, and when the last of it was heard") {
                 storySpec {
                     rig.heardBefore(0, 10 * MIN, at = 1_000L)
@@ -446,7 +502,8 @@ class PlayingPartViewModelTest :
                 storySpec {
                     rig.hears(firstStory, to = STORY_ENDS)
                     ending { it.next?.partEntryId == lastStory }
-                    gone += lastStory
+                    gone.value = setOf(lastStory)
+                    settle()
                     viewModel.playNext()
                     settle()
                     rig.session.loaded.phase shouldBe PlayerPhase.Finished
@@ -696,11 +753,13 @@ private class StoryRig(
     val orders = realReadingOrderRepository(rig.db, auth, ordersScope)
 
     /** Stories that have just gone from the order, before any screen has heard of it. */
-    val gone = mutableSetOf<ReadingOrderEntryId>()
+    val gone = MutableStateFlow(emptySet<ReadingOrderEntryId>())
     private val onRecord = realPartsOnRecord(rig.db)
     private val partsOnRecord =
         object : PartsOnRecord by onRecord {
-            override suspend fun find(entryId: ReadingOrderEntryId) = onRecord.find(entryId).takeUnless { entryId in gone }
+            override fun observeAll() = combine(onRecord.observeAll(), gone) { all, gone -> all - gone }
+
+            override suspend fun find(entryId: ReadingOrderEntryId) = onRecord.find(entryId).takeUnless { entryId in gone.value }
         }
     val viewModel =
         PlayingPartViewModel(
@@ -720,6 +779,7 @@ private class StoryRig(
                     positions = rig.positions,
                 ),
             partsOnRecord = partsOnRecord,
+            history = FakeListeningHistoryPlaces,
             whatPlays = WhatPlays(rig.session.session, rig.positions, partsOnRecord),
             books = realBookRepository(rig.db),
             errorBus = rig.errorBus,
@@ -744,6 +804,16 @@ private class StoryRig(
 
     /** How often a book was marked as finished. */
     fun finishes(): Int = rig.saves.count { it is PlaybackUpdate.FinishedByParts }
+
+    /** The last ten minutes of [anotherBook] come next after the first story, and that book was left as a whole. */
+    suspend fun storyOfNextBook() {
+        HeldBookFixture.publish(rig.db, anotherBook.value)
+        rig.db.bookSeriesDao().insert(BookSeriesCrossRef(anotherBook, SeriesId("winter-tales"), 3.0))
+        rig.story(coda, startMs = 110 * MIN, endMs = TALES_MS, name = "The Coda", bookId = anotherBook, position = 2)
+        rig.savePlace(anotherBook, 90 * MIN)
+        orders.markPartFinished(lastStory).shouldBeInstanceOf<AppResult.Success<*>>()
+        settle()
+    }
 
     /** The first story ends, the last one of the book that was left to hear. */
     suspend fun everyStoryIsHeard() {

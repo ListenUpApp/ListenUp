@@ -7,12 +7,9 @@ import com.calypsan.listenup.client.domain.repository.ListeningHistoryRepository
 import com.calypsan.listenup.client.playback.JumpUndo
 import com.calypsan.listenup.client.playback.PartsOnRecord
 import com.calypsan.listenup.client.playback.PlaceJump
-import com.calypsan.listenup.client.playback.PlayingPart
+import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.error.ErrorBus
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.launch
 
 /**
  * Plays a part of a book from wherever a screen names one: Continue on a series page, the part's own sheet, Home's
@@ -20,16 +17,21 @@ import kotlinx.coroutines.launch
  */
 class PartStarterViewModel internal constructor(
     partsOnRecord: PartsOnRecord,
-    private val placeJump: PlaceJump,
-    private val history: ListeningHistoryRepository,
+    placeJump: PlaceJump,
+    history: ListeningHistoryRepository,
     errorBus: ErrorBus,
 ) : ViewModel() {
-    private val parts = PartsAtHand(partsOnRecord, viewModelScope, errorBus)
-
-    private val eventChannel = Channel<PartStarterEvent>(Channel.BUFFERED)
+    private val starter =
+        PartStarter(
+            partsOnRecord = partsOnRecord,
+            placeJump = placeJump,
+            history = history,
+            errorBus = errorBus,
+            scope = viewModelScope,
+        )
 
     /** What came of [play] and [startOver], once each. */
-    val events: Flow<PartStarterEvent> = eventChannel.receiveAsFlow()
+    val events: Flow<PartStarterEvent> get() = starter.events
 
     /**
      * Play the part [entryId] from where the listener left it, else from its beginning. With [askFirst], a start that
@@ -40,41 +42,16 @@ class PartStarterViewModel internal constructor(
         entryId: String,
         askFirst: Boolean,
     ) {
-        parts.withPart(entryId) { part ->
-            if (!askFirst) {
-                start(part, placeJump::playPart)
-            } else {
-                viewModelScope.launch {
-                    val lostMs = placeJump.placeLostBy(part)
-                    if (lostMs == null) {
-                        start(part, placeJump::playPart)
-                    } else {
-                        val lost = history.placeIn(part.bookId.value, lostMs)
-                        eventChannel.trySend(PartStarterEvent.WouldLosePlace(entryId, part.name, lost))
-                    }
-                }
-            }
-        }
+        starter.play(ReadingOrderEntryId(entryId), askFirst)
     }
 
     /** Play the part [entryId] from its beginning, wherever the listener left it. */
     fun startOver(entryId: String) {
-        parts.withPart(entryId) { start(it, placeJump::startPartOver) }
-    }
-
-    private fun start(
-        part: PlayingPart,
-        begin: (PlayingPart) -> JumpUndo,
-    ) {
-        val undo = begin(part)
-        viewModelScope.launch {
-            val left = undo.placeLeft()?.let { history.placeIn(part.bookId.value, it) }
-            eventChannel.trySend(PartStarterEvent.Started(part.name, left, undo))
-        }
+        starter.startOver(ReadingOrderEntryId(entryId))
     }
 }
 
-/** What came of asking [PartStarterViewModel] to play a part. */
+/** What came of asking to play a part: [PartStarterViewModel], or a player to go on with the next one. */
 sealed interface PartStarterEvent {
     /**
      * The player was sent to the part [name]. When [left] is there, the listener was somewhere else in the book: show
