@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.features.invite
 
+import androidx.compose.ui.focus.focusRequester
+import com.calypsan.listenup.client.features.auth.components.rememberFormSending
 import com.calypsan.listenup.client.features.devicesignin.remoteFocusRing
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.text.input.TextFieldState
@@ -153,13 +155,13 @@ fun JoinScreen(
 }
 
 @Composable
-private fun CodeEntryStep(
+internal fun CodeEntryStep(
     onCodeEntered: (String) -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val code = rememberTextFieldState()
-    val focusManager = LocalFocusManager.current
+    val sending = rememberFormSending()
 
     AuthScaffold(
         title = stringResource(Res.string.invite_join_title),
@@ -174,13 +176,13 @@ private fun CodeEntryStep(
             leadingIcon = ListenUpIcons.Badge,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             onKeyboardAction = {
-                focusManager.clearFocus()
+                sending.leaveFields()
                 if (code.text.isNotBlank()) onCodeEntered(code.text.toString().trim())
             },
         )
         ListenUpButton(
             onClick = { onCodeEntered(code.text.toString().trim()) },
-            modifier = Modifier.remoteFocusRing(corner = 28.dp),
+            modifier = Modifier.focusRequester(sending.button).remoteFocusRing(corner = 28.dp),
             text = stringResource(Res.string.common_continue),
             enabled = code.text.isNotBlank(),
         )
@@ -271,6 +273,7 @@ internal fun ClaimStep(
     val firstName = rememberTextFieldState()
     val lastName = rememberTextFieldState()
     val focusManager = LocalFocusManager.current
+    val sending = rememberFormSending()
 
     AuthScaffold(
         title = stringResource(Res.string.invite_invited_title),
@@ -308,14 +311,14 @@ internal fun ClaimStep(
             obfuscation = TextObfuscationMode.Hidden,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
             onKeyboardAction = {
-                focusManager.clearFocus()
+                sending.leaveFields()
                 onClaim(password.text.toString(), firstName.text.toString(), lastName.text.toString())
             },
         )
 
         ListenUpButton(
             onClick = { onClaim(password.text.toString(), firstName.text.toString(), lastName.text.toString()) },
-            modifier = Modifier.remoteFocusRing(corner = 28.dp),
+            modifier = Modifier.focusRequester(sending.button).remoteFocusRing(corner = 28.dp),
             text = stringResource(Res.string.invite_get_started),
             leadingIcon = ListenUpIcons.Login,
             enabled = firstName.text.isNotBlank() && lastName.text.isNotBlank() && password.text.isNotBlank(),

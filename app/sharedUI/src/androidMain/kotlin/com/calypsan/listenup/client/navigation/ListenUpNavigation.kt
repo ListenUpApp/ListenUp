@@ -236,7 +236,7 @@ private val NavKey?.coversPlayer get() = this is DocumentViewer || this is PinSe
 
 /** Lets every screen of the library reach the people it shares the device with. */
 @Composable
-private fun ProvideDeviceProfiles(
+internal fun ProvideDeviceProfiles(
     screens: DeviceScreens,
     users: UserRepository = koinInject(),
     device: DeviceContext = koinInject(),
@@ -697,10 +697,11 @@ private fun authenticatedNavEntries(
     )
     librarySetupEntry(
         backStack = backStack,
-        startupViewModel = startupViewModel,
         scope = scope,
         syncRepository = syncRepository,
         readiness = shell.readiness,
+        onTryAgain = startupViewModel::retryLibrarySetupCheck,
+        onSetupComplete = startupViewModel::onLibrarySetupComplete,
         onSignOut = shell.onSignOut,
     )
     destinationEntries(

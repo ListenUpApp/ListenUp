@@ -26,12 +26,16 @@ enum AuthenticatedImageRequest {
 
     /// A Nuke request for a durable local file path. `cacheKey`, when supplied, overrides Nuke's
     /// URL-derived cache key so a content change at a stable path still busts the cache.
+    /// `isPrivate` keeps the resized picture out of the disk cache, which nothing empties when someone is removed.
     static func localFile(
         _ path: String,
         processors: [any ImageProcessing],
-        cacheKey: String? = nil
+        cacheKey: String? = nil,
+        isPrivate: Bool = false
     ) -> ImageRequest {
-        var request = ImageRequest(url: URL(fileURLWithPath: path), processors: processors)
+        var request = ImageRequest(
+            url: URL(fileURLWithPath: path), processors: processors, options: isPrivate ? .disableDiskCache : []
+        )
         if let cacheKey { request.imageID = cacheKey }
         return request
     }

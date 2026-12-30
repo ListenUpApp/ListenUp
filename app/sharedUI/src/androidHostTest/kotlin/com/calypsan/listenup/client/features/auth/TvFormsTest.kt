@@ -1,5 +1,11 @@
 package com.calypsan.listenup.client.features.auth
 
+import com.calypsan.listenup.client.features.invite.CodeEntryStep
+import io.kotest.matchers.collections.shouldBeEmpty
+import androidx.compose.ui.test.performTextInput
+import io.kotest.matchers.floats.shouldBeGreaterThanOrEqual
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.onNodeWithContentDescription
 import com.calypsan.listenup.client.presentation.auth.LoginErrorType
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performImeAction
@@ -99,6 +105,17 @@ class TvFormsTest {
     }
 
     @Test
+    fun `an icon in a field stands in from its edge, as on a phone`() {
+        show { SignIn() }
+        val field = composeRule.onNodeWithText("Password").fetchSemanticsNode().boundsInRoot
+        val label = composeRule.onNodeWithText("Password", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val room = with(composeRule.density) { 48.dp.toPx() }
+        label.left - field.left shouldBeGreaterThanOrEqual room
+        val eye = composeRule.onNodeWithContentDescription("Show password").fetchSemanticsNode().boundsInRoot
+        (field.right - eye.center.x).roundToInt() shouldBe (room / 2).roundToInt()
+    }
+
+    @Test
     fun `Sign in keeps the focus while the server answers and when it says no`() {
         var state by mutableStateOf<LoginUiState>(LoginUiState.Idle)
         show { SignIn(state) }
@@ -130,6 +147,38 @@ class TvFormsTest {
         picture("android-tv-request-account")
         goTo("Request account")
         picture("android-tv-request-account-end")
+    }
+
+    @Test
+    fun `Done on an empty field keeps the focus there`() {
+        show {
+            ForgotPasswordContent(
+                state = ForgotPasswordUiState.EnterEmail,
+                onBack = {},
+                onRequestReset = { calls += "reset" },
+                onCheckStatus = {},
+                onCompleteReset = { _, _ -> },
+                onRetry = {},
+            )
+        }
+        composeRule.onNodeWithText("Email").performImeAction()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Email").assertIsFocused()
+        calls.shouldBeEmpty()
+    }
+
+    @Test
+    fun `Done on an invite's code goes on to its button, or stays where there is no code yet`() {
+        show { CodeEntryStep(onCodeEntered = { calls += it }, onCancel = {}) }
+        val field = composeRule.onNode(hasSetTextAction())
+        field.performImeAction()
+        composeRule.waitForIdle()
+        field.assertIsFocused()
+        field.performTextInput("JUNIPER")
+        field.performImeAction()
+        composeRule.waitForIdle()
+        composeRule.onNode(isFocused() and hasText("Continue")).assertExists()
+        calls shouldContainExactly ["JUNIPER"]
     }
 
     @Test

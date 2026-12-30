@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.features.tv
 
+import io.kotest.matchers.ints.shouldBeGreaterThan
+import com.calypsan.listenup.client.design.components.NamedAvatar
 import io.kotest.matchers.collections.shouldHaveSize
 import androidx.compose.ui.test.hasText
 import io.kotest.assertions.withClue
@@ -86,7 +88,7 @@ class TvBannerTest {
                             openShelf = {},
                             seeAllBooks = {},
                             seeAllShelves = {},
-                            avatar = { _, _, _ -> },
+                            avatar = { userId, name, size -> NamedAvatar(userId, name, size = size) },
                         ),
                 ),
         )
@@ -119,6 +121,9 @@ class TvBannerTest {
             .onNode(isRoot())
             .node()
             .boundsInRoot.right - button.right shouldBeGreaterThanOrEqual edge
+        val face = composeRule.onNode(hasContentDescription("Switch profile", substring = true)).node().size
+        face.width shouldBeGreaterThan 0
+        face.height shouldBeGreaterThan 0
         picture("android-tv-signed-out")
     }
 

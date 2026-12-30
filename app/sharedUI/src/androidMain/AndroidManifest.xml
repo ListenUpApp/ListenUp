@@ -44,9 +44,12 @@
         with an Android KeyStore key (non-portable across devices), and library/server
         data rehydrates from the self-hosted server on first launch.
     -->
+    <!-- largeHeap: the player keeps an entry for every audio frame of the file it plays, about 5 MB an hour. A book of
+         30 hours in one file does not fit in the 192 MB that many televisions give an app. -->
     <application
         android:name="com.calypsan.listenup.client.ListenUp"
         android:allowBackup="false"
+        android:largeHeap="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"

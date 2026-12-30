@@ -23,5 +23,11 @@ data class DeviceProfiles(
     val leaveToAdd: suspend () -> LeaveToAdd,
 )
 
+/**
+ * What signs out whoever is listening here: [alone] on a device of their own. On a shared one it takes their profile
+ * off the list too and leads to the others, who would otherwise be left at a sign-in that isn't theirs.
+ */
+fun DeviceProfiles?.signOutOr(alone: () -> Unit): () -> Unit = this?.takeIf { it.isShared }?.signOut ?: alone
+
 /** Null where a library shows without a device around it: a preview or a test. */
 val LocalDeviceProfiles = staticCompositionLocalOf<DeviceProfiles?> { null }

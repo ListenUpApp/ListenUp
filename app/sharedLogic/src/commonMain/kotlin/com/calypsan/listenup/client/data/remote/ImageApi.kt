@@ -16,6 +16,7 @@ import io.ktor.client.request.get
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 
+/** Covers can be 10 MB, and several are fetched at once. */
 private const val COVER_REQUEST_TIMEOUT_MS = 60_000L
 
 /** Builds the multipart form-data body for a binary image upload: the `file` part, and the `frame` field when given. */
@@ -196,7 +197,10 @@ internal class ImageApi(
     override suspend fun downloadSeriesCover(seriesId: String): AppResult<ByteArray> =
         suspendRunCatching {
             val client = clientFactory.getClient()
-            client.get(seriesCoverPath(seriesId)).body<ByteArray>()
+            client
+                .get(seriesCoverPath(seriesId)) {
+                    timeout { requestTimeoutMillis = COVER_REQUEST_TIMEOUT_MS }
+                }.body<ByteArray>()
         }
 
     /**

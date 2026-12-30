@@ -166,9 +166,10 @@ internal class SharedDevice(
         person: ProfilePerson?,
         photo: LibraryPhoto,
     ) {
-        // Without anybody, a device that doesn't always ask goes on listing whoever was there last. So does one with
-        // others on it: the list has to say whose this is, and signing in again needs their address.
-        if (person != null || (alwaysAsks && registry.profiles().size == 1)) registry.describe(home, person)
+        // Without anybody, a device that doesn't always ask goes on listing whoever was there last. So does any device
+        // with others on it: the list still has to say whose this is, and signing in again needs their address.
+        val onlyOne = registry.profiles().size == 1
+        if (person != null || (alwaysAsks && onlyOne)) registry.describe(home, person)
         photos.keep(home, photo)
     }
 
