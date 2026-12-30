@@ -21,6 +21,7 @@ import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.doubles.shouldBeGreaterThanOrEqual
+import io.kotest.matchers.shouldBe
 import org.w3c.dom.HTMLElement
 
 private const val SMALLEST = 320
@@ -141,6 +142,12 @@ class StoryLayoutTest :
                         frame.outside(frame.find(".np-page")).shouldBeEmpty()
                     }
                 }
+            }
+        }
+
+        test("a phone shows the whole name of the first and the last chapter chosen") {
+            frames.onStoryPanel(StoryPanel.Chapters, PHONE) {
+                findAll(".pc-end-v").map { it.scrollWidth <= it.clientWidth } shouldBe [true, true]
             }
         }
 

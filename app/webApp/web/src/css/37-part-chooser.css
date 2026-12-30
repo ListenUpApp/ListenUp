@@ -64,9 +64,7 @@ dialog.dlg.pc-dlg .dlg-body {
 @media (hover: hover) { .pc-end:hover { background: var(--surface-2); } }
 .pc-end:active { background: var(--surface-3); }
 .pc-end-k { display: block; font-size: var(--fs-small); font-weight: 600; color: var(--ink-2); }
-.pc-end-v {
-  display: block; overflow: hidden; font-size: var(--fs-ui); font-weight: 800; text-overflow: ellipsis; white-space: nowrap;
-}
+.pc-end-v { display: block; font-size: var(--fs-ui); font-weight: 800; overflow-wrap: anywhere; }
 .pc-finish { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-12); }
 .pc-total { font-size: var(--fs-ui); font-weight: 800; }
 .pc-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-left: auto; }
