@@ -291,7 +291,10 @@ class ObserveNowListeningTest :
                 val rig = Rig()
                 rig.part.value = story(bookId = "b")
                 rig.load("a", PlayerPhase.Paused)
-                rig.shown().book.partName.shouldBeNull()
+                rig
+                    .shown()
+                    .book.partName
+                    .shouldBeNull()
             }
         }
 

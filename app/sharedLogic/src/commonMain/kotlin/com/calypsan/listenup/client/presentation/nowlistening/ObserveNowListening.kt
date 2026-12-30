@@ -183,8 +183,11 @@ private class Place(
 
     /** Whether [part] has ended or, with null, the book is finished. A finished book can have a part under way. */
     fun isOver(part: PlayingPart?): Boolean =
-        part?.isAtEnd(positionMs)
-            ?: (BookProgress.of(positionMs, book.duration, saved?.isFinished == true) is BookProgress.Finished)
+        if (part != null) {
+            part.isAtEnd(positionMs)
+        } else {
+            BookProgress.of(positionMs, book.duration, saved?.isFinished == true) is BookProgress.Finished
+        }
 
     /** The part that Play goes on with: the player's while it has the book, else the one Continue Listening has. */
     private fun partOf(choice: Choice): BookPartInProgress? =
@@ -195,7 +198,7 @@ private class Place(
         }
 
     fun toListening(choice: Choice): NowListening.Listening {
-        val part = partOf(choice)
+        val underWay = partOf(choice)
         // A finished book shown here is playing again, so where the audio is counts, not the flag.
         val progress = BookProgress.of(positionMs, book.duration, finishedFlag = false)
         return NowListening.Listening(
@@ -207,18 +210,18 @@ private class Place(
                     coverPath = book.coverPath,
                     coverHash = book.coverHash,
                     progress =
-                        part?.fraction ?: when (progress) {
+                        underWay?.fraction ?: when (progress) {
                             BookProgress.NotStarted -> 0f
                             is BookProgress.InProgress -> progress.fraction
                             BookProgress.Finished -> 1f
                         },
                     timeLeftMs =
-                        part?.remainingMs ?: when (progress) {
+                        underWay?.remainingMs ?: when (progress) {
                             BookProgress.NotStarted -> book.duration
                             is BookProgress.InProgress -> progress.remainingMs
                             BookProgress.Finished -> 0L
                         },
-                    partName = part?.part?.name,
+                    partName = underWay?.run { part.name },
                 ),
             chapter = chapterName(),
             isPlaying = choice.loaded?.isPlaying == true,

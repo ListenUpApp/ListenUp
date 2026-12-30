@@ -62,7 +62,12 @@ class WidgetTapsTest {
         val story = orbit.copy(partName = "Night Signal")
         runBlocking {
             val view = drawWidget(widgetModel(listening(story)), DpSize(350.dp, 346.dp))
-            val texts = view.descendants().filterIsInstance<TextView>().map { it.text.toString() }.toList()
+            val texts =
+                view
+                    .descendants()
+                    .filterIsInstance<TextView>()
+                    .map { it.text.toString() }
+                    .toList()
             texts shouldContain "Night Signal"
             texts shouldContain "from The Long Orbit"
             texts shouldNotContain "Mara Ellison"

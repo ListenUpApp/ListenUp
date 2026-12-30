@@ -8,7 +8,6 @@ import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.DownloadRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
-import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.domain.BookProgress
 import kotlinx.coroutines.flow.first
 

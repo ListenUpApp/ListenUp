@@ -24,7 +24,6 @@ import com.calypsan.listenup.client.playback.PlayerSessionState
 import com.calypsan.listenup.client.playback.PlayingPart
 import com.calypsan.listenup.client.playback.ProgressTracker
 import com.calypsan.listenup.client.playback.goesOnAt
-import com.calypsan.listenup.client.playback.isFinishedSince
 import com.calypsan.listenup.client.playback.isUnderWay
 import com.calypsan.listenup.client.playback.partPlayedBy
 import com.calypsan.listenup.client.playback.playWholeBook
