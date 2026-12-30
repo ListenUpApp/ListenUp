@@ -15,6 +15,7 @@ import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import dev.mokkery.answering.calls
+import dev.mokkery.answering.returns
 import dev.mokkery.every
 import dev.mokkery.everySuspend
 import dev.mokkery.mock
@@ -42,6 +43,7 @@ class SignInEffectsTest {
                 mock<AuthSession>().also { auth ->
                     every { auth.authState } calls { states }
                     everySuspend { auth.initializeAuthState() } calls { if (readable) states.value = listener }
+                    everySuspend { auth.askAgainIfNotSetUp() } returns Unit
                 },
             scope = CoroutineScope(Dispatchers.Unconfined),
         )

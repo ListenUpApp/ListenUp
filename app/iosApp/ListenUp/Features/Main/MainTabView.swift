@@ -287,7 +287,10 @@ struct MainTabView: View {
             shell.isPlayerPresented = false
             shell.open(AdminInboxDestination())
         case .openDocument(let document): shell.playerDocument = document
-        case .signIn: presentSignIn()
+        case .signIn:
+            // The sheet comes from under the player, which would keep it from showing.
+            shell.isPlayerPresented = false
+            presentSignIn()
         }
     }
 

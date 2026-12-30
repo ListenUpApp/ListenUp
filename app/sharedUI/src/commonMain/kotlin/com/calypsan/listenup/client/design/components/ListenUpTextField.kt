@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.design.components
 
+import com.calypsan.listenup.client.design.LocalDeviceContext
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
@@ -182,6 +183,9 @@ fun ListenUpTextField(
             } else {
                 OutlinedTextFieldDefaults.colors()
             }
+    // A television's keyboard hides the page, so it waits for OK on the field.
+    val isLeanback = LocalDeviceContext.current.isLeanback
+    val keyboard = if (isLeanback) keyboardOptions.copy(showKeyboardOnFocus = false) else keyboardOptions
     val actionHandler = onKeyboardAction?.let { action -> KeyboardActionHandler { action() } }
     val fieldShape = shape ?: MaterialTheme.shapes.medium
     val fieldModifier = modifier.fillMaxWidth()
@@ -197,7 +201,7 @@ fun ListenUpTextField(
             enabled = enabled,
             isError = isError,
             supportingText = supportingSlot,
-            keyboardOptions = keyboardOptions,
+            keyboardOptions = keyboard,
             onKeyboardAction = actionHandler,
             leadingIcon = leadingSlot,
             trailingIcon = trailingSlot,
@@ -215,7 +219,7 @@ fun ListenUpTextField(
             enabled = enabled,
             isError = isError,
             supportingText = supportingSlot,
-            keyboardOptions = keyboardOptions,
+            keyboardOptions = keyboard,
             onKeyboardAction = actionHandler,
             leadingIcon = leadingSlot,
             trailingIcon = trailingSlot,

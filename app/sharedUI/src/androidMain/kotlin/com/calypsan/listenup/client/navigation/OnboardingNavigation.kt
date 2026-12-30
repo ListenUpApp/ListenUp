@@ -1,6 +1,9 @@
 package com.calypsan.listenup.client.navigation
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import com.calypsan.listenup.client.design.LocalDeviceContext
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -76,6 +79,8 @@ internal fun AndroidPendingApprovalNavigation(
  * no race on a fresh install). On a successful claim the repository persists the
  * issued session (AuthState → Authenticated); once [JoinScreen] reports the claim
  * via `onClaimed`, the invite is consumed and auth-state routing takes over.
+ *
+ * Back drops the invite, as every step's own way out does. Leaving the app instead would keep it waiting for them.
  */
 @Composable
 internal fun JoinNavigation(
@@ -85,6 +90,7 @@ internal fun JoinNavigation(
     onComplete: () -> Unit,
     onCancel: () -> Unit,
 ) {
+    BackHandler(onBack = onCancel)
     JoinScreen(
         onClaimed = onComplete,
         onCancel = onCancel,
@@ -156,11 +162,28 @@ internal fun AndroidServerSetupNavigation() {
 }
 
 /**
- * Setup navigation - shown when server needs initial root user.
+ * Setup navigation - shown when server needs initial root user. A TV never sets one up, and says where to.
  * After successful setup, AuthState.Authenticated triggers automatic navigation.
+ *
+ * @param onBackToOthers For someone joining a device others already use, the way back to them; null for anyone else.
  */
 @Composable
-internal fun AndroidSetupNavigation() {
+internal fun AndroidSetupNavigation(
+    authSession: AuthSession,
+    onBackToOthers: (() -> Unit)? = null,
+    serverConfig: ServerConfig = koinInject(),
+    device: DeviceContext = koinInject(),
+) {
+    if (device.isLeanback) {
+        CompositionLocalProvider(LocalDeviceContext provides device) {
+            ServerNotSetUpScreen(
+                onTryAgain = { authSession.checkServerStatus() },
+                onChangeServer = serverConfig::disconnectFromServer,
+                onBack = onBackToOthers,
+            )
+        }
+        return
+    }
     val backStack = rememberNavBackStack(Setup)
 
     NavDisplay(
@@ -174,7 +197,10 @@ internal fun AndroidSetupNavigation() {
             entryProvider {
                 entry<Setup> {
                     com.calypsan.listenup.client.features.auth
-                        .SetupScreen()
+                        .SetupScreen(
+                            onChangeServer = serverConfig::disconnectFromServer.takeIf { onBackToOthers == null },
+                            onBack = onBackToOthers,
+                        )
                 }
             },
     )
@@ -330,9 +356,9 @@ internal fun AndroidLoginNavigation(
 }
 
 /**
- * Whether the shell-level connection banner is drawn over [top]. Not over Login: its "Sign in"
+ * Whether the shell-level connection banner is drawn over [top]. Not over signing in: its "Sign in"
  * would point at the page already open, and the banner, pinned above the navigation stack, reads
  * as floating loose while Login slides in beneath it. (iOS presents sign-in as a sheet over its
  * banner; web signs in inline — neither shows the banner over a login page.)
  */
-internal fun showsConnectionBannerOver(top: NavKey?): Boolean = top != Login
+internal fun showsConnectionBannerOver(top: NavKey?): Boolean = !top.isSignIn

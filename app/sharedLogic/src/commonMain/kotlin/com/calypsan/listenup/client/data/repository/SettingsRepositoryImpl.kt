@@ -329,19 +329,21 @@ internal class SettingsRepositoryImpl(
      * back on the server-selection screen. Network errors should *not* call
      * this — they let the user retry or work offline.
      */
-    override suspend fun disconnectFromServer() {
-        // The connection is forgotten below, but the library on the device still came from that
-        // server. An install from before the origin was recorded has only the connection to say so
-        // — keep it as the library's origin first, or the next server can't tell it is different.
-        // An id that can't be read is not "none", so that stops the disconnect before it forgets anything.
-        if (getLibraryServerId() == null) getConnectedServerId()?.let { setLibraryServerId(it) }
-        authSession.clearAuthTokens()
-        authSession.clearPendingRegistration()
-        forgetServerAddress()
-        secureStorage.delete(KEY_CONNECTED_LIBRARY_ID)
-        forgetConnectedServer()
-        authSession.initializeAuthState()
-    }
+    override suspend fun disconnectFromServer() =
+        // Forgetting the sign-in already takes the screen that asked for this away, and its coroutine with it.
+        withContext(NonCancellable) {
+            // The connection is forgotten below, but the library on the device still came from that
+            // server. An install from before the origin was recorded has only the connection to say so
+            // — keep it as the library's origin first, or the next server can't tell it is different.
+            // An id that can't be read is not "none", so that stops the disconnect before it forgets anything.
+            if (getLibraryServerId() == null) getConnectedServerId()?.let { setLibraryServerId(it) }
+            authSession.clearAuthTokens()
+            authSession.clearPendingRegistration()
+            forgetServerAddress()
+            secureStorage.delete(KEY_CONNECTED_LIBRARY_ID)
+            forgetConnectedServer()
+            authSession.initializeAuthState()
+        }
 
     // Library sync identity
 
