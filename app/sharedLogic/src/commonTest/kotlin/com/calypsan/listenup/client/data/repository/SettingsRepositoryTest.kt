@@ -23,9 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.yield
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import com.calypsan.listenup.client.domain.model.AuthState as DomainAuthState
@@ -189,6 +187,7 @@ class SettingsRepositoryTest :
                 everySuspend { storage.delete(any()) } returns Unit
                 everySuspend { authSession.isAuthenticated() } returns true
                 everySuspend { authSession.clearAuthTokens() } returns Unit
+                everySuspend { authSession.clearPendingRegistration() } returns Unit
                 everySuspend { authSession.initializeAuthState() } returns Unit
                 everySuspend { authSession.checkServerStatus() } returns DomainAuthState.NeedsLogin()
                 val repository = createRepository(storage = storage, authSession = authSession)
@@ -196,6 +195,7 @@ class SettingsRepositoryTest :
                 repository.setServerUrl(ServerUrl("https://other.example.com"))
 
                 verifySuspend { authSession.clearAuthTokens() }
+                verifySuspend { authSession.clearPendingRegistration() }
                 verifySuspend { storage.delete("connected_server_id") }
                 verifySuspend { storage.delete("active_url") }
                 verifySuspend { storage.delete("server_remote_url") }
@@ -215,6 +215,7 @@ class SettingsRepositoryTest :
                     }
                 val authSession = createMockAuthSession()
                 everySuspend { authSession.clearAuthTokens() } returns Unit
+                everySuspend { authSession.clearPendingRegistration() } returns Unit
                 val repository = createRepository(storage = storage, authSession = authSession)
 
                 shouldThrow<SecureStorageUnavailableException> {
@@ -235,24 +236,6 @@ class SettingsRepositoryTest :
                 }
 
                 disk.read("server_url") shouldBe "https://old.example.com"
-            }
-        }
-
-        test("Change Server forgets nothing when it can't read where the library came from") {
-            runTest {
-                val disk =
-                    InMemorySecureStorage().apply {
-                        save("server_url", "https://old.example.com")
-                        save("connected_server_id", "server-a")
-                    }
-                val authSession = mock<AuthSession>(MockMode.autoUnit)
-                val repository = createRepository(storage = unreadable(disk), authSession = authSession)
-
-                shouldThrow<SecureStorageUnavailableException> { repository.disconnectFromServer() }
-
-                disk.read("server_url") shouldBe "https://old.example.com"
-                disk.read("connected_server_id") shouldBe "server-a"
-                verifySuspend(VerifyMode.not) { authSession.clearAuthTokens() }
             }
         }
 
@@ -295,6 +278,7 @@ class SettingsRepositoryTest :
                 everySuspend { storage.delete(any()) } returns Unit
                 everySuspend { authSession.isAuthenticated() } returns true
                 everySuspend { authSession.clearAuthTokens() } returns Unit
+                everySuspend { authSession.clearPendingRegistration() } returns Unit
                 everySuspend { authSession.initializeAuthState() } returns Unit
                 val repository = createRepository(storage = storage, authSession = authSession)
 
@@ -319,6 +303,7 @@ class SettingsRepositoryTest :
                 everySuspend { storage.delete(any()) } returns Unit
                 everySuspend { authSession.isAuthenticated() } returns false
                 everySuspend { authSession.clearAuthTokens() } returns Unit
+                everySuspend { authSession.clearPendingRegistration() } returns Unit
                 everySuspend { authSession.checkServerStatus() } returns DomainAuthState.NeedsLogin()
                 val repository = createRepository(storage = storage, authSession = authSession)
 
@@ -345,12 +330,14 @@ class SettingsRepositoryTest :
                 everySuspend { storage.delete(any()) } returns Unit
                 everySuspend { authSession.isAuthenticated() } returns false
                 everySuspend { authSession.clearAuthTokens() } returns Unit
+                everySuspend { authSession.clearPendingRegistration() } returns Unit
                 everySuspend { authSession.checkServerStatus() } returns DomainAuthState.NeedsLogin()
                 val repository = createRepository(storage = storage, authSession = authSession)
 
                 repository.setServerUrl(ServerUrl("https://other.example.com"))
 
                 verifySuspend { authSession.clearAuthTokens() }
+                verifySuspend { authSession.clearPendingRegistration() }
                 verifySuspend { storage.delete("connected_server_id") }
                 verifySuspend { storage.delete("active_url") }
                 verifySuspend { storage.delete("server_remote_url") }
@@ -370,20 +357,6 @@ class SettingsRepositoryTest :
 
                 storage.isOut = false
                 storage.read("server_url") shouldBe "https://old.example.com"
-            }
-        }
-
-        test("Change Server forgets nothing while where the library came from can't be told") {
-            runTest {
-                val storage = OutOfReachStorage().apply { save("connected_server_id", "server-a") }
-                storage.isOut = true
-                val repository =
-                    createRepository(storage = storage, authSession = mock<AuthSession>(MockMode.autoUnit))
-
-                shouldThrow<SecureStorageUnavailableException> { repository.disconnectFromServer() }
-
-                storage.isOut = false
-                storage.read("connected_server_id") shouldBe "server-a"
             }
         }
 
@@ -407,46 +380,6 @@ class SettingsRepositoryTest :
                 repository.themeMode.value shouldBe ThemeMode.DARK
                 repository.activeUrl.value shouldBe ServerUrl("https://api.example.com")
                 reading.isCompleted shouldBe true
-            }
-        }
-
-        fun disconnectRig(
-            libraryServerId: String?,
-            connectedServerId: String?,
-        ): Pair<SecureStorage, SettingsRepositoryImpl> {
-            val storage = createMockStorage()
-            val authSession = mock<AuthSession>(MockMode.autoUnit)
-            everySuspend { storage.read(any()) } returns null
-            everySuspend { storage.readCredential("library_server_id") } returns libraryServerId
-            everySuspend { storage.readCredential("connected_server_id") } returns connectedServerId
-            everySuspend { storage.save(any(), any()) } returns Unit
-            everySuspend { storage.delete(any()) } returns Unit
-            everySuspend { authSession.initializeAuthState() } returns Unit
-            return storage to createRepository(storage = storage, authSession = authSession)
-        }
-
-        // 2026-09-25: Change Server forgets the connection — so on an install from before the
-        // library's origin was recorded, the only record of which server the local library came
-        // from was deleted before a new server could be compared against it, and a different
-        // server's data landed on top of the old library.
-        test("Change Server records where the library came from before it forgets the connection") {
-            runTest {
-                val [storage, repository] = disconnectRig(libraryServerId = null, connectedServerId = "server-a")
-
-                repository.disconnectFromServer()
-
-                verifySuspend { storage.save("library_server_id", "server-a") }
-                verifySuspend { storage.delete("connected_server_id") }
-            }
-        }
-
-        test("Change Server leaves an already-recorded library origin alone") {
-            runTest {
-                val [storage, repository] = disconnectRig(libraryServerId = "server-a", connectedServerId = "server-x")
-
-                repository.disconnectFromServer()
-
-                verifySuspend(VerifyMode.not) { storage.save("library_server_id", any()) }
             }
         }
 
@@ -485,51 +418,6 @@ class SettingsRepositoryTest :
                 val repository = createRepository(storage = storage)
 
                 repository.getServerUrl() shouldBe null
-            }
-        }
-
-        test("disconnectFromServer drops auth and URL plumbing then re-derives state") {
-            runTest {
-                val storage = createMockStorage()
-                val authSession = createMockAuthSession()
-                everySuspend { authSession.clearAuthTokens() } returns Unit
-                everySuspend { authSession.clearPendingRegistration() } returns Unit
-                everySuspend { authSession.initializeAuthState() } returns Unit
-                everySuspend { storage.delete(any()) } returns Unit
-                everySuspend { storage.read(any()) } returns null
-                everySuspend { storage.readCredential(any()) } returns null
-                val repository = createRepository(storage = storage, authSession = authSession)
-
-                repository.disconnectFromServer()
-
-                verifySuspend { authSession.clearAuthTokens() }
-                verifySuspend { authSession.clearPendingRegistration() }
-                verifySuspend { storage.delete("server_url") }
-                verifySuspend { storage.delete("server_remote_url") }
-                verifySuspend { storage.delete("active_url") }
-                verifySuspend { storage.delete("connected_library_id") }
-                verifySuspend { authSession.initializeAuthState() }
-            }
-        }
-
-        test("a disconnect finishes though the screen that asked for it goes as soon as the sign-in does") {
-            runTest {
-                val storage = createMockStorage()
-                val authSession = createMockAuthSession()
-                lateinit var screen: Job
-                everySuspend { authSession.clearAuthTokens() } calls { screen.cancel() }
-                everySuspend { authSession.clearPendingRegistration() } returns Unit
-                everySuspend { authSession.initializeAuthState() } returns Unit
-                everySuspend { storage.delete(any()) } calls { yield() }
-                everySuspend { storage.read(any()) } returns null
-                everySuspend { storage.readCredential(any()) } returns null
-                val repository = createRepository(storage = storage, authSession = authSession)
-
-                screen = launch { repository.disconnectFromServer() }
-                screen.join()
-
-                verifySuspend { storage.delete("server_url") }
-                verifySuspend { authSession.initializeAuthState() }
             }
         }
 

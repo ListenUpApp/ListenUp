@@ -11,6 +11,7 @@ import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.domain.usecase.auth.AdoptServerUseCase
 import com.calypsan.listenup.client.test.fake.FakeLocalNetworkAccess
+import com.calypsan.listenup.client.test.fake.FakeServerChoice
 import com.calypsan.listenup.client.test.fake.FakeServerRepository
 import com.calypsan.listenup.core.ServerUrl
 import com.calypsan.listenup.core.error.ErrorBus
@@ -26,6 +27,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -77,13 +79,16 @@ class ServerSelectViewModelTest :
             val instanceRepository: InstanceRepository = mock()
             val localNetworkAccess = FakeLocalNetworkAccess()
             val errorBus = ErrorBus()
+            val serverChoice = FakeServerChoice()
+            var refusal: ServerConnectError? = null
 
             fun build(): ServerSelectViewModel =
                 ServerSelectViewModel(
                     serverRepository = serverRepository,
-                    adoptServer = AdoptServerUseCase(serverConfig) {},
+                    adoptServer = AdoptServerUseCase(serverConfig, moveEveryone = { _, _ -> refusal }) {},
                     instanceRepository = instanceRepository,
                     localNetworkAccess = localNetworkAccess,
+                    serverChoice = serverChoice,
                     errorBus = errorBus,
                     appScope = CoroutineScope(testDispatcher),
                 )
@@ -388,6 +393,49 @@ class ServerSelectViewModelTest :
                 fixture.serverRepository.stopCount shouldBe 1
                 fixture.serverRepository.startCount shouldBe 2
             }
+        }
+
+        test("a server the others on the device can't use says why on its row, and stays unchosen") {
+            runTest {
+                val fixture = Fixture().apply { refusal = ServerConnectError.OthersUseAnotherServer() }
+                everySuspend { fixture.instanceRepository.findReachableUrl(any()) } returns "http://192.168.1.100:8080"
+                val viewModel = fixture.build()
+                keepStateHot(viewModel)
+
+                viewModel.onEvent(ServerSelectUiEvent.ServerSelected(createServerWithStatus()))
+                advanceUntilIdle()
+
+                val error = viewModel.state.value.shouldBeInstanceOf<ServerSelectUiState.Error>()
+                error.selectedServerId shouldBe "server-1"
+                error.error.shouldBeInstanceOf<ServerConnectError.OthersUseAnotherServer>()
+                verifySuspend(VerifyMode.not) { fixture.serverConfig.setServerUrl(any()) }
+            }
+        }
+
+        test("Back returns to the server there was, and one that answers after that is not taken") {
+            runTest {
+                val fixture = Fixture()
+                val answer = CompletableDeferred<String?>()
+                everySuspend { fixture.instanceRepository.findReachableUrl(any()) } calls { answer.await() }
+                fixture.stubAdoption()
+                fixture.serverChoice.begin()
+                val viewModel = fixture.build()
+                keepStateHot(viewModel)
+                viewModel.canTurnBack shouldBe true
+                viewModel.onEvent(ServerSelectUiEvent.ServerSelected(createServerWithStatus()))
+                advanceUntilIdle()
+
+                viewModel.onEvent(ServerSelectUiEvent.BackClicked)
+                answer.complete("http://192.168.1.100:8080")
+                advanceUntilIdle()
+
+                fixture.serverChoice.hasTurnedBack shouldBe true
+                verifySuspend(VerifyMode.not) { fixture.serverConfig.setServerUrl(any()) }
+            }
+        }
+
+        test("a device without a server has nowhere to go back to") {
+            runTest { Fixture().build().canTurnBack shouldBe false }
         }
 
         test("ServerSelected activates server and emits navigation") {

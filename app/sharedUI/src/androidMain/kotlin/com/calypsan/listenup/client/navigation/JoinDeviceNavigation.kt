@@ -72,7 +72,7 @@ internal fun JoinDeviceNavigation(
         }
 
         AuthState.NeedsServerUrl -> {
-            AndroidServerSetupNavigation()
+            AndroidServerSetupNavigation(onBackToOthers = onBack)
         }
 
         AuthState.NeedsSetup -> {

@@ -31,7 +31,7 @@ struct SelectServerView: View {
             .padding(.top, 120)
             .defaultFocus($focus, .typed)
             // On this page, not around all of them: from the address, Back leads here.
-            .leadsBack(onBack)
+            .leadsBack(viewModel.canTurnBack ? { viewModel.turnBack() } : onBack)
             .navigationDestination(isPresented: $isTyping) { ServerAddressView() }
         }
         .onAppear {
@@ -230,30 +230,19 @@ struct ServerNotSetUpView: View {
     }
 }
 
-/// Back to choosing a server. It asks first: the way to this one is forgotten, and finding it may take typing.
+/// Back to choosing a server.
 struct ChangeServerButton: View {
     @State private var asks = false
-    @State private var hasFailed = false
 
     var body: some View {
         Button(String(localized: "auth.change_server").titleStyled) { asks = true }
             .alert(String(localized: "tv.change_server_question").titleStyled, isPresented: $asks) {
                 Button(String(localized: "common.cancel"), role: .cancel) {}
-                Button(String(localized: "auth.change_server").titleStyled, action: leave)
+                Button(String(localized: "auth.change_server").titleStyled) {
+                    KoinHelper.shared.getServerChoice().begin()
+                }
             } message: {
                 Text(String(localized: "tv.change_server_text"))
             }
-            .alert(String(localized: "auth.change_server_failed"), isPresented: $hasFailed) {}
-    }
-
-    private func leave() {
-        Task {
-            do {
-                try await KoinHelper.shared.getServerConfig().disconnectFromServer()
-            } catch {
-                Log.error("Could not leave the server", error: error)
-                hasFailed = true
-            }
-        }
     }
 }

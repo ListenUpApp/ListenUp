@@ -15,6 +15,7 @@ import io.ktor.http.URLParserException
 import io.ktor.http.Url
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -42,6 +43,7 @@ class ServerConnectViewModel(
 ) : ViewModel() {
     /** The URL of the last attempt that reached the network, so a grant can re-run it. */
     private var lastAttemptedUrl: String? = null
+    private var attempt: Job? = null
 
     val state: StateFlow<ServerConnectUiState>
         field = MutableStateFlow<ServerConnectUiState>(ServerConnectUiState.Idle)
@@ -72,29 +74,33 @@ class ServerConnectViewModel(
         // Runs on [appScope], NOT viewModelScope: a successful verify calls setServerUrl, which flips the
         // global auth state (→ CheckingServer → NeedsLogin). That swap tears this screen — and its
         // viewModelScope — down mid-flight, so on viewModelScope the activation would cancel itself
-        // before completing, stranding the app on the "Checking server" spinner.
-        appScope.launch {
-            state.value =
-                when (val result = instanceRepository.verifyServer(url)) {
-                    is AppResult.Success -> {
-                        // The instance id both arms IP-follow (ConnectionCoordinator relocates by the
-                        // mDNS-advertised id, the same InstanceIdentity as ServerInfo.instanceId) and
-                        // tells a different server from this one — which starts from a clean library.
-                        try {
-                            adoptServer(url = result.data.verifiedUrl, instanceId = result.data.serverInfo.instanceId)
-                            ServerConnectUiState.Verified
-                        } catch (e: SecureStorageUnavailableException) {
-                            logger.warn(e) { "The server was verified but couldn't be stored" }
-                            ServerConnectUiState.Error(ServerConnectError.VerificationFailed(debugInfo = e.message))
-                        }
-                    }
-
-                    is AppResult.Failure -> {
-                        ServerConnectUiState.Error(mapFailure(result, url))
-                    }
-                }
-        }
+        // before completing, stranding the app on the "Checking server" spinner. Leaving the screen ends only the wait
+        // for an answer: a server that is being adopted by then finishes.
+        attempt = appScope.launch { state.value = verifyAndAdopt(url) }
     }
+
+    private suspend fun verifyAndAdopt(url: String): ServerConnectUiState =
+        when (val result = instanceRepository.verifyServer(url)) {
+            is AppResult.Success -> {
+                // The instance id both arms IP-follow (ConnectionCoordinator relocates by the
+                // mDNS-advertised id, the same InstanceIdentity as ServerInfo.instanceId) and
+                // tells a different server from this one — which starts from a clean library.
+                try {
+                    val [info, verifiedUrl] = result.data
+                    when (val chosen = adoptServer.choose(url = verifiedUrl, instanceId = info.instanceId)) {
+                        is AppResult.Success -> ServerConnectUiState.Verified
+                        is AppResult.Failure -> ServerConnectUiState.Error(refusal(chosen))
+                    }
+                } catch (e: SecureStorageUnavailableException) {
+                    logger.warn(e) { "The server was verified but couldn't be stored" }
+                    ServerConnectUiState.Error(ServerConnectError.VerificationFailed(debugInfo = e.message))
+                }
+            }
+
+            is AppResult.Failure -> {
+                ServerConnectUiState.Error(mapFailure(result, url))
+            }
+        }
 
     /**
      * Re-run the last attempt if — and only if — it failed because local network access was
@@ -115,6 +121,12 @@ class ServerConnectViewModel(
      * Network notice while a remote address is typed.
      */
     fun isClearlyRemoteAddress(rawUrl: String): Boolean = isClearlyRemoteServerAddress(rawUrl)
+
+    /** Whoever leaves before the server answers has turned back, and must not find themselves on it later. */
+    override fun onCleared() {
+        super.onCleared()
+        attempt?.cancel()
+    }
 
     /** Clear any error state so the user can retry. */
     fun clearError() {
@@ -156,6 +168,9 @@ class ServerConnectViewModel(
 
         return null
     }
+
+    private fun refusal(chosen: AppResult.Failure): ServerConnectError =
+        chosen.error as? ServerConnectError ?: ServerConnectError.VerificationFailed(debugInfo = chosen.error.debugInfo)
 
     private suspend fun mapFailure(
         result: AppResult.Failure,

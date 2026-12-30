@@ -54,11 +54,9 @@ class AdoptServerUseCaseTest :
             }
         }
 
-        test("Change Server forgot the connection, but a different server still starts clean") {
+        test("a move that was cut short forgot the connection, but a different server still starts clean") {
             runTest {
-                // The Login page's Change Server clears the connected id (it drives IP-follow, and a
-                // disconnected app must not relocate back to the old server). The library on the
-                // device still came from server A — that, not the connection, decides.
+                // The library on the device still came from server A, and that decides, not the connection.
                 val rig = Rig(previousId = null, libraryFrom = "server-a")
 
                 rig.adopt(url = "http://b.local:8080", instanceId = "server-b")

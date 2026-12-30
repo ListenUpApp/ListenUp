@@ -1,7 +1,11 @@
 package com.calypsan.listenup.client.domain.usecase.auth
 
+import com.calypsan.listenup.api.error.ServerConnectError
+import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.core.ServerUrl
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /**
  * Makes a verified server the app's server — and, when it is a DIFFERENT server from the one the
@@ -18,15 +22,35 @@ import com.calypsan.listenup.core.ServerUrl
  * showed empty.
  *
  * The comparison is against the server the local LIBRARY came from ([ServerConfig.getLibraryServerId]),
- * not the current connection: the Login page's Change Server forgets the connection first.
+ * not only the current connection, which an adoption that was cut short may have forgotten.
  *
  * An unidentified server ([instanceId] null — an invite whose server could not be verified) is
  * adopted without a wipe: guessing "different" would erase what may well be the same library.
+ *
+ * A server that somebody picks goes through [choose], which first asks [moveEveryone]: a device has one server for all
+ * the people on it, so one of them can't take the others' away.
  */
 class AdoptServerUseCase(
     private val serverConfig: ServerConfig,
+    private val moveEveryone: suspend (url: String, instanceId: String?) -> ServerConnectError? = { _, _ -> null },
     private val localSignOut: suspend () -> Unit,
 ) {
+    /**
+     * Adopts the server that somebody picked: found on the network, typed in, or named by an invite. On a failure the
+     * device is still on its old server and nothing has been forgotten.
+     *
+     * @throws com.calypsan.listenup.core.SecureStorageUnavailableException as [invoke] does.
+     */
+    suspend fun choose(
+        url: String,
+        instanceId: String?,
+    ): AppResult<Unit> {
+        moveEveryone(url, instanceId)?.let { return AppResult.Failure(it) }
+        // Forgetting the old sign-in already takes the screen that asked for this away, and its coroutine with it.
+        withContext(NonCancellable) { invoke(url, instanceId) }
+        return AppResult.Success(Unit)
+    }
+
     /**
      * Adopts the server reachable at [url], whose stable identity is [instanceId] when known.
      *
@@ -38,7 +62,7 @@ class AdoptServerUseCase(
         instanceId: String?,
     ) {
         if (instanceId != null) {
-            // The library's origin decides, since Change Server forgets the connection. The connection counts too:
+            // The library's origin decides, whatever became of the connection. The connection counts too:
             // an install from before the origin was recorded has nothing else, and the two differ only when an
             // earlier adoption was cut short.
             val knownServers = listOfNotNull(serverConfig.getLibraryServerId(), serverConfig.getConnectedServerId())

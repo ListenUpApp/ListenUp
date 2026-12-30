@@ -111,7 +111,7 @@ private class MovingProcess(
         decision = SignInDecision(session, scope)
     }
 
-    private val adoptServer = AdoptServerUseCase(settings, session::clearAuthTokens)
+    private val adoptServer = AdoptServerUseCase(settings, localSignOut = session::clearAuthTokens)
 
     suspend fun moveTo(server: String) = adoptServer(url = server, instanceId = "id of $server")
 }

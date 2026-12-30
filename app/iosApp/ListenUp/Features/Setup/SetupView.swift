@@ -26,7 +26,6 @@ struct SetupView: View {
     @State private var email = ""
     @State private var password = ""
     @State private var confirm = ""
-    @State private var changeServerError: String?
     @FocusState private var focusedField: SetupFocusField?
 
     // MARK: - Initialization
@@ -47,7 +46,7 @@ struct SetupView: View {
                 : nil
         ) {
             header
-            if let error = changeServerError ?? viewModel.generalError {
+            if let error = viewModel.generalError {
                 ErrorBanner(message: error)
             }
             nameFields
@@ -173,23 +172,13 @@ struct SetupView: View {
         }
     }
 
-    /// Nothing has been forgotten when this fails, so the listener can simply try again. Not while the account is being
-    /// created: it would land on a server already left.
+    /// Not while the account is being created: it would open the library over the servers.
     private func changeServer() {
         guard !viewModel.isLoading else { return }
-        changeServerError = nil
-        Task {
-            do {
-                try await dependencies.serverConfig.disconnectFromServer()
-            } catch {
-                Log.error("Change server failed", error: error)
-                changeServerError = String(localized: "auth.change_server_failed")
-            }
-        }
+        dependencies.serverChoice.begin()
     }
 
     private func submit() {
-        changeServerError = nil
         viewModel.submit(
             firstName: firstName,
             lastName: lastName,
