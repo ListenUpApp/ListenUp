@@ -71,6 +71,20 @@ class WhatPlaysTest :
                 player.positionMs.value shouldBe 10 * MIN
             }
         }
+
+        [true, false].forEach { isService ->
+            test("a book marked as finished with a story paused midway starts over as the book, service: $isService") {
+                partSpec(serviceSaves = isService) {
+                    if (isService) startService()
+                    hears(firstStory, to = 10 * MIN)
+                    pause()
+                    positions.markComplete(tales)
+                    testScope.runCurrent()
+                    isCalledAndPlays("The Great Gatsby", null)
+                    player.positionMs.value shouldBe 0L
+                }
+            }
+        }
     })
 
 private suspend fun JumpRig.playedElsewhere(entryId: ReadingOrderEntryId?) {

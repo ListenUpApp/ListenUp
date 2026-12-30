@@ -165,6 +165,12 @@ internal class PlayerPart(
         }
     }
 
+    /** Once the whole of [bookId] is over, opens the book instead of the part of it that is loaded, as [openBook] does. */
+    fun openBookIfOver(
+        bookId: BookId,
+        loaded: PlayerSessionState.Loaded?,
+    ): PlaybackStart? = of(bookId)?.takeIf { isBookOver(bookId) }?.let { openBook(it, startAtMs = null, loaded) }
+
     /** Where a move of the listener to [positionMs] takes [bookId]: no further than the ends of the part it plays as. */
     fun target(
         bookId: BookId,
