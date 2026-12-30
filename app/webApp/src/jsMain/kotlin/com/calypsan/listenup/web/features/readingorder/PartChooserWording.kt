@@ -51,10 +51,13 @@ internal val PartChooserPurpose.verb: String
 internal fun storiesHeading(count: Int): String =
     if (count == 1) "1 story in this book" else "$count stories in this book"
 
-/** "Add 9 parts", or "Use 2 parts" for a book that isn't in the order yet. */
+/** "Add 9 parts", or "Use 2 parts" for a book that isn't in the order yet. No number while nothing is chosen. */
 internal fun PartChooserUiState.Stories.finishLabel(): String {
-    val verb = if (purpose == PartChooserPurpose.Use) "Use" else "Add"
-    return "$verb ${partCount(chosenCount)}"
+    val isUse = purpose == PartChooserPurpose.Use
+    return when {
+        chosenCount == 0 -> if (isUse) "Use part" else "Add"
+        else -> "${if (isUse) "Use" else "Add"} ${partCount(chosenCount)}"
+    }
 }
 
 /** What stands under First chapter or Last chapter: "73 · Edgedancer", or that there is none yet. */

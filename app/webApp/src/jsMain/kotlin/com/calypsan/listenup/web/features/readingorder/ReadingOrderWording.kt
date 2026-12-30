@@ -41,12 +41,13 @@ internal fun spoken(event: ReadingOrderEditorEvent): String? =
 
 internal fun booksAdded(count: Int): String = if (count == 1) "Added 1 book" else "Added $count books"
 
-/** "Add 2 books", "Add 2 parts", or "Add 3 to the order" for some of each. */
+/** "Add" while nothing is chosen; then "Add 2 books", "Add 2 parts", or "Add 3 to the order" for some of each. */
 internal fun addLabel(state: AddBooksUiState.Ready): String {
     val count = state.selectedCount
-    return when (state.selectedParts) {
-        0 -> if (count == 1) "Add 1 book" else "Add $count books"
-        count -> "Add ${partCount(count)}"
+    return when {
+        count == 0 -> "Add"
+        state.selectedParts == 0 -> if (count == 1) "Add 1 book" else "Add $count books"
+        state.selectedParts == count -> "Add ${partCount(count)}"
         else -> "Add $count to the order"
     }
 }

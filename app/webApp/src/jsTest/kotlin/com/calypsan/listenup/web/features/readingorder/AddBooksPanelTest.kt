@@ -78,7 +78,8 @@ class AddBooksPanelTest :
 
         test("the button counts what it adds, and is off at nothing") {
             frames.onEditor {
-                add().textContent shouldBe "Add 0 books"
+                add().textContent shouldBe "Add"
+                add().getAttribute("aria-disabled") shouldBe "true"
                 click(add())
                 editor.calls.shouldBeEmpty()
 

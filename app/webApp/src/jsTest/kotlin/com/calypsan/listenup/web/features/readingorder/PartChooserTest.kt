@@ -383,7 +383,7 @@ class PartChooserTest :
                 find(".pc-stories h3").textContent shouldBe "2 stories in this book"
                 stories().map { it.textContent } shouldContainExactly
                     ["The Ferryman’s BellCh 1–3 · 1h 41m", "Salt and ThunderCh 4–6 · 2h 46m"]
-                button("Add 0 parts").getAttribute("aria-disabled") shouldBe "true"
+                button("Add").getAttribute("aria-disabled") shouldBe "true"
 
                 click(stories()[0])
                 stories().map { it.getAttribute("aria-checked") } shouldContainExactly ["true", "false"]
