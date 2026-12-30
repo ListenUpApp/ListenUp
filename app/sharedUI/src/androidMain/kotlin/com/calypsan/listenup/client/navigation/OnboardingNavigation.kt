@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.navigation
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import com.calypsan.listenup.client.design.LocalDeviceContext
 import androidx.compose.runtime.CompositionLocalProvider
@@ -78,6 +79,8 @@ internal fun AndroidPendingApprovalNavigation(
  * no race on a fresh install). On a successful claim the repository persists the
  * issued session (AuthState → Authenticated); once [JoinScreen] reports the claim
  * via `onClaimed`, the invite is consumed and auth-state routing takes over.
+ *
+ * Back drops the invite, as every step's own way out does. Leaving the app instead would keep it waiting for them.
  */
 @Composable
 internal fun JoinNavigation(
@@ -87,6 +90,7 @@ internal fun JoinNavigation(
     onComplete: () -> Unit,
     onCancel: () -> Unit,
 ) {
+    BackHandler(onBack = onCancel)
     JoinScreen(
         onClaimed = onComplete,
         onCancel = onCancel,
