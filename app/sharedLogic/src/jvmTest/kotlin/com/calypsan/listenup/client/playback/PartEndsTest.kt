@@ -334,6 +334,31 @@ class PartEndsTest :
             }
         }
 
+        test("Play starts the whole book over once that is marked as finished, with the part paused midway") {
+            partSpec {
+                hears(firstStory, to = 30 * MIN)
+                pause()
+                positions.markComplete(tales)
+                testScope.runCurrent()
+                session.session.playBook(tales, null)
+                testScope.runCurrent()
+                tracker.parts.of(tales).shouldBeNull()
+                player.positionMs.value shouldBe 0L
+            }
+        }
+
+        test("Play goes on with a part picked after the book was finished") {
+            partSpec {
+                finishTales()
+                hears(firstStory, to = 30 * MIN)
+                pause()
+                session.session.playBook(tales, null)
+                testScope.runCurrent()
+                tracker.parts.of(tales)?.entryId shouldBe firstStory
+                player.positionMs.value shouldBe 30 * MIN
+            }
+        }
+
         test("Play on a book left partway through a part goes on with the part, after another book too") {
             partSpec {
                 hears(firstStory, to = 30 * MIN)

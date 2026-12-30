@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.domain.readingorder
 
 import com.calypsan.listenup.client.core.comparableName
+import com.calypsan.listenup.client.domain.chapter.ChapterNumbering
 import com.calypsan.listenup.client.domain.chapter.ChapterNumbers
 import com.calypsan.listenup.client.domain.chapter.WRITTEN_NUMBER
 import com.calypsan.listenup.client.domain.model.BookSeries
@@ -62,9 +63,14 @@ data class ShownChapters(
 internal fun List<Chapter>.shownChapterNumbers(
     first: Int,
     last: Int,
+): ShownChapters? = ChapterNumbers.of(this).shownChapterNumbers(first, last)
+
+/** [shownChapterNumbers] of the chapters these numbers are for, for a caller that asks more than once. */
+internal fun ChapterNumbering.shownChapterNumbers(
+    first: Int,
+    last: Int,
 ): ShownChapters? {
-    val numbers = ChapterNumbers.of(this)
-    val shown = (first..last).mapNotNull(numbers::numberAt)
+    val shown = (first..last).mapNotNull(::numberAt)
     val isRange = shown.isNotEmpty() && shown.zipWithNext().all { [one, next] -> next > one }
     return if (isRange) ShownChapters(shown.first(), shown.last()) else null
 }

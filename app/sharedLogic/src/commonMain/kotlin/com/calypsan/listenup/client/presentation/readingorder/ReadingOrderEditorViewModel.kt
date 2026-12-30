@@ -93,6 +93,9 @@ class ReadingOrderEditorViewModel internal constructor(
 
     private val eventChannel = Channel<ReadingOrderEditorEvent>(Channel.BUFFERED)
 
+    /** The removals that can still be undone. */
+    private val undoable = mutableMapOf<RemovedBookToken, RemovedBook>()
+
     private val additions =
         ReadingOrderAdditions(
             id = id,
@@ -103,6 +106,7 @@ class ReadingOrderEditorViewModel internal constructor(
             guestsSupport = availabilities.observe(ServerFeature.READING_ORDER_GUESTS),
             errorBus = errorBus,
             write = ::write,
+            withRemoved = { it.withRemoved() },
             onBooksAdded = { count ->
                 val _ = eventChannel.trySend(ReadingOrderEditorEvent.BooksAdded(count))
             },
@@ -168,9 +172,6 @@ class ReadingOrderEditorViewModel internal constructor(
 
     /** The question to the server how many people follow the order, for the delete dialog that is open. */
     private var counting: Job? = null
-
-    /** The removals that can still be undone. */
-    private val undoable = mutableMapOf<RemovedBookToken, RemovedBook>()
 
     // ── Name ────────────────────────────────────────────────────────────────────
 
@@ -457,13 +458,13 @@ class ReadingOrderEditorViewModel internal constructor(
     private fun List<ReadingOrderEntry>.withRemoved(): List<ReadingOrderEntry> =
         undoable.values.fold(this) { entries, removed ->
             if (removed.entry in entries) return@fold entries
-            val at = entries.indexOf(removed.neighbourIn(entries)) + 1
+            val at = entries.indexOf(removed.above.nearestIn(entries)) + 1
             entries.take(at) + removed.entry + entries.drop(at)
         }
 
     /** Puts [removed] back behind the nearest entry that was above it and is still here, or first when none is. */
     private suspend fun restore(removed: RemovedBook): AppResult<Unit> {
-        val after = storedOrder()?.let { removed.neighbourIn(it.entries) }?.id
+        val after = storedOrder()?.let { removed.above.nearestIn(it.entries) }?.id
         return when (removed.entry) {
             is ReadingOrderEntry.WholeBook -> readingOrderRepository.restoreBook(id, removed.entry.bookId, after)
             is ReadingOrderEntry.Part -> readingOrderRepository.restorePart(id, removed.entry.id, after)
@@ -723,20 +724,7 @@ private data class RemovedBook(
     val title: String,
     val entry: ReadingOrderEntry,
     val above: List<ReadingOrderEntry>,
-) {
-    /**
-     * The one of [entries] it goes back behind: the nearest that was above it, or null when none is left. One that
-     * has itself been put back since is known by its book, its entry being new.
-     */
-    fun neighbourIn(entries: List<ReadingOrderEntry>): ReadingOrderEntry? =
-        above.firstNotNullOfOrNull { wanted ->
-            entries.firstOrNull { it.id == wanted.id }
-                ?: entries.firstOrNull { entry ->
-                    wanted is ReadingOrderEntry.WholeBook && entry is ReadingOrderEntry.WholeBook &&
-                        entry.bookId == wanted.bookId
-                }
-        }
-}
+)
 
 /** Every entry of the order in the sequence [rows] shows, those not among them beside what they follow. */
 private fun ReadingOrderContents.Open.entriesAs(rows: List<OrderedBookRow>): List<ReadingOrderEntry> {

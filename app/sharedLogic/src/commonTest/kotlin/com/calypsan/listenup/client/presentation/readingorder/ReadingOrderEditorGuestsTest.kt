@@ -5,6 +5,9 @@ import com.calypsan.listenup.client.TestData
 import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.ReadingOrders
+import com.calypsan.listenup.client.presentation.seriesdetail.harbourLibrary
+import com.calypsan.listenup.client.presentation.seriesdetail.harbourOrder
+import com.calypsan.listenup.client.presentation.seriesdetail.harbourSeries
 import com.calypsan.listenup.core.BookId
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -57,7 +60,7 @@ class ReadingOrderEditorGuestsTest :
 
                 editor.picker.groups
                     .flatMap { it.books }
-                    .map { it.book.id.value } shouldContainExactly ["well"]
+                    .map { it.book.id.value } shouldContainExactly ["north-pier"]
                 editor.rest.books.map { it.book.id.value } shouldContainExactly ["winter"]
             }
         }
@@ -68,7 +71,7 @@ class ReadingOrderEditorGuestsTest :
                 editor.searches("winter")
                 editor.viewModel.toggleBook("winter")
                 editor.searches("")
-                editor.viewModel.toggleBook("warbreaker")
+                editor.viewModel.toggleBook("tide-tables")
                 advanceUntilIdle()
                 editor.rest.books
                     .single()
@@ -77,7 +80,7 @@ class ReadingOrderEditorGuestsTest :
 
                 editor.viewModel.addSelectedBooks()
                 advanceUntilIdle()
-                editor.stored.takeLast(2) shouldContainExactly ["warbreaker", "winter"]
+                editor.stored.takeLast(2) shouldContainExactly ["tide-tables", "winter"]
                 editor.listed.last() shouldBe "winter"
 
                 editor.searches("winter")
@@ -119,19 +122,21 @@ class ReadingOrderEditorGuestsTest :
                 editor.rest shouldBe RestOfLibraryUi(needsNewer, [])
                 editor.picker.groups
                     .flatMap { it.books }
-                    .map { it.book.id.value } shouldContainExactly ["well"]
+                    .map { it.book.id.value } shouldContainExactly ["north-pier"]
             }
         }
     })
 
 private val ferry = [Chapter(id = "1", title = "The Ferry", duration = 60_000L, startTime = 0L)]
 
-/** An order of the Cosmere, in a library that has "Winter Tales" too. */
+/** An order of the harbour series, in a library that has "Winter Tales" too. */
 private fun TestScope.openWithLibrary(): OpenEditor =
     openEditor(
-        readingOrders = ReadingOrders([ultimate], readableBooks = setOf(BookId("winter"))),
+        readingOrders = ReadingOrders([harbourOrder], readableBooks = setOf(BookId("winter"))),
+        cosmere = harbourLibrary,
+        series = harbourSeries,
         guests = [TestData.bookListItem(id = "winter", title = "Winter Tales")],
-        chapters = mapOf("winter" to ferry, "well" to ferry),
+        chapters = mapOf("winter" to ferry, "north-pier" to ferry),
     ).also { it.orders.dividableBooks.value = setOf(BookId("winter")) }
 
 private val OpenEditor.rest get() = picker.restOfLibrary.shouldNotBeNull()
