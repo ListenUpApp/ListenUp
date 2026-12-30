@@ -411,7 +411,7 @@ private fun KeepPlaceAcrossLayouts(
     }
 }
 
-/** "Books · 12" and the way to add more, one under the other when they can't share a line. */
+/** "In this order · 12" and the way to add more, one under the other when they can't share a line. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BooksHeading(

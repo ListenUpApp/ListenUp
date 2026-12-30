@@ -207,7 +207,7 @@ struct ReadingOrderEditorAccessibilityTests {
         )
         defer { hosted.close() }
         let expected = [
-            "You're Offline", "Name", "Books can come from Cosmere", "Books · 4", "Add Books…", "1, Elantris",
+            "You're Offline", "Name", "Books can come from Cosmere", "In This Order · 4", "Add Books…", "1, Elantris",
             "2, The Final Empire", "3, The Hero of Ages", "4, Warbreaker", "Delete Reading Order"
         ]
         let found = expected.compactMap { hosted.stops(labelContaining: $0).last }

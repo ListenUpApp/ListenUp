@@ -200,7 +200,7 @@ class ReadingOrderEditorTest {
         nameField.assertTextEquals("Name", "Ultimate Read Order")
         composeRule.onNodeWithText("Series").assertIsDisplayed()
         composeRule.onNodeWithText("Cosmere").assertIsDisplayed()
-        composeRule.onNodeWithText("Books · 6").assertIsDisplayed()
+        composeRule.onNodeWithText("In this order · 6").assertIsDisplayed()
         row("The Final Empire").assertTextEquals("2", "The Final Empire", "Mistborn Era 1 · Book 1")
         row("Warbreaker").assertTextEquals("5", "Warbreaker", "Also in Cosmere")
         composeRule.onNodeWithText("You're offline").assertDoesNotExist()
@@ -226,7 +226,7 @@ class ReadingOrderEditorTest {
     fun `an order with no books says so, and can be given some`() {
         render(EditorFixtures.ready(rows = []))
 
-        composeRule.onNodeWithText("Books · 0").assertIsDisplayed()
+        composeRule.onNodeWithText("In this order · 0").assertIsDisplayed()
         composeRule.onNodeWithText("No books in this order yet").assertIsDisplayed()
         composeRule.onNodeWithText("Add books").performClick()
 
@@ -254,7 +254,7 @@ class ReadingOrderEditorTest {
         render(EditorFixtures.ready().copy(editing = tooOld))
 
         val button = composeRule.onAllNodesWithText("Add books", useUnmergedTree = true).onFirst().getUnclippedBoundsInRoot()
-        val heading = composeRule.onNodeWithText("Books · 6").getUnclippedBoundsInRoot()
+        val heading = composeRule.onNodeWithText("In this order · 6").getUnclippedBoundsInRoot()
         val reason = composeRule.onNodeWithText("Needs ListenUp server 0.9.21 or newer", useUnmergedTree = true)
         button.left shouldBeGreaterThan heading.right
         abs((reason.getUnclippedBoundsInRoot().right - button.right).value) shouldBeLessThan 2f
@@ -483,7 +483,7 @@ class ReadingOrderEditorTest {
         runAction("Elantris", "Remove from order")
         composeRule.waitForIdle()
 
-        composeRule.onNode(isHeading() and hasText("Books · 0")).assertIsFocused()
+        composeRule.onNode(isHeading() and hasText("In this order · 0")).assertIsFocused()
     }
 
     @Test
@@ -958,7 +958,7 @@ class ReadingOrderEditorTest {
         render(fontScale = 2f)
 
         [
-            "Books · 6", "Add books", "The Well of Ascension", "Mistborn Era 1 · Book 2", "Cosmere",
+            "In this order · 6", "Add books", "The Well of Ascension", "Mistborn Era 1 · Book 2", "Cosmere",
         ].forEach { composeRule.onNodeWithText(it, useUnmergedTree = true).assertNotClipped() }
         composeRule.onNodeWithContentDescription("Options for Elantris").assertTouchTargetAtLeast()
     }

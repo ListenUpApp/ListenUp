@@ -6,9 +6,9 @@ import Shared
 enum ReadingOrderEditorText {
     // MARK: - The editor
 
-    /// "Books · 12"
+    /// "In This Order · 12"
     static func booksHeading(_ count: Int) -> String {
-        String(format: String(localized: "series.order_books_heading"), Int32(count))
+        String(format: String(localized: "series.order_books_heading_ios"), Int32(count))
     }
 
     /// Under an order's series, new or made: "Books can come from Cosmere and its sub-series. Everyone who can see

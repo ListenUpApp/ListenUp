@@ -122,7 +122,7 @@ struct ReadingOrderEditorTextTests {
         #expect(ReadingOrderEditorText.added(2) == "Added 2 books")
         #expect(ReadingOrderEditorText.addButton(0) == "Add")
         #expect(ReadingOrderEditorText.addButton(1) == "Add (1)")
-        #expect(ReadingOrderEditorText.booksHeading(12) == "Books · 12")
+        #expect(ReadingOrderEditorText.booksHeading(12) == "In This Order · 12")
         #expect(ReadingOrderEditorText.newBooks(1, in: "Cosmere") == "1 new book in Cosmere isn't in this order")
         #expect(ReadingOrderEditorText.newBooks(2, in: "Cosmere") == "2 new books in Cosmere aren't in this order")
         #expect(ReadingOrderEditorText.addNewBooks(1) == "Add It")
