@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.features.nowplaying.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.design.MinTouchTarget
@@ -390,32 +391,23 @@ private fun CardActions(
 ) {
     val primaryLabel = primary.label(isStoryNext)
     val secondaryLabel = secondary?.label(isStoryNext)
-    ButtonGroup(
-        overflowIndicator = {},
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    // Not a ButtonGroup: that one crashes when its buttons don't fit in one row, as at large text on a phone.
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        customItem(
-            buttonGroupContent = {
-                Button(
-                    onClick = { onAction(primary) },
-                    shapes = ButtonDefaults.shapes(),
-                    modifier = Modifier.heightIn(min = MinTouchTarget),
-                ) { Text(primaryLabel) }
-            },
-            menuContent = {},
-        )
+        Button(
+            onClick = { onAction(primary) },
+            shapes = ButtonDefaults.shapes(),
+            modifier = Modifier.heightIn(min = MinTouchTarget),
+        ) { Text(primaryLabel, textAlign = TextAlign.Center) }
         if (secondary != null && secondaryLabel != null) {
-            customItem(
-                buttonGroupContent = {
-                    FilledTonalButton(
-                        onClick = { onAction(secondary) },
-                        shapes = ButtonDefaults.shapes(),
-                        modifier = Modifier.heightIn(min = MinTouchTarget),
-                    ) { Text(secondaryLabel) }
-                },
-                menuContent = {},
-            )
+            FilledTonalButton(
+                onClick = { onAction(secondary) },
+                shapes = ButtonDefaults.shapes(),
+                modifier = Modifier.heightIn(min = MinTouchTarget),
+            ) { Text(secondaryLabel, textAlign = TextAlign.Center) }
         }
     }
 }

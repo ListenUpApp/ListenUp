@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -20,6 +21,7 @@ import com.calypsan.listenup.client.presentation.player.PlayerCard
 import com.calypsan.listenup.client.presentation.player.PlayerCardAction
 import com.calypsan.listenup.client.presentation.player.PlayerCards
 import com.calypsan.listenup.client.presentation.player.PrimaryControl
+import com.calypsan.listenup.client.testing.AtFontScale
 import io.kotest.matchers.shouldBe
 import kotlinx.datetime.TimeZone
 import org.junit.Rule
@@ -27,6 +29,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** P32 and §3.7: the card per state, its words, and that each button sends its action. */
 @Config(qualifiers = "w412dp-h915dp")
@@ -38,16 +41,21 @@ class PlayerStateCardTest {
     private val actions = mutableListOf<PlayerCardAction>()
     private val rated = mutableListOf<Int>()
 
-    private fun card(card: PlayerCard) {
+    private fun card(
+        card: PlayerCard,
+        fontScale: Float = 1f,
+    ) {
         composeRule.setContent {
-            MaterialTheme {
-                PlayerStateCard(
-                    card = card,
-                    onAction = { actions += it },
-                    onRate = { rated += it },
-                    nowMs = NOW,
-                    zone = TimeZone.UTC,
-                )
+            AtFontScale(fontScale) {
+                MaterialTheme {
+                    PlayerStateCard(
+                        card = card,
+                        onAction = { actions += it },
+                        onRate = { rated += it },
+                        nowMs = NOW,
+                        zone = TimeZone.UTC,
+                    )
+                }
             }
         }
     }
@@ -124,6 +132,16 @@ class PlayerStateCardTest {
         composeRule.onNodeWithText("Book", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("Play next").performClick()
         actions shouldBe [PlayerCardAction.PlayNextBook]
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) // Real glyph widths: the buttons don't fit beside each other.
+    @Config(qualifiers = "w360dp-h915dp")
+    fun `at the largest font the buttons that don't fit in one row take two`() {
+        card(cardFor(PlayerPhase.Finished, PrimaryControl.ListenAgain, finished(next = NEXT)), fontScale = 2f)
+        val next = composeRule.onNodeWithText("Play next book").getUnclippedBoundsInRoot()
+        val again = composeRule.onNodeWithText("Listen again").getUnclippedBoundsInRoot()
+        (again.top >= next.bottom) shouldBe true
     }
 
     @Test
