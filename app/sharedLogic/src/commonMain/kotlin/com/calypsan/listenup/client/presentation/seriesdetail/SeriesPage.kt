@@ -164,7 +164,9 @@ internal fun seriesPage(
                 selected = orders.shown.asChoice().toUi(),
                 inheritedFrom = orders.shown.decidedBy?.let(lineage::crumbAbove),
                 groups = orders.offered.map { it.toUi(seriesWithBooks.series.id, orders) },
-                list = orders.shown.listing(books, places, lineage, entryBooks),
+                list =
+                    orders.shown
+                        .listing(books = books, bookPlaces = places, lineage = lineage, entryBooks = entryBooks),
                 justLooking = orders.followed?.toJustLooking(lineage),
             ),
         canMakeOrders = orders.access.canMake,
@@ -248,7 +250,9 @@ private fun ShownOrder.listing(
         is ShownOrder.UserMade -> {
             val booksById = books.associateBy { it.id }
             val rows =
-                places.mapNotNull { entryBooks.rowOf(it.toEntry(), it.number, booksById, bookPlaces) }
+                places.mapNotNull {
+                    entryBooks.rowOf(entry = it.toEntry(), number = it.number, books = booksById, places = bookPlaces)
+                }
             val placesByBook = places.groupBy { it.bookId }
             SeriesOrderList.Numbered(
                 name = order.name,

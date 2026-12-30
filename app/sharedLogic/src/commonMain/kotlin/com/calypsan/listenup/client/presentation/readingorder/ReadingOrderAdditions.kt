@@ -34,7 +34,13 @@ internal class ReadingOrderAdditions(
     private val write: (change: suspend () -> Unit) -> Unit,
     private val onBooksAdded: (count: Int) -> Unit,
 ) {
-    val picker = ReadingOrderBookPicker(contents, books, search, guestsSupport)
+    val picker =
+        ReadingOrderBookPicker(
+            contents = contents,
+            books = books,
+            search = search,
+            guestsSupport = guestsSupport,
+        )
     val chooser = PartChooser(contents, books)
 
     private val addedChannel = Channel<PartsAdded>(Channel.BUFFERED)
@@ -144,11 +150,11 @@ internal class ReadingOrderAdditions(
         val entries = entries()
         val before = entries.getOrNull(entries.indexOfFirst { it.id == book.entryId } - 1)
         return orders
-            .splitBook(id, book.entryId, choice.parts, keepsBook = !choice.bookLeaves)
+            .splitBook(id = id, entryId = book.entryId, parts = choice.parts, keepsBook = !choice.bookLeaves)
             .asAdded(choice.parts, instead = ReplacedBook(book.bookId, before?.id).takeIf { choice.bookLeaves })
     }
 
-    private suspend fun <T : Any> closeAfter(saved: AppResult<T>): T? =
+    private fun <T : Any> closeAfter(saved: AppResult<T>): T? =
         when (saved) {
             is AppResult.Success -> {
                 chooser.close()

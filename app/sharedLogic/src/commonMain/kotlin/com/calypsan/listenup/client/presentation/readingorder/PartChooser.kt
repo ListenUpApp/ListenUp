@@ -34,7 +34,7 @@ internal class PartChooser(
 
     private val book: Flow<ChooserBook?> =
         inputs
-            .map { it?.target?.bookId }
+            .map { it?.run { target.bookId } }
             .distinctUntilChanged()
             .flatMapLatest { bookId -> if (bookId == null) flowOf(null) else observeBook(bookId) }
 
@@ -112,18 +112,9 @@ internal class PartChooser(
         choice: PartChoice,
     ) {
         val story = choice.stories.getOrNull(index) ?: return
-        change {
-            it
-                .copy(
-                    chosenStories =
-                        if (story in
-                            it.chosenStories
-                        ) {
-                            it.chosenStories - story
-                        } else {
-                            it.chosenStories + story
-                        },
-                )
+        change { input ->
+            val chosen = input.chosenStories
+            input.copy(chosenStories = if (story in chosen) chosen - story else chosen + story)
         }
     }
 
@@ -394,7 +385,7 @@ private class ChooserBook(
         index: Int,
     ): Boolean =
         words.isEmpty() || chapters[index].title.contains(words, ignoreCase = true) ||
-            numbers.numberAt(index)?.toString()?.startsWith(words) == true
+            numbers.numberAt(index)?.run { toString().startsWith(words) } == true
 
     private fun chapterUi(
         index: Int,
@@ -411,10 +402,11 @@ private class ChooserBook(
         run: IntRange,
         target: PartTarget,
         contents: ReadingOrderContents.Open,
-    ): List<PartOverlapUi> =
-        contents.order.entries
+    ): List<PartOverlapUi> {
+        val changed = (target as? PartTarget.Change)?.run { part.id }
+        return contents.order.entries
             .filterIsInstance<ReadingOrderEntry.Part>()
-            .filter { it.bookId == book.id && it.id != (target as? PartTarget.Change)?.part?.id }
+            .filter { it.bookId == book.id && it.id != changed }
             .mapNotNull { other ->
                 val from = indexOf(other.first) ?: return@mapNotNull null
                 val to = indexOf(other.last) ?: return@mapNotNull null
@@ -425,6 +417,7 @@ private class ChooserBook(
                     PartOverlapUi(other.name, chapters.shownChapterNumbers(shared.first, shared.last))
                 }
             }
+    }
 }
 
 private val PartTarget.purpose: PartChooserPurpose

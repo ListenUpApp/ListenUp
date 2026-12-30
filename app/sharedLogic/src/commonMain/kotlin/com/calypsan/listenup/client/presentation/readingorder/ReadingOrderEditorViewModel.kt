@@ -91,6 +91,8 @@ class ReadingOrderEditorViewModel internal constructor(
         ).onEach { if (it is ReadingOrderContents.Open) catchUp(it) }
             .stateIn(viewModelScope, WhileSubscribedForUi, ReadingOrderContents.Loading)
 
+    private val eventChannel = Channel<ReadingOrderEditorEvent>(Channel.BUFFERED)
+
     private val additions =
         ReadingOrderAdditions(
             id = id,
@@ -154,8 +156,6 @@ class ReadingOrderEditorViewModel internal constructor(
 
     /** Parts were added, from the chooser or the list of books: what to announce, and to offer Undo for. */
     val partsAdded: Flow<PartsAdded> = additions.partsAdded
-
-    private val eventChannel = Channel<ReadingOrderEditorEvent>(Channel.BUFFERED)
 
     /** One-shot events: what to announce, and what to offer Undo for. */
     val events: Flow<ReadingOrderEditorEvent> = eventChannel.receiveAsFlow()
@@ -512,7 +512,7 @@ class ReadingOrderEditorViewModel internal constructor(
     /** The reader did something in the chapter chooser, or opened it. A server that takes no parts opens none. */
     fun onPartChooserEvent(event: PartChooserEvent) {
         val contents = open() ?: return
-        val takesParts = (state.value as? ReadingOrderEditorUiState.Ready)?.partsSupport?.isAvailable == true
+        val takesParts = (state.value as? ReadingOrderEditorUiState.Ready)?.run { partsSupport.isAvailable } == true
         val chooser = additions.chooser
         when (event) {
             is PartChooserEvent.OpenForRow -> {
@@ -731,9 +731,9 @@ private data class RemovedBook(
     fun neighbourIn(entries: List<ReadingOrderEntry>): ReadingOrderEntry? =
         above.firstNotNullOfOrNull { wanted ->
             entries.firstOrNull { it.id == wanted.id }
-                ?: entries.firstOrNull {
-                    wanted is ReadingOrderEntry.WholeBook && it is ReadingOrderEntry.WholeBook &&
-                        it.bookId == wanted.bookId
+                ?: entries.firstOrNull { entry ->
+                    wanted is ReadingOrderEntry.WholeBook && entry is ReadingOrderEntry.WholeBook &&
+                        entry.bookId == wanted.bookId
                 }
         }
 }

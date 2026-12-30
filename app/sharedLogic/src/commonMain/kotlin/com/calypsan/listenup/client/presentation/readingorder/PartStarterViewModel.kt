@@ -46,24 +46,28 @@ class PartStarterViewModel internal constructor(
     fun play(
         entryId: String,
         askFirst: Boolean,
-    ) = withPart(entryId) { part ->
-        if (!askFirst) {
-            start(part, placeJump::playPart)
-        } else {
-            viewModelScope.launch {
-                val lostMs = placeJump.placeLostBy(part)
-                if (lostMs == null) {
-                    start(part, placeJump::playPart)
-                } else {
-                    val lost = history.placeIn(part.bookId.value, lostMs)
-                    eventChannel.trySend(PartStarterEvent.WouldLosePlace(entryId, part.name, lost))
+    ) {
+        withPart(entryId) { part ->
+            if (!askFirst) {
+                start(part, placeJump::playPart)
+            } else {
+                viewModelScope.launch {
+                    val lostMs = placeJump.placeLostBy(part)
+                    if (lostMs == null) {
+                        start(part, placeJump::playPart)
+                    } else {
+                        val lost = history.placeIn(part.bookId.value, lostMs)
+                        eventChannel.trySend(PartStarterEvent.WouldLosePlace(entryId, part.name, lost))
+                    }
                 }
             }
         }
     }
 
     /** Play the part [entryId] from its beginning, wherever the listener left it. */
-    fun startOver(entryId: String) = withPart(entryId) { start(it, placeJump::startPartOver) }
+    fun startOver(entryId: String) {
+        withPart(entryId) { start(it, placeJump::startPartOver) }
+    }
 
     private fun withPart(
         entryId: String,

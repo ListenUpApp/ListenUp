@@ -24,6 +24,9 @@ internal class ReadingOrderBookPicker(
 ) {
     private val inputs = MutableStateFlow(PickerInputs())
 
+    /** The rows that are whole books. A book that is there only in part can still be added whole. */
+    private val ReadingOrderContents.Open.wholeBooks: List<OrderedBookRow> get() = rows.filter { it.part == null }
+
     /** What was last known of the rest of the library: [take] adds no book from there that is no longer to be seen. */
     private var library: Map<BookId, BookListItem> = emptyMap()
 
@@ -48,11 +51,11 @@ internal class ReadingOrderBookPicker(
 
     /** Choose [bookId], or take it back, its parts too. */
     fun toggle(bookId: String) =
-        inputs.update {
-            if (bookId in it.chosen || BookId(bookId) in it.parts) {
-                it.copy(chosen = it.chosen - bookId, parts = it.parts - BookId(bookId))
+        inputs.update { input ->
+            if (bookId in input.chosen || BookId(bookId) in input.parts) {
+                input.copy(chosen = input.chosen - bookId, parts = input.parts - BookId(bookId))
             } else {
-                it.copy(chosen = it.chosen + bookId)
+                input.copy(chosen = input.chosen + bookId)
             }
         }
 
@@ -152,9 +155,6 @@ internal class ReadingOrderBookPicker(
         val hasSearched = input.words.isNotEmpty() && matches.words.isNotEmpty()
         return if (rest.isNotEmpty() || hasSearched) RestOfLibraryUi(support, rest.map(rowOf)) else null
     }
-
-    /** The rows that are whole books. A book that is there only in part can still be added whole. */
-    private val ReadingOrderContents.Open.wholeBooks: List<OrderedBookRow> get() = rows.filter { it.part == null }
 
     private fun ReadingOrderContents.Open.choosable(input: PickerInputs): List<TakenItem> {
         val inOrder = wholeBooks.mapTo(HashSet()) { it.book.id }

@@ -39,6 +39,14 @@ internal class PlayerPart(
         parts.choose(part.copy(chosenAtMs = nowMillis()))
     }
 
+    /** Whether the whole of [bookId], and not only the part of it that is [loaded], is over. */
+    fun isBookOver(
+        bookId: BookId,
+        loaded: PlayerSessionState.Loaded?,
+    ): Boolean =
+        loaded?.bookId == bookId && loaded.phase == PlayerPhase.Finished &&
+            readout.savedPosition.value?.isFinishedAsBook == true
+
     /** The listener picked the book [bookId] itself. */
     fun chooseBook(bookId: BookId) = parts.chooseBook(bookId, nowMillis())
 

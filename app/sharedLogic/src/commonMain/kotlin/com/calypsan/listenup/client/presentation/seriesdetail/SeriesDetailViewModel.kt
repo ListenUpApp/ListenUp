@@ -144,7 +144,7 @@ class SeriesDetailViewModel internal constructor(
                         flow5 = newOrderDialog,
                     ) { [page, parts], positions, folds, [canEdit, online, makingOrders], newOrder ->
                         if (page != null) {
-                            buildReadyState(page, positions, parts, folds).copy(
+                            buildReadyState(page = page, positions = positions, parts = parts, folds = folds).copy(
                                 canEditMetadata = canEdit,
                                 isOnline = online,
                                 makingOrders = makingOrders,
@@ -183,7 +183,9 @@ class SeriesDetailViewModel internal constructor(
                     .map { orders to it }
             },
         ) { seriesWithBooks, lineage, [orders, entryBooks] ->
-            seriesWithBooks?.let { seriesPage(it, lineage, orders, entryBooks) }
+            seriesWithBooks?.let {
+                seriesPage(seriesWithBooks = it, lineage = lineage, orders = orders, entryBooks = entryBooks)
+            }
         }
 
     /** [page] with how far the reader is with the parts of books it lists, which changes as they play. */
