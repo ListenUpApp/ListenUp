@@ -231,6 +231,7 @@ private fun BarChapterPicker(
         chapterRemainingMs = progress.chapterRemainingMs,
         bookDurationMs = state.book.durationMs,
         playingPart = playingPart,
+        isOver = state.phase == PlayerPhase.Finished,
         onPick = { index ->
             onSeekToChapter(index)
             panels.chapters = null

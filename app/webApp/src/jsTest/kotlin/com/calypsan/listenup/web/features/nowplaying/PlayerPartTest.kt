@@ -150,6 +150,19 @@ class PlayerPartTest :
             page.findAll(".np-row").none { it.getAttribute("aria-label").orEmpty().contains("Leaves") } shouldBe true
         }
 
+        test("once a part has ended, no chapter in the list plays") {
+            val ended = PlayingPartUiState.Ended(WinterTales.ended())
+            val page = page(state = WinterTales.book(chapterIndex = 5, phase = PlayerPhase.Finished), playingPart = ended)
+            page.rows() shouldBe ["4", "5", "6"]
+            page.findAll(".np-row.on, .np-row[aria-current], .np-row-now").shouldBeEmpty()
+            page.findAll(".np-row")[2].getAttribute("aria-label") shouldBe "Play from chapter 6: Night 6, 10:00"
+
+            page.find(".np-phone .np-pills button:last-child").click()
+            awaitFrame()
+            page.findAll(".chap-row").size shouldBe 3
+            page.findAll(".chap-row.on, .chap-row[aria-current], .chap-now").shouldBeEmpty()
+        }
+
         test("the whole book, and a part of another book, change nothing") {
             for (state in [PlayingPartUiState.WholeBook, PlayingPartUiState.Playing(WinterTales.part())]) {
                 val page = page(state = WinterTales.book(id = "other"), playingPart = state)

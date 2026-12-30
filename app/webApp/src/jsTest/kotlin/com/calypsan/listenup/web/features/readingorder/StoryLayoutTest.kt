@@ -20,8 +20,13 @@ import com.calypsan.listenup.web.zoomTextTo200
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.doubles.shouldBeGreaterThanOrEqual
+import io.kotest.matchers.doubles.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
+import com.calypsan.listenup.web.features.nowplaying.fixedPartPlayback
+import com.calypsan.listenup.web.features.nowplaying.fixedPlayback
+import com.calypsan.listenup.web.mountAt
 import org.w3c.dom.HTMLElement
 
 private const val SMALLEST = 320
@@ -140,6 +145,39 @@ class StoryLayoutTest :
                         frame.zoomTextTo200()
                         repeat(2) { awaitFrame() }
                         frame.outside(frame.find(".np-page")).shouldBeEmpty()
+                    }
+                }
+            }
+        }
+
+        [1280 to 800, 1280 to 900, 1440 to 900, 1920 to 1080].forEach { [width, height] ->
+            test("what the end of a story offers is in view at $width × $height, over the player bar") {
+                val ends = STORY_PLAYER_STATES.filterValues { it is PlayingPartUiState.Ended }
+                ends.forEach { [name, state] ->
+                    val frame = frames.host(width, height)
+                    val playback =
+                        fixedPlayback(
+                            state = WinterTales.book(chapterIndex = 5, phase = PlayerPhase.Finished),
+                            progress = WinterTales.progress(minutes = 30),
+                            part = fixedPartPlayback(state),
+                        )
+                    val [_, router, composition] = mountAt("/playing", into = frame, openPlayback = playback)
+                    try {
+                        repeat(6) { awaitFrame() }
+                        frame.window.document
+                            .asDynamic()
+                            .compatMode
+                            .unsafeCast<String>() shouldBe "CSS1Compat"
+                        val bar = frame.rect(frame.find(".tport"))
+                        bar.bottom shouldBe height.toDouble().plusOrMinus(1.0)
+                        val offers = frame.findAll(".np-cardslot .np-part-end button")
+                        offers.isEmpty() shouldBe false
+                        offers.forEach { button ->
+                            withClue("$name: ${button.textContent}") { frame.rect(button).bottom shouldBeLessThanOrEqual bar.top }
+                        }
+                    } finally {
+                        composition.dispose()
+                        router.dispose()
                     }
                 }
             }

@@ -612,6 +612,15 @@ div.panel-pop {
 @media (min-width: 1024px) { .np-cols { grid-template-columns:380px minmax(0, 1fr); } }
 .np-bookcol { display:flex; flex-direction:column; gap:var(--sp-12); min-width:0; }
 .np-cover { display:block; width:380px; max-width:100%; }
+/* The cover's words are the column's own lines, until the end sets them beside a smaller cover: what comes next then
+   stays in view above the bar. */
+.np-who { display:contents; }
+@media (min-width: 760px) {
+  .np-bookcol.is-over { display:grid; grid-template-columns:128px minmax(0, 1fr); align-items:center; column-gap:var(--sp-16); }
+  .np-bookcol.is-over > * { grid-column:1 / -1; }
+  .np-bookcol.is-over > .np-cover { grid-column:1; width:100%; }
+  .np-bookcol.is-over > .np-who { grid-column:2; display:flex; flex-direction:column; gap:var(--sp-8); min-width:0; }
+}
 .np-page p { margin:0; }
 .np-page .np-series { display:block; font-size:var(--fs-small); font-weight:600; color:var(--ink-2); }
 .np-page .np-sep { color:var(--ink-3); }

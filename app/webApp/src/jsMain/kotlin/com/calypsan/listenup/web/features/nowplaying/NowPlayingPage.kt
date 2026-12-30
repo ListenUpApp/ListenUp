@@ -1,6 +1,7 @@
 package com.calypsan.listenup.web.features.nowplaying
 
 import androidx.compose.runtime.DisposableEffect
+import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.playback.PlayingPart
 import com.calypsan.listenup.client.presentation.player.PartEnded
 import com.calypsan.listenup.client.presentation.player.PlayingPartUiState
@@ -237,6 +238,7 @@ fun NowPlayingPage(
     val shown = playingPart.inBook(state)
     val part = shown.part
     val card = pageCardOf(state, shown)
+    val isOver = state.phase == PlayerPhase.Finished
     PagePickerDialogs(state, shown, progress, pickers, actions, boostUnavailable)
     var pageElement by remember { mutableStateOf<HTMLElement?>(null) }
     val compact = rememberIsCompactAt(pageElement)
@@ -277,10 +279,14 @@ fun NowPlayingPage(
             attr(ATTR_ROLE, "status")
         }) { shown.ending?.let { ended -> Text(PlayingPartWords.spokenEnding(ended)) } }
         Div(attrs = { classes("np-cols") }) {
-            Section(attrs = { classes("np-bookcol") }) {
+            Section(attrs = {
+                classes("np-bookcol")
+                // Smaller art, so that what comes next is in view without scrolling.
+                if (isOver) classes("is-over")
+            }) {
                 BookIdentity(state, part, actions)
-                // What is left of a part that has ended is nothing: its card says the rest.
-                if (shown.ending == null) BookCard(state, part, progress)
+                // Nothing is left of what has ended: its own card says the rest.
+                if (!isOver) BookCard(state, part, progress)
                 PhoneControls(state, part, progress, actions, pickers, card)
                 shown.left?.let { left -> BackToPartButton(left, actions.part.onReturnToPart) }
                 // Wider, the bar is the transport; the card sits at the foot of the book column.
@@ -299,6 +305,7 @@ fun NowPlayingPage(
                         chapterFraction = progress.chapterFraction,
                         bookDurationMs = book.durationMs,
                         playingPart = shown,
+                        isOver = isOver,
                         onPick = actions.onSeekToChapter,
                     )
                 }
@@ -378,7 +385,6 @@ private fun BookIdentity(
     actions: NowPlayingActions,
 ) {
     val book = state.book
-    val chapter = state.chapter
     val bookHref = Routes.Book.detail(book.id).toUrl()
     // Out of the tab order and the accessibility tree: the title below is the one Go to book a keyboard reaches. A
     // pointer still gets the whole cover as a target, routed in-app on a plain click like any link.
@@ -402,6 +408,19 @@ private fun BookIdentity(
             eager = true,
         )
     }
+    Div(attrs = { classes("np-who") }) { BookWords(state, part, actions) }
+}
+
+/** The words of [BookIdentity], beside or under the cover. */
+@Composable
+private fun BookWords(
+    state: PlayerUiState.Loaded,
+    part: PlayingPart?,
+    actions: NowPlayingActions,
+) {
+    val book = state.book
+    val chapter = state.chapter
+    val bookHref = Routes.Book.detail(book.id).toUrl()
     // Wider, the series, the authors and the narrators each have a line; a phone keeps the title, the chapter and who
     // narrates it, centred on the cover (Simon, 2026-10-27), and More carries Go to series and Go to author.
     // A part says where it is from instead.
@@ -639,6 +658,7 @@ private fun PagePickerDialogs(
         chapterRemainingMs = progress.chapterRemainingMs,
         bookDurationMs = state.book.durationMs,
         playingPart = playingPart,
+        isOver = state.phase == PlayerPhase.Finished,
         onPick = { index ->
             actions.onSeekToChapter(index)
             pickers.chapters = null

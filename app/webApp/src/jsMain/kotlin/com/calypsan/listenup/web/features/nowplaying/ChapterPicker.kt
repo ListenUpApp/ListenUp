@@ -48,6 +48,8 @@ internal fun ChapterPicker(
     onDismiss: () -> Unit,
     /** What plays of the book: the list keeps to a part's chapters until all are asked for. */
     playingPart: PlayingPartUiState = PlayingPartUiState.WholeBook,
+    /** Whether what plays has come to its end: the current chapter is then where it stopped, and doesn't play. */
+    isOver: Boolean = false,
 ) {
     AdaptivePanel(
         open = open,
@@ -67,7 +69,7 @@ internal fun ChapterPicker(
             listed.rows.forEach { chapter ->
                 key(chapter.startMs) {
                     UnderHeadings(chapter, inBook) {
-                        ChapterRow(chapter, listed, chapterRemainingMs, current, onPick)
+                        ChapterRow(chapter, listed, isOver, chapterRemainingMs, current, onPick)
                     }
                 }
             }
@@ -96,11 +98,12 @@ internal fun ChapterPicker(
 private fun ChapterRow(
     chapter: PlayerChapterRow,
     listed: ListedChapters,
+    isOver: Boolean,
     chapterRemainingMs: Long,
     current: RowNode,
     onPick: (Int) -> Unit,
 ) {
-    val isCurrent = chapter.isCurrent
+    val isCurrent = chapter.isCurrent && !isOver
     val part = chapter.partItHeads()
     val now: @Composable () -> Unit = {
         Span(attrs = { classes("chap-now") }) { Text(NowPlayingWords.playingLeft(chapterRemainingMs)) }
@@ -116,7 +119,7 @@ private fun ChapterRow(
         val label = PlayerSheetWords.chapterRowLabel(chapter, isCurrent, chapterRemainingMs)
         attr("aria-label", listed.spoken(chapter, label))
         onClick { onPick(chapter.index) }
-        if (isCurrent) {
+        if (chapter.isCurrent) {
             ref { element ->
                 current.element = element
                 onDispose { if (current.element == element) current.element = null }

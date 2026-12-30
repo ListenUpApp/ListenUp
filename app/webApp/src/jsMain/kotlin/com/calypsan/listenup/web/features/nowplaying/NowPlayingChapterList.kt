@@ -56,6 +56,8 @@ internal fun NowPlayingChapterList(
     bookDurationMs: Long,
     /** What plays of the book: the list keeps to a part's chapters until all are asked for. */
     playingPart: PlayingPartUiState = PlayingPartUiState.WholeBook,
+    /** Whether what plays has come to its end: the current chapter is then where it stopped, and doesn't play. */
+    isOver: Boolean = false,
     onPick: (Int) -> Unit,
 ) {
     if (rows.isEmpty()) return
@@ -109,7 +111,7 @@ internal fun NowPlayingChapterList(
                                 ChapterRow(
                                     row = row,
                                     listed = listed,
-                                    isCurrent = row.index == currentIndex,
+                                    isCurrent = row.index == currentIndex && !isOver,
                                     chapterRemainingMs = chapterRemainingMs,
                                     chapterFraction = chapterFraction,
                                     onPick = onPick,
