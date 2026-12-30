@@ -88,8 +88,8 @@ struct HomeRow: Identifiable, Equatable {
     }
 }
 
-/// Something wrong that trying again may help.
-enum HomeNotice: Equatable { case serverUnreachable, offline, listeningNotLoaded }
+/// Something that keeps new things away. Trying again may help, except where their sign-in has lapsed.
+enum HomeNotice: Equatable { case serverUnreachable, offline, listeningNotLoaded, signedOut }
 
 /// What Home is made from.
 struct HomeSources: Equatable {
@@ -137,6 +137,8 @@ enum HomePage: Equatable {
     case failed(String)
     /// The first books are on their way, and nothing is in progress yet.
     case arriving(HomeSources.Arrived?, soFar: HomeRow?)
+    /// Nothing to go on with, and why: the library can't come until that is put right.
+    case stopped(HomeNotice, soFar: HomeRow?)
     case empty
     case rows([HomeRow], notice: HomeNotice?)
 
@@ -164,7 +166,12 @@ enum HomePage: Equatable {
         let started = Self.started(listening, loaded: sources.loaded)
         if started.isEmpty, listening.notice != .listeningNotLoaded {
             if listening.isArriving {
-                self = .arriving(listening.arrived, soFar: HomeRow(.soFar, .books(recent)))
+                let soFar = HomeRow(.soFar, .books(recent))
+                if let notice = listening.notice {
+                    self = .stopped(notice, soFar: soFar)
+                } else {
+                    self = .arriving(listening.arrived, soFar: soFar)
+                }
                 return
             }
             if sources.fresh == .loading || sources.recent == .loading {
@@ -182,7 +189,23 @@ enum HomePage: Equatable {
             HomeRow(.shelves, .shelves(listening.shelves)),
             HomeRow(.others, .books(sources.others.value ?? []))
         ].compactMap(\.self)
-        self = rows.isEmpty && listening.notice == nil ? .empty : .rows(rows, notice: listening.notice)
+        self = if !rows.isEmpty {
+            .rows(rows, notice: listening.notice)
+        } else if let notice = listening.notice {
+            .stopped(notice, soFar: nil)
+        } else {
+            .empty
+        }
+    }
+
+    /// The page for somebody whose sign-in may have lapsed: then nothing more can come, and trying again won't help.
+    func seen(isSignedOut: Bool) -> HomePage {
+        guard isSignedOut else { return self }
+        return switch self {
+        case .arriving(_, let soFar), .stopped(_, let soFar): .stopped(.signedOut, soFar: soFar)
+        case .failed, .empty: .stopped(.signedOut, soFar: nil)
+        case .loading, .rows: self
+        }
     }
 
     private static func started(_ listening: HomeSources.Listening, loaded: HomeCard?) -> [HomeCard] {

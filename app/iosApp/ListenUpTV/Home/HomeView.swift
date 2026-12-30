@@ -24,17 +24,19 @@ struct HomeView: View {
             .background { WashView(colour: wash.colour).ignoresSafeArea() }
             .task(id: focused) { await wash.follow(book(at: focused)) }
             .onChange(of: loaded, initial: true) { _, card in observer.follow(loaded: card) }
-            .onChange(of: observer.page) { before, page in
+            .onChange(of: page) { before, page in
                 ScreenRest.shared.covers = page.covers
                 if !before.hasRows, case .rows(let rows, _) = page { focused = first(of: rows) }
             }
     }
 
+    private var page: HomePage { observer.page.seen(isSignedOut: isSignedOut) }
+
     private var loaded: HomeCard? { TelevisionPlayer.loadedCard }
 
     @ViewBuilder
     private var content: some View {
-        switch observer.page {
+        switch page {
         case .loading:
             // With nothing to hold the focus, the sidebar would take it and open.
             ProgressView().accessibilityLabel(String(localized: "tv.loading_a11y")).focusable()
@@ -55,6 +57,24 @@ struct HomeView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollClipDisabled()
+        case .stopped(let notice, nil):
+            MessageView(symbol: notice.symbol, title: notice.text.titleStyled, text: notice.explanation) {
+                wayOn(from: notice)
+            }
+        case .stopped(let notice, let soFar?):
+            ScrollView {
+                VStack(alignment: .leading, spacing: 60) {
+                    VStack(alignment: .leading, spacing: 24) {
+                        Text(notice.text.titleStyled).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                        Text(notice.explanation).foregroundStyle(.secondary)
+                        wayOn(from: notice)
+                    }
+                    .focusSection()
+                    row(soFar)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollClipDisabled()
         case .rows(let rows, let notice):
             ScrollView {
                 VStack(alignment: .leading, spacing: 60) {
@@ -69,6 +89,11 @@ struct HomeView: View {
 
     private var tryAgain: some View {
         Button(String(localized: "common.try_again").titleStyled) { observer.tryAgain() }
+    }
+
+    @ViewBuilder
+    private func wayOn(from notice: HomeNotice) -> some View {
+        if notice == .signedOut { SignInButton() } else { tryAgain }
     }
 
     @ViewBuilder
@@ -129,9 +154,9 @@ struct HomeView: View {
 
     private func book(at spot: Spot?) -> BookRow? {
         guard let spot else { return nil }
-        let rows: [HomeRow] = switch observer.page {
+        let rows: [HomeRow] = switch page {
         case .rows(let rows, _): rows
-        case .arriving(_, let soFar): [soFar].compactMap(\.self)
+        case .arriving(_, let soFar), .stopped(_, let soFar): [soFar].compactMap(\.self)
         case .loading, .failed, .empty: []
         }
         return switch rows.first(where: { $0.kind == spot.row })?.content {
@@ -163,13 +188,25 @@ private extension HomeRow.Kind {
 }
 
 private extension HomeNotice {
-    var symbol: String { self == .listeningNotLoaded ? "exclamationmark.triangle" : "wifi.slash" }
+    var symbol: String {
+        switch self {
+        case .serverUnreachable, .offline: "wifi.slash"
+        case .listeningNotLoaded: "exclamationmark.triangle"
+        case .signedOut: "person.crop.circle.badge.exclamationmark"
+        }
+    }
+
+    var explanation: String {
+        self == .signedOut
+            ? String(localized: "tv.cause_auth_session_expired") : String(localized: "tv.failed_text")
+    }
 
     var text: String {
         switch self {
         case .serverUnreachable: String(localized: "tv.server_unreachable")
         case .offline: String(localized: "tv.offline")
         case .listeningNotLoaded: String(localized: "home.couldnt_load_listening")
+        case .signedOut: String(localized: "shell.session_lapsed_title")
         }
     }
 }
