@@ -162,7 +162,7 @@ private fun chapterWords(
 ): String = title ?: number?.let { "Chapter $it" } ?: "Whole book"
 
 /**
- * What the tab puts in front of the page's name while a book, or a part of one, plays: "Bridge Four · The Way of Kings",
+ * What the tab puts in front of the page's name while a book, or a part of one, plays: "Night 5 · Winter Tales",
  * the chapter as the book names it; null while it is paused, finished, failing or not loaded, so a paused book does not
  * rename every tab for days.
  */

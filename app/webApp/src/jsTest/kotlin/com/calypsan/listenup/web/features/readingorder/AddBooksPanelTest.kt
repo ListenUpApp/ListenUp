@@ -43,10 +43,10 @@ class AddBooksPanelTest :
         }
 
         test("a series with no sub-series heads its books with its own name") {
-            val flat = cosmereBooks().let { it.copy(groups = [it.groups.first().copy(path = [])]) }
+            val flat = cosmereBooks().let { it.copy(seriesName = "Lantern Coast", groups = [it.groups.first().copy(path = [])]) }
             frames.onEditor(FakeOrderEditor(books = flat)) {
-                findAll(".ro-add-h").single().textContent shouldBe "From Cosmere"
-                findAll(".ro-add [role=group]").single().getAttribute("aria-label") shouldBe "From Cosmere"
+                findAll(".ro-add-h").single().textContent shouldBe "From Lantern Coast"
+                findAll(".ro-add [role=group]").single().getAttribute("aria-label") shouldBe "From Lantern Coast"
             }
         }
 

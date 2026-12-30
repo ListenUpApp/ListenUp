@@ -77,7 +77,7 @@ internal fun OrderedBooks(
     if (list.notInOrder.isNotEmpty()) NotInOrder(state, list, actions)
 }
 
-/** One place in the order: "4", the book or the part of one, and "Mistborn Era 1 · Book 3 · 42%". */
+/** One place in the order: "4", the book or the part of one, and "Lantern Coast · Book 3 · 42%". */
 @Composable
 private fun NumberedBook(
     state: SeriesDetailUiState.Ready,

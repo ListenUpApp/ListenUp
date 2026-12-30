@@ -52,7 +52,7 @@ internal fun addLabel(state: AddBooksUiState.Ready): String {
     }
 }
 
-/** "Mistborn › Mistborn Era 1", "Also in Cosmere", or "From Cosmere" for the one group of a series without sub-series. */
+/** "Lantern Coast › The Harbour", "Also in Lantern Coast", or "From Lantern Coast" for the one group of a series without sub-series. */
 internal fun AddBooksGroupUi.heading(seriesName: String): String =
     when {
         path.isEmpty() -> fromSeries(seriesName)
