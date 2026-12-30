@@ -171,9 +171,9 @@ private class Place(
     livePositionMs: Long?,
 ) {
     private val part: PlayingPart? = next.part
-    private val place = next.place
+    private val saved = next.place
     private val positionMs: Long =
-        livePositionMs?.takeUnless { next.isElsewhere } ?: place?.positionMs ?: 0L
+        livePositionMs?.takeUnless { next.isElsewhere } ?: saved?.positionMs ?: 0L
 
     /** Whether [part] has ended or, for the book itself, it is finished. A finished book can have a part under way. */
     val isOver: Boolean
@@ -181,7 +181,7 @@ private class Place(
             if (part != null) {
                 part.isAtEnd(positionMs)
             } else {
-                BookProgress.of(positionMs, book.duration, place?.isFinished == true) is BookProgress.Finished
+                BookProgress.of(positionMs, book.duration, saved?.isFinished == true) is BookProgress.Finished
             }
 
     fun toListening(choice: Choice): NowListening.Listening {
