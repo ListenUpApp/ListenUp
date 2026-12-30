@@ -75,6 +75,9 @@ dialog.dlg.pc-dlg .dlg-body {
 /* ---- the stories of a collection ---- */
 .pc-stories { flex: 1; min-height: 0; padding: 0 14px 10px; overflow-y: auto; }
 .pc-stories .ro-book > svg { flex: none; color: var(--ink-2); }
+.pc-stories-h { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--sp-8); padding: var(--sp-8) 0 0; }
+.pc-stories-h .ro-add-h { margin: 0; }
+.pc-foot { flex: none; display: flex; flex-direction: column; gap: 10px; padding: var(--sp-12) 14px 14px; border-top: 1px solid var(--line); }
 
 @media (min-width: 760px) {
   dialog.dlg.pc-dlg {

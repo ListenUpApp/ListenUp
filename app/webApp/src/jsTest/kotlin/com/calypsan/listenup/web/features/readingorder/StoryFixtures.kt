@@ -221,8 +221,41 @@ internal class FakePartChooser(
                 is PartChooserEvent.ChooseChapters -> LanternCoast.choosing(hasStories = true)
                 is PartChooserEvent.ChooseStories -> LanternCoast.choosingStories()
                 is PartChooserEvent.Done -> state
-                else -> if (state is PartChooserUiState.Chapters) choose(state, event) else state
+                else -> choose(state, event)
             }
+    }
+
+    private fun choose(
+        state: PartChooserUiState,
+        event: PartChooserEvent,
+    ): PartChooserUiState =
+        when (state) {
+            is PartChooserUiState.Chapters -> choose(state, event)
+            is PartChooserUiState.Stories -> choose(state, event)
+            else -> state
+        }
+
+    private fun choose(
+        state: PartChooserUiState.Stories,
+        event: PartChooserEvent,
+    ): PartChooserUiState.Stories {
+        val stories =
+            when (event) {
+                is PartChooserEvent.ToggleStory -> {
+                    state.stories.map { if (it.index == event.index) it.copy(isChosen = !it.isChosen) else it }
+                }
+
+                is PartChooserEvent.SelectAllStories -> {
+                    state.stories.map { it.copy(isChosen = event.isChosen) }
+                }
+
+                else -> {
+                    state.stories
+                }
+            }
+        val chosen = stories.count { it.isChosen }
+        val bookLeaves = if (event is PartChooserEvent.TakeBookOut) event.leaves else state.bookLeaves
+        return state.copy(stories = stories, chosenCount = chosen, canFinish = chosen > 0, bookLeaves = bookLeaves)
     }
 
     private fun choose(
@@ -284,9 +317,14 @@ internal fun storyEditor(
     opensWith: PartChooserUiState = LanternCoast.choosing(),
     books: AddBooksUiState = LanternCoast.books(),
     overlaps: (IntRange) -> List<PartOverlapUi> = { [] },
+    onEvent: (PartChooserEvent) -> Unit = {},
 ): FakeOrderEditor {
     val editor = FakeOrderEditor(LanternCoast.editor(), books)
-    editor.onChooserEvent = FakePartChooser(editor, opensWith, overlaps)::answer
+    val chooser = FakePartChooser(editor, opensWith, overlaps)
+    editor.onChooserEvent = { event ->
+        onEvent(event)
+        chooser.answer(event)
+    }
     return editor
 }
 

@@ -46,6 +46,16 @@ internal val PartChooserPurpose.verb: String
             PartChooserPurpose.Change -> "Save"
         }
 
+/** "9 stories in this book". */
+internal fun storiesHeading(count: Int): String =
+    if (count == 1) "1 story in this book" else "$count stories in this book"
+
+/** "Add 9 parts", or "Use 2 parts" for a book that isn't in the order yet. */
+internal fun PartChooserUiState.Stories.finishLabel(): String {
+    val verb = if (purpose == PartChooserPurpose.Use) "Use" else "Add"
+    return "$verb ${partCount(chosenCount)}"
+}
+
 /** What stands under First chapter or Last chapter: "73 · Edgedancer", or that there is none yet. */
 internal fun PartChooserUiState.Chapters.chosenAt(end: PartEnd): String {
     val chapter = if (end == PartEnd.First) first else last

@@ -1,6 +1,7 @@
 package com.calypsan.listenup.web.features.readingorder
 
 import com.calypsan.listenup.client.domain.readingorder.ShownChapters
+import com.calypsan.listenup.client.presentation.readingorder.PartChooserEvent
 import com.calypsan.listenup.client.presentation.readingorder.PartChooserPurpose
 import com.calypsan.listenup.client.presentation.readingorder.PartChooserUiState
 import com.calypsan.listenup.client.presentation.readingorder.PartOverlapUi
@@ -357,6 +358,44 @@ class PartChooserTest :
 
                 find("dialog.pc-dlg h2").textContent shouldBe "Parts of Lanterns at Low Tide"
                 awaitFocus { findAll(".pc-stories .ro-book").first() }
+            }
+        }
+
+        test("the stories of a book are ticked and added together") {
+            val asked = mutableListOf<PartChooserEvent>()
+            choosing(storyEditor(LanternCoast.choosingStories(), onEvent = { asked += it })) {
+                val stories = { findAll(".pc-stories [role=checkbox]") }
+                find(".pc-stories h3").textContent shouldBe "2 stories in this book"
+                stories().map { it.textContent } shouldContainExactly
+                    ["The Ferryman’s BellCh 1–3 · 1h 41m", "Salt and ThunderCh 4–6 · 2h 46m"]
+                button("Add 0 parts").getAttribute("aria-disabled") shouldBe "true"
+
+                click(stories()[0])
+                stories().map { it.getAttribute("aria-checked") } shouldContainExactly ["true", "false"]
+                click(button("Select all"))
+                stories().map { it.getAttribute("aria-checked") } shouldContainExactly ["true", "true"]
+                button("Select none")
+                click(button("Add 2 parts"))
+
+                asked.last() shouldBe PartChooserEvent.Done
+            }
+        }
+
+        test("the whole book can leave the order as its stories come in, where it is in it") {
+            choosing(storyEditor(LanternCoast.choosingStories(isChosen = true))) {
+                val leaves = { findAll(".pc-foot [role=checkbox]").single() }
+                leaves().textContent shouldBe "Take the whole book out of the order"
+                leaves().getAttribute("aria-checked") shouldBe "false"
+                click(leaves())
+                leaves().getAttribute("aria-checked") shouldBe "true"
+            }
+        }
+
+        test("stories of a book that isn't in the order are used, and nothing leaves it") {
+            val using = LanternCoast.choosingStories(PartChooserPurpose.Use, isChosen = true, bookLeaves = null)
+            choosing(storyEditor(using)) {
+                findAll(".pc-foot [role=checkbox]").shouldBeEmpty()
+                button("Use 2 parts").getAttribute("aria-disabled") shouldBe null
             }
         }
 

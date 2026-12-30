@@ -145,13 +145,19 @@ private fun BookChoice(
         attr("aria-checked", isChecked.toString())
         onClick { if (book.isSelectable) onToggle(book.book.id.value) }
     }) {
-        Span(attrs = { classes("ro-box") }) {
-            if (isChecked) Icon(WebIcon.Check, size = CHECK_ICON_SIZE, strokeWidth = CHECK_STROKE)
-        }
+        TickBox(isChecked)
         Span(attrs = { classes("ro-text") }) {
             Span(attrs = { classes("ro-t") }) { Text(book.book.title) }
             if (detail.isNotEmpty()) Span(attrs = { classes("ro-s") }) { Text(detail) }
         }
+    }
+}
+
+/** The box of a row that is ticked by pressing it. The row itself says whether it is. */
+@Composable
+internal fun TickBox(isTicked: Boolean) {
+    Span(attrs = { classes("ro-box") }) {
+        if (isTicked) Icon(WebIcon.Check, size = CHECK_ICON_SIZE, strokeWidth = CHECK_STROKE)
     }
 }
 
