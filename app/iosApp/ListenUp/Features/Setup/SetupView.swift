@@ -1,5 +1,5 @@
 import SwiftUI
-import Shared
+@preconcurrency import Shared
 
 /// Create-admin-account screen shown once when the server has no users yet.
 ///
