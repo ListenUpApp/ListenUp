@@ -60,11 +60,7 @@ struct PlayerStateCardView: View {
             }
             actions
         }
-        .padding(Spacing.m)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Self.fill, in: RoundedRectangle(cornerRadius: Radius.xl, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Radius.xl, style: .continuous).stroke(Color.luSeparator))
-        .accessibilityElement(children: .contain)
+        .playerCardSurface()
         .onAppear { announce() }
         .onChange(of: card) { announce() }
     }
@@ -170,5 +166,16 @@ struct PlayerStateCardView: View {
         case .sleepFading: String(localized: "player.sheet_fading_title_ios")
         }
         AccessibilityNotification.Announcement(title).post()
+    }
+}
+
+extension View {
+    /// The surface of a card that takes the transport's place.
+    func playerCardSurface() -> some View {
+        padding(Spacing.m)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(PlayerStateCardView.fill, in: RoundedRectangle(cornerRadius: Radius.xl, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Radius.xl, style: .continuous).stroke(Color.luSeparator))
+            .accessibilityElement(children: .contain)
     }
 }

@@ -60,13 +60,16 @@ struct MiniPlayerAccessoryModel: Equatable {
 
     static func make(
         snapshot: PlayerSnapshot,
+        partName: String? = nil,
         chapterRemainingMs: Int64,
         sleepRemainingMs: Int64 = 0,
         chapterFraction: Float,
         isInline: Bool,
         isWide: Bool
     ) -> MiniPlayerAccessoryModel {
-        let (primary, label, action) = primary(for: snapshot)
+        // A part of a book goes by its own name.
+        let title = partName ?? snapshot.bookTitle
+        let (primary, label, action) = primary(for: snapshot, title: title)
         var isFailure = false
         if case .problem(_, _, let tinted) = snapshot.miniLine { isFailure = tinted }
         let parts = isInline ? nil : lineParts(
@@ -80,7 +83,7 @@ struct MiniPlayerAccessoryModel: Equatable {
             bookId: snapshot.currentBookId,
             coverPath: snapshot.coverPath,
             coverHash: snapshot.coverHash,
-            title: snapshot.bookTitle,
+            title: title,
             lineLead: parts?.lead,
             lineTail: parts?.tail,
             showsSkipBack: snapshot.showsSkipBack && !isInline && !isPhoneFade,
@@ -98,7 +101,9 @@ struct MiniPlayerAccessoryModel: Equatable {
         )
     }
 
-    private static func primary(for snapshot: PlayerSnapshot) -> (Primary, String, PrimaryAction) {
+    private static func primary(
+        for snapshot: PlayerSnapshot, title: String
+    ) -> (Primary, String, PrimaryAction) {
         if snapshot.miniLine == .fadingOut {
             let text = String(localized: "player.mini_keep_listening_ios")
             return (.pill(text, prominent: false), text, .keepListening)
@@ -116,7 +121,7 @@ struct MiniPlayerAccessoryModel: Equatable {
         case .openInbox: return labelled(String(localized: "player.mini_open_inbox"))
         case .listenAgain:
             return (.pill(String(localized: "player.mini_listen_again_ios"), prominent: false),
-                    String(localized: .playerMiniListenAgainA11Y(snapshot.bookTitle)), .shared)
+                    String(localized: .playerMiniListenAgainA11Y(title)), .shared)
         case .close: return (.close, String(localized: "player.close_book"), .shared)
         }
     }

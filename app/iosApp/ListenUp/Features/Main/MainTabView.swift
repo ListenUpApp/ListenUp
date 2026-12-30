@@ -163,7 +163,10 @@ struct MainTabView: View {
             isPresented: $shell.isPlayerPresented, namespace: playerNamespace,
             // Focus goes back to the mini player only after a plain close; a close that navigates leaves it to the
             // destination.
-            onDismiss: { if shell.takeFocusReturn() { miniPlayerFocusRequest += 1 } }
+            onDismiss: {
+                if shell.takeFocusReturn() { miniPlayerFocusRequest += 1 }
+                playerObserver?.parts.leaveEnding()
+            }
         ) {
             if let playerObserver {
                 FullScreenPlayerView(

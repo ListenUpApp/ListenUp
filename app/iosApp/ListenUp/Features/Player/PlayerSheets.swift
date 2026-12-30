@@ -294,6 +294,8 @@ struct ChapterListSheet: View {
 
     /// The row the list rests on, centred: the current chapter's from the first layout.
     @State private var centredRowId: String?
+    /// The whole book's chapters, while a part of it plays.
+    @State private var showsAll = false
 
     init(observer: PlayerObserver, onDismiss: @escaping () -> Void) {
         self.observer = observer
@@ -306,24 +308,28 @@ struct ChapterListSheet: View {
     }
 
     var body: some View {
+        let list = observer.chapterList(showsAll: showsAll)
         PlayerSheetChrome(title: String(localized: "player.chapters"), scrolls: false) {
             VStack(alignment: .leading, spacing: 0) {
                 // Pinned above the list, so the book's size stays in view while the list opens mid-book.
-                Text(observer.chaptersSummary)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, Spacing.l)
-                    .padding(.bottom, Spacing.xs)
-                chapterList
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(list.summary)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    PartChaptersToggle(list: list, showsAll: $showsAll)
+                }
+                .padding(.horizontal, Spacing.l)
+                .padding(.bottom, Spacing.xs)
+                chapterList(list.rows)
             }
         }
     }
 
-    private var chapterList: some View {
+    private func chapterList(_ rows: [ChapterRowModel]) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
-                    ForEach(observer.chapterRows) { chapter in
+                    ForEach(rows) { chapter in
                         PlayerChapterItem(
                             chapter: chapter,
                             isCurrent: chapter.index == observer.chapterIndex,
@@ -345,7 +351,7 @@ struct ChapterListSheet: View {
             // The scroll position starts on the current row, so the first layout is already centred (centring
             // before the container has laid out is what left the web's list at chapter 1).
             .scrollPosition(id: $centredRowId, anchor: .center)
-            .task {
+            .task(id: showsAll) {
                 // And once more after that layout, without animating: the jump isn't motion the reader asked for.
                 await Task.yield()
                 guard let current = Self.currentRowId(in: observer) else { return }

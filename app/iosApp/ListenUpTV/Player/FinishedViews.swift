@@ -55,7 +55,7 @@ struct PartFinishedView: View {
     var body: some View {
         EndingPage(book: player.observer.loadedBook, name: ended.part.name) {
             Text(PartLine.from(part: ended.part.name, book: player.observer.bookTitle)).foregroundStyle(.secondary)
-            ForEach(notes, id: \.self) { Text($0) }
+            ForEach(ended.notes, id: \.self) { Text($0) }
         } next: {
             if let next = ended.next {
                 NextUp(
@@ -68,50 +68,30 @@ struct PartFinishedView: View {
                 )
             }
         } actions: {
-            if ended.next != nil {
-                Button(String(localized: "part.play_next").titleStyled, systemImage: "play.fill") {
-                    player.playNextPart()
-                }
-            }
-            withTheBook
-            if ended.next == nil {
-                Button(PlayerCardModel.Action.listenAgain.title, systemImage: "arrow.clockwise") {
-                    player.listenAgainToPart()
-                }
+            // By place, so that taking it back is the same button and keeps the focus.
+            ForEach(Array(ended.actions.enumerated()), id: \.offset) { _, action in
+                button(for: action)
             }
             Button(String(localized: "common.done")) { player.isOpen = false }
         }
     }
 
-    private var notes: [String] {
-        [
-            ended.next == nil ? ended.completedOrder.map { String(localized: .partLastInOrder($0)) } : nil,
-            ended.book == .markFinished ? String(localized: "part.heard_every") : nil,
-            ended.book == .markedFinished ? String(localized: "part.book_marked_finished") : nil,
-            ended.isTimerUp ? String(localized: "part.timer_stopped") : nil
-        ].compactMap(\.self)
-    }
-
-    /// Always at the same place, so that taking it back needs no other button.
     @ViewBuilder
-    private var withTheBook: some View {
-        if ended.book != .over {
-            Button(bookWords.titleStyled) {
-                switch ended.book {
-                case .keepPlaying: player.keepPlayingTheBook()
-                case .markFinished: player.markBookFinished()
-                case .markedFinished: player.undoMarkBookFinished()
-                case .over: break
-                }
-            }
+    private func button(for action: PartEndedAction) -> some View {
+        switch action {
+        case .playNext: Button(action.title, systemImage: "play.fill") { perform(action) }
+        case .listenAgain: Button(action.title, systemImage: "arrow.clockwise") { perform(action) }
+        case .keepPlaying, .markBookFinished, .undoBookFinished: Button(action.title) { perform(action) }
         }
     }
 
-    private var bookWords: String {
-        switch ended.book {
-        case .keepPlaying: String(localized: "part.keep_playing")
-        case .markFinished: String(localized: "part.mark_book_finished")
-        case .markedFinished, .over: String(localized: "part.undo")
+    private func perform(_ action: PartEndedAction) {
+        switch action {
+        case .playNext: player.playNextPart()
+        case .keepPlaying: player.keepPlayingTheBook()
+        case .markBookFinished: player.markBookFinished()
+        case .undoBookFinished: player.undoMarkBookFinished()
+        case .listenAgain: player.listenAgainToPart()
         }
     }
 }

@@ -291,6 +291,7 @@ struct FullScreenPlayerView: View {
             NowPlayingTitleBlock(
                 observer: observer, showsSeries: showsSeries, onViewSeries: onViewSeries,
                 onViewContributor: onViewContributor, form: showsSeries ? .full : .phone)
+            PartReturnButton(observer: observer)
             Spacer().frame(height: 18)
             // Chapter-scoped progress — its own view so its per-frame position reads don't
             // re-evaluate the rest of the player. Still under a problem card, live on a finished book (a seek there is
@@ -298,15 +299,7 @@ struct FullScreenPlayerView: View {
             ChapterScrubberSection(observer: observer)
                 .disabled(isShowingProblem)
             Spacer().frame(height: 14)
-            if let card = observer.card {
-                PlayerStateCardView(
-                    card: card,
-                    onAction: { observer.onCardAction($0) },
-                    onRate: { observer.rate(halfStars: $0) }
-                )
-            } else {
-                PlayerTransportControls(observer: observer)
-            }
+            PlayerMainControls(observer: observer)
             if showsVolume {
                 Spacer().frame(height: 8)
                 SystemVolumeSlider()

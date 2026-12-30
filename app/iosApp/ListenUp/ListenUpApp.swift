@@ -195,6 +195,7 @@ private struct RootView: View {
                 }
                 guard ScenePhasePolicy.shouldSavePosition(on: newPhase) else { return }
 
+                if auth.state == .authenticated { dependencies.playerObserver.parts.keepMark() }
                 let coordinator = dependencies.playerCoordinator
                 var taskId: UIBackgroundTaskIdentifier = .invalid
                 taskId = UIApplication.shared.beginBackgroundTask(withName: "save-position") {

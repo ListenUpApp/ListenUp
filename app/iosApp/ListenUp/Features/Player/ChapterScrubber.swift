@@ -61,17 +61,10 @@ struct ChapterScrubberSection: View {
                 }
             }
 
-            HStack {
-                let elapsed = isDraggingSlider ? Int64(sliderPosition) : observer.chapterPositionMs
-                Text(DurationFormatting.clock(ms: elapsed))
-                Spacer(minLength: Spacing.xs)
-                Text("-" + DurationFormatting.clock(ms: observer.chapterDurationMs - elapsed))
-            }
-            .font(.caption)
-            .foregroundStyle(Color.luOnWashSecondary)
-            .monospacedDigit()
-            // The slider's value already speaks elapsed-of-duration.
-            .accessibilityHidden(true)
+            times
+                .font(.caption)
+                .foregroundStyle(Color.luOnWashSecondary)
+                .monospacedDigit()
         }
         .onChange(of: observer.chapterPositionMs) { _, newValue in
             if !isDraggingSlider {
@@ -81,5 +74,57 @@ struct ChapterScrubberSection: View {
         .onAppear {
             sliderPosition = Double(observer.chapterPositionMs)
         }
+    }
+
+    /// Between the chapter's times what is left of the part that plays, or under them where it doesn't fit.
+    @ViewBuilder
+    private var times: some View {
+        if let left = observer.partLeftMs {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Spacing.xs) {
+                    elapsed
+                    Spacer(minLength: 0)
+                    PartTimeLeft(leftMs: left).lineLimit(1)
+                    Spacer(minLength: 0)
+                    remaining
+                }
+                VStack(spacing: Spacing.xxs) {
+                    chapterTimes
+                    PartTimeLeft(leftMs: left)
+                }
+            }
+        } else {
+            chapterTimes
+        }
+    }
+
+    private var chapterTimes: some View {
+        HStack {
+            elapsed
+            Spacer(minLength: Spacing.xs)
+            remaining
+        }
+    }
+
+    private var elapsedMs: Int64 { isDraggingSlider ? Int64(sliderPosition) : observer.chapterPositionMs }
+
+    // Hidden: the slider's value already speaks elapsed-of-duration.
+    private var elapsed: some View {
+        Text(DurationFormatting.clock(ms: elapsedMs)).accessibilityHidden(true)
+    }
+
+    private var remaining: some View {
+        Text("-" + DurationFormatting.clock(ms: observer.chapterDurationMs - elapsedMs)).accessibilityHidden(true)
+    }
+}
+
+/// "3 hr, 50 min left in this part"
+private struct PartTimeLeft: View {
+    let leftMs: Int64
+
+    var body: some View {
+        Text(String(localized: .partLeft(DurationFormatting.abbreviated(ms: leftMs))))
+            .multilineTextAlignment(.center)
+            .accessibilityLabel(String(localized: .partLeft(MiniPlayerAccessoryModel.spokenDuration(ms: leftMs))))
     }
 }

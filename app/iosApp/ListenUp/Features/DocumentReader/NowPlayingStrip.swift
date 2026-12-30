@@ -13,6 +13,7 @@ struct NowPlayingStrip: View {
         if player.isVisible {
             let model = MiniPlayerAccessoryModel.make(
                 snapshot: player.snapshot,
+                partName: player.part.part?.name,
                 chapterRemainingMs: max(0, player.chapterDurationMs - player.displayChapterPositionMs),
                 sleepRemainingMs: player.sleepRemainingMs,
                 chapterFraction: 0, isInline: false, isWide: false)

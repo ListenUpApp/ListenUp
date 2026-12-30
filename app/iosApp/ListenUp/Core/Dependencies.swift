@@ -109,7 +109,10 @@ final class Dependencies: Sendable {
     /// `PlayerViewModel`.
     var playerObserver: PlayerObserver {
         if let observer = observerSlot.observer { return observer }
-        let observer = PlayerObserver(viewModel: KoinHelper.shared.getPlayerViewModel(), coordinator: playerCoordinator)
+        let observer = PlayerObserver(
+            viewModel: KoinHelper.shared.getPlayerViewModel(), coordinator: playerCoordinator,
+            parts: PlayingPartObserver(viewModel: KoinHelper.shared.getPlayingPartViewModel())
+        )
         observerSlot.observer = observer
         return observer
     }
@@ -117,6 +120,7 @@ final class Dependencies: Sendable {
     /// Saves the listener's place, ends the player and forgets every object of the open profile. The next read of
     /// anything here resolves from whichever profile is open then.
     func closeProfile() async {
+        observerSlot.observer?.parts.release()
         await playerSlot.coordinator?.close()
         observerSlot.observer = nil
         playerSlot.coordinator = nil

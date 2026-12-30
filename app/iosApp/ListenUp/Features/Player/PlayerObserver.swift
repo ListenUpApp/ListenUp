@@ -382,6 +382,10 @@ final class PlayerObserver {
     /// The shared player's one-shot requests (a PDF, Go to book, Open Inbox, Sign in), held until the
     /// front window's shell claims one — so a second iPad window never acts on the same request.
     let requests = PlayerRequestRouter()
+    /// What is different while it plays a part of the book.
+    let parts: PlayingPartObserver
+    /// The part of the loaded book that plays, if it is not the book itself.
+    var part: PartState { parts.state(of: currentBookId) }
 
     // view-model-owner: nobody. The observer lasts as long as the open profile (`Dependencies.playerObserver`),
     // and the shared `IosProfiles` closes its `PlayerViewModel` with that profile. Both are nil only for a detached
@@ -394,11 +398,11 @@ final class PlayerObserver {
     /// An observer frozen at `state`, bound to nothing: actions do nothing. For hosting Now Playing in tests and review
     /// snapshots without a player or an engine.
     static func detached(
-        _ state: any PlayerUiState, progress: PlayerProgressRow = PlayerProgressRow()
+        _ state: any PlayerUiState, progress: PlayerProgressRow = PlayerProgressRow(), part: PartState = .wholeBook
     ) -> PlayerObserver {
         PlayerObserver(
             snapshot: PlayerSnapshot.from(state), sleepRemainingMs: PlayerSnapshot.sleepRemainingMs(of: state),
-            progress: progress)
+            progress: progress, part: part)
     }
 
     /// Moves a detached observer to `state`, as a new frame from the shared player would: a hosted test's playhead
@@ -409,18 +413,22 @@ final class PlayerObserver {
         self.progress = progress
     }
 
-    private init(snapshot: PlayerSnapshot, sleepRemainingMs: Int64, progress: PlayerProgressRow) {
+    private init(snapshot: PlayerSnapshot, sleepRemainingMs: Int64, progress: PlayerProgressRow, part: PartState) {
         viewModel = nil
         coordinator = nil
+        parts = PlayingPartObserver(showing: part, of: snapshot.currentBookId)
         self.snapshot = snapshot
         self.sleepRemainingMs = sleepRemainingMs
         self.progress = progress
     }
     #endif
 
-    init(viewModel: PlayerViewModel, coordinator: PlayerCoordinator) {
+    init(
+        viewModel: PlayerViewModel, coordinator: PlayerCoordinator, parts: PlayingPartObserver = PlayingPartObserver()
+    ) {
         self.viewModel = viewModel
         self.coordinator = coordinator
+        self.parts = parts
         bridge.bind(viewModel.uiState) { [weak self] state in
             let next = PlayerSnapshot.from(state)
             if self?.snapshot != next { self?.snapshot = next }
@@ -451,10 +459,6 @@ final class PlayerObserver {
     var chapterIndex: Int { snapshot.chapterIndex }
     var chapterNumber: Int? { snapshot.chapterNumber }
     var totalChapters: Int { snapshot.totalChapters }
-    /// "68 chapters · 1 hr, 8 min", above every chapter list.
-    var chaptersSummary: String {
-        ChapterRowModel.summary(of: snapshot.chapterRows, durationMs: snapshot.bookDurationMs)
-    }
     var chapterTitle: String? { snapshot.chapterTitle }
     var chapterDurationMs: Int64 { snapshot.chapterDurationMs }
     var chapterStartMs: Int64 { snapshot.chapterStartMs }
@@ -554,7 +558,9 @@ final class PlayerObserver {
     func skipBackward() { viewModel?.skipBack() }
     func previousChapter() { viewModel?.previousChapter() }
     func nextChapter() { viewModel?.nextChapter() }
-    func selectChapter(index: Int) { viewModel?.seekToChapter(index: Int32(index)) }
+    func selectChapter(index: Int) {
+        if part.part == nil { viewModel?.seekToChapter(index: Int32(index)) } else { parts.goToChapter(index) }
+    }
     func setSpeed(_ speed: Float) { viewModel?.setSpeed(speed: speed) }
     /// One 0.05× step slower or faster, counted in the shared whole hundredths so repeated steps never drift.
     func stepSpeed(_ direction: SpeedStep) { viewModel?.stepSpeed(direction: direction) }

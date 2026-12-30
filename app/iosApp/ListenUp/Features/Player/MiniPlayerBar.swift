@@ -31,6 +31,7 @@ struct MiniPlayerBar: View {
         let isInline = placement == .inline
         let model = MiniPlayerAccessoryModel.make(
             snapshot: observer.snapshot,
+            partName: observer.part.part?.name,
             chapterRemainingMs: max(0, observer.chapterDurationMs - observer.displayChapterPositionMs),
             sleepRemainingMs: observer.sleepRemainingMs,
             chapterFraction: chapterFraction,
