@@ -41,6 +41,9 @@ import com.calypsan.listenup.client.presentation.player.SleepCountdowns
 // Horizontal screen margin, matching the rest of the player surfaces.
 private val SCREEN_MARGIN = 24.dp
 
+// What everything but the cover takes, down to the end of the transport, under a title of two lines.
+private val CONTROLS_HEIGHT = 400.dp
+
 /**
  * Compact (phone portrait) full-screen Now Playing, top to bottom: the top bar
  * (Collapse · status · Cast · More), the book ([PlayerBookBlock]), the chapter scrubber over its times, **the
@@ -50,6 +53,8 @@ private val SCREEN_MARGIN = 24.dp
  * the content is taller than the screen (large text, a card) it scrolls; when it fits the scroll is off, which leaves
  * the parent's swipe-down-to-collapse gesture (in [NowPlayingScreen]) free to fire. While a problem card shows the scrubber holds still; on a finished
  * book it stays live (a seek there is Listen again from that point).
+ *
+ * @param offerRoom The height at the bottom that an offer stands in. The cover gives it up, so the controls stay in view.
  */
 @Suppress("LongParameterList", "LongMethod")
 @Composable
@@ -73,17 +78,21 @@ fun CompactNowPlaying(
     onCardAction: (PlayerCardAction) -> Unit,
     onRate: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    offerRoom: Dp = 0.dp,
 ) {
     BoxWithConstraints(
         modifier =
             modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .navigationBarsPadding(),
+                .navigationBarsPadding()
+                .padding(bottom = offerRoom),
     ) {
         LocalCompositionProbe.current("CompactNowPlaying")
         // Capped by available height as well as width, so the controls below fit without scrolling where they can.
-        val coverSize = min(min(maxWidth * 0.82f, PlayerCoverSide), maxHeight * 0.40f)
+        val heightForCover =
+            min((maxHeight + offerRoom) * 0.40f - offerRoom, maxHeight - CONTROLS_HEIGHT).coerceAtLeast(0.dp)
+        val coverSize = min(min(maxWidth * 0.82f, PlayerCoverSide), heightForCover)
         val scroll = rememberScrollState()
 
         // At least the screen's height, so the weighted gaps share any slack; taller content (large text, a card) scrolls.

@@ -19,6 +19,19 @@ internal fun useWideNowPlaying(windowSizeClass: WindowSizeClass): Boolean =
                 !windowSizeClass.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
         )
 
+/** Whether the window is too short to spare any height: a phone on its side. */
+internal fun isShortWindow(windowSizeClass: WindowSizeClass): Boolean =
+    !windowSizeClass.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
+
+/**
+ * Whether an offer in the side-by-side layout stands under the cover alone, not across the window: a short window has no
+ * height to spare beside the controls, and a book has a hinge down its middle.
+ */
+internal fun offerStandsUnderCover(
+    windowSizeClass: WindowSizeClass,
+    fold: Fold,
+): Boolean = isShortWindow(windowSizeClass) || fold.posture == Posture.BOOK
+
 /** The three shapes Now Playing takes. */
 internal enum class NowPlayingLayout {
     /** Cover over controls in one column ([CompactNowPlaying]). */

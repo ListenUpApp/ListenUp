@@ -227,6 +227,8 @@ androidx-room-testing = { group = "androidx.room3", name = "room3-testing", vers
 # transitive graph, which is native-only and therefore absent from the js intersection.
 androidx-sqlite = { group = "androidx.sqlite", name = "sqlite", version.ref = "room-sqlite" }
 androidx-sqlite-bundled = { group = "androidx.sqlite", name = "sqlite-bundled", version.ref = "room-sqlite" }
+# Its desktop build, which carries SQLite for the machines that run host tests: the Android build has it for devices only.
+androidx-sqlite-bundled-jvm = { group = "androidx.sqlite", name = "sqlite-bundled-jvm", version.ref = "room-sqlite" }
 # sqlite-web is the browser counterpart to sqlite-bundled — js-only, and the consumer supplies
 # wasm SQLite in a Web Worker rather than receiving a compiled binary.
 androidx-sqlite-web = { group = "androidx.sqlite", name = "sqlite-web", version.ref = "room-sqlite" }
