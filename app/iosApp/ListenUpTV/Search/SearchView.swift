@@ -78,7 +78,7 @@ struct SearchView: View {
         VStack(alignment: .leading, spacing: 28) {
             Text(title).font(.title3.bold()).accessibilityAddTraits(.isHeader)
             ScrollView(.horizontal) {
-                HStack(alignment: .top, spacing: 40, content: things)
+                LazyHStack(alignment: .top, spacing: 40, content: things)
             }
             .scrollClipDisabled()
         }
