@@ -7,6 +7,7 @@ import com.calypsan.listenup.api.dto.auth.DeviceInfo
 import com.calypsan.listenup.api.dto.auth.RegisterRequest
 import com.calypsan.listenup.api.error.DownloadError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.data.repository.SettingsRepositoryImpl
 import com.calypsan.listenup.client.data.local.db.DownloadEntity
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
 import com.calypsan.listenup.client.data.local.db.buildConfigured
@@ -146,7 +147,9 @@ internal class ProfileDevice : AutoCloseable {
                 val file = get<ProfileStoragePaths>().databasePath { File(root, "listenup.db").absolutePath }
                 Room.databaseBuilder<ListenUpDatabase>(name = file).buildConfigured(BundledSQLiteDriver())
             }
-            if (url != null) single<ServerConfig> { TestServerConfig(url) }
+            single<ServerConfig> {
+                if (url == null) FollowedServerConfig(get<SettingsRepositoryImpl>()) else TestServerConfig(url)
+            }
             single<PlayerEngine> { FakePlayerEngine() }
             single<PlaybackStateProvider> { EnginePlaybackStateProvider(get()) }
             single(named(PLAYER_SCOPE)) { CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1)) }
@@ -270,6 +273,7 @@ internal fun person(name: String) =
     RegisterRequest(email = "$name@example.com", password = PASSWORD, displayName = name)
 
 internal suspend fun KoinApplication.signIn(name: String) {
+    (koin.get<ServerConfig>() as? FollowedServerConfig)?.awaitFollowed()
     koin.get<LoginUseCase>()("$name@example.com", PASSWORD).shouldBeInstanceOf<AppResult.Success<*>>()
     connect()
 }
