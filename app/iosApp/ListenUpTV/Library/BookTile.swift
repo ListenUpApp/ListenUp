@@ -67,6 +67,9 @@ struct CoverSquare: View {
 
     @Environment(\.displayScale) private var displayScale
     @State private var width: CGFloat = 0
+    /// A lazy grid may keep the state of every tile it has passed, and `LazyImage` its picture with it: only the memory
+    /// cache, which has a limit, may hold covers that nobody sees.
+    @State private var isOnScreen = false
 
     var body: some View {
         Color(white: 0.12)
@@ -75,14 +78,19 @@ struct CoverSquare: View {
                 LazyImage(request: request) { state in
                     if let image = state.image {
                         image.resizable().scaledToFit()
-                    } else if state.error != nil || request == nil {
+                    } else if state.error != nil || hasNoCover {
                         name
                     }
                 }
             }
             .clipShape(.rect(cornerRadius: cornerRadius))
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .onAppear { isOnScreen = true }
+            .onDisappear { isOnScreen = false }
     }
+
+    /// Whether there is nowhere to load a cover from, once the tile is ready to show one.
+    private var hasNoCover: Bool { width > 0 && isOnScreen && request == nil }
 
     private var name: some View {
         VStack(alignment: .leading) {
@@ -96,9 +104,10 @@ struct CoverSquare: View {
         .background(Color(white: 0.22))
     }
 
-    /// Nil until the tile has a size, so that covers are only ever kept as small as they are shown.
+    /// Nil until the tile has a size, so that covers are only ever kept as small as they are shown, and nil again once
+    /// it has scrolled away.
     private var request: ImageRequest? {
-        guard width > 0 else { return nil }
+        guard width > 0, isOnScreen else { return nil }
         return CoverImageRequest.book(
             bookId: book.id,
             coverPath: book.coverPath,
