@@ -1,6 +1,7 @@
 import Foundation
+import Shared
 
-/// Every sentence the series page's reading orders speak. Pure over native values, so each is unit-tested.
+/// Every sentence the series page's reading orders speak. Pure, so each is unit-tested.
 enum SeriesOrderText {
     /// Between the facts of one line: "By Simon · 12 books".
     private static let separator = " · "
@@ -100,6 +101,38 @@ enum SeriesOrderText {
         return isAlsoIn ? SeriesHierarchyText.alsoIn(seriesName) : seriesName
     }
 
+    /// Where a row of an order comes from: its place among the series, "from Winter Tales · Ch 73–89" for a part of a
+    /// book, or another series' name for a book from there.
+    static func place(of row: OrderedBookRow) -> String {
+        joined(source(of: row), row.part?.chapters.map { String(localized: .partChaptersShort($0.label)) })
+    }
+
+    /// `place(of:)` in words, "from Winter Tales, chapters 73 to 89"; nil where it reads well as it is.
+    static func spokenPlace(of row: OrderedBookRow) -> String? {
+        guard let chapters = row.part?.chapters else { return nil }
+        let (from, first, last) = (source(of: row), chapters.first, chapters.last)
+        return first == last
+            ? String(format: String(localized: "part.chapter_a11y"), from, first)
+            : String(format: String(localized: "part.chapters_a11y"), from, first, last)
+    }
+
+    private static func source(of row: OrderedBookRow) -> String {
+        guard let note = row.note else {
+            return place(
+                seriesName: row.place.seriesName, isAlsoIn: row.place.isAlsoIn, sequence: row.place.sequence
+            )
+        }
+        switch note.sealedType() {
+        case .fromBook(let from): return String(localized: .partFrom(from.value.bookTitle))
+        case .partOfTheBook: return String(localized: "part.of_the_book")
+        case .otherSeries(let other):
+            return place(
+                seriesName: other.value.seriesName, isAlsoIn: false, sequence: other.value.sequenceLabel
+            )
+        case .outsideThisSeries: return String(localized: "series.order_outside")
+        }
+    }
+
     /// "Finished", "42%", "Up next", or nil for a book not begun.
     static func status(percent: Int?, isFinished: Bool, isNext: Bool) -> String? {
         if isFinished { return String(localized: "series.book_finished") }
@@ -116,9 +149,9 @@ enum SeriesOrderText {
 
     /// The line under a row's title: "Mistborn Era 1 · Book 3 · 42%".
     static func rowDetail(_ place: String, status: String?) -> String {
-        // Breaks only after a dot, so no line starts with one and "Book 3" is never split.
+        // Breaks only after a dot, so no line starts with one and "Book 3" or "Ch 73–89" is never split.
         let parts = place.components(separatedBy: separator) + [status].compactMap(\.self)
-        return ([parts[0]] + parts.dropFirst().map { $0.replacing(" ", with: "\u{00A0}") })
+        return ([parts[0]] + parts.dropFirst().map(HistoryText.unbroken))
             .joined(separator: "\u{00A0}· ")
     }
 

@@ -206,12 +206,12 @@ struct ReadingOrderEditorObserverTests {
         #expect(!observer.canUndo)
         observer.handle(ReadingOrderEditorEventRemoved(title: "Elantris", undo: elantris))
         observer.handle(ReadingOrderEditorEventRemoved(title: "Warbreaker", undo: warbreaker))
-        #expect(observer.undoTitle == "Warbreaker")
-        observer.undoRemoval()
-        #expect(observer.undoTitle == "Elantris")
-        observer.undoRemoval()
+        #expect(observer.undoLabel == "Undo removing Warbreaker")
+        observer.undo()
+        #expect(observer.undoLabel == "Undo removing Elantris")
+        observer.undo()
         #expect(!observer.canUndo)
-        observer.undoRemoval()
+        observer.undo()
         #expect(edits.calls == [.undo(ObjectIdentifier(warbreaker)), .undo(ObjectIdentifier(elantris))])
     }
 
@@ -220,10 +220,10 @@ struct ReadingOrderEditorObserverTests {
         let observer = Fixture.observer()
         let token = RemovedBookToken()
         observer.handle(ReadingOrderEditorEventRemoved(title: "Elantris", undo: token))
-        observer.undoRemoval()
+        observer.undo()
         #expect(!observer.canUndo)
         observer.handle(ReadingOrderEditorEventRemoved(title: "Elantris", undo: token))
-        #expect(observer.undoTitle == "Elantris")
+        #expect(observer.undoLabel == "Undo removing Elantris")
         // Another copy of it arriving later isn't the book put back.
         observer.apply(Fixture.ready(rows: Fixture.rows + [SeriesOrderFixture.row(
             5, SeriesOrderFixture.elantris, entryId: "other"
@@ -240,7 +240,7 @@ struct ReadingOrderEditorObserverTests {
         ]
         let observer = Fixture.observer(Fixture.ready(rows: without), announce: { spoken.append($0) })
         observer.handle(ReadingOrderEditorEventRemoved(title: "Elantris", undo: RemovedBookToken()))
-        observer.undoRemoval()
+        observer.undo()
         observer.apply(Fixture.ready(rows: without))
         #expect(observer.reveal == nil)
         let returned = [without[0], SeriesOrderFixture.row(2, SeriesOrderFixture.elantris, entryId: "back")]

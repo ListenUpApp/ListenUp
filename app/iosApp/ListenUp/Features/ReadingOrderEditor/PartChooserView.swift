@@ -1,0 +1,241 @@
+import SwiftUI
+
+/// Which chapters of a book are a part of it, chosen by the first and the last. Pushed inside the editor's sheet, over
+/// the order or over the list of books to add.
+struct PartChooserView: View {
+    let chooser: PartChooserObserver
+
+    var body: some View {
+        if let chapters = chooser.chapters {
+            PartChaptersPage(page: chapters, chooser: chooser)
+        } else {
+            LoadingStateView()
+                .navigationTitle(String(localized: "part_chooser.chapters_title_ios"))
+                .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+}
+
+extension View {
+    /// Pushes the chooser while it is open and `isHere` is the page under it.
+    func partChooser(_ chooser: PartChooserObserver, isHere: Bool) -> some View {
+        navigationDestination(
+            isPresented: Binding(
+                get: { isHere && chooser.isOpen },
+                set: { if !$0 { chooser.close() } }
+            )
+        ) {
+            PartChooserView(chooser: chooser)
+        }
+    }
+}
+
+/// The chapters: a tap chooses the end that is on, first the first chapter, then the last. The name comes once there is
+/// a chapter to name it after.
+struct PartChaptersPage: View {
+    let page: PartChapters
+    let chooser: PartChooserObserver
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AccessibilityFocusState private var focus: Int?
+    @State private var isSearching = false
+
+    /// At the accessibility sizes the two ends are as tall as a phone, so they scroll with the list.
+    private var endsScroll: Bool { typeSize.isAccessibilitySize }
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            list.onChange(of: chooser.reveal, initial: true) { _, reveal in
+                if let reveal { Task { await show(reveal, in: proxy) } }
+            }
+        }
+        .safeAreaBar(edge: .bottom) {
+            if !endsScroll {
+                PartEndsPanel(page: page, onChoose: choose)
+                    .padding(.horizontal, Spacing.m)
+                    .padding(.vertical, Spacing.xs)
+            }
+        }
+        .searchable(
+            text: Binding(get: { chooser.query.text }, set: { chooser.search($0) }),
+            isPresented: $isSearching,
+            placement: .navigationBarDrawer(displayMode: .always),
+            prompt: Text(String(localized: "part_chooser.search"))
+        )
+        .navigationTitle(String(localized: "part_chooser.chapters_title_ios"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button(PartChooserText.finish(page.task)) { chooser.finish() }
+                    .disabled(!page.canFinish)
+            }
+        }
+    }
+
+    private var list: some View {
+        List {
+            if page.hasLostChapters {
+                Section {
+                    Label(String(localized: "series.order_chapters_changed"), systemImage: "exclamationmark.triangle")
+                }
+            }
+            if page.chosen != nil {
+                Section(String(localized: "common.name")) {
+                    AppTextField(
+                        placeholder: String(localized: "common.name"),
+                        text: Binding(get: { chooser.name.text }, set: { chooser.typeName($0) }),
+                        entry: .words,
+                        clearable: true,
+                        submitLabel: .done
+                    )
+                }
+            }
+            if endsScroll {
+                Section { PartEndsPanel(page: page, onChoose: choose) }
+            }
+            Section {
+                if page.chapters.isEmpty {
+                    Text(String(localized: "part_chooser.search_no_matches")).foregroundStyle(.secondary)
+                }
+                ForEach(page.chapters) { chapter in
+                    ChapterToChooseRow(
+                        chapter: chapter, ends: page.ends(at: chapter), marker: page.marker, total: chooser.chapterTotal
+                    ) {
+                        isSearching = false
+                        chooser.pick(chapter)
+                    }
+                    .id(chapter.id)
+                    .accessibilityFocused($focus, equals: chapter.id)
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .scrollDismissesKeyboard(.interactively)
+        .animation(reduceMotion ? nil : .default, value: page.chosen == nil)
+    }
+
+    private func choose(_ end: PartChooserEnd) {
+        if page.chapter(at: end) != nil { isSearching = false }
+        chooser.choose(end)
+    }
+
+    /// Brings a chapter into view, and VoiceOver to it. A row out of sight isn't there to focus until the list has
+    /// scrolled to it.
+    private func show(_ reveal: ChapterReveal, in proxy: ScrollViewProxy) async {
+        withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo(reveal.chapterId, anchor: .center) }
+        guard reveal.takesFocus else { return }
+        try? await Task.sleep(for: .milliseconds(50))
+        focus = reveal.chapterId
+    }
+}
+
+/// One chapter: its title, its number and length, and which end of the part it is.
+private struct ChapterToChooseRow: View {
+    let chapter: ChapterToChoose
+    let ends: [PartChooserEnd]
+    /// The end a tap makes it.
+    let marker: PartChooserEnd
+    let total: Int
+    let onPick: () -> Void
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.xs))
+            : AnyLayout(HStackLayout(spacing: Spacing.s))
+        Button(action: onPick) {
+            layout {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(chapter.title).foregroundStyle(Color.primary)
+                    Text(PartChooserText.detail(chapter))
+                        .font(.footnote)
+                        .foregroundStyle(Color.secondary)
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: Spacing.xxs) {
+                    ForEach(ends, id: \.self) { end in
+                        Text(PartChooserText.mark(end))
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Color.luOnTint)
+                            .padding(.horizontal, Spacing.xs)
+                            .padding(.vertical, 2)
+                            .background(Color.luTint, in: .capsule)
+                    }
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .listRowBackground(Color.luSurface2.overlay(chapter.isInPart ? Color.luTint.opacity(0.12) : Color.clear))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(PartChooserText.spoken(chapter, total: total))
+        .accessibilityValue(ends.map(PartChooserText.mark).joined(separator: ", "))
+        .accessibilityHint(PartChooserText.hint(marker))
+        .accessibilityAddTraits(chapter.isInPart ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { onPick() }
+    }
+}
+
+/// The two ends of the part, the one being chosen outlined, and what they make: how many chapters, how long, and which
+/// other parts have some of them.
+private struct PartEndsPanel: View {
+    let page: PartChapters
+    let onChoose: (PartChooserEnd) -> Void
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// A whole collection as one part would name every story in it.
+    private static let mostOverlaps = 2
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: Spacing.xs))
+            : AnyLayout(HStackLayout(spacing: Spacing.xs))
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            layout {
+                end(.first)
+                end(.last)
+            }
+            Text(PartChooserText.summary(page)).font(.subheadline)
+            ForEach(Array(page.overlaps.prefix(Self.mostOverlaps).enumerated()), id: \.offset) { _, overlap in
+                Text(PartChooserText.overlap(overlap))
+                    .font(.footnote)
+                    .foregroundStyle(Color.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func end(_ end: PartChooserEnd) -> some View {
+        let isOn = page.marker == end
+        return Button { onChoose(end) } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(PartChooserText.title(of: end))
+                    .font(.caption)
+                    .foregroundStyle(Color.secondary)
+                Text(PartChooserText.value(of: end, in: page))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(isOn ? Color.luTintInk : Color.primary)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, minHeight: TapTarget.minimum, alignment: .leading)
+            .padding(.horizontal, Spacing.s)
+            .padding(.vertical, Spacing.xs)
+            .background(Color.luSurface2, in: .rect(cornerRadius: Radius.m))
+            .overlay {
+                RoundedRectangle(cornerRadius: Radius.m)
+                    .strokeBorder(isOn ? Color.luTint : Color.luSeparator, lineWidth: isOn ? 2 : 1)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(PartChooserText.title(of: end))
+        .accessibilityValue(PartChooserText.value(of: end, in: page))
+        .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { onChoose(end) }
+    }
+}

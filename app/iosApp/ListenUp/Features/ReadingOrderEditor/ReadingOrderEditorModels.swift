@@ -9,21 +9,32 @@ import SwiftUI
 /// One place of the order being edited. Identified by its entry, not its book: an order may hold a book twice.
 struct ReadingOrderRow: Identifiable, Hashable {
     let id: String
-    let number: Int
+    var number: Int
+    /// The book's title, or the name of a part of one.
     let title: String
-    /// "Mistborn Era 1 · Book 2", "Also in Cosmere", or the series' name.
+    /// "Mistborn Era 1 · Book 2", "Also in Cosmere", the series' name, or "from Winter Tales · Ch 73–89" for a part.
     let place: String
+    /// `place` in words, where it has a run of chapters in it.
+    var spokenPlace: String?
+    /// A part of a book, whose name and chapters can be changed.
+    var isPart = false
+    /// A whole book with chapters to choose a part of.
+    var offersPart = false
+    /// A rescan changed the chapters the part was made from.
+    var hasLostChapters = false
 }
 
 extension ReadingOrderRow {
-    init(_ row: OrderedBookRow) {
+    init(_ row: OrderedBookRow, offersPart: Bool) {
         self.init(
             id: row.entryId,
             number: Int(row.number),
-            title: row.book.title,
-            place: SeriesOrderText.place(
-                seriesName: row.place.seriesName, isAlsoIn: row.place.isAlsoIn, sequence: row.place.sequence
-            )
+            title: row.title,
+            place: SeriesOrderText.place(of: row),
+            spokenPlace: SeriesOrderText.spokenPlace(of: row),
+            isPart: row.part != nil,
+            offersPart: offersPart,
+            hasLostChapters: row.part?.hasLostChapters == true
         )
     }
 }
@@ -84,7 +95,9 @@ extension [ReadingOrderRow] {
         var moved = self
         moved.insert(moved.remove(at: from), at: move.toIndex)
         return zip(self, moved).map { place, row in
-            ReadingOrderRow(id: row.id, number: place.number, title: row.title, place: row.place)
+            var row = row
+            row.number = place.number
+            return row
         }
     }
 
@@ -160,6 +173,8 @@ struct AddBooksList: Equatable {
     var isLoading = true
     var groups: [AddBooksGroup] = []
     var selectedCount = 0
+    /// Whether the connected server takes parts of books.
+    var partsSupport = OptionAvailability.available
     /// The search, or the series, has nothing to show.
     var hasNoMatches: Bool { !isLoading && groups.isEmpty }
 }
@@ -176,9 +191,21 @@ struct BookToAdd: Identifiable, Hashable {
     let title: String
     /// "In the order · 2", "Book 3.5 · added at the end", "Book 4"; nil for an unnumbered book not chosen.
     let detail: String?
-    /// In the order already, so it can't be chosen.
+    /// In the order already, so it can't be chosen whole.
     let isInOrder: Bool
+    /// Chosen, whole or in parts.
     let isSelected: Bool
+    /// The parts chosen instead of the whole book, in order.
+    var partNames: [String] = []
+    /// It has chapters to choose parts from.
+    var hasParts = false
+
+    /// Whether to ask how much of it: once it is chosen, and always for a book in the order, which only parts are left
+    /// of.
+    var asksHowMuch: Bool { hasParts && (isSelected || isInOrder) }
+
+    /// Whether a tap on its row does anything. Parts chosen of a book in the order can still be taken back.
+    var canToggle: Bool { !isInOrder || isSelected }
 }
 
 extension AddBooksList {
@@ -189,7 +216,8 @@ extension AddBooksList {
         }
         let ready = readyType.value
         self.init(
-            isLoading: false, groups: ready.groups.map(AddBooksGroup.init), selectedCount: Int(ready.selectedCount)
+            isLoading: false, groups: ready.groups.map(AddBooksGroup.init), selectedCount: Int(ready.selectedCount),
+            partsSupport: OptionAvailability(ready.partsSupport)
         )
     }
 }
@@ -216,7 +244,9 @@ extension BookToAdd {
                 sequence: book.sequence, numberInOrder: book.numberInOrder.map(Int.init), isSelected: isSelected
             ),
             isInOrder: !book.isSelectable,
-            isSelected: isSelected
+            isSelected: isSelected,
+            partNames: Array(book.partNames),
+            hasParts: book.hasParts
         )
     }
 }

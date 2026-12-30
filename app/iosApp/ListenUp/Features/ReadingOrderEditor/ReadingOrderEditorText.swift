@@ -64,6 +64,18 @@ enum ReadingOrderEditorText {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
+    /// "2 Parts", for a book of which parts are chosen.
+    static func parts(_ count: Int) -> String {
+        count == 1
+            ? String(localized: "series.order_part_count_one_ios")
+            : String(format: String(localized: "series.order_part_count_ios"), Int32(count))
+    }
+
+    /// "Chapters changed. Choose Again"
+    static var chaptersChanged: String {
+        "\(String(localized: "series.order_chapters_changed")) \(String(localized: "series.order_choose_again_ios"))"
+    }
+
     // MARK: - What VoiceOver hears
 
     /// "The Final Empire, position 2 of 12"
@@ -73,6 +85,9 @@ enum ReadingOrderEditorText {
 
     /// "Removed Elantris"
     static func removed(_ title: String) -> String { String(localized: .seriesOrderBookRemoved(title)) }
+
+    /// "Undo, Added Edgedancer"
+    static func undoAdding(_ added: String) -> String { "\(String(localized: "match.undo")), \(added)" }
 
     /// "Undo removing Elantris"
     static func undoRemoving(_ title: String) -> String { String(localized: .seriesOrderUndoRemoveA11YIos(title)) }

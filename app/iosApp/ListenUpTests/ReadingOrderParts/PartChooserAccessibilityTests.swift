@@ -1,0 +1,184 @@
+import ListenupContract
+import Shared
+import SwiftUI
+import Testing
+@testable import ListenUp
+
+private typealias Fixture = PartChooserFixture
+private typealias EditorFixture = ReadingOrderEditorFixture
+
+/// The chapter chooser, and the ways to it, as VoiceOver and large text meet them.
+@Suite("Part chooser accessibility", .serialized)
+struct PartChooserAccessibilityTests {
+    private static let phone = CGSize(width: 393, height: 1100)
+
+    private func page(
+        _ state: PartChooserUiStateChapters, rig: ChooserRig = ChooserRig(), size: CGSize = phone,
+        dynamicTypeSize: DynamicTypeSize = .large
+    ) async -> HostedView {
+        rig.chooser.apply(PartChooserUiStateLoading.shared)
+        rig.chooser.apply(state)
+        return await HostedView(
+            NavigationStack { PartChooserView(chooser: rig.chooser) }, size: size, dynamicTypeSize: dynamicTypeSize
+        )
+    }
+
+    // MARK: - The chapters
+
+    @Test func aChapterIsOneStopThatSaysWhatATapMakesIt() async throws {
+        let hosted = await page(Fixture.chapters())
+        defer { hosted.close() }
+        let chapter = try #require(
+            hosted.stop(labelled: "Low Water. Chapter 4 of 8, 46 minutes."), "\(hosted.tree)"
+        )
+        #expect(chapter.isButton && !chapter.isSelected)
+        #expect(chapter.hint == "Makes it the first chapter.")
+        #expect(hosted.stop(labelled: "Name") == nil, "there is nothing to name yet\n\(hosted.tree)")
+        #expect(hosted.stop(labelled: "Add")?.traits.contains(.notEnabled) == true, "\(hosted.tree)")
+    }
+
+    @Test func aTapChoosesAndTheChosenChaptersSaySo() async throws {
+        let rig = ChooserRig()
+        let hosted = await page(Fixture.chapters(first: 4, last: 6, marker: PartEnd.Last), rig: rig)
+        defer { hosted.close() }
+        let first = try #require(hosted.stops(labelContaining: "Low Water. Chapter 4").first, "\(hosted.tree)")
+        #expect(first.isSelected && first.value == "First")
+        #expect(first.hint == "Makes it the last chapter.")
+        let between = try #require(hosted.stops(labelContaining: "The Causeway. Chapter 5").first, "\(hosted.tree)")
+        #expect(between.isSelected && between.value.isEmpty)
+        #expect(hosted.stops(labelContaining: "Spring Tide. Chapter 6").first?.value == "Last", "\(hosted.tree)")
+        #expect(hosted.activate(labelled: "The Causeway. Chapter 5 of 8, 46 minutes."))
+        #expect(rig.asked == [.pick(5)])
+    }
+
+    @Test func theEndsAreButtonsThatSayWhatTheyHold() async throws {
+        let rig = ChooserRig()
+        let hosted = await page(Fixture.chapters(first: 4, marker: PartEnd.Last), rig: rig)
+        defer { hosted.close() }
+        let first = try #require(hosted.stop(labelled: "First Chapter"), "\(hosted.tree)")
+        #expect(first.isButton && first.value == "4 · Low Water" && !first.isSelected)
+        let last = try #require(hosted.stop(labelled: "Last Chapter"), "\(hosted.tree)")
+        #expect(last.isSelected && last.value == "Choose One")
+        #expect(last.frame.height >= TapTarget.minimum - 0.5, "\(last)")
+        #expect(hosted.stop(labelled: "Tap the chapter it ends with") != nil, "\(hosted.tree)")
+        #expect(hosted.activate(labelled: "First Chapter"))
+        #expect(rig.asked == [.marker(.first)])
+    }
+
+    @Test func aChosenPartHasANameAndSaysWhatItShares() async {
+        let overlap = PartOverlapUi(partName: "High Water", chapters: ShownChapters(first: 6, last: 6))
+        let hosted = await page(Fixture.chapters(first: 4, last: 6, name: "Low Water", overlaps: [overlap]))
+        defer { hosted.close() }
+        #expect(hosted.stops.contains { $0.label == "Name" && $0.value == "Low Water" }, "\(hosted.tree)")
+        #expect(hosted.stop(labelled: "3 chapters · 2h 18m") != nil, "\(hosted.tree)")
+        #expect(hosted.stop(labelled: "Chapter 6 is also in High Water. That’s fine.") != nil, "\(hosted.tree)")
+        #expect(hosted.stop(labelled: "Add")?.traits.contains(.notEnabled) == false, "\(hosted.tree)")
+    }
+
+    @Test func aSearchThatFindsNothingSaysSo() async {
+        let hosted = await page(Fixture.chapters(query: "zzz", shown: []))
+        defer { hosted.close() }
+        #expect(hosted.stop(labelled: "No chapters match that search.") != nil, "\(hosted.tree)")
+    }
+
+    /// The name and the two ends scroll with the chapters; Add stays in the bar.
+    @Test func atTheLargestTextTheEndsScrollWithTheList() async throws {
+        let hosted = await page(
+            Fixture.chapters(first: 4, last: 6, marker: PartEnd.Last), size: CGSize(width: 375, height: 4000),
+            dynamicTypeSize: .accessibility5
+        )
+        defer { hosted.close() }
+        let first = try #require(hosted.stop(labelled: "First Chapter"), "\(hosted.tree)")
+        let last = try #require(hosted.stop(labelled: "Last Chapter"), "\(hosted.tree)")
+        let foreword = try #require(hosted.stops(labelContaining: "Foreword").first, "\(hosted.tree)")
+        #expect(first.frame.maxY <= last.frame.minY + 1, "\(hosted.tree)")
+        #expect(last.frame.maxY <= foreword.frame.minY + 1, "\(hosted.tree)")
+        #expect(hosted.stop(labelled: "Add") != nil, "\(hosted.tree)")
+        #expect(hosted.stops.allSatisfy { $0.frame.minX >= -0.5 && $0.frame.maxX <= 375.5 }, "\(hosted.tree)")
+    }
+
+    // MARK: - The ways to it
+
+    private static let rows = [
+        SeriesOrderFixture.row(1, SeriesOrderFixture.elantris, series: "Elantris"),
+        Fixture.row(2),
+        SeriesOrderFixture.row(3, libraryBook("low", title: Fixture.book), series: "Tidewater")
+    ]
+
+    private func editor(
+        rows: [OrderedBookRow] = rows, edits: RecordedEdits = RecordedEdits(),
+        partsSupport: any FeatureAvailability = FeatureAvailabilityAvailable.shared
+    ) async -> HostedView {
+        await HostedView(
+            ReadingOrderEditorContent(observer: EditorFixture.observer(
+                EditorFixture.ready(rows: rows, partsSupport: partsSupport, dividable: [BookId(value: "low")]),
+                edits: edits
+            )),
+            size: Self.phone
+        )
+    }
+
+    @Test func aPartOpensFromItsRowAndItsActions() async throws {
+        let edits = RecordedEdits()
+        let hosted = await editor(edits: edits)
+        defer { hosted.close() }
+        let part = try #require(
+            hosted.stops(labelContaining: "2, Low Water, from \(Fixture.book), chapters 4 to 6").first, "\(hosted.tree)"
+        )
+        #expect(part.isButton)
+        #expect(part.customActionNames.contains("Edit Part…"))
+        #expect(!part.customActionNames.contains("Add Part of This Book…"))
+        #expect(hosted.activate(labelled: part.label))
+        #expect(hosted.perform("Edit Part…", onStopLabelled: part.label))
+        #expect(edits.calls == [.chooser(.openForRow("entry-2")), .chooser(.openForRow("entry-2"))])
+    }
+
+    @Test func aBookWithChaptersOffersAPartOfIt() async throws {
+        let edits = RecordedEdits()
+        let hosted = await editor(edits: edits)
+        defer { hosted.close() }
+        let book = try #require(hosted.stops(labelContaining: "3, \(Fixture.book)").first, "\(hosted.tree)")
+        #expect(hosted.perform("Add Part of This Book…", onStopLabelled: book.label), "\(hosted.tree)")
+        #expect(edits.calls == [.chooser(.openForRow("entry-3"))])
+        let other = try #require(hosted.stops(labelContaining: "1, Elantris").first, "\(hosted.tree)")
+        #expect(!other.customActionNames.contains("Add Part of This Book…"))
+    }
+
+    @Test func aPartWhoseChaptersChangedAsksForThemAgain() async {
+        let hosted = await editor(rows: [Fixture.row(1, hasLostChapters: true)])
+        defer { hosted.close() }
+        #expect(
+            !hosted.stops(labelContaining: "chapters 4 to 6. Chapters changed. Choose Again").isEmpty, "\(hosted.tree)"
+        )
+    }
+
+    @Test func aChosenBookAsksHowMuchOfItGoesIn() async throws {
+        var asked: [String] = []
+        func list(_ book: AddableBookUi) async -> HostedView {
+            await HostedView(NavigationStack {
+                AddBooksToOrderView(
+                    list: AddBooksList(EditorFixture.addBooks([EditorFixture.group([], [book])])),
+                    seriesName: "Tidewater", onSearch: { _ in }, onToggle: { _ in },
+                    onChooseWhole: { asked.append("whole \($0)") }, onChooseParts: { asked.append("parts \($0)") },
+                    onAdd: {}
+                )
+            }, size: Self.phone)
+        }
+        let whole = await list(EditorFixture.book("low", Fixture.book, isSelected: true, hasParts: true))
+        defer { whole.close() }
+        #expect(whole.stop(labelled: "Whole Book")?.isSelected == true, "\(whole.tree)")
+        #expect(whole.stop(labelled: "Choose Parts…")?.value == Fixture.book, "\(whole.tree)")
+        #expect(whole.activate(labelled: "Choose Parts…"))
+        let parts = await list(EditorFixture.book(
+            "low", Fixture.book, isSelected: true, partNames: ["The Ferryman", "Low Water"], hasParts: true
+        ))
+        defer { parts.close() }
+        #expect(parts.stop(labelled: "2 Parts, The Ferryman, Low Water")?.isSelected == true, "\(parts.tree)")
+        #expect(parts.activate(labelled: "Whole Book"))
+        #expect(asked == ["parts low", "whole low"])
+        let inOrder = await list(EditorFixture.book("low", Fixture.book, numberInOrder: 3, hasParts: true))
+        defer { inOrder.close() }
+        #expect(inOrder.stop(labelled: "Whole Book") == nil, "\(inOrder.tree)")
+        #expect(inOrder.stop(labelled: "Choose Parts…") != nil, "\(inOrder.tree)")
+    }
+}

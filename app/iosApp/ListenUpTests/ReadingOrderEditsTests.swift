@@ -99,7 +99,7 @@ struct ReadingOrderEditsTests {
         let observer = observer()
         let token = RemovedBookToken()
         observer.handle(ReadingOrderEditorEventRemoved(title: "Elantris", undo: token))
-        observer.undoRemoval()
+        observer.undo()
         #expect(edits.calls == [.undo(ObjectIdentifier(token))])
     }
 

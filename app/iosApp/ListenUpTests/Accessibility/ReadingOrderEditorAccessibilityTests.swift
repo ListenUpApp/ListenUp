@@ -120,7 +120,7 @@ struct ReadingOrderEditorAccessibilityTests {
             ReadingOrderEditorContent(observer: observer), size: CGSize(width: 393, height: 700)
         )
         defer { hosted.close() }
-        observer.undoRemoval()
+        observer.undo()
         observer.apply(Fixture.ready(rows: Self.manyRows))
         for _ in 0..<40 where hosted.stops(labelContaining: "30, Book 30").isEmpty {
             try await Task.sleep(for: .milliseconds(50))

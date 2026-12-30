@@ -42,9 +42,9 @@ struct ReadingOrderEditorContent: View {
                 if observer.canUndo {
                     ToolbarItem(placement: .topBarLeading) {
                         Button(String(localized: "match.undo"), systemImage: "arrow.uturn.backward") {
-                            observer.undoRemoval()
+                            observer.undo()
                         }
-                        .accessibilityLabel(observer.undoTitle.map(ReadingOrderEditorText.undoRemoving) ?? "")
+                        .accessibilityLabel(observer.undoLabel ?? "")
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
@@ -62,9 +62,13 @@ struct ReadingOrderEditorContent: View {
                     seriesName: observer.seriesName,
                     onSearch: observer.searchBooks,
                     onToggle: observer.toggleBook,
+                    onChooseWhole: observer.chooseWholeBook,
+                    onChooseParts: observer.partChooser.openForBook,
                     onAdd: observer.addSelectedBooks
                 )
+                .partChooser(observer.partChooser, isHere: observer.isAddingBooks)
             }
+            .partChooser(observer.partChooser, isHere: !observer.isAddingBooks)
         }
         // The app may not come back from the background, so a name half typed is saved on the way out.
         .onChange(of: scenePhase) { _, phase in
@@ -180,7 +184,7 @@ private struct ReadingOrderEditorList: View {
             }
             .accessibilityFocused($focus, equals: .addBooks)
             ForEach(observer.rows) { row in
-                ReadingOrderEditorRow(row: row)
+                ReadingOrderEditorRow(row: row, onOpen: row.isPart && observer.canEditParts ? { choosePart(row) } : nil)
                     .id(ReadingOrderReveal.Place.row(row.id))
                     .contextMenu {
                         Group { edits(of: row) }.disabled(!observer.booksEditing.isAvailable)
@@ -295,6 +299,15 @@ private struct ReadingOrderEditorList: View {
                     by: observer.moveToBottom
                 )
             }
+            if observer.canEditParts {
+                if row.isPart {
+                    Button(String(localized: "series.order_edit_part_ios"), systemImage: "pencil") { choosePart(row) }
+                } else if row.offersPart {
+                    Button(String(localized: "series.order_add_part_of_ios"), systemImage: "text.badge.plus") {
+                        choosePart(row)
+                    }
+                }
+            }
             Button(String(localized: "series.order_remove_book_ios"), systemImage: "trash", role: .destructive) {
                 remove(row)
             }
@@ -310,6 +323,8 @@ private struct ReadingOrderEditorList: View {
         }
     }
 
+    private func choosePart(_ row: ReadingOrderRow) { observer.partChooser.openForRow(row.id) }
+
     private func remove(_ row: ReadingOrderRow) {
         let next = observer.rows.focusAfterRemoving(row.id)
         observer.remove(row.id)
@@ -317,20 +332,54 @@ private struct ReadingOrderEditorList: View {
     }
 }
 
-/// One place of the order: its number, the title, and where the book sits among the series. The list's edit mode adds
-/// the remove button and the handle.
+/// One place of the order: its number, the title, and where the book sits among the series. A part of a book opens its
+/// name and chapters. The list's edit mode adds the remove button and the handle.
 private struct ReadingOrderEditorRow: View {
     let row: ReadingOrderRow
+    let onOpen: (() -> Void)?
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var numberWidth: CGFloat = 22
 
     var body: some View {
+        if let onOpen {
+            Button(action: onOpen) {
+                HStack(spacing: Spacing.s) {
+                    content.frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.forward")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color.luLabel3)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(label)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { onOpen() }
+        } else {
+            content
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(label)
+        }
+    }
+
+    /// Only a reader who can choose the chapters again is told that they changed.
+    private var saysChaptersChanged: Bool { row.hasLostChapters && onOpen != nil }
+
+    private var label: String {
+        let place = SeriesOrderText.rowLabel(
+            number: row.number, title: row.title, place: row.spokenPlace ?? row.place, status: nil
+        )
+        return saysChaptersChanged ? "\(place). \(ReadingOrderEditorText.chaptersChanged)" : place
+    }
+
+    private var content: some View {
         // Edit mode takes a button and a handle from the row, so at accessibility sizes the number sits above.
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.xxs))
             : AnyLayout(HStackLayout(spacing: Spacing.s))
-        layout {
+        return layout {
             Text(String(row.number))
                 .fontWeight(.bold)
                 .monospacedDigit()
@@ -341,12 +390,13 @@ private struct ReadingOrderEditorRow: View {
                 Text(SeriesOrderText.rowDetail(row.place, status: nil))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+                if saysChaptersChanged {
+                    Text(ReadingOrderEditorText.chaptersChanged)
+                        .font(.footnote)
+                        .foregroundStyle(Color.luTintInk)
+                }
             }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(
-            SeriesOrderText.rowLabel(number: row.number, title: row.title, place: row.place, status: nil)
-        )
     }
 }
 

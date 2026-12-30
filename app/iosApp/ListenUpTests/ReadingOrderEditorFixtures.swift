@@ -92,8 +92,33 @@ final class RecordedEdits: ReadingOrderEditing {
         case commitName(String), commitNameOnLeaving(String), finish(String), clearNameError
         case move(String, to: Int32), moveUp(String), moveDown(String), moveToTop(String), moveToBottom(String)
         case remove(String), undo(ObjectIdentifier)
-        case search(String), toggle(String), addSelected, clearPicker
+        case search(String), toggle(String), whole(String), addSelected, clearPicker
+        case chooser(ChooserCall), undoParts(ObjectIdentifier)
         case openDelete, dismissDelete, confirmDelete
+    }
+
+    enum ChooserCall: Equatable {
+        case openForRow(String), openForBook(String), close, done
+        case toggleStory(Int), selectAll(Bool), takeBookOut(Bool), chapters, stories
+        case search(String), pick(Int), marker(PartChooserEnd), rename(String)
+
+        init(_ event: any PartChooserEvent) {
+            self = switch event.sealedType() {
+            case .openForRow(let type): .openForRow(type.value.entryId)
+            case .openForBook(let type): .openForBook(type.value.bookId)
+            case .toggleStory(let type): .toggleStory(Int(type.value.index))
+            case .selectAllStories(let type): .selectAll(type.value.isChosen)
+            case .takeBookOut(let type): .takeBookOut(type.value.leaves)
+            case .chooseChapters: .chapters
+            case .chooseStories: .stories
+            case .changeQuery(let type): .search(type.value.query)
+            case .pickChapter(let type): .pick(Int(type.value.index))
+            case .moveMarker(let type): .marker(type.value.end == PartEnd.First ? .first : .last)
+            case .rename(let type): .rename(type.value.name)
+            case .done: .done
+            case .close: .close
+            }
+        }
     }
 
     private(set) var calls: [Call] = []
@@ -111,6 +136,9 @@ final class RecordedEdits: ReadingOrderEditing {
     func undoRemove(token: RemovedBookToken) { calls.append(.undo(ObjectIdentifier(token))) }
     func changeBookQuery(query: String) { calls.append(.search(query)) }
     func toggleBook(bookId: String) { calls.append(.toggle(bookId)) }
+    func chooseWholeBook(bookId: String) { calls.append(.whole(bookId)) }
+    func onPartChooserEvent(event: any PartChooserEvent) { calls.append(.chooser(ChooserCall(event))) }
+    func undoPartsAdded(token: PartsAddedToken) { calls.append(.undoParts(ObjectIdentifier(token))) }
     func addSelectedBooks() { calls.append(.addSelected) }
     func clearBookPicker() { calls.append(.clearPicker) }
     func openDelete() { calls.append(.openDelete) }
