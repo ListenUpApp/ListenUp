@@ -29,7 +29,7 @@ internal data class PlayerStanding(
         when {
             part != null && place.isFinishedSince(part) -> true
             place.effectiveLastPlayedAtMs <= chosenAtMs -> false
-            else -> place.readingOrderEntryId != part?.entryId?.value
+            else -> place.readingOrderEntryId != part?.run { entryId.value }
         }
 }
 

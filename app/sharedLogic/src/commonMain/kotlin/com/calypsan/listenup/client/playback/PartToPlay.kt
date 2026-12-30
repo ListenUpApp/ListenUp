@@ -9,13 +9,12 @@ internal class PartToPlay(
     private val parts: PlayingParts,
     private val onRecord: PartsOnRecord,
 ) {
-    /** What [bookId] is played as, which was left at [place] and is [bookDurationMs] long: [toPlay]. */
+    /** What [bookId] is played as, which was left at [place]: [toPlay]. */
     suspend fun decide(
         bookId: BookId,
         place: ResolvedResumePosition?,
         start: PlaybackStart,
-        bookDurationMs: Long,
-    ): PlayingPart? = parts.toPlay(bookId, place, start, onRecord::find)?.copy(bookDurationMs = bookDurationMs)
+    ): PlayingPart? = parts.toPlay(bookId = bookId, place = place, start = start, find = onRecord::find)
 
     /**
      * Where [part] goes on. Its own place always counts, also when enough of it was heard to call it finished: the
