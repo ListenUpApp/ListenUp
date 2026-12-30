@@ -189,13 +189,20 @@ final class ReadingOrderEditorObserver {
         bindBooks(booksBridge) { [weak self] in self?.booksToAdd = AddBooksList($0) }
     }
 
-    /// The list closed, with books added or without. What it showed stays until it has slid away.
+    /// The reader left the list without adding, which forgets the choice.
     func closeAddBooks() {
+        guard isAddingBooks else { return }
+        hideAddBooks()
+        editing.clearBookPicker()
+    }
+
+    /// The list goes, and what it showed stays until it has slid away. The choice is the shared code's: books that
+    /// couldn't be added are chosen again.
+    private func hideAddBooks() {
         guard isAddingBooks else { return }
         isAddingBooks = false
         partChooser.close()
         booksBridge.cancelAll()
-        editing.clearBookPicker()
     }
 
     func searchBooks(_ query: String) { editing.changeBookQuery(query: query) }
@@ -302,7 +309,7 @@ final class ReadingOrderEditorObserver {
 
     /// Parts are in the order, from the chooser or the list of books; or an Undo of them couldn't be saved.
     func handle(_ added: PartsAdded) {
-        closeAddBooks()
+        hideAddBooks()
         let (names, bookCount) = (Array(added.names), Int(added.bookCount))
         undoable.append(.addition(
             undoWords: ReadingOrderEditorText.undoAdding(partNames: names, bookCount: bookCount), token: added.undo
@@ -322,7 +329,7 @@ final class ReadingOrderEditorObserver {
             undoable.append(.removal(title: removed.title, token: removed.undo))
             announce(ReadingOrderEditorText.removed(removed.title))
         case .booksAdded(let addedType):
-            closeAddBooks()
+            hideAddBooks()
             let count = Int(addedType.value.count)
             if count > 0 { announce(ReadingOrderEditorText.added(count)) }
         case .deleted(let deletedType):

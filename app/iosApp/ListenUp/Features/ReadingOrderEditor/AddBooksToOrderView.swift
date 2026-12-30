@@ -12,7 +12,7 @@ struct AddBooksToOrderView: View {
     var onChooseParts: (String) -> Void = { _ in }
     let onAdd: () -> Void
 
-    @State private var query = ""
+    @State private var query = EchoedText()
 
     var body: some View {
         List {
@@ -44,11 +44,12 @@ struct AddBooksToOrderView: View {
             }
         }
         .searchable(
-            text: $query,
+            text: Binding(get: { query.text }, set: { if query.type($0) { onSearch($0) } }),
             placement: .navigationBarDrawer(displayMode: .always),
             prompt: Text(String(localized: "search.search_your_library"))
         )
-        .onChange(of: query) { _, words in onSearch(words) }
+        // A search comes back with the books that couldn't be added.
+        .onChange(of: list.query, initial: true) { _, known in query.hear(known) }
         .navigationTitle(String(localized: "series.order_add_books_ios"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

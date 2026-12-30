@@ -408,11 +408,14 @@ struct ReadingOrderEditorObserverTests {
     }
 
     @Test func addingTheBooksClosesTheList() {
-        let observer = Fixture.observer()
+        let edits = RecordedEdits()
+        let observer = Fixture.observer(edits: edits)
         observer.openAddBooks()
         #expect(observer.isAddingBooks)
         observer.handle(ReadingOrderEditorEventBooksAdded(count: 1))
         #expect(!observer.isAddingBooks)
+        // Those that couldn't be added are chosen again, and stay so.
+        #expect(edits.calls.isEmpty)
     }
 
     /// Every book chosen had come into the order some other way meanwhile.

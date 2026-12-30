@@ -171,6 +171,8 @@ extension ReadingOrderDeletion {
 /// The books that could go in the order, under the series page's headings.
 struct AddBooksList: Equatable {
     var isLoading = true
+    /// The search that found them.
+    var query = ""
     var groups: [AddBooksGroup] = []
     var selectedCount = 0
     /// Whether the connected server takes parts of books.
@@ -226,7 +228,8 @@ extension AddBooksList {
         }
         let ready = readyType.value
         self.init(
-            isLoading: false, groups: ready.groups.map(AddBooksGroup.init), selectedCount: Int(ready.selectedCount),
+            isLoading: false, query: ready.query, groups: ready.groups.map(AddBooksGroup.init),
+            selectedCount: Int(ready.selectedCount),
             partsSupport: OptionAvailability(ready.partsSupport),
             restOfLibrary: ready.restOfLibrary.map { rest in
                 RestOfLibrary(
