@@ -1,5 +1,11 @@
 package com.calypsan.listenup.client.presentation.player
 
+import com.calypsan.listenup.core.SeriesId
+import com.calypsan.listenup.client.domain.model.SeriesWithBooks
+import com.calypsan.listenup.client.domain.model.Series
+import kotlinx.coroutines.flow.flowOf
+import dev.mokkery.answering.returns
+import dev.mokkery.every
 import app.cash.turbine.Event
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
@@ -229,6 +235,41 @@ class PlayerViewModelTest :
                         runCurrent()
                         rig.s.engine.loads
                             .single() shouldBe (BookId("b1") to PlaybackStart.Resume)
+                        cancelAndIgnoreRemainingEvents()
+                    }
+                } finally {
+                    rig.close()
+                }
+            }
+        }
+
+        test("the next book plays whole, though it was left partway through a story") {
+            runTest {
+                val rig = PlayerViewModelRig(this, storedBookId = "b1")
+                try {
+                    rig.s.withBook("b2")
+                    rig.s.withBook("b1")
+                    val first = BookSeries(seriesId = "night", seriesName = "Night Tales", sequence = 1.0)
+                    rig.s.books.setBookDetail(TestData.bookDetail(id = "b1", duration = 300_000).copy(series = [first]))
+                    every { rig.series.observeSeriesWithBooks("night") } returns
+                        flowOf(
+                            SeriesWithBooks(
+                                series = Series(SeriesId("night"), "Night Tales"),
+                                books = ["b1", "b2"].map { TestData.bookListItem(id = it) },
+                                bookSequences = mapOf("b1" to 1.0, "b2" to 2.0),
+                            ),
+                        )
+                    rig.vm.uiState.test {
+                        runCurrent() // starts the subscription's upstream; moves no virtual time
+                        rig.s.positions.setPosition(
+                            positionFor("b1", positionMs = 300_000, isFinished = true, finishedAtMs = 2_000),
+                        )
+                        runCurrent()
+                        rig.s.nowMs = 10_000
+                        rig.vm.playNextBook()
+                        rig.s.session.currentBookId shouldBe BookId("b2")
+                        // The choice of the book itself outranks the story its saved place was reached in.
+                        rig.s.parts.isNewerChoice(BookId("b2"), savedAtMs = 5_000) shouldBe true
                         cancelAndIgnoreRemainingEvents()
                     }
                 } finally {

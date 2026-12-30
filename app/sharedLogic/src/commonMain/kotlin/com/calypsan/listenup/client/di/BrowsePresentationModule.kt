@@ -185,7 +185,9 @@ internal val discoverPresentationModule =
                 errorBus = get(),
             )
         }
-        factory { PartStarterViewModel(partsOnRecord = get(), placeJump = get(), history = get()) }
+        factory {
+            PartStarterViewModel(partsOnRecord = get(), placeJump = get(), history = get(), errorBus = get())
+        }
         factory { params -> BookListeningViewModel(bookId = params.get(), repository = get()) }
         factory {
             DiscoverViewModel(

@@ -26,8 +26,8 @@ internal class PartPlay(
     private val goOnFrom: (BookId, positionMs: Long) -> Unit,
 ) {
     /**
-     * [PlayerSession.playBook]: with [isWholeBook] a part of [bookId] that is loaded is left for the book itself, and
-     * without it a book left partway through a part goes on with that.
+     * [PlayerSession.playBook]. With [isWholeBook], from [startAtMs], or once the whole book is finished, a part of
+     * [bookId] that is loaded is left for the book itself; else a book left partway through a part goes on with that.
      */
     fun playBook(
         bookId: BookId,
@@ -37,12 +37,13 @@ internal class PartPlay(
         onPlayer {
             // The listener's Play, of any book, makes whatever a caller began the listener's: the caller can't call it off.
             takeOver()
-            val left = if (isWholeBook) part.of(bookId) else null
+            val isBookItself = isWholeBook || startAtMs != null || part.isBookOver(bookId)
+            val left = if (isBookItself) part.of(bookId) else null
             if (left == null && startAtMs == null && preparingBookId.value == bookId) {
                 // A plain repeat tap for the book already preparing is swallowed (a double tap).
                 askedAgain(bookId)
             } else {
-                if (left == null && isWholeBook) part.chooseBook(bookId)
+                if (left == null && isBookItself) part.chooseBook(bookId)
                 val start = left?.let { part.openBook(it, startAtMs, loadedNow()) }
                 if (start == null) resume(bookId, startAtMs) else load(bookId, start)
             }

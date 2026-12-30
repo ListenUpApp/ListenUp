@@ -106,5 +106,9 @@ internal fun ReadingOrderEntry.Part.toPlayingPart(bookDurationMs: Long) =
         bookDurationMs = bookDurationMs,
     )
 
+/** Whether the book itself was finished after [part] of it was chosen and played, as when the listener marks it. */
+internal fun PlaybackPosition.isFinishedSince(part: PlayingPart): Boolean =
+    isFinishedAsBook && effectiveLastPlayedAtMs >= part.chosenAtMs
+
 /** Whether the book itself was finished, and no part of it has played since: a finished book stays so while one does. */
 internal val PlaybackPosition.isFinishedAsBook: Boolean get() = isFinished && readingOrderEntryId == null

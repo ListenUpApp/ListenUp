@@ -8,8 +8,10 @@ import com.calypsan.listenup.client.domain.model.BookListItem
 import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.domain.model.ReadingOrder
 import com.calypsan.listenup.client.domain.model.ReadingOrders
+import com.calypsan.listenup.client.domain.model.Series
 import com.calypsan.listenup.client.domain.repository.ReadingOrderRepository
 import com.calypsan.listenup.client.presentation.seriesdetail.cosmereRepository
+import com.calypsan.listenup.client.presentation.seriesdetail.cosmereSeries
 import com.calypsan.listenup.client.presentation.seriesdetail.library
 import com.calypsan.listenup.client.presentation.seriesdetail.order
 import com.calypsan.listenup.client.presentation.seriesdetail.reader
@@ -132,6 +134,7 @@ internal fun TestScope.openEditor(
     held: Set<String> = emptySet(),
     guests: List<BookListItem> = [],
     chapters: Map<String, List<Chapter>> = emptyMap(),
+    series: List<Series> = cosmereSeries,
 ): OpenEditor {
     val orders = FakeReadingOrderRepository(MutableStateFlow(readingOrders))
     val writes = HeldUpOrders(orders)
@@ -146,7 +149,7 @@ internal fun TestScope.openEditor(
             readingOrderRepository = writes,
             bookRepository = FakeBookRepository(cosmere + guests, chapters),
             addableBooks = FakeAddableBookSearch(cosmere + guests, chapters),
-            seriesRepository = cosmereRepository(books, held),
+            seriesRepository = cosmereRepository(books, held, series),
             userRepository = FakeUserRepository().apply { currentUser.value = reader(readerId, isAdmin) },
             permissionsRepository = access,
             networkMonitor = network,

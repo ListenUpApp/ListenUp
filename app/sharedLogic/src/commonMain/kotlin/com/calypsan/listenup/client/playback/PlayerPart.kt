@@ -39,16 +39,19 @@ internal class PlayerPart(
         parts.choose(part.copy(chosenAtMs = nowMillis()))
     }
 
-    /** Whether the whole of [bookId], and not only the part of it that is [loaded], is over. */
-    fun isBookOver(
-        bookId: BookId,
-        loaded: PlayerSessionState.Loaded?,
-    ): Boolean =
-        loaded?.bookId == bookId && loaded.phase == PlayerPhase.Finished &&
-            readout.savedPosition.value?.isFinishedAsBook == true
+    /** Whether the whole of [bookId], and not only the part that it is played as, is over. */
+    fun isBookOver(bookId: BookId): Boolean {
+        val part = of(bookId) ?: return false
+        return readout.savedPosition.value
+            ?.takeIf { it.bookId == bookId.value }
+            ?.isFinishedSince(part) == true
+    }
 
     /** The listener picked the book [bookId] itself. */
     fun chooseBook(bookId: BookId) = parts.chooseBook(bookId, nowMillis())
+
+    /** The player turns to [bookId], whatever that is played as. */
+    fun turnTo(bookId: BookId) = parts.turnTo(bookId)
 
     /** The listener picked the book [bookId] itself, and it has to be loaded: the part of it falls silent first. */
     fun leaveForBook(bookId: BookId) {
