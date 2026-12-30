@@ -241,17 +241,20 @@ class SettingsRepositoryTest :
             }
         }
 
-        test("forgetting a server's address removes all three and publishes that there is none") {
+        test("forgetting a server's address removes all three and an account asked for there, and publishes it") {
             runTest {
                 val disk = InMemorySecureStorage()
                 val keys = ["server_url", "active_url", "server_remote_url"]
                 for (key in keys) disk.save(key, "https://old.example.com")
-                val repository = createRepository(storage = disk)
+                val authSession = createMockAuthSession()
+                everySuspend { authSession.clearPendingRegistration() } returns Unit
+                val repository = createRepository(storage = disk, authSession = authSession)
                 repository.setActiveUrl(ServerUrl("https://old.example.com"))
 
                 repository.forgetServerAddress()
 
                 for (key in keys) disk.read(key) shouldBe null
+                verifySuspend { authSession.clearPendingRegistration() }
                 repository.activeUrl.value shouldBe null
             }
         }

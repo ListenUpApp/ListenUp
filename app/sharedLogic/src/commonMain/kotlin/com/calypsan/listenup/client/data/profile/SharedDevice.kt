@@ -559,7 +559,7 @@ internal class SharedDevice(
     @Suppress("SuspendFunSwallowedCancellation") // ensureActive passes on this scope's own; see below
     private suspend fun openGraph(home: ProfileHome): ProfileAccount? =
         try {
-            graphs.open(home).also { it.labelLibrary() }
+            graphs.open(home).apply { labelLibrary() }
         } catch (e: Exception) {
             // A timeout inside the new graph is a cancellation too; only this scope's own ending is passed on.
             currentCoroutineContext().ensureActive()
