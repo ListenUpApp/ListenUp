@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 @preconcurrency import Shared
 
 /// Rows of covers. The book they were last in is first, and already in focus.
@@ -11,6 +12,10 @@ struct HomeView: View {
     /// The card in focus, by row: one book may be in several.
     @FocusState private var focused: Spot?
     @State private var wash = CoverWash()
+    @State private var landing = HomeLanding()
+    /// Counts the times the focus goes to the first card.
+    @State private var landings = 0
+    @State private var landed = 0
     @Environment(LibraryPlaces.self) private var places
 
     struct Spot: Hashable {
@@ -26,8 +31,23 @@ struct HomeView: View {
             .onChange(of: loaded, initial: true) { _, card in observer.follow(loaded: card) }
             .onChange(of: page) { before, page in
                 ScreenRest.shared.covers = page.covers
-                if !before.hasRows, case .rows(let rows, _) = page { focused = first(of: rows) }
+                if landing.isDue(from: before, to: page, isOnCard: focused != nil) { landings += 1 }
             }
+            .task(id: landings) { await land() }
+            .onReceive(NotificationCenter.default.publisher(for: UIFocusSystem.didUpdateNotification)) { update in
+                let context = update.userInfo?[UIFocusSystem.focusUpdateContextUserInfoKey] as? UIFocusUpdateContext
+                // Only a press on the remote has a heading. The system moves the focus without one.
+                if let context, !context.focusHeading.isEmpty { landing.personMoved() }
+            }
+            .onChange(of: isSignedOut) { landing = HomeLanding() }
+    }
+
+    /// Puts the focus on the first card, once that is on screen: before, it can't take it.
+    private func land() async {
+        guard landings > landed else { return }
+        landed = landings
+        try? await Task.sleep(for: .milliseconds(100))
+        if !Task.isCancelled { focused = page.firstRow.flatMap(first(of:)) }
     }
 
     private var page: HomePage { observer.page.seen(isSignedOut: isSignedOut) }
@@ -83,12 +103,15 @@ struct HomeView: View {
                 }
             }
             .scrollClipDisabled()
-            .defaultFocus($focused, first(of: rows))
+            .defaultFocus($focused, rows.first.flatMap(first(of:)))
         }
     }
 
     private var tryAgain: some View {
-        Button(String(localized: "common.try_again").titleStyled) { observer.tryAgain() }
+        Button(String(localized: "common.try_again").titleStyled) {
+            landing = HomeLanding()
+            observer.tryAgain()
+        }
     }
 
     @ViewBuilder
@@ -144,9 +167,8 @@ struct HomeView: View {
         }
     }
 
-    private func first(of rows: [HomeRow]) -> Spot? {
-        guard let row = rows.first else { return nil }
-        return switch row.content {
+    private func first(of row: HomeRow) -> Spot? {
+        switch row.content {
         case .books(let cards): cards.first.map { Spot(row: row.kind, id: $0.id) }
         case .shelves(let shelves): shelves.first.map { Spot(row: row.kind, id: $0.id) }
         }

@@ -142,6 +142,15 @@ enum HomePage: Equatable {
     case empty
     case rows([HomeRow], notice: HomeNotice?)
 
+    /// The row at the top, if there are covers at all.
+    var firstRow: HomeRow? {
+        switch self {
+        case .rows(let rows, _): rows.first
+        case .arriving(_, let soFar), .stopped(_, let soFar): soFar
+        case .loading, .failed, .empty: nil
+        }
+    }
+
     var hasRows: Bool { if case .rows = self { true } else { false } }
 
     /// The person's own books on it, each once.
@@ -221,6 +230,21 @@ enum HomePage: Equatable {
     private static func new(_ listening: HomeSources.Listening, fresh: [HomeCard]) -> [HomeCard] {
         let others = fresh.filter { $0.id != listening.candidate?.id }
         return Array(([listening.candidate].compactMap(\.self) + others).prefix(mostInFirstRow))
+    }
+}
+
+/// When the focus goes to Home's first card by itself: as the first covers come, and again as the whole library
+/// does. Until then nothing here can hold it, and the sidebar takes it. Whoever has moved it since keeps it where they
+/// put it.
+struct HomeLanding: Equatable {
+    private var hasMoved = false
+
+    mutating func personMoved() { hasMoved = true }
+
+    /// `isOnCard` is whether one of the cards on the page before has the focus: those make way for the rows.
+    func isDue(from before: HomePage, to page: HomePage, isOnCard: Bool) -> Bool {
+        guard !hasMoved || isOnCard else { return false }
+        return page.firstRow != nil && (before.firstRow == nil || (page.hasRows && !before.hasRows))
     }
 }
 

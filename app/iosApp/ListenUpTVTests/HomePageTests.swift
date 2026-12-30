@@ -148,6 +148,30 @@ struct HomePageTests {
         #expect(rows.seen(isSignedOut: true) == rows)
     }
 
+    // MARK: - Where the focus goes
+
+    private var arriving: HomePage { .arriving(nil, soFar: nil) }
+    private var soFar: HomePage { .arriving(nil, soFar: HomeRow(.soFar, .books([card("a")]))) }
+    private var whole: HomePage { HomePage(sources(.init(inProgress: [card("a")]))) }
+
+    @Test func theFocusGoesToTheFirstCardAsCoversComeAndAsTheLibraryDoes() {
+        let landing = HomeLanding()
+        #expect(!landing.isDue(from: .loading, to: arriving, isOnCard: false))
+        #expect(landing.isDue(from: arriving, to: soFar, isOnCard: false))
+        #expect(landing.isDue(from: soFar, to: whole, isOnCard: false))
+        #expect(landing.isDue(from: .loading, to: whole, isOnCard: false))
+        #expect(!landing.isDue(from: soFar, to: soFar, isOnCard: false))
+        #expect(!landing.isDue(from: whole, to: whole, isOnCard: false))
+    }
+
+    @Test func whoeverMovedTheFocusKeepsIt() {
+        var landing = HomeLanding()
+        landing.personMoved()
+        #expect(!landing.isDue(from: arriving, to: whole, isOnCard: false))
+        // The card they were on is gone with the page it was on.
+        #expect(landing.isDue(from: soFar, to: whole, isOnCard: true))
+    }
+
     @Test func aFailureSaysWhy() {
         #expect(HomePage(HomeSources(listening: .failed, failure: "No.")) == .failed("No."))
     }
