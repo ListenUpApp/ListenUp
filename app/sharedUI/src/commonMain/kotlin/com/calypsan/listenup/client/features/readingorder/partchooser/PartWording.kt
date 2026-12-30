@@ -1,13 +1,15 @@
 package com.calypsan.listenup.client.features.readingorder.partchooser
 
 import androidx.compose.runtime.Composable
+import com.calypsan.listenup.client.features.bookdetail.components.partNames
 import com.calypsan.listenup.client.features.nowplaying.shortDuration
 import com.calypsan.listenup.client.features.nowplaying.spokenDuration
 import com.calypsan.listenup.client.features.seriesdetail.components.META_SEPARATOR
 import com.calypsan.listenup.client.presentation.readingorder.ChooserChapterUi
 import com.calypsan.listenup.client.presentation.readingorder.PartChooserUiState
-import com.calypsan.listenup.client.presentation.readingorder.PartOverlapUi
 import com.calypsan.listenup.client.presentation.readingorder.PartEnd
+import com.calypsan.listenup.client.presentation.readingorder.PartOverlapUi
+import kotlin.time.Duration.Companion.milliseconds
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.book_detail_chapter_count
 import listenup.composeapp.generated.resources.book_detail_chapter_count_one
@@ -21,7 +23,6 @@ import listenup.composeapp.generated.resources.part_chooser_overlap
 import listenup.composeapp.generated.resources.part_chooser_overlap_one
 import listenup.composeapp.generated.resources.part_chooser_overlap_some
 import org.jetbrains.compose.resources.stringResource
-import kotlin.time.Duration.Companion.milliseconds
 
 /** "Ch 73 · 1m", or "1m" for a chapter without a number. */
 @Composable
@@ -43,7 +44,7 @@ internal fun ChooserChapterUi.spoken(total: Int?): String {
     }
 }
 
-/** What stands under First chapter or Last chapter: "73 · Edgedancer", or that there is none yet. */
+/** What stands under First chapter or Last chapter: "73 · Salt and Ivory", or that there is none yet. */
 @Composable
 internal fun PartChooserUiState.Chapters.chosenAt(end: PartEnd): String {
     val chapter = if (end == PartEnd.First) first else last
@@ -59,7 +60,7 @@ internal fun PartChooserUiState.Chapters.chosenAt(end: PartEnd): String {
 internal fun PartChooserUiState.Chapters.totalLabel(): String =
     [chapterCountLabel(chapterCount), shortDuration(durationMs)].joinToString(META_SEPARATOR)
 
-/** "Edgedancer to Chapter 16. 17 chapters, 6 hours 17 minutes.", or null while nothing is chosen. */
+/** "Salt and Ivory to Chapter 16. 17 chapters, 6 hours 17 minutes.", or null while nothing is chosen. */
 @Composable
 internal fun PartChooserUiState.Chapters.spokenChoice(): String? {
     val from = first ?: return null
@@ -75,14 +76,13 @@ internal fun PartChooserUiState.Chapters.spokenChoice(): String? {
 
 /**
  * "Chapter 62 is also in The Ferryman's Bell. That's fine.", or null when the order has none of these chapters yet.
- * Several parts share one line, without numbers.
+ * Several parts share one line, without numbers: two by name, and how many more.
  */
 @Composable
 internal fun overlapLabel(overlaps: List<PartOverlapUi>): String? {
-    val names = overlaps.joinToString { it.partName }
+    val names = partNames(overlaps.map { it.partName }) ?: return null
     val chapters = overlaps.singleOrNull()?.chapters
     return when {
-        overlaps.isEmpty() -> null
         chapters == null -> stringResource(Res.string.part_chooser_overlap_some, names)
         chapters.first == chapters.last -> stringResource(Res.string.part_chooser_overlap_one, chapters.first, names)
         else -> stringResource(Res.string.part_chooser_overlap, chapters.first, chapters.last, names)
