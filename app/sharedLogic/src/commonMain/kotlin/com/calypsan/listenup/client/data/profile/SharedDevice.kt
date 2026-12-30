@@ -2,6 +2,8 @@ package com.calypsan.listenup.client.data.profile
 
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.core.SecureStorage
@@ -17,6 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.io.files.Path
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
@@ -110,9 +113,10 @@ internal class SharedDevice(
     private val ui: ProfileUi,
     private val storage: SecureStorage,
     private val eraser: ProfileEraser,
+    private val photos: ProfilePhotos,
     private val scope: CoroutineScope,
     openAtStart: ProfileHome?,
-    alwaysAsks: Boolean = false,
+    private val alwaysAsks: Boolean = false,
 ) {
     val stage: StateFlow<DeviceStage>
         field = MutableStateFlow(openAtStart?.let(DeviceStage::Library) ?: DeviceStage.List)
@@ -129,21 +133,43 @@ internal class SharedDevice(
     private var lookingAt: ProfileHome? = null
 
     init {
-        if (alwaysAsks) scope.launch { stage.collectLatest { if (it is DeviceStage.Library) followPerson(it.home) } }
+        scope.launch {
+            stage.collectLatest { if (it is DeviceStage.Library && remembersWhoLivesIn(it.home)) follow(it.home) }
+        }
     }
 
     fun profiles(): List<ListedProfile> = registry.profiles()
 
+    /** The file of the photo to draw for [profile], or null to draw their initials. */
+    fun photoOf(profile: ListedProfile): Path? = photos.fileOf(profile)
+
     /** Whoever was listening last. */
     fun last(): ProfileHome = registry.last()
 
-    /** Keeps the list in step with who is signed in to [home], whose library is open. */
-    private suspend fun followPerson(home: ProfileHome) =
-        graphs
-            .account()
-            .observePerson()
+    /** Nothing is kept about someone alone on a device that opens their library by itself, until it closes. */
+    private fun remembersWhoLivesIn(home: ProfileHome) =
+        alwaysAsks || registry.profiles().size > 1 || listed(home)?.person != null
+
+    /** Keeps the list in step with who is signed in to [home], whose library is open: the app may be killed there. */
+    private suspend fun follow(home: ProfileHome) {
+        val account = graphs.account()
+        combine(account.observePerson(), account.observePhoto(), ::Pair)
             .catch { logger.warn(it) { "Lost sight of who is listening" } }
-            .collect { registry.describe(home, it) }
+            .collect { [person, photo] ->
+                // In turn with everything else, so that nothing is written back into a home being erased.
+                alone { if (stage.value == DeviceStage.Library(home)) describe(home, person, photo) }
+            }
+    }
+
+    private suspend fun describe(
+        home: ProfileHome,
+        person: ProfilePerson?,
+        photo: LibraryPhoto,
+    ) {
+        // Without anybody, a device that doesn't always ask goes on listing whoever was there last.
+        if (person != null || alwaysAsks) registry.describe(home, person)
+        photos.keep(home, photo)
+    }
 
     /** Whoever's profile is open: in their library, or signed in on the way there. */
     suspend fun person(): ProfilePerson? =
@@ -423,7 +449,7 @@ internal class SharedDevice(
         stage.value = DeviceStage.Moving
         ui.leave()
         val account = graphs.account()
-        account.person()?.let { registry.describe(home, it) }
+        account.person()?.let { describe(home, it, account.observePhoto().first()) }
         account.server()?.let(registry::rememberServer)
         graphs.close()
     }

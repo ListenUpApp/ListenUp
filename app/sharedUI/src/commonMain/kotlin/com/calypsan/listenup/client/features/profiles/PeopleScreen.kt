@@ -209,7 +209,7 @@ private fun PersonTile(
         onLongClick = { actions.askToRemove(face.id) },
     ) {
         Box {
-            NamedAvatar(face.userId, face.name, size = avatar)
+            NamedAvatar(face, size = avatar)
             when {
                 isManaging -> PersonBadge(ListenUpIcons.Close, Modifier.align(Alignment.TopEnd))
                 face.needsSignIn -> PersonBadge(ListenUpIcons.ErrorOutline, Modifier.align(Alignment.BottomEnd))

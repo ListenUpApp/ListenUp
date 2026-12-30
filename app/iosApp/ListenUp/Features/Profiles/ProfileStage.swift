@@ -1,15 +1,25 @@
 import SwiftUI
 
-/// Someone's initials on their colour. A photo needs their library, which isn't open.
+/// Someone's photo as this device keeps it, or their initials on their colour.
 struct ProfileFaceView: View {
     let face: ProfileFaceValue
     var size: CGFloat = 64
 
     var body: some View {
+        Group {
+            if let photo = face.photo {
+                KeptPhoto(photo: photo, size: size) { initials }
+            } else {
+                initials
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var initials: some View {
         InitialsAvatar(
             initials: UserAvatarView.initials(from: face.name), size: size, tint: avatarColorForUserId(face.userId)
         )
-        .accessibilityHidden(true)
     }
 }
 

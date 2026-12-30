@@ -273,7 +273,7 @@ private fun Face(
                     scaleY = scale
                 }.focusRing(isFocused, corner = AvatarSize.Large.dp / 2),
         ) {
-            NamedAvatar(face.userId, face.name, size = AvatarSize.Large)
+            NamedAvatar(face, size = AvatarSize.Large)
             when {
                 isManaging -> PersonBadge(ListenUpIcons.Close, Modifier.align(Alignment.TopEnd))
                 face.needsSignIn -> PersonBadge(ListenUpIcons.ErrorOutline, Modifier.align(Alignment.BottomEnd))

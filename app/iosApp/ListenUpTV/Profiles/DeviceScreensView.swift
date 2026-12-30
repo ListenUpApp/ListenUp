@@ -53,12 +53,23 @@ struct DeviceScreensView: View {
     }
 }
 
-/// Someone's initials on their colour. A photo needs their library, which isn't open.
+/// Someone's photo as this device keeps it, or their initials on their colour.
 struct FaceView: View {
     let face: ProfileFaceValue
     let size: CGFloat
 
     var body: some View {
+        Group {
+            if let photo = face.photo {
+                KeptPhoto(photo: photo, size: size) { initials }
+            } else {
+                initials
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var initials: some View {
         Circle()
             .fill(AvatarPalette.fill(forKey: face.userId))
             .frame(width: size, height: size)
@@ -67,7 +78,6 @@ struct FaceView: View {
                     .font(.system(size: size * 0.38, weight: .semibold)) // decorative fixed size
                     .foregroundStyle(AvatarPalette.initialsInk)
             }
-            .accessibilityHidden(true)
     }
 }
 

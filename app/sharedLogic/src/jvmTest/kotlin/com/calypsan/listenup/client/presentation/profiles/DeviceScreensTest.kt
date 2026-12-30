@@ -1,10 +1,13 @@
 package com.calypsan.listenup.client.presentation.profiles
 
+import com.calypsan.listenup.api.dto.image.ImageFrame
 import com.calypsan.listenup.client.data.profile.DeviceStage
 import com.calypsan.listenup.client.data.profile.FakeDevice
 import com.calypsan.listenup.client.data.profile.DEVICE_PASSWORD
 import com.calypsan.listenup.client.data.profile.DEVICE_PIN
+import com.calypsan.listenup.client.data.profile.LibraryPhoto
 import com.calypsan.listenup.client.data.profile.ProfilePerson
+import com.calypsan.listenup.client.data.profile.annasHome
 import com.calypsan.listenup.client.data.profile.bensHome
 import com.calypsan.listenup.client.data.profile.benHimself
 import com.calypsan.listenup.client.data.profile.cat
@@ -26,6 +29,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.io.buffered
+import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
+import kotlinx.io.writeString
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -50,6 +57,26 @@ class DeviceScreensTest :
                     settle()
 
                     people().faces.map { it.email } shouldContainExactly ["anna@example.com", "ben@example.com"]
+                }
+            }
+
+            test("whoever has a photo is shown with it, in the list and at the keypad") {
+                onScreens {
+                    val file = Path(app.folder, "anna.jpg")
+                    SystemFileSystem.sink(file).buffered().use { it.writeString("anna") }
+                    val frame = ImageFrame(focusX = 0.4, focusY = 0.3, zoom = 2.0)
+                    app.accounts
+                        .getValue("anna")
+                        .photo.value = LibraryPhoto.Here(file, frame)
+                    screens.switchProfile()
+                    settle()
+                    val [anna, ben] = people().faces
+
+                    anna.photo?.frame shouldBe frame
+                    anna.photo?.path shouldBe app.device.photoOf(app.listed(annasHome)).toString()
+                    ben.photo shouldBe null
+                    screens.choose("original")
+                    keypad().face shouldBe anna
                 }
             }
 

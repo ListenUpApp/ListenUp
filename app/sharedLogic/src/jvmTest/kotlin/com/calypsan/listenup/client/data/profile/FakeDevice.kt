@@ -60,6 +60,7 @@ internal class FakeDevice(
             ui = this,
             storage = storage,
             eraser = ProfileEraser(folder, storage, Path(folder, "listenup.db")),
+            photos = ProfilePhotos(folder, registry),
             scope =
                 CoroutineScope(
                     SupervisorJob() + StandardTestDispatcher(test.testScheduler) +
@@ -150,7 +151,11 @@ internal class FakeAccount(
 
     override suspend fun person() = signedIn
 
+    val photo = MutableStateFlow<LibraryPhoto>(LibraryPhoto.NotHere)
+
     override fun observePerson() = whoever
+
+    override fun observePhoto() = photo
 
     override suspend fun server() = onServer
 
