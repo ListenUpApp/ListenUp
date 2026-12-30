@@ -27,6 +27,7 @@ import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.design.theme.extendedColors
 import com.calypsan.listenup.client.domain.model.BookOrderRow
 import listenup.composeapp.generated.resources.Res
+import listenup.composeapp.generated.resources.book_order_row_parts_by
 import listenup.composeapp.generated.resources.book_order_row_place
 import listenup.composeapp.generated.resources.book_order_row_place_by
 import listenup.composeapp.generated.resources.series_order_following_on
@@ -94,14 +95,19 @@ private fun OtherOrderRow(
     }
 }
 
-/** "Book 9 of 18 · by Jess", or only the place while its maker's name hasn't synced. */
+/**
+ * "Book 9 of 18 · by Jess", or only the place while its maker's name hasn't synced. An order that holds parts of the
+ * book has their names for its place.
+ */
 @Composable
 private fun placeLabel(order: BookOrderRow): String {
     val maker = order.makerName
-    return if (maker == null) {
-        stringResource(Res.string.book_order_row_place, order.number, order.total)
-    } else {
-        stringResource(Res.string.book_order_row_place_by, order.number, order.total, maker)
+    val names = partNames(order.parts)
+    return when {
+        names != null && maker != null -> stringResource(Res.string.book_order_row_parts_by, names, maker)
+        names != null -> names
+        maker != null -> stringResource(Res.string.book_order_row_place_by, order.number, order.total, maker)
+        else -> stringResource(Res.string.book_order_row_place, order.number, order.total)
     }
 }
 
