@@ -2,6 +2,8 @@ package com.calypsan.listenup.client.data.sync
 
 import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.dto.TagMutation
+import com.calypsan.listenup.api.dto.auth.SessionId
+import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.sync.SyncFrame
@@ -14,6 +16,7 @@ import com.calypsan.listenup.client.data.sync.domains.OutboxChannels
 import com.calypsan.listenup.client.data.sync.domains.OutboxInFlightQuery
 import com.calypsan.listenup.client.data.sync.domains.tagsDomain
 import com.calypsan.listenup.client.data.sync.domains.toHandler
+import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.test.db.closeAfterCancelling
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import io.kotest.core.spec.style.FunSpec
@@ -27,6 +30,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -43,6 +47,7 @@ private const val TAG_ID = "t1"
 private const val OTHER_TAG_ID = "t2"
 private const val BEFORE = "Mystery"
 private const val EDITED = "Detective stories"
+private val SIGNED_IN: AuthState = AuthState.Authenticated(UserId("u1"), SessionId("s1"))
 
 /**
  * An edit the person made stays theirs while the server is in trouble: the app keeps showing it, and sends it once
@@ -112,6 +117,23 @@ class EditsOutlastServerErrorsTest :
 
                 device.comeBackToApp()
 
+                device.server.names[TAG_ID] shouldBe EDITED
+            }
+        }
+
+        test("while the session is parked a waiting edit goes nowhere, and once it goes on the edit is sent") {
+            withDevice { device ->
+                device.server.wellAt = 1.seconds.inWholeMilliseconds
+                device.launchApp()
+                device.rename(TAG_ID, EDITED)
+
+                // Another server may be answering at the address, and this edit isn't for it.
+                device.session.value = AuthState.SessionLapsed(UserId("u1"))
+                device.namesShownFor(5.minutes) shouldBe setOf(EDITED)
+                device.server.names[TAG_ID] shouldBe BEFORE
+
+                device.session.value = SIGNED_IN
+                device.namesShownFor(5.seconds) shouldBe setOf(EDITED)
                 device.server.names[TAG_ID] shouldBe EDITED
             }
         }
@@ -191,11 +213,12 @@ private class TroubledServer(
 
 /** One device on [test]'s clock: its database, and the app running over it since [launchApp]. */
 @OptIn(ExperimentalCoroutinesApi::class)
-private class Device(
+private class EditingDevice(
     private val test: TestScope,
     private val db: ListenUpDatabase,
 ) {
     val server = TroubledServer { test.currentTime }
+    val session = MutableStateFlow(SIGNED_IN)
     lateinit var queue: PendingOperationQueue
         private set
     private lateinit var engine: SyncEngine
@@ -233,6 +256,7 @@ private class Device(
                 reconciler = noopSyncReconciler(registry, store, server),
                 dispatcher = SyncEventDispatcher(registry = registry, state = state, cursorAdvance = liveFrameCursorAdvance(store)),
                 presenceRefreshSignal = PresenceRefreshSignal(),
+                authState = session,
                 scope = scope,
             )
         engine.start(currentUserId = "u1")
@@ -287,11 +311,11 @@ private class Device(
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
-private fun withDevice(block: suspend (Device) -> Unit) =
+private fun withDevice(block: suspend (EditingDevice) -> Unit) =
     runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val db = createInMemoryTestDatabase(dispatcher)
-        val device = Device(this, db)
+        val device = EditingDevice(this, db)
         try {
             db.tagDao().upsert(TagEntity(id = TAG_ID, name = BEFORE, slug = TAG_ID, revision = 1, updatedAt = 1))
             block(device)
