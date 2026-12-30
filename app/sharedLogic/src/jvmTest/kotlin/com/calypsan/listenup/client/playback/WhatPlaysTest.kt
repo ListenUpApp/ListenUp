@@ -72,6 +72,15 @@ class WhatPlaysTest :
             }
         }
 
+        test("a story that was given another name goes by that, without being loaded again") {
+            partSpec {
+                hears(firstStory, to = 10 * MIN)
+                story(firstStory, startMs = STORY_STARTS, endMs = STORY_ENDS, name = "Kay and Gerda")
+                testScope.runCurrent()
+                session.playedName.of(tales) shouldBe "Kay and Gerda"
+            }
+        }
+
         [true, false].forEach { isService ->
             test("a book marked as finished with a story paused midway starts over as the book, service: $isService") {
                 partSpec(serviceSaves = isService) {

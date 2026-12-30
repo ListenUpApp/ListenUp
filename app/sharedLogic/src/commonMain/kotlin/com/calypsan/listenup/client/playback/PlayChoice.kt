@@ -29,9 +29,9 @@ internal class PlayChoice(
         val isHeldGoingOn = loaded.resumesOnPlay(bookId, stage.value) && heldBook.goesOnAsLoaded(bookId, place)
         val part =
             when {
-                isSounding -> chosen
+                isSounding -> chosen?.named(find)
                 chosen != null && place?.isFinishedSince(chosen) == true -> null
-                isHeldGoingOn -> chosen
+                isHeldGoingOn -> chosen?.named(find)
                 else -> loadedAs(bookId, place, find)
             }
         val isElsewhere =
@@ -52,6 +52,10 @@ internal class PlayChoice(
             start = pendingStart.value.takeIf { stage.value?.bookId == bookId } ?: PlaybackStart.Resume,
             find = find,
         )
+
+    /** This part, which goes on as it was loaded, by the name it has now. */
+    private suspend fun PlayingPart.named(find: suspend (ReadingOrderEntryId) -> PlayingPart?): PlayingPart =
+        find(entryId)?.let { copy(name = it.name) } ?: this
 }
 
 /**
