@@ -296,7 +296,7 @@ class PartChooserPageTest {
         render(ChooserFixtures.stories(chosen = [], bookLeaves = false))
 
         story("Salt and Ivory").assertIsOff()
-        button("Add 0 parts").assertIsNotEnabled()
+        button("Add").assertIsNotEnabled()
         button("Select all").performClick()
 
         events shouldBe [PartChooserEvent.SelectAllStories(true)]

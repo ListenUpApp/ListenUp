@@ -53,22 +53,26 @@ import com.calypsan.listenup.client.presentation.readingorder.AddBooksGroupUi
 import com.calypsan.listenup.client.presentation.readingorder.AddBooksUiState
 import com.calypsan.listenup.client.presentation.readingorder.AddableBookUi
 import com.calypsan.listenup.client.presentation.readingorder.PartChooserEvent
+import com.calypsan.listenup.client.presentation.readingorder.RestOfLibraryUi
 import listenup.composeapp.generated.resources.Res
+import listenup.composeapp.generated.resources.common_add
 import listenup.composeapp.generated.resources.common_cancel
 import listenup.composeapp.generated.resources.import_change
 import listenup.composeapp.generated.resources.player_mini_whole_book
+import listenup.composeapp.generated.resources.search_search_your_library
 import listenup.composeapp.generated.resources.series_also_in
 import listenup.composeapp.generated.resources.series_book_sequence
-import listenup.composeapp.generated.resources.series_order_add_books_from
+import listenup.composeapp.generated.resources.series_order_add_books
 import listenup.composeapp.generated.resources.series_order_add_count
 import listenup.composeapp.generated.resources.series_order_add_count_one
+import listenup.composeapp.generated.resources.series_order_add_from_rest
 import listenup.composeapp.generated.resources.series_order_add_mixed
 import listenup.composeapp.generated.resources.series_order_add_no_matches
 import listenup.composeapp.generated.resources.series_order_add_parts
 import listenup.composeapp.generated.resources.series_order_add_parts_one
-import listenup.composeapp.generated.resources.series_order_add_search
 import listenup.composeapp.generated.resources.series_order_already_in
 import listenup.composeapp.generated.resources.series_order_choose_parts
+import listenup.composeapp.generated.resources.series_order_from
 import listenup.composeapp.generated.resources.series_order_how_much_a11y
 import listenup.composeapp.generated.resources.series_order_part_count
 import listenup.composeapp.generated.resources.series_order_part_count_one
@@ -76,19 +80,19 @@ import listenup.composeapp.generated.resources.series_order_will_be_added
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Chooses books for an order out of its series and everything under it, grouped as the series page groups them. The
- * ones it holds already are ticked and say where. The sheet closes when the editor hears that the books are in.
+ * Chooses books for an order: out of its series and everything under it, grouped as the series page groups them, and by
+ * searching out of the rest of the library. The ones it holds already are ticked and say where. The sheet closes when
+ * the editor hears that the books are in.
  */
 @Composable
 internal fun AddBooksSheet(
-    seriesName: String,
     state: AddBooksUiState,
     actions: ReadingOrderEditorActions,
     onDismiss: () -> Unit,
 ) {
     val errors = rememberOverlayErrors()
     AdaptiveSheet(
-        title = stringResource(Res.string.series_order_add_books_from, seriesName),
+        title = stringResource(Res.string.series_order_add_books),
         onDismiss = onDismiss,
         scrollable = false,
         errors = errors,
@@ -128,7 +132,7 @@ private fun ColumnScope.BookPicker(
         ListenUpSearchField(
             state = query,
             onSubmit = {},
-            placeholder = stringResource(Res.string.series_order_add_search, state.seriesName),
+            placeholder = stringResource(Res.string.search_search_your_library),
             clearable = true,
             modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.md),
         )
@@ -146,26 +150,63 @@ private fun ColumnScope.BookPicker(
     if (!allScrolls) search()
     LazyColumn(modifier = Modifier.weight(1f, fill = false).fillMaxWidth()) {
         if (allScrolls) item(key = "search", contentType = "search") { search() }
-        state.groups.forEach { bookGroup(it, actions) }
-        if (state.groups.isEmpty() && state.query.isNotBlank()) {
-            item(key = "no-matches", contentType = "note") { NoMatches() }
-        }
+        seriesBooks(state, actions)
+        state.restOfLibrary?.let { restOfLibrary(it, actions) }
         if (allScrolls) item(key = "buttons", contentType = "buttons") { buttons() }
     }
     if (!allScrolls) buttons()
 }
 
-private fun LazyListScope.bookGroup(
-    group: AddBooksGroupUi,
+/** The books of the order's series. A search says when it finds none of them, for they are only half of the answer. */
+private fun LazyListScope.seriesBooks(
+    state: AddBooksUiState.Ready,
     actions: ReadingOrderEditorActions,
 ) {
-    if (group.path.isNotEmpty()) {
-        item(key = "group:${group.key}", contentType = "group") { GroupHeading(group) }
+    state.groups.forEach { bookGroup(it, state.seriesName, actions) }
+    if (state.groups.isEmpty() && state.query.isNotBlank()) {
+        item(key = "group:none", contentType = "group") { FromSeriesHeading(state.seriesName) }
+        item(key = "no-matches", contentType = "note") { NoMatches() }
+    }
+}
+
+/** The books from outside the series, which only a search brings up: the library is too long a list to go through. */
+private fun LazyListScope.restOfLibrary(
+    rest: RestOfLibraryUi,
+    actions: ReadingOrderEditorActions,
+) {
+    item(key = "rest", contentType = "group") {
+        PickerHeading(stringResource(Res.string.series_order_add_from_rest))
+    }
+    if (rest.books.isEmpty()) item(key = "rest-none", contentType = "note") { NoMatches() }
+    items(rest.books, key = { "rest/${it.book.id.value}" }, contentType = { "book" }) { book ->
+        AddableBook(book = book, detail = book.guestDetail(), actions = actions)
+    }
+}
+
+private fun LazyListScope.bookGroup(
+    group: AddBooksGroupUi,
+    seriesName: String,
+    actions: ReadingOrderEditorActions,
+) {
+    item(key = "group:${group.key}", contentType = "group") {
+        if (group.path.isEmpty()) FromSeriesHeading(seriesName) else GroupHeading(group)
     }
     // A book in two of the series is listed under both.
     items(group.books, key = { "${group.key}/${it.book.id.value}" }, contentType = { "book" }) { book ->
-        val id = book.book.id.value
-        BookRow(book = book, onToggle = { actions.onToggleBook(id) })
+        AddableBook(book = book, detail = book.detail(), actions = actions)
+    }
+}
+
+/** A book to tick, and once it is, how much of it goes in. */
+@Composable
+private fun AddableBook(
+    book: AddableBookUi,
+    detail: String,
+    actions: ReadingOrderEditorActions,
+) {
+    val id = book.book.id.value
+    Column {
+        BookRow(book = book, detail = detail, onToggle = { actions.onToggleBook(id) })
         if (book.hasParts && (book.isSelected || !book.isSelectable)) {
             HowMuch(
                 book = book,
@@ -176,16 +217,28 @@ private fun LazyListScope.bookGroup(
     }
 }
 
+/** "From Cosmere", over the books of the order's series. */
+@Composable
+private fun FromSeriesHeading(seriesName: String) {
+    PickerHeading(stringResource(Res.string.series_order_from, seriesName))
+}
+
 /** "Mistborn › Mistborn Era 1", or "Also in Cosmere". */
 @Composable
 private fun GroupHeading(group: AddBooksGroupUi) {
+    PickerHeading(
+        if (group.isAlsoIn) {
+            stringResource(Res.string.series_also_in, group.path.last())
+        } else {
+            group.path.joinToString(SERIES_PATH_SEPARATOR)
+        },
+    )
+}
+
+@Composable
+private fun PickerHeading(text: String) {
     Text(
-        text =
-            if (group.isAlsoIn) {
-                stringResource(Res.string.series_also_in, group.path.last())
-            } else {
-                group.path.joinToString(SERIES_PATH_SEPARATOR)
-            },
+        text = text,
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(top = Spacing.md, bottom = Spacing.xs).semantics { heading() },
@@ -195,6 +248,7 @@ private fun GroupHeading(group: AddBooksGroupUi) {
 @Composable
 private fun BookRow(
     book: AddableBookUi,
+    detail: String,
     onToggle: () -> Unit,
 ) {
     val haptics = LocalHaptics.current
@@ -223,7 +277,6 @@ private fun BookRow(
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
             )
-            val detail = book.detail()
             if (detail.isNotEmpty()) {
                 Text(
                     text = detail,
@@ -327,19 +380,28 @@ private fun HowMuchOption(
     }
 }
 
-/** "Add 3 books", "Add 2 parts", or "Add 3 to the order" for some of each. */
+/** "Add" while nothing is chosen; then "Add 3 books", "Add 2 parts", or "Add 3 to the order" for some of each. */
 @Composable
 private fun addLabel(
     count: Int,
     parts: Int,
 ): String =
     when {
+        count == 0 -> stringResource(Res.string.common_add)
         parts == 0 && count == 1 -> stringResource(Res.string.series_order_add_count_one)
         parts == 0 -> stringResource(Res.string.series_order_add_count, count)
         parts < count -> stringResource(Res.string.series_order_add_mixed, count)
         count == 1 -> stringResource(Res.string.series_order_add_parts_one)
         else -> stringResource(Res.string.series_order_add_parts, count)
     }
+
+/** "Ann Radcliffe · 16h 2m": a book from outside the series is known by who wrote it. */
+@Composable
+private fun AddableBookUi.guestDetail(): String {
+    numberInOrder?.let { return stringResource(Res.string.series_order_already_in, it) }
+    val authors = book.authors.joinToString { it.name }
+    return listOf(authors, book.formatDuration()).filter { it.isNotEmpty() }.joinToString(META_SEPARATOR)
+}
 
 @Composable
 private fun NoMatches() {

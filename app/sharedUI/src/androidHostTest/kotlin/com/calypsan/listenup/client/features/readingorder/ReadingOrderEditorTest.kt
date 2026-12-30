@@ -256,16 +256,16 @@ class ReadingOrderEditorTest {
         render()
         composeRule.onNodeWithText("Add books").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Add books from Cosmere").assertExists()
+        composeRule.onNode(isHeading() and hasText("Add books")).assertExists()
 
         chooser = ChooserFixtures.stories(purpose = PartChooserPurpose.Use, bookLeaves = null)
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Add books from Cosmere").assertDoesNotExist()
+        composeRule.onNode(isHeading() and hasText("Add books")).assertDoesNotExist()
         composeRule.onNodeWithText("Use 4 parts").assertIsDisplayed()
 
         chooser = PartChooserUiState.Closed
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Add books from Cosmere").assertExists()
+        composeRule.onNode(isHeading() and hasText("Add books")).assertExists()
         log.calls.contains("clearPicker") shouldBe false
     }
 
@@ -360,7 +360,7 @@ class ReadingOrderEditorTest {
         composeRule.onNodeWithText("No books in this order yet").assertIsDisplayed()
         composeRule.onNodeWithText("Add books").performClick()
 
-        composeRule.onNodeWithText("Add books from Cosmere").assertExists()
+        composeRule.onNode(isHeading() and hasText("Add books")).assertExists()
     }
 
     // ── A server too old to edit its books ──────────────────────────────────────
@@ -375,7 +375,7 @@ class ReadingOrderEditorTest {
         composeRule.onNodeWithText("Needs ListenUp server 0.9.21 or newer").assertIsDisplayed()
         composeRule.onNodeWithText("Add books").performClick()
 
-        composeRule.onNodeWithText("Add books from Cosmere").assertDoesNotExist()
+        composeRule.onNode(isHeading() and hasText("Add books")).assertDoesNotExist()
         composeRule.onNodeWithText("Reading order editing needs a newer server").assertIsDisplayed()
     }
 
@@ -1045,12 +1045,12 @@ class ReadingOrderEditorTest {
     fun `an error arriving over the list of books leaves the list open`() {
         val bus = renderWithErrors()
         composeRule.onNodeWithText("Add books").performClick()
-        composeRule.onNodeWithText("Add books from Cosmere").assertExists()
+        composeRule.onNode(isHeading() and hasText("Add books")).assertExists()
 
         bus.emit(TransportError.NetworkUnavailable())
         errorArrives()
 
-        composeRule.onNodeWithText("Add books from Cosmere").assertExists()
+        composeRule.onNode(isHeading() and hasText("Add books")).assertExists()
         log.calls shouldBe []
     }
 
@@ -1115,7 +1115,7 @@ class ReadingOrderEditorTest {
         composeRule.waitForIdle()
 
         log.calls shouldBe ["clearPicker"]
-        composeRule.onNodeWithText("Add books from Cosmere").assertDoesNotExist()
+        composeRule.onNode(isHeading() and hasText("Add books")).assertDoesNotExist()
     }
 
     @Test
@@ -1128,7 +1128,7 @@ class ReadingOrderEditorTest {
         send(ReadingOrderEditorEvent.BooksAdded(3))
 
         awaitText("Added 3 books")
-        composeRule.onNodeWithText("Add books from Cosmere").assertDoesNotExist()
+        composeRule.onNode(isHeading() and hasText("Add books")).assertDoesNotExist()
         log.calls shouldBe ["add"]
     }
 
@@ -1139,7 +1139,7 @@ class ReadingOrderEditorTest {
 
         send(ReadingOrderEditorEvent.BooksAdded(0))
 
-        composeRule.onNodeWithText("Add books from Cosmere").assertDoesNotExist()
+        composeRule.onNode(isHeading() and hasText("Add books")).assertDoesNotExist()
         composeRule.onNodeWithText("Added", substring = true).assertDoesNotExist()
         snackbars.currentSnackbarData shouldBe null
     }

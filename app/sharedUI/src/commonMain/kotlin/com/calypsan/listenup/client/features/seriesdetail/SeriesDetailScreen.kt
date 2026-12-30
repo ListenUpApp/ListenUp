@@ -294,7 +294,6 @@ internal fun SeriesDetailContent(
         NewReadingOrderDialog(
             state = newOrder,
             seriesName = state.seriesName,
-            hasSubSeries = state.childSeries.isNotEmpty(),
             onCreate = hierarchy.onCreateOrder,
             onNameEdited = hierarchy.onClearNewOrderError,
             onDismiss = hierarchy.onDismissNewOrder,

@@ -258,7 +258,6 @@ internal fun ReadingOrderEditor(
         // Collected only while the sheet is up: the list is worked out only for whoever is looking.
         val books by addBooks.collectAsStateWithLifecycle()
         AddBooksSheet(
-            seriesName = ready.seriesName,
             state = books,
             actions = actions,
             onDismiss = {

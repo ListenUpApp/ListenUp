@@ -83,7 +83,6 @@ import listenup.composeapp.generated.resources.series_order_add_books
 import listenup.composeapp.generated.resources.series_order_books_heading
 import listenup.composeapp.generated.resources.series_order_edit_title
 import listenup.composeapp.generated.resources.series_order_empty
-import listenup.composeapp.generated.resources.series_order_new_note
 import listenup.composeapp.generated.resources.series_order_new_note_flat
 import listenup.composeapp.generated.resources.series_order_offline_body
 import listenup.composeapp.generated.resources.series_order_series_label
@@ -204,15 +203,7 @@ private fun OrderDetails(
                 }
             }
             Text(
-                text =
-                    stringResource(
-                        if (state.hasSubSeries) {
-                            Res.string.series_order_new_note
-                        } else {
-                            Res.string.series_order_new_note_flat
-                        },
-                        state.seriesName,
-                    ),
+                text = stringResource(Res.string.series_order_new_note_flat, state.seriesName),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = Spacing.lg),
