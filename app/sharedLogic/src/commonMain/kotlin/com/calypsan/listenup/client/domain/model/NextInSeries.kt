@@ -14,8 +14,9 @@ import com.calypsan.listenup.client.domain.readingorder.partNote
  * @property sequenceLabel this book's place in the series as a person writes it ("2", "2.5"), or null.
  * @property order the reading order it comes from, or null when it is simply the next in the series. With an order the
  * label reads "Next in Ultimate Read Order" rather than "Next in the series".
- * @property part the part of the book that is next in the [order], or null for the whole book. Play it by its entry
- * (`PartStarterViewModel.play`), never by [bookId], which plays the book.
+ * @property part the part of the book that is next in the [order], or null for the whole book. Play a part by its entry
+ * (`PartStarterViewModel.play`) and a whole book with `PlayerViewModel.playWholeBook`: `playBook` would go on with a part
+ * the book was left in.
  */
 data class NextInSeries(
     val bookId: String,

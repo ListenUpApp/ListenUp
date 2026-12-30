@@ -86,7 +86,8 @@ internal class PlaceJump(
             }
         val place = newerPlace(here, elsewhere)?.takeUnless { it.isFinished } ?: return null
         val standsAt = standing?.playheadBeside(place) ?: place.positionMs
-        return standsAt.takeIf { it > 0L && abs(it - toMs) > NEWER_POSITION_TOLERANCE_MS }
+        val part = if (standing?.playheadBeside(place) == null) partAt(place) else standing.part
+        return standsAt.takeIf { it.isPlaceLostTo(toMs, part) }
     }
 
     /** Play [bookId] from [toMs], and answer the way back. */
@@ -140,6 +141,11 @@ internal class PlaceJump(
         ) { positionMs -> startedAtMs ?: positionMs.also { startedAtMs = it } }
     }
 
+    /** Play [part], which its book was left in: picked as the book, or to hear it again. That leaves no place behind. */
+    fun goOnWith(part: PlayingPart) {
+        session.partPlay.play(part)
+    }
+
     /** Play [part] from its beginning, and answer the way back, as [playPart] does. */
     fun startPartOver(part: PlayingPart): JumpUndo {
         val point = undoPointFor(part.bookId)
@@ -179,12 +185,12 @@ internal class PlaceJump(
     /** Looks up the part that the place before the jump of [origin] is in: there is no time for that inside an Undo. */
     private suspend fun findPartOf(origin: UndoPoint) {
         val place = origin.kept.place
-        origin.partOfPlace =
-            place
-                ?.readingOrderEntryId
-                ?.let { partsOnRecord.find(ReadingOrderEntryId(it)) }
-                ?.copy(chosenAtMs = place.effectiveLastPlayedAtMs)
+        origin.partOfPlace = place?.let { partAt(it) }?.copy(chosenAtMs = place.effectiveLastPlayedAtMs)
     }
+
+    /** The part of its book that [place] was reached in, or null when that is the book itself. */
+    private suspend fun partAt(place: PlaybackPosition): PlayingPart? =
+        place.readingOrderEntryId?.let { partsOnRecord.find(ReadingOrderEntryId(it)) }
 
     /** The place in the book that the jump of [point] left, unless that is where it goes on, or the book was finished. */
     private suspend fun placeLeftBy(
@@ -197,7 +203,8 @@ internal class PlaceJump(
         val place = origin.kept.place?.takeUnless { it.isFinished } ?: return null
         val startMs = goesOnAt(place) ?: return null
         val leftMs = origin.playheadMs ?: place.positionMs
-        return leftMs.takeIf { it > 0L && abs(it - startMs) > NEWER_POSITION_TOLERANCE_MS }
+        val part = if (origin.playheadMs == null) origin.partOfPlace else origin.standing?.part
+        return leftMs.takeIf { it.isPlaceLostTo(startMs, part) }
     }
 
     /**
@@ -332,7 +339,7 @@ private class UndoPoint(
     private val earlier: UndoPoint?,
     val isOwn: () -> Boolean,
     val kept: PlaceBefore,
-    private val standing: PlayerStanding?,
+    val standing: PlayerStanding?,
     val heardMs: Long,
 ) {
     val bookId: BookId get() = kept.bookId
@@ -397,6 +404,15 @@ private class UndoPoint(
  */
 private fun PlayerStanding.playheadBeside(place: PlaybackPosition?): Long? =
     positionMs?.takeIf { isPlaying || place == null || abs(it - place.positionMs) <= NEWER_POSITION_TOLERANCE_MS }
+
+/**
+ * Whether going on from [toMs] loses this place, reached in [part] or, without one, in the book itself. A part that has
+ * ended, or has only been opened, holds no place: there is nothing in it to come back to.
+ */
+private fun Long.isPlaceLostTo(
+    toMs: Long,
+    part: PlayingPart?,
+): Boolean = this > 0L && abs(this - toMs) > NEWER_POSITION_TOLERANCE_MS && part?.isPartwayAt(this) != false
 
 /** The way back from one jump: see [PlaceJump]. Only the first [undo] does anything. */
 class JumpUndo internal constructor(

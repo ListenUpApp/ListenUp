@@ -91,6 +91,10 @@ data class PlayingPart(
     /** Whether the book itself can play on from [positionMs]: further on it would be finished a moment later. */
     internal fun canGoOnAsTheBook(positionMs: Long): Boolean = positionMs <= lastUnfinishedMs
 
+    /** Whether [placeMs] is somewhere to come back to: past the part's start and short of its end, or outside it. */
+    fun isPartwayAt(placeMs: Long): Boolean =
+        placeMs !in startMs..endMs || (placeMs > startMs && goingOnFrom(placeMs) != null)
+
     /** [placeMs] when the part can go on from there; null when that is its end, or outside it. */
     fun goingOnFrom(placeMs: Long): Long? = placeMs.takeIf { it >= startMs && it < stopMs - AT_THE_END_MS }
 }

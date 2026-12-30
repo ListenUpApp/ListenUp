@@ -9,11 +9,17 @@ import com.calypsan.listenup.client.domain.usecase.readingorder.FollowedReading
 import com.calypsan.listenup.client.domain.usecase.series.ObserveNextInSeriesUseCase
 import com.calypsan.listenup.client.playback.NoPartsOnRecord
 import com.calypsan.listenup.client.playback.PartsOnRecord
+import com.calypsan.listenup.client.playback.PlaceJump
 import com.calypsan.listenup.client.playback.PlayerSessionRig
+import com.calypsan.listenup.client.playback.ProgressTracker
 import com.calypsan.listenup.client.test.fake.FakeBookRatingRepository
 import com.calypsan.listenup.client.test.fake.FakeDocumentRepository
+import com.calypsan.listenup.client.test.fake.FakeListeningHistoryPlaces
+import com.calypsan.listenup.client.test.fake.FakeServerPlaces
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.client.test.fake.FakeUserPreferencesRepository
 import com.calypsan.listenup.client.test.fake.FakeUserRepository
+import com.calypsan.listenup.client.test.ownDispatcher
 import com.calypsan.listenup.core.error.ErrorBus
 import dev.mokkery.answering.returns
 import dev.mokkery.every
@@ -69,6 +75,25 @@ internal class PlayerViewModelRig(
     val errorBus = ErrorBus()
     val sheet = PlayerSheetState()
 
+    private val placeJump =
+        PlaceJump(
+            session = s.session,
+            progressTracker =
+                ProgressTracker(
+                    downloadRepository = s.downloads,
+                    positionRepository = s.positions,
+                    scope = s.scope,
+                    errorBus = errorBus,
+                    saveDispatcher = s.scope.ownDispatcher,
+                ),
+            positions = s.positions,
+            server = FakeServerPlaces(),
+            support = FakeServerSupport(),
+            books = s.books,
+            authSession = s.auth,
+            partsOnRecord = partsOnRecord,
+        )
+
     /** A second VM over the same session and sheet, as a second screen's store would get. */
     fun newVm(): PlayerViewModel =
         PlayerViewModel(
@@ -90,6 +115,8 @@ internal class PlayerViewModelRig(
             playbackPreferences = s.preferences,
             sheetState = sheet,
             partsOnRecord = partsOnRecord,
+            placeJump = placeJump,
+            history = FakeListeningHistoryPlaces,
             errorBus = errorBus,
         )
 

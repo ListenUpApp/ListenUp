@@ -109,12 +109,14 @@ internal suspend fun JumpRig.story(
     endMs: Long,
     name: String,
     deletedAt: Long? = null,
+    bookId: BookId = tales,
+    position: Int = 0,
 ) = db.readingOrderPartDao().upsert(
     ReadingOrderPartEntity(
         id = id.value,
         readingOrderId = "winter",
-        bookId = tales.value,
-        position = 0,
+        bookId = bookId.value,
+        position = position,
         name = name,
         firstNumber = 1,
         firstTitle = name,
