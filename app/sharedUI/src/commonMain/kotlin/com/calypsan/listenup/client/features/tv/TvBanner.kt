@@ -20,7 +20,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import com.calypsan.listenup.client.design.theme.ListenUpTheme
 import com.calypsan.listenup.client.features.shell.components.ConnectionHealthBanner
-import com.calypsan.listenup.client.presentation.shell.ConnectionHealthUi
+import com.calypsan.listenup.client.presentation.connection.ConnectionHealthUi
 
 /**
  * A television's [page] with the connection banner above it, in room of its own: laid over the page it would hide

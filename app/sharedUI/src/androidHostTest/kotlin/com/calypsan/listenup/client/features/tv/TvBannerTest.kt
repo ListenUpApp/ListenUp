@@ -18,7 +18,7 @@ import com.calypsan.listenup.client.features.home.homeReady
 import com.calypsan.listenup.client.features.home.readyItem
 import com.calypsan.listenup.client.features.serversupport.savePicture
 import com.calypsan.listenup.client.presentation.home.HomeSlot
-import com.calypsan.listenup.client.presentation.shell.ConnectionHealthUi
+import com.calypsan.listenup.client.presentation.connection.ConnectionHealthUi
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.floats.shouldBeGreaterThanOrEqual
 import org.junit.Rule

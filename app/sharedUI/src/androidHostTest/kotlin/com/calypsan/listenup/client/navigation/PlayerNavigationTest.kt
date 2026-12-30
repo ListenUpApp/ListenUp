@@ -33,8 +33,8 @@ class PlayerNavigationTest :
         }
 
         test("signed in again, the page they left is back, however they signed in") {
-            for (signIn in [[Login], [DeviceCode], [DeviceCode, Login]]) {
-                val stack = ([Shell, BookDetail("b1")] + signIn).toMutableList()
+            for (signIn in listOf(listOf<NavKey>(Login), listOf(DeviceCode), listOf(DeviceCode, Login))) {
+                val stack = mutableListOf<NavKey>(Shell, BookDetail("b1")).apply { addAll(signIn) }
                 stack.closeSignIn()
                 stack shouldBe [Shell, BookDetail("b1")]
             }
