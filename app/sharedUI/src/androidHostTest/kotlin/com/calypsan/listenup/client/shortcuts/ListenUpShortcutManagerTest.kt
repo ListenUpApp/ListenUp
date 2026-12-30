@@ -1,11 +1,14 @@
 package com.calypsan.listenup.client.shortcuts
 
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.domain.model.BookPart
+import com.calypsan.listenup.client.domain.model.BookPartInProgress
 import com.calypsan.listenup.client.domain.model.ContinueListeningBook
 import com.calypsan.listenup.client.domain.model.ContinueListeningItem
 import com.calypsan.listenup.client.domain.model.LibraryShowcase
@@ -13,14 +16,23 @@ import com.calypsan.listenup.client.domain.repository.HomeRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -236,6 +248,62 @@ class ListenUpShortcutManagerTest {
 
             ShortcutManagerCompat.getDynamicShortcuts(context).size shouldBe 0
         }
+
+    // ───────────────────────────── stories ────────────────────────────────────────
+
+    @Test
+    fun `a book left in a story is offered as that story, and again when the next one plays`() =
+        runTest {
+            val context = RuntimeEnvironment.getApplication()
+            val shelf = MutableStateFlow([inStory("Night Signal")])
+            val home =
+                object : HomeRepository {
+                    override suspend fun getContinueListening(limit: Int) = AppResult.Success(shelf.value)
+
+                    override fun observeLibraryShowcase(coverLimit: Int): Flow<LibraryShowcase> = emptyFlow()
+
+                    override fun observeContinueListening(limit: Int): Flow<List<ContinueListeningItem>> =
+                        shelf.map { books -> books.map { ContinueListeningItem.Ready(it.bookId, it) } }
+                }
+            val following = launch(Dispatchers.Default) { ListenUpShortcutManager(context, home, this).followContinueListening() }
+            shortcutCalled(context, "Night Signal").longLabel shouldBe "Night Signal - from The Long Orbit"
+
+            shelf.value = [inStory("Dusk")]
+            shortcutCalled(context, "Dusk").longLabel shouldBe "Dusk - from The Long Orbit"
+
+            shelf.value = [inStory("Dusk").copy(part = null)]
+            shortcutCalled(context, "The Long Orbit").longLabel shouldBe "The Long Orbit - Mara Ellison"
+            following.cancelAndJoin()
+        }
+
+    private suspend fun shortcutCalled(
+        context: Context,
+        label: String,
+    ): ShortcutInfoCompat =
+        withContext(Dispatchers.Default) {
+            withTimeout(10.seconds) {
+                var found: ShortcutInfoCompat? = null
+                while (found == null) {
+                    found = ShortcutManagerCompat.getDynamicShortcuts(context).singleOrNull { it.shortLabel == label }
+                    delay(10.milliseconds)
+                }
+                found
+            }
+        }
+
+    private fun inStory(name: String) =
+        ContinueListeningBook(
+            bookId = "orbit",
+            title = "The Long Orbit",
+            authorNames = "Mara Ellison",
+            narratorNames = null,
+            coverPath = null,
+            currentPositionMs = 2L,
+            totalDurationMs = 10L,
+            lastPlayedAtMs = 0L,
+            isDownloaded = false,
+            part = BookPartInProgress(BookPart(name, name), percent = 20, remainingMs = 5L),
+        )
 
     // ──────────────────────────────── helpers ─────────────────────────────────────
 

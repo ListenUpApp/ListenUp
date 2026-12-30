@@ -10,12 +10,17 @@ import com.calypsan.listenup.client.composeapp.R
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.ContinueListeningBook
 import com.calypsan.listenup.client.domain.repository.HomeRepository
+import com.calypsan.listenup.client.localization.words
 import com.calypsan.listenup.core.IODispatcher
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import listenup.composeapp.generated.resources.Res
+import listenup.composeapp.generated.resources.part_from
+import listenup.composeapp.generated.resources.part_of_the_book
+import org.jetbrains.compose.resources.getString
 import java.io.File
 
 private val logger = KotlinLogging.logger {}
@@ -67,37 +72,51 @@ class ListenUpShortcutManager(
     }
 
     /**
+     * Updates the shortcuts now, and again whenever Continue Listening would name them differently: another book or
+     * another part of one is played, or one is finished. Runs until it is cancelled.
+     */
+    suspend fun followContinueListening() {
+        homeRepository.observeRecentBooks(ShortcutActions.MAX_BOOK_SHORTCUTS).collect(::publish)
+    }
+
+    /**
      * Internal implementation that runs on background thread.
      *
      * Widened from private to internal solely so the cancellation contract can be
      * exercised directly in androidHostTest (the public [updateShortcuts] launches
      * fire-and-forget, so its propagation is otherwise unobservable).
      */
-    internal suspend fun updateShortcutsInternal() =
+    internal suspend fun updateShortcutsInternal() {
+        when (val result = homeRepository.getContinueListening(ShortcutActions.MAX_BOOK_SHORTCUTS)) {
+            is AppResult.Success -> {
+                publish(result.data)
+            }
+
+            is AppResult.Failure -> {
+                logger.warn { "Failed to get recent books for shortcuts: ${result.message}" }
+                // Don't clear existing shortcuts on failure - keep stale data
+            }
+        }
+    }
+
+    /** Makes [books] the launcher's shortcuts, in their order; none clears them. */
+    private suspend fun publish(books: List<ContinueListeningBook>) =
         withContext(IODispatcher) {
             try {
-                // Get recent books from local database
-                val result = homeRepository.getContinueListening(ShortcutActions.MAX_BOOK_SHORTCUTS)
-
-                when (result) {
-                    is AppResult.Success -> {
-                        val books = result.data
-                        if (books.isEmpty()) {
-                            logger.debug { "No recent books, clearing dynamic shortcuts" }
-                            clearDynamicShortcuts()
-                            return@withContext
-                        }
-
-                        logger.debug { "Updating shortcuts with ${books.size} recent books" }
-                        val shortcuts = books.mapNotNull { book -> createBookShortcut(book) }
-                        setDynamicShortcuts(shortcuts)
-                    }
-
-                    is AppResult.Failure -> {
-                        logger.warn { "Failed to get recent books for shortcuts: ${result.message}" }
-                        // Don't clear existing shortcuts on failure - keep stale data
-                    }
+                if (books.isEmpty()) {
+                    logger.debug { "No recent books, clearing dynamic shortcuts" }
+                    clearDynamicShortcuts()
+                    return@withContext
                 }
+
+                logger.debug { "Updating shortcuts with ${books.size} recent books" }
+                val partFrom = getString(Res.string.part_from)
+                val partOfTheBook = getString(Res.string.part_of_the_book)
+                val shortcuts =
+                    books.mapNotNull { book ->
+                        createBookShortcut(book, book.note?.words(partFrom, partOfTheBook) ?: book.authorNames)
+                    }
+                setDynamicShortcuts(shortcuts)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -108,10 +127,14 @@ class ListenUpShortcutManager(
     /**
      * Creates a shortcut for a specific book.
      *
-     * @param book The book to create a shortcut for
+     * @param book The book to create a shortcut for, called by the part of it that playing it goes on with, if any
+     * @param second What stands after its title: the book a part is from, or the authors
      * @return ShortcutInfoCompat or null if creation fails
      */
-    private fun createBookShortcut(book: ContinueListeningBook): ShortcutInfoCompat? =
+    private fun createBookShortcut(
+        book: ContinueListeningBook,
+        second: String,
+    ): ShortcutInfoCompat? =
         try {
             val shortcutId = "${ShortcutActions.SHORTCUT_ID_BOOK_PREFIX}${book.bookId}"
 
@@ -122,8 +145,8 @@ class ListenUpShortcutManager(
 
             ShortcutInfoCompat
                 .Builder(context, shortcutId)
-                .setShortLabel(book.title.take(MAX_SHORT_LABEL_LENGTH))
-                .setLongLabel("${book.title} - ${book.authorNames}".take(MAX_LONG_LABEL_LENGTH))
+                .setShortLabel(book.shownTitle.take(MAX_SHORT_LABEL_LENGTH))
+                .setLongLabel("${book.shownTitle} - $second".take(MAX_LONG_LABEL_LENGTH))
                 .setIcon(icon)
                 .setIntent(intent)
                 .setRank(0) // Most recent first

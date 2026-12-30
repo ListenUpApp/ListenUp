@@ -1,7 +1,10 @@
 package com.calypsan.listenup.client.domain.repository
 
+import app.cash.turbine.test
 import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.domain.model.BookPart
+import com.calypsan.listenup.client.domain.model.BookPartInProgress
 import com.calypsan.listenup.client.domain.model.ContinueListeningBook
 import com.calypsan.listenup.client.domain.model.ContinueListeningItem
 import com.calypsan.listenup.client.domain.model.LibraryShowcase
@@ -9,7 +12,9 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
 
 /**
  * [HomeRepository.getRecentBooksOrEmpty] is the iOS-safe list accessor: it folds the
@@ -36,6 +41,7 @@ class HomeRepositoryRecentBooksTest :
             private val result: AppResult<List<ContinueListeningBook>>,
         ) : HomeRepository {
             var requestedLimit: Int? = null
+            val shelf = MutableStateFlow<List<ContinueListeningBook>>([])
 
             override suspend fun getContinueListening(limit: Int): AppResult<List<ContinueListeningBook>> {
                 requestedLimit = limit
@@ -44,7 +50,8 @@ class HomeRepositoryRecentBooksTest :
 
             override fun observeLibraryShowcase(coverLimit: Int): Flow<LibraryShowcase> = emptyFlow()
 
-            override fun observeContinueListening(limit: Int): Flow<List<ContinueListeningItem>> = emptyFlow()
+            override fun observeContinueListening(limit: Int): Flow<List<ContinueListeningItem>> =
+                shelf.map { books -> books.map { ContinueListeningItem.Ready(it.bookId, it) } }
         }
 
         test("getRecentBooksOrEmpty returns the books getContinueListening finds, most recent first") {
@@ -65,5 +72,24 @@ class HomeRepositoryRecentBooksTest :
             val repository = FakeHomeRepository(AppResult.Failure(AuthError.PermissionDenied()))
 
             repository.getRecentBooksOrEmpty(limit = 4).shouldBeEmpty()
+        }
+
+        test("observeRecentBooks says when another story of a book is the one to go on with, not that time passed") {
+            fun inStory(
+                name: String,
+                percent: Int,
+            ) = book("a").copy(part = BookPartInProgress(BookPart(name, name), percent, remainingMs = 1_000L))
+            val repository = FakeHomeRepository(AppResult.Success([]))
+            repository.shelf.value = [inStory("The Snow Queen", percent = 40)]
+
+            repository.observeRecentBooks(limit = 4).test {
+                awaitItem().map { it.shownTitle } shouldBe ["The Snow Queen"]
+                repository.shelf.value = [inStory("The Snow Queen", percent = 41)]
+                expectNoEvents()
+                repository.shelf.value = [inStory("The Tin Soldier", percent = 1)]
+                awaitItem().map { it.shownTitle } shouldBe ["The Tin Soldier"]
+                repository.shelf.value = [book("a")]
+                awaitItem().map { it.shownTitle } shouldBe ["Title a"]
+            }
         }
     })
