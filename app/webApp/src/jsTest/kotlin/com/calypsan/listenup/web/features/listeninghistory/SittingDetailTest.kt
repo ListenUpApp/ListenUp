@@ -83,7 +83,14 @@ class SittingDetailTest :
             frame.button("Play from where you started").click()
 
             history.played.map(HistoryWords::place) shouldContainExactly
-                ["Ch\u00A012 · 4:02", "Ch\u00A012 · 31:02", "Ch\u00A013 · 0:00", "Ch\u00A014 · 0:31", "Ch\u00A014 · 0:31", "Ch\u00A012 · 4:02"]
+                [
+                    "Ch\u00A012 · 4:02",
+                    "Ch\u00A012 · 31:02",
+                    "Ch\u00A013 · 0:00",
+                    "Ch\u00A014 · 0:31",
+                    "Ch\u00A014 · 0:31",
+                    "Ch\u00A012 · 4:02",
+                ]
             withClue("on a wide screen the column stays open after a play") { frame.findAll(".hl-side").size shouldBe 1 }
         }
 
