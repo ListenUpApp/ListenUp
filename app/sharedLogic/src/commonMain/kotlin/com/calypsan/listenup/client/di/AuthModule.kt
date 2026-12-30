@@ -104,7 +104,7 @@ internal val clientAuthModule: Module
                     // Lazy — breaks the cycle: RegistrationPolicyStream → ApiClientFactory → AuthSession.
                     policyStream = lazy { scope.get<RegistrationPolicyStream>() },
                     scope = scope.get(qualifier = named(APP_SCOPE)),
-                    serverHere = { scope.get<ServerAtAddress>().ask() },
+                    serverHere = get<ServerAtAddress>()::ask,
                     dropConnections = { scope.get<RpcCacheInvalidator>().invalidateAll() },
                 )
             } binds [AuthSession::class, ServerChoice::class, SessionParking::class]
@@ -132,7 +132,6 @@ internal val clientAuthModule: Module
             // Thin RPC adapter — translates contract calls into typed AppResult over the two auth
             // channels (public handshake vs bearer-gated session).
             single<AuthRepository> {
-                val scope = this
                 AuthRepositoryImpl(
                     authPublicChannel = rpcChannel(),
                     authedChannel = rpcChannel(),
@@ -143,7 +142,7 @@ internal val clientAuthModule: Module
                     scope = get(qualifier = named(APP_SCOPE)),
                     clientVersion = get(qualifier = named("clientVersion")),
                     onPasswordAccepted = get<TypedPassword>()::accepted,
-                    serverHere = { scope.get<ServerAtAddress>().ask() },
+                    serverHere = get<ServerAtAddress>()::ask,
                 )
             }
             single { TypedPassword() }
@@ -250,7 +249,7 @@ internal val clientAuthModule: Module
                         // Null in the browser, which has no PIN either.
                         scope.getOrNull<ProfileRegistry>()?.isOpen(scope.get()) ?: true
                     },
-                    serverHere = { scope.get<ServerAtAddress>().ask() },
+                    serverHere = get<ServerAtAddress>()::ask,
                     serverReplaced = { instanceId ->
                         val config = scope.get<ServerConfig>()
                         config.setLibraryServerId(instanceId)

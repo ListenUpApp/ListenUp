@@ -94,7 +94,7 @@ internal val connectionModule: Module =
         // its next reconnect. Started at app launch.
         single(createdAtStart = true) {
             val trust: FallbackTrust = get()
-            val koin = getKoin()
+            val authSession: AuthSession = get()
             val coordinator =
                 com.calypsan.listenup.client.data.connection.ConnectionCoordinator(
                     serverConfig = get(),
@@ -109,8 +109,8 @@ internal val connectionModule: Module =
                         ),
                     localNetworkAccess = get(),
                     engineState = get(),
-                    isChoosingServer = { koin.get<AuthSession>().authState.value == AuthState.NeedsServerUrl },
-                    isAnotherServer = { url -> koin.get<ServerAtAddress>().isAnotherAt(url) },
+                    isChoosingServer = { authSession.authState.value == AuthState.NeedsServerUrl },
+                    isAnotherServer = get<ServerAtAddress>()::isAnotherAt,
                     allowsFallback = { candidate, current, fresh ->
                         trust.allows(candidate, current, fresh)
                     },
