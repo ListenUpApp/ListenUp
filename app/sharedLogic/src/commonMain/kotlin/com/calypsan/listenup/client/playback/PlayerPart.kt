@@ -24,6 +24,9 @@ internal class PlayerPart(
     /** The part [bookId] plays as, or null for the book itself. */
     fun of(bookId: BookId): PlayingPart? = parts.of(bookId)
 
+    /** [PlayingParts.chosenAtMs]. */
+    fun chosenAtMs(bookId: BookId): Long = parts.chosenAtMs(bookId)
+
     /** Whether [part] is what its book plays as already. */
     fun isChosen(part: PlayingPart): Boolean = of(part.bookId)?.entryId == part.entryId
 
@@ -111,6 +114,12 @@ internal class PlayerPart(
         bookId: BookId,
         part: PlayingPart?,
     ) = if (part == null) chooseBook(bookId) else parts.choose(part.copy(chosenAtMs = nowMillis()))
+
+    /** Goes back to [bookId] as its saved place says, which is in [part], or in none that is known with null. */
+    fun goBackToPlace(
+        bookId: BookId,
+        part: PlayingPart?,
+    ) = parts.goBackToPlace(bookId, part)
 
     /**
      * Opens the book itself while [part] of it is loaded, from [startAtMs] or else from where the listener is. Answers

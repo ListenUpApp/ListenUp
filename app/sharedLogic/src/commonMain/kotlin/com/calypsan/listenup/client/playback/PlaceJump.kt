@@ -12,6 +12,7 @@ import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackPrepareRepository
 import com.calypsan.listenup.client.domain.repository.ServerSupport
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.ReadingOrderEntryId
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.flow.Flow
@@ -166,6 +167,7 @@ internal class PlaceJump(
                 // A jump inside the playing book may play before its old place has been read, and Undo hangs on that.
                 point.kept.awaitRead()
                 playsFrom(point.bookId, startedAt) { latest -> latest == point.number && point in undoPoints }
+                    .also { findPartOf(point.origin) }
             },
             left = { placeLeftBy(point, goesOnAt) },
             offered = { point in undoPoints && canPutBack(point.kept.origin) },
@@ -178,6 +180,16 @@ internal class PlaceJump(
         )
     }
 
+    /** Looks up the part that the place before the jump of [origin] is in: there is no time for that inside an Undo. */
+    private suspend fun findPartOf(origin: UndoPoint) {
+        val place = origin.kept.place
+        origin.partOfPlace =
+            place
+                ?.readingOrderEntryId
+                ?.let { partsOnRecord.find(ReadingOrderEntryId(it)) }
+                ?.copy(chosenAtMs = place.effectiveLastPlayedAtMs)
+    }
+
     /** The place in the book that the jump of [point] left, unless that is where it goes on, or the book was finished. */
     private suspend fun placeLeftBy(
         point: UndoPoint,
@@ -185,6 +197,7 @@ internal class PlaceJump(
     ): Long? {
         point.kept.awaitRead()
         val origin = point.origin
+        findPartOf(origin)
         val place = origin.kept.place?.takeUnless { it.isFinished } ?: return null
         val startMs = goesOnAt(place) ?: return null
         val leftMs = origin.playheadMs ?: place.positionMs
@@ -294,7 +307,8 @@ internal class PlaceJump(
         session.wayBack.returnTo(
             bookId = before?.bookId ?: point.bookId,
             isPlaying = before?.isPlaying == true,
-            playedAs = before?.part,
+            playedAs = if (point.isAsPlaced) origin.partOfPlace else before?.part,
+            isAsPlaced = point.isAsPlaced,
         )
     }
 
@@ -343,6 +357,19 @@ private class UndoPoint(
     val playerBefore: PlayerStanding?
         get() = (sharing.firstOrNull { it.standingInBook == null } ?: origin).standing
 
+    /** The part that the place in [kept] is in, once it has been looked up. */
+    var partOfPlace: PlayingPart? = null
+        get() = field?.takeIf { it.entryId.value == kept.place?.readingOrderEntryId }
+
+    /** Whether the place to go back to says what the book is played as then, and not what the player had it as. */
+    val isAsPlaced: Boolean
+        get() {
+            val before = playerBefore ?: return true
+            val place = origin.kept.place
+            if (before.bookId != bookId || place == null) return false
+            return (!before.isPlaying || origin.kept.fromElsewhere != null) && before.isOutdatedBy(place)
+        }
+
     /** The playhead at the jump, where it knows better than the saved place; null where the saved place does. */
     val playheadMs: Long?
         get() = standingInBook?.takeIf { kept.fromElsewhere == null }?.playheadBeside(kept.saved)
@@ -352,11 +379,13 @@ private class UndoPoint(
 
     /**
      * Where to move the player when it still holds the book, or null when only a fresh load will do: the player had
-     * another book, or none ready, or the place to go back to is a finish it rested at or came from another device.
+     * another book, or none ready, or the place to go back to is a finish it rested at, came from another device or is one
+     * in something else of the book than the player had.
      */
     val heldStanding: PlayerStanding?
         get() {
             val held = origin.standingInBook?.takeIf { it.isHeld && playerBefore?.bookId == bookId } ?: return null
+            if (isAsPlaced) return null
             val place = origin.kept.place
             if (origin.kept.fromElsewhere != null || (place?.isFinished == true && !held.isPlaying)) return null
             return held.copy(positionMs = origin.playheadMs ?: place?.positionMs)
