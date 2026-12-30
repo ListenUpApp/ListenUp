@@ -45,4 +45,9 @@ struct DurationFormattingTests {
         #expect(DurationFormatting.timeLeft(ms: 145_860_000) == "40 hr, 31 min left")
         #expect(DurationFormatting.abbreviated(ms: 163_800_000) == "45 hr, 30 min")
     }
+
+    @Test func underAMinuteTimeLeftCountsTheSeconds() {
+        #expect(DurationFormatting.timeLeft(ms: 24_000) == "24 seconds left")
+        #expect(DurationFormatting.timeLeft(ms: 119_000) == "1 min left")
+    }
 }

@@ -41,7 +41,7 @@ struct HomeCard: Identifiable, Equatable {
         var card = self
         card.part = heard?.name
         card.line = String(localized: .playerSheetPlayingLeft(
-            DurationFormatting.abbreviated(ms: heard?.leftMs(at: positionMs) ?? bookLeftMs)
+            DurationFormatting.countingDown(ms: heard?.leftMs(at: positionMs) ?? bookLeftMs)
         ))
         return card
     }

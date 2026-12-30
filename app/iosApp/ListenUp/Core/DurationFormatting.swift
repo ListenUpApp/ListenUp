@@ -39,9 +39,9 @@ enum DurationFormatting {
             .units(allowed: [.hours, .minutes], width: .abbreviated, fractionalPart: .hide(rounded: .down)))
     }
 
-    /// "40 hr, 31 min left" — Book Detail's and Home's time left (spec §6.2). Library's cards keep "40h 31m left"
+    /// "40 hr, 31 min left", "24 seconds left" — Book Detail's and Home's time left (spec §6.2). Library's cards keep "40h 31m left"
     /// (open question 3).
     static func timeLeft(ms: Int64) -> String {
-        String(localized: .bookTimeLeft(abbreviated(ms: ms)))
+        String(localized: .bookTimeLeft(countingDown(ms: ms)))
     }
 }

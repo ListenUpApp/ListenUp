@@ -68,8 +68,7 @@ enum PlayerWords {
     /// What is left of the book, or of the part of it that plays.
     static func left(_ player: TelevisionPlayer) -> String {
         guard let part = player.part.part else {
-            let left = player.observer.progress.bookRemainingMs
-            return String(localized: .bookTimeLeft(DurationFormatting.countingDown(ms: left)))
+            return DurationFormatting.timeLeft(ms: player.observer.progress.bookRemainingMs)
         }
         let left = part.leftMs(at: player.observer.displayBookPositionMs)
         return String(localized: .partLeft(DurationFormatting.countingDown(ms: left)))
