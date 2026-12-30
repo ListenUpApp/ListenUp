@@ -15,12 +15,12 @@ internal fun homeRepositoryOf(
     playbackPositionDao: PlaybackPositionDao,
     downloadRepository: DownloadRepository = FakeDownloadRepository(),
     readingOrderParts: ReadingOrderParts = FakeReadingOrderRepository(),
-    isFirstCatchUp: Flow<Boolean> = flowOf(true),
+    firstCatchUpRunning: Flow<Boolean> = flowOf(true),
 ): HomeRepositoryImpl =
     HomeRepositoryImpl(
         bookRepository = bookRepository,
         playbackPositionDao = playbackPositionDao,
         downloadRepository = downloadRepository,
-        isFirstCatchUp = isFirstCatchUp,
+        firstCatchUpRunning = firstCatchUpRunning,
         readingOrderParts = readingOrderParts,
     )

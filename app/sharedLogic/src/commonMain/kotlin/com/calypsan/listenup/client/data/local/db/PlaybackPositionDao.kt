@@ -29,7 +29,7 @@ internal const val READING_PROGRESS_SQL = """
            p.finishedAt AS finishedAt, COALESCE(p.lastPlayedAt, p.updatedAt) AS lastPlayedAt,
            r.id AS readingOrderEntryId, p.listeningCountsFrom AS listeningCountsFrom
       FROM playback_positions p
-      INNER JOIN books b ON b.id = p.bookId
+      INNER JOIN books b ON b.id = p.bookId AND b.deletedAt IS NULL
       LEFT JOIN reading_order_parts r ON r.id = p.readingOrderEntryId AND r.deletedAt IS NULL
      WHERE p.bookId IN (:bookIds) AND p.deletedAt IS NULL
 """
@@ -233,15 +233,15 @@ internal interface PlaybackPositionDao {
     fun observeContinueListeningCandidates(): Flow<List<PlaybackPositionEntity>>
 
     /**
-     * Observe all playback positions, EXCLUDING soft-deleted (tombstoned) rows (C-C04) and those of a book that was
-     * deleted or that the listener lost access to. Such a row is kept, as the server keeps it, so that the place is
-     * still there when the book comes back. Used for displaying progress indicators throughout the app.
+     * Observe all playback positions, EXCLUDING soft-deleted (tombstoned) rows (C-C04) and those of a book that is
+     * not here: deleted, out of the listener's reach, or still to come. Such a row is kept, as the server keeps it, so
+     * that the place is there when the book is. Used for displaying progress indicators throughout the app.
      *
      * @return Flow emitting list of all positions whenever any position changes
      */
     @Query(
         "SELECT * FROM playback_positions WHERE deletedAt IS NULL " +
-            "AND bookId NOT IN (SELECT id FROM books WHERE deletedAt IS NOT NULL)",
+            "AND bookId IN (SELECT id FROM books WHERE deletedAt IS NULL)",
     )
     fun observeAll(): Flow<List<PlaybackPositionEntity>>
 

@@ -78,10 +78,10 @@ internal val libraryModule: Module =
                 bookRepository = get(),
                 playbackPositionDao = get(),
                 downloadRepository = get(),
-                isFirstCatchUp =
+                firstCatchUpRunning =
                     get<SyncEngineState>()
                         .observe()
-                        .map { it.isFirstCatchUp }
+                        .map { engine -> engine.isFirstCatchUp }
                         .distinctUntilChanged(),
                 readingOrderParts = get(),
             )

@@ -39,12 +39,12 @@ class ContinueListeningOneListTest :
             val db: ListenUpDatabase,
         ) {
             val books = FakeBookRepository()
-            val isFirstCatchUp = MutableStateFlow(true)
+            val firstCatchUpRunning = MutableStateFlow(true)
             val home =
                 homeRepositoryOf(
                     bookRepository = books,
                     playbackPositionDao = db.playbackPositionDao(),
-                    isFirstCatchUp = isFirstCatchUp,
+                    firstCatchUpRunning = firstCatchUpRunning,
                 )
 
             /** A one-hour book in Room, and its position, last played at [lastPlayedAt]. */
@@ -144,7 +144,7 @@ class ContinueListeningOneListTest :
             withRig {
                 listened("in-progress", positionMs = 600_000L, lastPlayedAt = 1_000L)
                 listened("deleted", positionMs = 600_000L, lastPlayedAt = 2_000L, inRoom = false)
-                isFirstCatchUp.value = false
+                firstCatchUpRunning.value = false
 
                 shelfIds(limit = 5) shouldContainExactly ["in-progress"]
                 oneShotIds(limit = 5) shouldContainExactly ["in-progress"]

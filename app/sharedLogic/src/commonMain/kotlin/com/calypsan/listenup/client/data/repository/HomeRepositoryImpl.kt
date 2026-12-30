@@ -47,14 +47,14 @@ private const val SHOWCASE_OVERSCAN = 4
  * @property bookRepository Repository for fetching book details
  * @property playbackPositionDao DAO for playback positions
  * @property downloadRepository whether each card's book is on this device
- * @property isFirstCatchUp whether the library is still arriving on this device for the first time
+ * @property firstCatchUpRunning whether the library is still arriving on this device for the first time
  * @property readingOrderParts the parts of books that places were saved in, and how far the reader is with them
  */
 internal class HomeRepositoryImpl(
     private val bookRepository: BookRepository,
     private val playbackPositionDao: PlaybackPositionDao,
     private val downloadRepository: DownloadRepository,
-    private val isFirstCatchUp: Flow<Boolean>,
+    private val firstCatchUpRunning: Flow<Boolean>,
     private val readingOrderParts: ReadingOrderParts,
 ) : HomeRepository {
     private val logger = KotlinLogging.logger {}
@@ -113,12 +113,15 @@ internal class HomeRepositoryImpl(
                     flowOf([])
                 } else {
                     combine(
-                        bookRepository.observeBookListItems(positions.map { it.bookId.value }),
-                        downloadRepository.observeAllStatuses(),
-                        observePartsWithProgress(
-                            positions.mapNotNullTo(HashSet()) { it.readingOrderEntryId?.let(::ReadingOrderEntryId) },
-                        ),
-                        isFirstCatchUp,
+                        flow = bookRepository.observeBookListItems(positions.map { it.bookId.value }),
+                        flow2 = downloadRepository.observeAllStatuses(),
+                        flow3 =
+                            observePartsWithProgress(
+                                positions.mapNotNullTo(HashSet()) { position ->
+                                    position.readingOrderEntryId?.let(::ReadingOrderEntryId)
+                                },
+                            ),
+                        flow4 = firstCatchUpRunning,
                     ) { books, downloads, parts, areBooksArriving ->
                         continueListeningItemsOf(
                             positions = positions,

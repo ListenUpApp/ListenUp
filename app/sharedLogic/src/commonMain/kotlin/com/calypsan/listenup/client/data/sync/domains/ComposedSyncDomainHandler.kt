@@ -112,7 +112,11 @@ internal open class ComposedSyncDomainHandler<T : SyncPayload>(
             is DigestParticipation.OptOut -> null
         }
 
-    override suspend fun localLiveCount(): Int? = (domain.digest as? DigestParticipation.OptOut)?.liveCount?.invoke()
+    override suspend fun localLiveCount(): Int? =
+        when (val digest = domain.digest) {
+            is DigestParticipation.Full -> null
+            is DigestParticipation.OptOut -> digest.liveCount()
+        }
 
     override suspend fun pruneUnreturned(
         pull: FromZeroPull.Complete,

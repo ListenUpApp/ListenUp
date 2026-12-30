@@ -122,6 +122,59 @@ class FirstCatchUpKeepsPlacesTest :
 
                 (afterFirst > 0) shouldBe true
                 server.pulls.count { it == POSITIONS } shouldBe afterFirst
+
+                // One more place, here and there, leaves it exactly as short as before.
+                server.place("b5", revision = 30L)
+                catchUpAll()
+                server.pulls.clear()
+                reconcile()
+                server.pulls.count { it == POSITIONS } shouldBe 0
+            }
+        }
+
+        test("a place this version can't read is no reason to read them all at every reconcile") {
+            withDevice { server ->
+                server.holdsStartedBooksBehindDeletedOnes()
+                server.unreadablePlace(revision = 5L)
+                catchUpAll()
+                reconcile()
+                server.pulls.clear()
+
+                repeat(3) { reconcile() }
+
+                places() shouldContainExactlyInAnyOrder STARTED
+                server.pulls.count { it == POSITIONS } shouldBe 0
+            }
+        }
+
+        test("places in deleted books, in books out of reach, and places that were removed never make a device short") {
+            withDevice { server ->
+                server.holdsStartedBooksBehindDeletedOnes()
+                server.place("gone-1", revision = 5L)
+                server.place("never sent", revision = 6L)
+                server.place("removed", revision = 7L, deletedAt = 500L)
+                catchUpAll()
+                server.pulls.clear()
+
+                reconcile()
+
+                server.pulls.count { it == POSITIONS } shouldBe 0
+            }
+        }
+
+        test("a place whose book is gone is kept out of sight, in reading orders too") {
+            withDevice { server ->
+                server.holdsStartedBooksBehindDeletedOnes()
+                server.place("gone-1", revision = 5L)
+                catchUpAll()
+                val asked = [BookId("b1"), BookId("gone-1")]
+
+                db
+                    .playbackPositionDao()
+                    .observeAll()
+                    .first()
+                    .map { it.bookId.value } shouldContainExactlyInAnyOrder STARTED
+                db.playbackPositionDao().readingProgress(asked).map { it.bookId.value } shouldBe ["b1"]
             }
         }
     })
@@ -214,6 +267,7 @@ private class RevisionedServer : FakeSyncStreamService() {
     fun place(
         bookId: String,
         revision: Long,
+        deletedAt: Long? = null,
     ) {
         val payload =
             PlaybackPositionSyncPayload(
@@ -227,10 +281,14 @@ private class RevisionedServer : FakeSyncStreamService() {
                 revision = revision,
                 updatedAt = 100L,
                 createdAt = 100L,
-                deletedAt = null,
+                deletedAt = deletedAt,
             )
         rows.getOrPut(POSITIONS) { mutableListOf() } +=
-            Row(payload.id, revision, live = true, json = contractJson.encodeToString(payload))
+            Row(payload.id, revision, live = deletedAt == null, json = contractJson.encodeToString(payload))
+    }
+
+    fun unreadablePlace(revision: Long) {
+        rows.getOrPut(POSITIONS) { mutableListOf() } += Row("unreadable", revision, live = true, json = "{}")
     }
 
     fun book(

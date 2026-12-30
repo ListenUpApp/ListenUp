@@ -38,8 +38,11 @@ internal class SyncReconciler(
     // Set from the frame collector, read under the engine's paging lock: a thread-safe flag, not a plain var.
     private val unbackedRepullRequested = MutableStateFlow(false)
 
-    /** Per domain, the server's count that reading everything again did not reach: asking once more won't either. */
-    private val unreachableCounts = mutableMapOf<String, Int>()
+    /**
+     * Per domain, how many of the server's rows were still missing after everything had been read again: rows this
+     * version can't read, say. Being short of those is no reason to read it all once more in this run of the app.
+     */
+    private val outOfReach = mutableMapOf<String, Int>()
 
     /**
      * Asks the next [reconcileAll] to re-read every domain that has no digest from zero. Called when
@@ -88,8 +91,8 @@ internal class SyncReconciler(
 
     /**
      * Reads every domain that has fewer live rows than the server, but no digest to say which, again from zero. The
-     * comparison is the only state: a re-read that was cut off is still short at the next pass, and one that finished
-     * no longer is.
+     * comparison is the only state that matters: a re-read that was cut off is still short at the next pass, and one
+     * that finished no longer is, but for what is [outOfReach].
      */
     private suspend fun repullMissing(
         handlers: List<SyncDomainHandler<*>>,
@@ -98,10 +101,10 @@ internal class SyncReconciler(
         for (handler in handlers) {
             val here = handler.localLiveCount() ?: continue
             val onServer = fetchDigest(handler.domainName, max)?.count ?: continue
-            if (here >= onServer || unreachableCounts[handler.domainName] == onServer) continue
+            if (onServer - here <= (outOfReach[handler.domainName] ?: 0)) continue
             logger.info { "${handler.domainName}: $here rows here, $onServer on the server; re-reading from 0" }
-            if (repullFromZero(handler) && (handler.localLiveCount() ?: 0) < onServer) {
-                unreachableCounts[handler.domainName] = onServer
+            if (repullFromZero(handler)) {
+                outOfReach[handler.domainName] = (onServer - (handler.localLiveCount() ?: 0)).coerceAtLeast(0)
             }
         }
     }
