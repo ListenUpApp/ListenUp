@@ -29,7 +29,9 @@ class LibrarySearchTest :
         test("a title is first at every keystroke, in a library whose descriptions are full of its words") {
             withHeldBookDb { db ->
                 db.crowd(description = "In the pale tide of his age a tidewater paler than dark, page after page.")
-                db.add("asked", "Pale Tide", series = "The Ember Cycle")
+                // The longer its own description, the less the text index thinks of its title.
+                val about = "A long and quiet story about other things, told slowly. ".repeat(40)
+                db.add("asked", "Pale Tide", series = "The Ember Cycle", description = about)
                 db.add("lookalike", "Drawn Lots", series = "The Pale Harbour", description = "Hours before the tides.")
 
                 for (length in 3.."pale tide".length) {
