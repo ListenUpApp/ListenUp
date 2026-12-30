@@ -28,7 +28,8 @@ protocol ListeningAssistant: Sendable {
     func shelve(bookId: String, onShelf shelfId: String) async throws -> ShelfAddition
 
     /// Play the book in ListenUp's player at `speed`, refused outside 0.5–3.0 rather than clamped; returns
-    /// what that book goes by, as Siri says it: the story of it that is loaded, or its title. After a restart the player's book is the latest one in progress.
+    /// what that book goes by, as Siri says it: the story of it that is loaded, or its title. After a restart the
+    /// player's book is the latest one in progress.
     func changeSpeed(to speed: Double) async throws -> String
 
     /// Move the book in ListenUp's player to the start of chapter `number`, counted from 1.
