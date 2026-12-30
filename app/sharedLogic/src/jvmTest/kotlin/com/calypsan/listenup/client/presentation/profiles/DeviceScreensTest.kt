@@ -138,6 +138,8 @@ class DeviceScreensTest :
                     val seen = mutableListOf<DeviceScreen>()
                     test.backgroundScope.launch { screens.screen.collect { seen += it } }
                     app.onOpen = { delay(1.seconds) }
+                    // Online, the keypad opens Ben's graph to look for a new PIN, and the library follows at once.
+                    online.value = false
                     choose("ben")
                     screens.enterPin(DEVICE_PIN)
                     settle()
