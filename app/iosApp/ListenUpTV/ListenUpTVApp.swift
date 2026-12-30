@@ -1,3 +1,4 @@
+import Nuke
 import SwiftUI
 @preconcurrency import Shared
 
@@ -9,6 +10,7 @@ struct ListenUpTVApp: App {
         ListenUpImagePipeline.install(
             decodedImageLimit: CoverMemory.limit(physicalMemory: ProcessInfo.processInfo.physicalMemory)
         )
+        CoverMemory.emptyOnWarning(.shared)
         if !ProfileHost.shared.isOutsideLibraries { ProfileHost.startProfile() }
         ProfileHost.shared.attach()
         Log.info("ListenUp Apple TV app initialized")

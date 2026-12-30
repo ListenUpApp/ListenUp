@@ -1,6 +1,7 @@
 import Foundation
 import Nuke
 import Testing
+import UIKit
 @testable import ListenUpTV
 
 @Suite("Memory for covers")
@@ -28,5 +29,16 @@ struct CoverMemoryTests {
         let cache = try #require(configuration.imageCache as? ImageCache)
         #expect(cache.costLimit == 1000)
         #expect(cache !== ImageCache.shared)
+    }
+
+    @Test func aMemoryWarningEmptiesTheCache() {
+        let cache = ImageCache(costLimit: 1_000_000)
+        let center = NotificationCenter()
+        CoverMemory.emptyOnWarning(ImagePipeline { $0.imageCache = cache }, center: center)
+        cache[ImageCacheKey(key: "cover")] = ImageContainer(image: UIImage())
+        #expect(cache.totalCount == 1)
+
+        center.post(name: UIApplication.didReceiveMemoryWarningNotification, object: nil)
+        #expect(cache.totalCount == 0)
     }
 }
