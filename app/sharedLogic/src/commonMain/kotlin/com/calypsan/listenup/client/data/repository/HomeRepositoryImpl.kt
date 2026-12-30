@@ -47,12 +47,14 @@ private const val SHOWCASE_OVERSCAN = 4
  * @property bookRepository Repository for fetching book details
  * @property playbackPositionDao DAO for playback positions
  * @property downloadRepository whether each card's book is on this device
+ * @property isFirstCatchUp whether the library is still arriving on this device for the first time
  * @property readingOrderParts the parts of books that places were saved in, and how far the reader is with them
  */
 internal class HomeRepositoryImpl(
     private val bookRepository: BookRepository,
     private val playbackPositionDao: PlaybackPositionDao,
     private val downloadRepository: DownloadRepository,
+    private val isFirstCatchUp: Flow<Boolean>,
     private val readingOrderParts: ReadingOrderParts,
 ) : HomeRepository {
     private val logger = KotlinLogging.logger {}
@@ -101,7 +103,7 @@ internal class HomeRepositoryImpl(
      * The one Continue Listening list, unlimited, re-emitting whenever a position, a book or a download changes. The
      * candidates come from [PlaybackPositionDao.observeContinueListeningCandidates] in its order; the book side is a
      * live join ([BookRepository.observeBookListItems]), so a book that syncs in after its position re-emits rather
-     * than being captured stale.
+     * than being captured stale, and one that is deleted leaves.
      */
     private fun continueListeningItems(): Flow<List<ContinueListeningItem>> =
         playbackPositionDao
@@ -116,12 +118,14 @@ internal class HomeRepositoryImpl(
                         observePartsWithProgress(
                             positions.mapNotNullTo(HashSet()) { it.readingOrderEntryId?.let(::ReadingOrderEntryId) },
                         ),
-                    ) { books, downloads, parts ->
+                        isFirstCatchUp,
+                    ) { books, downloads, parts, areBooksArriving ->
                         continueListeningItemsOf(
                             positions = positions,
                             books = books,
                             downloads = downloads,
                             parts = parts,
+                            areBooksArriving = areBooksArriving,
                         )
                     }
                 }
@@ -137,7 +141,9 @@ internal class HomeRepositoryImpl(
 
     /**
      * Each candidate position, in order, as a shelf item: [ContinueListeningItem.Loading] while its book has not yet
-     * synced into Room (dropping it made the shelf look half-empty), left out when [BookProgress] says it is finished
+     * synced into Room and the first catch-up is bringing it (dropping it made the shelf look half-empty). A place
+     * outlives its book, so at any other time one without a book belongs to a book that was deleted or that the
+     * listener can't reach, and is left out. Also left out when [BookProgress] says it is finished
      * (the flag or the end credits), [ContinueListeningItem.Ready] otherwise. Never-started books never get here: the
      * candidate query only returns positions past the start.
      *
@@ -151,12 +157,16 @@ internal class HomeRepositoryImpl(
         books: List<BookListItem>,
         downloads: Map<String, BookDownloadStatus>,
         parts: List<PartWithProgress>,
+        areBooksArriving: Boolean,
     ): List<ContinueListeningItem> {
         val bookMap = books.associateBy { it.id.value }
         val partsById = parts.associateBy { it.part.id.value }
         return positions.mapNotNull { position ->
             val book =
-                bookMap[position.bookId.value] ?: return@mapNotNull ContinueListeningItem.Loading(position.bookId.value)
+                bookMap[position.bookId.value]
+                    ?: return@mapNotNull ContinueListeningItem.Loading(position.bookId.value).takeIf {
+                        areBooksArriving
+                    }
             val left = partsById[position.readingOrderEntryId]
             if (left != null) {
                 val progress = left.progress as? PartProgress.InProgress ?: return@mapNotNull null

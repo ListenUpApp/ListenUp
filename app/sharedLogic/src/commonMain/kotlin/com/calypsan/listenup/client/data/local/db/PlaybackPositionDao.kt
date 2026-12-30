@@ -208,19 +208,9 @@ internal interface PlaybackPositionDao {
         revision: Long,
     )
 
-    /**
-     * Drop every position whose book is gone or tombstoned — the Continue-Listening
-     * counterpart to the readership sweep, run from the books access-gate `afterPrune`.
-     *
-     * When a book leaves the local mirror (a real removal tombstone, or an access-loss
-     * prune), its lingering position would otherwise keep the book on the Home
-     * "Continue Listening" shelf and re-surface a book the user can no longer reach.
-     * The server still holds the row for an access-only loss, so a later re-grant
-     * re-syncs the position — this is a local hard-delete of a now-unreachable cache
-     * entry, not a destructive server write.
-     */
-    @Query("DELETE FROM playback_positions WHERE bookId NOT IN (SELECT id FROM books WHERE deletedAt IS NULL)")
-    suspend fun deleteWhereBookNotLive()
+    /** How many places this device holds, tombstones left out: what the server's count is compared with. */
+    @Query("SELECT COUNT(*) FROM playback_positions WHERE deletedAt IS NULL")
+    suspend fun countLive(): Int
 
     /**
      * Every position that could be on Continue Listening, most recently played first, re-emitting on any row change:
@@ -243,12 +233,16 @@ internal interface PlaybackPositionDao {
     fun observeContinueListeningCandidates(): Flow<List<PlaybackPositionEntity>>
 
     /**
-     * Observe all playback positions, EXCLUDING soft-deleted (tombstoned) rows (C-C04).
-     * Used for displaying progress indicators throughout the app.
+     * Observe all playback positions, EXCLUDING soft-deleted (tombstoned) rows (C-C04) and those of a book that was
+     * deleted or that the listener lost access to. Such a row is kept, as the server keeps it, so that the place is
+     * still there when the book comes back. Used for displaying progress indicators throughout the app.
      *
      * @return Flow emitting list of all positions whenever any position changes
      */
-    @Query("SELECT * FROM playback_positions WHERE deletedAt IS NULL")
+    @Query(
+        "SELECT * FROM playback_positions WHERE deletedAt IS NULL " +
+            "AND bookId NOT IN (SELECT id FROM books WHERE deletedAt IS NOT NULL)",
+    )
     fun observeAll(): Flow<List<PlaybackPositionEntity>>
 
     /**

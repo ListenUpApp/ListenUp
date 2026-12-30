@@ -31,10 +31,10 @@ private val logger = KotlinLogging.logger {}
  *    pruned within its scope ([AccessFilteredSyncHandler.pruneWithin]), so a row the server returns is
  *    upserted and one it asked about but did not return is tombstoned, while a live row OUTSIDE the
  *    scope is never touched. Domains run in the policy's declared `order` (`collections →
- *    collection_books → books → activities`); the books prune's `afterPrune` cascade drops readership
- *    + Continue-Listening positions for the now-dead books, and `activities` self-prunes against its
- *    own book-scoped candidate set. `collection_shares` is [AccessDeltaPolicy.LiveTailOnly] — it is
- *    revision-cursored and rides the coarse anchor / live tail, so the delta never fetches it.
+ *    collection_books → books → activities`); the books prune's `afterPrune` cascade drops the cached
+ *    readers of the pruned books, and `activities` self-prunes against its own book-scoped
+ *    candidate set. `collection_shares` is [AccessDeltaPolicy.LiveTailOnly] — it is revision-cursored
+ *    and rides the coarse anchor / live tail, so the delta never fetches it.
  *
  * A delta pass ends in exactly the state a coarse pass restricted to the scope would: same upserts,
  * same tombstones, no leak. A per-domain failure never strands the others — the pass continues — but

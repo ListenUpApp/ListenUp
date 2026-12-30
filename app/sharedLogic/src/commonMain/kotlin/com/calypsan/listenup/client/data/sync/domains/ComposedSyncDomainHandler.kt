@@ -112,6 +112,8 @@ internal open class ComposedSyncDomainHandler<T : SyncPayload>(
             is DigestParticipation.OptOut -> null
         }
 
+    override suspend fun localLiveCount(): Int? = (domain.digest as? DigestParticipation.OptOut)?.liveCount?.invoke()
+
     override suspend fun pruneUnreturned(
         pull: FromZeroPull.Complete,
         now: Long,
@@ -240,8 +242,7 @@ internal class AccessFilteredComposedSyncDomainHandler<T : SyncPayload>(
         // failing the prune. Computing the doomed set in Kotlin and tombstoning it in bounded
         // chunks keeps the security-critical eviction correct at any cardinality.
         val doomed = gate.liveIds() - accessibleIds - sparedUnacknowledgedIds()
-        doomed.chunked(SQLITE_IN_CHUNK).forEach { chunk -> gate.tombstoneByIds(chunk, now) }
-        gate.afterPrune()
+        prune(doomed, now)
     }
 
     override suspend fun pruneWithin(
@@ -254,8 +255,17 @@ internal class AccessFilteredComposedSyncDomainHandler<T : SyncPayload>(
         // scope is never a candidate, so a scoped delta can never tombstone it. Same Kotlin-side
         // diff + bounded chunking as pruneTo, so the bind-variable ceiling stays closed.
         val doomed = (candidateIds intersect gate.liveIds().toSet()) - accessibleIds - sparedUnacknowledgedIds()
-        doomed.chunked(SQLITE_IN_CHUNK).forEach { chunk -> gate.tombstoneByIds(chunk, now) }
-        gate.afterPrune()
+        prune(doomed, now)
+    }
+
+    private suspend fun prune(
+        doomed: Collection<String>,
+        now: Long,
+    ) {
+        for (chunk in doomed.chunked(SQLITE_IN_CHUNK)) {
+            gate.tombstoneByIds(chunk, now)
+            gate.afterPrune(chunk)
+        }
     }
 
     /**

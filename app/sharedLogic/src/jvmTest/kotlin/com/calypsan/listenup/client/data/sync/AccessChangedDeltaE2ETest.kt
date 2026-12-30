@@ -103,8 +103,7 @@ class AccessChangedDeltaE2ETest :
                     awaitLiveBook(clientDatabase, "book-scoped")
                     awaitLiveBook(clientDatabase, "book-substrate")
 
-                    // Seed readership + a Continue-Listening position for the scoped book, so the revoke's
-                    // afterPrune cascade is observable.
+                    // Seed readership and a place in the scoped book, so what the revoke does to them is observable.
                     clientDatabase.bookReadershipDao().upsertAll([readershipRow("book-scoped", "reader")])
                     clientDatabase.playbackPositionDao().save(positionRow("book-scoped"))
 
@@ -116,7 +115,8 @@ class AccessChangedDeltaE2ETest :
                         clientDatabase.bookDao().getById(BookId("book-scoped"))?.deletedAt != null
                     }
 
-                    // The scoped book is pruned, and its dependents cascade away.
+                    // The scoped book is pruned with its cached readers. The place stays, but out of sight, for the
+                    // day access comes back.
                     clientDatabase
                         .bookDao()
                         .getById(BookId("book-scoped"))!!
@@ -127,7 +127,12 @@ class AccessChangedDeltaE2ETest :
                         .observeForBook("book-scoped")
                         .first()
                         .shouldBeEmpty()
-                    clientDatabase.playbackPositionDao().get(BookId("book-scoped")).shouldBeNull()
+                    clientDatabase.playbackPositionDao().get(BookId("book-scoped")).shouldNotBeNull()
+                    clientDatabase
+                        .playbackPositionDao()
+                        .observeAll()
+                        .first()
+                        .shouldBeEmpty()
 
                     // The substrate-protection invariant, end-to-end: the book held through the OTHER
                     // collection is outside the revoked scope, so it is never a prune candidate.

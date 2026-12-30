@@ -53,7 +53,7 @@ interface HomeRepository {
      *
      * Items are [ContinueListeningItem.Ready] when the book is hydrated, or
      * [ContinueListeningItem.Loading] when the position row arrived before the
-     * corresponding book has synced into Room (brief sync-window placeholder).
+     * corresponding book has synced into Room during this device's first catch-up.
      *
      * Leaves out books held for review, finished or not started (before [limit]), exactly as
      * [getContinueListening] does; re-emits when a book is held or released.

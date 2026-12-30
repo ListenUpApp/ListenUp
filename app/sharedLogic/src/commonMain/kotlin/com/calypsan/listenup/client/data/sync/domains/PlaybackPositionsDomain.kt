@@ -17,11 +17,11 @@ import com.calypsan.listenup.core.BookId
  * Firehose `Deleted` is declared [DeleteSemantics.CatchUpOnly]: the event carries only the
  * server's position UUID, which is not a local key (rows key by `bookId`); the
  * tombstone converges via catch-up, which carries the full payload. The interim gap
- * is harmless — position deletes accompany book deletion, and the book's own
+ * is harmless — the server keeps a position when its book is deleted, and the book's own
  * `Deleted` event (books domain) removes the book from view immediately. The domain
  * also opts out of digest reconciliation — the server digests by that same UUID,
- * which the client never stores — so drift is not permanent either: positions
- * self-heal via `lastPlayedAt`-wins re-saves on the next playback.
+ * which the client never stores — so what is compared is the number of places: a device
+ * with fewer than the server reads them all again, and `lastPlayedAt`-wins keeps its own newer ones.
  */
 internal fun playbackPositionsDomain(database: ListenUpDatabase): MirroredDomain<PlaybackPositionSyncPayload> =
     MirroredDomain(
@@ -49,7 +49,8 @@ internal fun playbackPositionsDomain(database: ListenUpDatabase): MirroredDomain
             ),
         digest =
             DigestParticipation.OptOut(
-                "server digests by a position UUID the client never stores",
+                reason = "server digests by a position UUID the client never stores",
+                liveCount = database.playbackPositionDao()::countLive,
             ),
         writes = WriteTier.Outbox(OutboxChannels.Positions),
     )

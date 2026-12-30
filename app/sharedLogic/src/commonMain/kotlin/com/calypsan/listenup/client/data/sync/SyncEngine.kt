@@ -7,6 +7,7 @@ import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.onFailure
+import com.calypsan.listenup.api.sync.SyncDomains
 import com.calypsan.listenup.api.sync.AccessScope
 import com.calypsan.listenup.client.data.sync.domains.RefreshedDomainRouter
 import com.calypsan.listenup.client.domain.model.AuthState
@@ -291,11 +292,13 @@ internal class SyncEngine(
         // Step 1: queue ownership.
         queue.clearForUserChange(currentUserId)
         // Step 2: catch-up across all registered domains, behind the shared catch-up guard so a
-        // lifecycle/cursorStale trigger racing startup can't page concurrently. A store that has never
-        // advanced means this device is pulling its library for the first time (Home's "first sync").
+        // lifecycle/cursorStale trigger racing startup can't page concurrently. Domains are pulled one after the
+        // other, so without a cursor for contributors, which follow the books, this device is still pulling its
+        // library for the first time (Home's "first sync"), whether that begins now or was cut off before.
         state
-            .markFirstCatchUp(store.highestCursor() == null) { catchUpMutex.withLock { catchUp.catchUpAll(registry) } }
-            .onFailure { error -> logger.warn { "Startup catch-up did not complete: ${error.code}" } }
+            .markFirstCatchUp(store.getCursor(SyncDomains.CONTRIBUTORS.name) == null) {
+                catchUpMutex.withLock { catchUp.catchUpAll(registry) }
+            }.onFailure { error -> logger.warn { "Startup catch-up did not complete: ${error.code}" } }
         // Step 3: seed the firehose resume cursor.
         syncStreamClient.seedLastEventId(store.highestCursor())
         // Step 4: collect frames before connecting so immediate frames are not dropped.
