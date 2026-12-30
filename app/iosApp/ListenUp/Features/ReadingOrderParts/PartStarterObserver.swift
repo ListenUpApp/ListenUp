@@ -33,9 +33,25 @@ final class PartStarterObserver {
             play: { viewModel.play(entryId: $0, askFirst: $1) },
             startOver: { viewModel.startOver(entryId: $0) }
         ))
+        follow(viewModel)
+    }
+
+    /// For what goes on after an end. `playNext` asks the player, whose own events the caller hands to `apply`; the
+    /// answer to a question is `viewModel`'s, which plays the very part that was named.
+    convenience init(answeringWith viewModel: PartStarterViewModel, playNext: @escaping () -> Void) {
+        self.init(commands: PartStarterCommands(
+            playNext: playNext, answer: { viewModel.play(entryId: $0, askFirst: false) }
+        ))
+        follow(viewModel)
+    }
+
+    private func follow(_ viewModel: PartStarterViewModel) {
         bridge.own(viewModel)
         bridge.bind(viewModel.events) { [weak self] in self?.apply($0) }
     }
+
+    /// Ends with the profile it belongs to.
+    func release() { bridge.release() }
 
     /// Plays the part of `bookTitle` from where the listener left it, else from its beginning.
     func play(_ entryId: String, of bookTitle: String?) {
@@ -96,8 +112,14 @@ struct PartStarterCommands {
 }
 
 extension PartStarterCommands {
-    /// For what goes on after an end: it plays whatever comes next there, and starts nothing over.
-    init(playNext: @escaping (_ asksFirst: Bool) -> Void) {
-        self.init(play: { _, asksFirst in playNext(asksFirst) }, startOver: { _ in })
+    /// For what goes on after an end: whatever comes next there, asking first. By the answer something else may be next,
+    /// so that goes by the part the question named. Nothing is started over.
+    init(playNext: @escaping () -> Void, answer: @escaping (_ entryId: String) -> Void) {
+        self.init(
+            play: { entryId, asksFirst in if asksFirst { playNext() } else { answer(entryId) } }, startOver: { _ in }
+        )
     }
+
+    /// For a player that is bound to nothing.
+    static var nothing: PartStarterCommands { PartStarterCommands(playNext: {}, answer: { _ in }) }
 }

@@ -16,12 +16,12 @@ final class PlayingPartObserver {
     /// One that only ever says the book itself plays.
     init() {
         viewModel = nil
-        storyStarter = PartStarterObserver(commands: PartStarterCommands { _ in })
+        storyStarter = PartStarterObserver(commands: .nothing)
     }
 
-    init(viewModel: PlayingPartViewModel) {
+    init(viewModel: PlayingPartViewModel, answers: PartStarterViewModel) {
         self.viewModel = viewModel
-        storyStarter = PartStarterObserver(commands: PartStarterCommands { viewModel.playNext(askFirst: $0) })
+        storyStarter = PartStarterObserver(answeringWith: answers) { viewModel.playNext(askFirst: true) }
         bridge.own(viewModel)
         bridge.bind(viewModel.uiState) { [weak self] in self?.heard = PartState.read($0) }
         bridge.bind(viewModel.storyStarts) { [weak self] in self?.storyStarter.apply($0) }
@@ -31,7 +31,7 @@ final class PlayingPartObserver {
     /// Frozen at `state` and bound to nothing, for a detached player.
     init(showing state: PartState, of bookId: String?) {
         viewModel = nil
-        storyStarter = PartStarterObserver(commands: PartStarterCommands { _ in })
+        storyStarter = PartStarterObserver(commands: .nothing)
         heard = (state, bookId)
     }
     #endif
@@ -63,5 +63,8 @@ final class PlayingPartObserver {
     func keepMark() { viewModel?.keepMark() }
 
     /// Ends with the profile it belongs to.
-    func release() { bridge.release() }
+    func release() {
+        storyStarter.release()
+        bridge.release()
+    }
 }

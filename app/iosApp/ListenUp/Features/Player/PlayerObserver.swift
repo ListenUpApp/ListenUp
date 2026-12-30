@@ -419,7 +419,7 @@ final class PlayerObserver {
         viewModel = nil
         coordinator = nil
         parts = PlayingPartObserver(showing: part, of: snapshot.currentBookId)
-        storyStarter = PartStarterObserver(commands: PartStarterCommands { _ in })
+        storyStarter = PartStarterObserver(commands: .nothing)
         self.snapshot = snapshot
         self.sleepRemainingMs = sleepRemainingMs
         self.progress = progress
@@ -427,12 +427,13 @@ final class PlayerObserver {
     #endif
 
     init(
-        viewModel: PlayerViewModel, coordinator: PlayerCoordinator, parts: PlayingPartObserver = PlayingPartObserver()
+        viewModel: PlayerViewModel, coordinator: PlayerCoordinator, answers: PartStarterViewModel,
+        parts: PlayingPartObserver = PlayingPartObserver()
     ) {
         self.viewModel = viewModel
         self.coordinator = coordinator
         self.parts = parts
-        storyStarter = PartStarterObserver(commands: PartStarterCommands { viewModel.playNextBook(askFirst: $0) })
+        storyStarter = PartStarterObserver(answeringWith: answers) { viewModel.playNextBook(askFirst: true) }
         bridge.bind(viewModel.storyStarts) { [weak self] in self?.storyStarter.apply($0) }
         bridge.bind(viewModel.uiState) { [weak self] state in
             let next = PlayerSnapshot.from(state)

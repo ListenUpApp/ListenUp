@@ -112,7 +112,10 @@ final class Dependencies: Sendable {
         if let observer = observerSlot.observer { return observer }
         let observer = PlayerObserver(
             viewModel: KoinHelper.shared.getPlayerViewModel(), coordinator: playerCoordinator,
-            parts: PlayingPartObserver(viewModel: KoinHelper.shared.getPlayingPartViewModel())
+            answers: createPartStarterViewModel(),
+            parts: PlayingPartObserver(
+                viewModel: KoinHelper.shared.getPlayingPartViewModel(), answers: createPartStarterViewModel()
+            )
         )
         observerSlot.observer = observer
         return observer
@@ -122,6 +125,7 @@ final class Dependencies: Sendable {
     /// anything here resolves from whichever profile is open then.
     func closeProfile() async {
         observerSlot.observer?.parts.release()
+        observerSlot.observer?.storyStarter.release()
         await playerSlot.coordinator?.close()
         observerSlot.observer = nil
         playerSlot.coordinator = nil

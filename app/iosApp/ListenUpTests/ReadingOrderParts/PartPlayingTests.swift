@@ -89,15 +89,20 @@ struct PartPlayingTests {
         #expect(starts.starter.question == nil)
     }
 
-    @Test func whatComesNextAsksFirstToo() throws {
-        var asked: [Bool] = []
-        let starter = PartStarterObserver(commands: PartStarterCommands { asked.append($0) })
+    /// By the answer the order may go on with another part. The one that was named plays.
+    @Test func whatComesNextAsksFirstAndTheAnswerPlaysThePartItNamed() throws {
+        var nexts = 0
+        var answered: [String] = []
+        let starter = PartStarterObserver(commands: PartStarterCommands(
+            playNext: { nexts += 1 }, answer: { answered.append($0) }
+        ))
         starter.playNext(of: Fixture.book)
         starter.apply(RecordedPartStarts.warning())
         let question = try #require(starter.question)
         #expect(question.bookTitle == Fixture.book)
+        #expect(nexts == 1 && answered.isEmpty)
         starter.playAnyway(question)
-        #expect(asked == [true, false])
+        #expect(nexts == 1 && answered == ["entry-2"])
     }
 
     // MARK: - The sheet

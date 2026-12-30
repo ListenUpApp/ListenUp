@@ -66,6 +66,8 @@ final class TelevisionPlayer {
         guard let player = open else { return }
         open = nil
         player.isOpen = false
+        player.storyStarter.release()
+        player.observer.storyStarter.release()
         player.bridge.release()
         await player.coordinator.close()
     }
@@ -82,10 +84,15 @@ final class TelevisionPlayer {
             preferences: shared.getPlaybackPreferences(),
             bandwidthCoordinator: shared.getPlaybackBandwidthCoordinator()
         )
-        observer = PlayerObserver(viewModel: shared.getPlayerViewModel(), coordinator: coordinator)
+        observer = PlayerObserver(
+            viewModel: shared.getPlayerViewModel(), coordinator: coordinator,
+            answers: shared.getPartStarterViewModel()
+        )
         let parts = shared.getPlayingPartViewModel()
         self.parts = parts
-        storyStarter = PartStarterObserver(commands: PartStarterCommands { parts.playNext(askFirst: $0) })
+        storyStarter = PartStarterObserver(answeringWith: shared.getPartStarterViewModel()) {
+            parts.playNext(askFirst: true)
+        }
         bridge.own(parts)
         bridge.bind(parts.uiState) { [weak self] in self?.heard = PartState.read($0) }
         bridge.bind(parts.storyStarts) { [weak self] in self?.storyStarter.apply($0) }
