@@ -227,6 +227,14 @@ class AddBooksSheetTest {
     }
 
     @Test
+    fun `a chosen book without a number starts its line with a capital`() {
+        val group = EditorFixtures.addBooks.groups.first()
+        render(EditorFixtures.addBooks.copy(groups = [group.copy(books = [guest.copy(isSelected = true)])]))
+
+        book("Winter Tales").assert(hasText("Will be added at the end"))
+    }
+
+    @Test
     fun `a ticked guest asks how much of it, as any book does`() {
         render(searching(RestOfLibraryUi(FeatureAvailability.Available, [guest.copy(isSelected = true)])))
 

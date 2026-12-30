@@ -349,14 +349,14 @@ private fun BookRow(
     }
 }
 
-/** "Already in the order · 2", "Book 3.5 · will be added at the end", "Book 4", or nothing. */
+/** "Already in the order · 2", "Book 3.5 · will be added at the end", "Will be added at the end", or nothing. */
 @Composable
 private fun AddableBookUi.detail(): String {
     numberInOrder?.let { return stringResource(Res.string.series_order_already_in, it) }
     return listOfNotNull(
         sequence?.let { stringResource(Res.string.series_book_sequence, it) },
         if (isSelected) stringResource(Res.string.series_order_will_be_added) else null,
-    ).joinToString(META_SEPARATOR)
+    ).joinToString(META_SEPARATOR).replaceFirstChar { it.uppercase() }
 }
 
 /** Whether the whole book goes in, or parts of it. One that is in the order already can only go in again in parts. */
