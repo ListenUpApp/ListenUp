@@ -392,7 +392,7 @@ private fun HomePage(home: HomeUiState.Ready) {
                 tryAgain = {},
                 switchProfile = {},
                 leave = {},
-                reel = ReelActions(play = {}, playPart = { _, _ -> }, open = {}),
+                reel = ReelActions(play = {}, playWholeBook = {}, playPart = { _, _ -> }, open = {}),
                 rows =
                     RowActions(
                         openBook = {},

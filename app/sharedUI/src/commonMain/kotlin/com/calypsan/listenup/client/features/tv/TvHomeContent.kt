@@ -73,6 +73,8 @@ internal data class TvReelBook(
     /** Null for a book not started. */
     val place: Place?,
     val durationMs: Long?,
+    /** It follows what they finished: a whole book is then meant whole, though they were in a part of it. */
+    val comesNext: Boolean = false,
 ) {
     /** How far the listener is, and what is left. */
     data class Place(
@@ -365,6 +367,7 @@ private fun NextInSeries.toReelBook(note: TvNote?): TvReelBook =
         note = note,
         place = null,
         durationMs = durationMs,
+        comesNext = true,
     )
 
 private fun DiscoverUiBook.toReelBook(): TvReelBook =

@@ -22,7 +22,10 @@ internal fun rememberHomeWidth(): HomeWidth {
 /** What Home can ask the shell to do. All navigation leaves as one of these. */
 internal data class HomeActions(
     val onOpenBook: (String) -> Unit,
+    /** Plays a book from where they were: partway through a part of it, that goes on. */
     val onPlay: (String) -> Unit,
+    /** Plays a book as the whole book, though they were in a part of it. */
+    val onPlayWholeBook: (String) -> Unit,
     val onOpenLibrary: () -> Unit,
     val onOpenLeaderboard: () -> Unit,
     val onOpenShelf: (String) -> Unit,
@@ -48,10 +51,10 @@ internal data class HomeActions(
     /** Opens the My shelves list; null where the host has no list, so See all is not offered. */
     val onSeeAllShelves: (() -> Unit)? = null,
 ) {
-    /** Plays what comes next: the story when it is one, and not the whole of its book. */
+    /** Plays what comes next: the story when it is one, else the whole book, and no part of it they were in. */
     fun play(next: NextInSeries) {
         val part = next.part
-        if (part == null) onPlay(next.bookId) else onPlayPart(part.entryId)
+        if (part == null) onPlayWholeBook(next.bookId) else onPlayPart(part.entryId)
     }
 
     companion object {
@@ -60,6 +63,7 @@ internal data class HomeActions(
             HomeActions(
                 onOpenBook = {},
                 onPlay = {},
+                onPlayWholeBook = {},
                 onOpenLibrary = {},
                 onOpenLeaderboard = {},
                 onOpenShelf = {},

@@ -52,10 +52,12 @@ class HomeFinishedCardTest {
 
     @Test
     fun `Play next book plays the next book, not the finished one`() {
-        var played: String? = null
-        render(finishedSlot(next = nextBook("wor")).card, HomeActions.None.copy(onPlay = { played = it }))
+        val played = mutableListOf<String>()
+        val actions =
+            HomeActions.None.copy(onPlay = { played += "go on with $it" }, onPlayWholeBook = { played += "book $it" })
+        render(finishedSlot(next = nextBook("wor")).card, actions)
         composeRule.onNodeWithContentDescription("Play next book: Words of Radiance").performScrollTo().performClick()
-        played shouldBe "wor"
+        played shouldBe ["book wor"]
     }
 
     @Test
@@ -75,7 +77,7 @@ class HomeFinishedCardTest {
     fun `a story that is next goes by its own name, says which book it is from, and is what plays`() {
         val played = mutableListOf<String>()
         val actions =
-            HomeActions.None.copy(onPlay = { played += "book $it" }, onPlayPart = { played += "story $it" })
+            HomeActions.None.copy(onPlayWholeBook = { played += "book $it" }, onPlayPart = { played += "story $it" })
         render(finishedSlot(next = storyAsNext()).card, actions)
         composeRule.onNodeWithText("The Ferryman's Bell").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("from Low Water").assertIsDisplayed()

@@ -151,6 +151,7 @@ private fun TvHomeEntry(
                     reel =
                         ReelActions(
                             play = routes::play,
+                            playWholeBook = routes::playWholeBook,
                             playPart = stories::start,
                             open = routes::openBook,
                         ),

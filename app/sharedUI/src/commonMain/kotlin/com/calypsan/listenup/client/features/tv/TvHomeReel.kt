@@ -68,7 +68,10 @@ private const val FROM_LINES = 2
 
 /** What the large place needs from the page around it. */
 internal data class ReelActions(
+    /** Plays a book from where they were: partway through a part of it, that goes on. */
     val play: (bookId: String) -> Unit,
+    /** Plays a book as the whole book, though they were in a part of it. */
+    val playWholeBook: (bookId: String) -> Unit,
     /** Plays a part of a book, by its entry in a reading order. */
     val playPart: (entryId: String, bookTitle: String) -> Unit,
     val open: (bookId: String) -> Unit,
@@ -150,7 +153,14 @@ private fun ReelItem(
     )
     val waiting by animateFloatAsState(if (isOpen) 1f else WAITING_ALPHA)
     val id = book.book.id
-    val play = { book.book.entryId?.let { actions.playPart(it, book.book.title) } ?: actions.play(id) }
+    val play = {
+        val entryId = book.book.entryId
+        when {
+            entryId != null -> actions.playPart(entryId, book.book.title)
+            book.comesNext -> actions.playWholeBook(id)
+            else -> actions.play(id)
+        }
+    }
     val spoken = book.spoken()
     Row(
         horizontalArrangement = Arrangement.spacedBy(WordsGap),
