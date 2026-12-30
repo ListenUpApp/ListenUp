@@ -64,13 +64,13 @@ struct SignInView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .focusable()
         case .notSupported:
-            passwordView.onExitCommand(perform: onBack)
+            passwordView.leadsBack(onBack)
         default:
             NavigationStack {
                 CodeView(observer: observer, isJoining: isJoining, offersOtherServer: offersOtherServer) {
                     isTypingPassword = true
                 }
-                .onExitCommand(perform: onBack)
+                .leadsBack(onBack)
                 .navigationDestination(isPresented: $isTypingPassword) { passwordView }
             }
         }

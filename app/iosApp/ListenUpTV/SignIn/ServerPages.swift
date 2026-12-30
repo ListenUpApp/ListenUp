@@ -31,7 +31,7 @@ struct SelectServerView: View {
             .padding(.top, 120)
             .defaultFocus($focus, .typed)
             // On this page, not around all of them: from the address, Back leads here.
-            .onExitCommand(perform: onBack)
+            .leadsBack(onBack)
             .navigationDestination(isPresented: $isTyping) { ServerAddressView() }
         }
         .onAppear {
@@ -226,7 +226,7 @@ struct ServerNotSetUpView: View {
             ChangeServerButton()
             if let onBack { Button(String(localized: "profiles.back_to_list").titleStyled, action: onBack) }
         }
-        .onExitCommand(perform: onBack)
+        .leadsBack(onBack)
     }
 }
 

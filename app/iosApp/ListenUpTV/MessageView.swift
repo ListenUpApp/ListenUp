@@ -40,3 +40,12 @@ struct ProblemText: View {
             .onChange(of: text, initial: true) { _, text in VoiceOverAnnouncement.post(text) }
     }
 }
+
+extension View {
+    /// What Back does here, where the page has a way back at all. Without one Back is left to the system, which leaves
+    /// the app or closes the page: an empty action might swallow the press instead.
+    @ViewBuilder
+    func leadsBack(_ action: (() -> Void)?) -> some View {
+        if let action { onExitCommand(perform: action) } else { self }
+    }
+}

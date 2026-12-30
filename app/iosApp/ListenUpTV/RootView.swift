@@ -72,7 +72,7 @@ private struct ProfileView: View {
         case .signIn: SignInView(welcome: welcome, isInLibrary: auth.state.isInLibrary, onBack: onBack)
         case .waitingForApproval:
             WaitingForApprovalView(userId: auth.pendingApprovalUserId, email: auth.pendingApprovalEmail)
-                .onExitCommand(perform: onBack)
+                .leadsBack(onBack)
         case .library: LibraryTabs(isSignedOut: auth.state == .sessionLapsed)
         }
     }
