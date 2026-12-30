@@ -7,17 +7,13 @@ struct BookView: View {
     @State private var slot = ObserverSlot<String, BookPageObserver>()
     @State private var wash = CoverWash()
     @State private var sheet: Sheet?
-    /// A click without a connection asks again, and plays the moment it can, unless they have gone on to something else.
-    @State private var isWaiting = false
-    /// Whether the page says that it looks for the server, for a while after they asked.
-    @State private var isLooking = false
+    /// A click without a connection asks again, and plays the moment it can.
+    @State private var search = ServerSearch()
     @FocusState private var focused: Spot?
 
     @Environment(LibraryPlaces.self) private var places
     @Environment(\.isSignedOut) private var isSignedOut
     @Environment(\.dynamicTypeSize) private var textSize
-
-    private static let saysItLooks: Duration = .seconds(10)
 
     private enum Spot: Hashable { case play, chapters, shelf, about, other(String) }
 
@@ -38,19 +34,15 @@ struct BookView: View {
             // Its chapters have nothing left to show, and this page says what became of the book.
             .onChange(of: observer.state == .gone) { _, isGone in if isGone { sheet = nil } }
             .onChange(of: observer.state.page?.action) { _, action in
-                guard isWaiting, let action, action != .unavailable else { return }
-                isWaiting = false
-                play()
+                guard let action, action != .unavailable else { return }
+                if search.found() { play() }
             }
-            .onChange(of: focused) { if focused != .play { isWaiting = false } }
-            .onDisappear {
-                isWaiting = false
-                isLooking = false
-            }
-            .task(id: isLooking) {
-                guard isLooking else { return }
-                try? await Task.sleep(for: Self.saysItLooks)
-                if !Task.isCancelled { isLooking = false }
+            .onChange(of: focused) { if focused != .play { search.moveOn() } }
+            .onDisappear { search.end() }
+            .task(id: search.isLooking) {
+                guard search.isLooking else { return }
+                try? await Task.sleep(for: ServerSearch.time)
+                if !Task.isCancelled { search.end() }
             }
             .onChange(of: trouble) { _, trouble in if let trouble { VoiceOverAnnouncement.post(trouble) } }
     }
@@ -60,7 +52,7 @@ struct BookView: View {
         switch observer.state.page?.firstStep(isSignedOut: isSignedOut) {
         case .signIn: String(localized: "shell.session_lapsed_title")
         case .askAgain:
-            isLooking ? String(localized: "tv.looking_for_server") : String(localized: "tv.server_unreachable")
+            search.isLooking ? String(localized: "tv.looking_for_server") : String(localized: "tv.server_unreachable")
         case .play, nil: nil
         }
     }
@@ -167,8 +159,7 @@ struct BookView: View {
             switch step {
             case .play: play()
             case .askAgain:
-                isWaiting = true
-                isLooking = true
+                search.begin()
                 observer.tryAgain()
             case .signIn: TelevisionPlayer.current.isSigningIn = true
             }
@@ -221,6 +212,35 @@ struct BookView: View {
             if let page = observer.state.page { ShelvesPage(book: page.book, wash: wash.colour) }
         case .about: AboutPage(bookId: bookId)
         }
+    }
+}
+
+/// What is left of a click that asked for the server.
+///
+/// Once the page says again that there is none, nothing is: a book must not start by itself in an empty room.
+struct ServerSearch: Equatable {
+    /// How long the page looks. The player's own Try Again gives up as late.
+    static let time: Duration = .seconds(15)
+
+    /// Whether the page says that it looks.
+    private(set) var isLooking = false
+    /// Whether the book is to play when the server is found.
+    private var isWaiting = false
+
+    mutating func begin() {
+        isLooking = true
+        isWaiting = true
+    }
+
+    /// They went on to something else, which a book that starts would interrupt.
+    mutating func moveOn() { isWaiting = false }
+
+    mutating func end() { self = ServerSearch() }
+
+    /// The book can play now. True if that is what they are waiting for.
+    mutating func found() -> Bool {
+        defer { isWaiting = false }
+        return isWaiting
     }
 }
 
