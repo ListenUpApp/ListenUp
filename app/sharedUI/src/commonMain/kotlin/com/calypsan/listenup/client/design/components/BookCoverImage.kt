@@ -127,48 +127,52 @@ private fun rememberCoverRequest(
         produceState(initialValue = null, key1 = bookId, key2 = coverPath, key3 = coverHash) {
             if (coverPath != null || bookId.isBlank()) return@produceState
 
-            val imageRepository: ImageRepository =
-                org.koin.core.context.GlobalContext
-                    .get()
-                    .get()
-            val serverConfig: ServerConfig =
-                org.koin.core.context.GlobalContext
-                    .get()
-                    .get()
-            val authSession: AuthSession =
-                org.koin.core.context.GlobalContext
-                    .get()
-                    .get()
-
-            value =
-                withContext(IODispatcher) {
-                    val localPath = imageRepository.getBookCoverPath(BookId(bookId))
-                    if (imageRepository.bookCoverExists(BookId(bookId))) {
-                        ImageRequest
-                            .Builder(context)
-                            .data(localPath)
-                            .memoryCacheKey(cacheKey)
-                            .diskCacheKey(cacheKey)
-                            .build()
-                    } else {
-                        // No durable file yet — kick off a background download so this streamed
-                        // cover is persisted on disk for offline use, then stream from the server now.
-                        imageRepository.ensureBookCoverCached(BookId(bookId))
-                        serverCoverRequest(
-                            context = context,
-                            bookId = bookId,
-                            serverConfig = serverConfig,
-                            authSession = authSession,
-                            localPath = localPath,
-                            cacheKey = cacheKey,
-                            coverHash = coverHash,
-                        )
-                    }
-                }
+            value = findCover(context, bookId, coverHash, keep = true)
         }
 
     return syncRequest ?: asyncRequest.value
 }
+
+/**
+ * The request for the cover of [bookId]: its file on the device if there is one, or else the server's.
+ *
+ * @param keep Whether a cover that isn't on the device is also downloaded to it, in the background, to be there offline.
+ */
+internal suspend fun findCover(
+    context: coil3.PlatformContext,
+    bookId: String,
+    coverHash: String?,
+    keep: Boolean,
+): ImageRequest =
+    withContext(IODispatcher) {
+        val koin =
+            org.koin.core.context.GlobalContext
+                .get()
+        val imageRepository: ImageRepository = koin.get()
+        val cacheKey = bookCoverCacheKey(bookId, coverHash)
+        val localPath = imageRepository.getBookCoverPath(BookId(bookId))
+        if (imageRepository.bookCoverExists(BookId(bookId))) {
+            ImageRequest
+                .Builder(context)
+                .data(localPath)
+                .memoryCacheKey(cacheKey)
+                .diskCacheKey(cacheKey)
+                .build()
+        } else {
+            // No durable file yet — kick off a background download so this streamed
+            // cover is persisted on disk for offline use, then stream from the server now.
+            if (keep) imageRepository.ensureBookCoverCached(BookId(bookId))
+            serverCoverRequest(
+                context = context,
+                bookId = bookId,
+                serverConfig = koin.get(),
+                authSession = koin.get(),
+                localPath = localPath,
+                cacheKey = cacheKey,
+                coverHash = coverHash,
+            )
+        }
+    }
 
 /**
  * Builds the authenticated server cover request, falling back to the local path when no server URL is

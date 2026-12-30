@@ -68,11 +68,17 @@ internal fun chaptersSummary(
 
 /** The chapter's own title; "Whole book" for a chapterless book, "Chapter N" for an untitled one. */
 @Composable
-internal fun PlayerUiState.Loaded.chapterTitleLine(): String =
-    when (val name = ChapterNaming.of(chapter.title, chapter.number, chapter.isWholeBook)) {
+internal fun PlayerUiState.Loaded.chapterTitleLine(): String = chapterName.text()
+
+internal val PlayerUiState.Loaded.chapterName: ChapterName
+    get() = ChapterNaming.of(chapter.title, chapter.number, chapter.isWholeBook)
+
+@Composable
+internal fun ChapterName.text(): String =
+    when (this) {
         ChapterName.WholeBook -> stringResource(Res.string.player_np_whole_book)
-        is ChapterName.Untitled -> stringResource(Res.string.player_chapter_number, name.number)
-        is ChapterName.Titled -> name.title
+        is ChapterName.Untitled -> stringResource(Res.string.player_chapter_number, number)
+        is ChapterName.Titled -> title
     }
 
 /** The shared contributor rows and full-cast sheet take [BookContributor]s. */

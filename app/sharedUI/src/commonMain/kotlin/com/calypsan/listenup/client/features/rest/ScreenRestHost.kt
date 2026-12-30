@@ -1,35 +1,34 @@
 package com.calypsan.listenup.client.features.rest
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
+import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DoubleState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -49,14 +48,11 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -64,17 +60,14 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.calypsan.listenup.client.design.components.BookCoverImage
 import com.calypsan.listenup.client.design.components.ListenUpFullScreenDialog
 import com.calypsan.listenup.client.design.motion.LocalReduceMotion
-import com.calypsan.listenup.client.features.nowplaying.shortDuration
 import kotlin.math.PI
-import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import listenup.composeapp.generated.resources.Res
-import listenup.composeapp.generated.resources.book_time_left
 import listenup.composeapp.generated.resources.brand_mark
-import listenup.composeapp.generated.resources.tv_sleep_pausing_soon
-import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 
 /** The rest of the screen this is part of. Null where screens don't rest: everywhere but on a television. */
@@ -83,48 +76,87 @@ val LocalScreenRest = staticCompositionLocalOf<ScreenRest?> { null }
 /**
  * Lets the screen under it rest when [rest] says so. In a window of its own, so that it covers open sheets too.
  *
+ * @param painter Makes the pictures of a playing book, before the screen begins to rest over it.
  * @param lightOf How bright a cover is, from 0 to 1, or null when that can't be told.
  */
 @Composable
-fun ScreenRestHost(
+internal fun ScreenRestHost(
     rest: ScreenRest,
+    painter: RestingPainter,
     lightOf: suspend (coverPath: String) -> Float? = { null },
 ) {
     val isOnTop = LocalWindowInfo.current.isWindowFocused
     // The keys pressed in an open sheet don't get here. The longer wait keeps the rest from interrupting them.
-    val after = if (rest.book != null && isOnTop) RestsWhileListening else RestsElsewhere
+    val after = if (rest.isListening && isOnTop) RestsWhileListening else RestsElsewhere
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(rest, after, lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { rest.watch(after) }
+    var pictures by remember(rest) { mutableStateOf<RestingPictures?>(null) }
+    LaunchedEffect(rest, painter, after, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            rest.watch(after) {
+                pictures = rest.book?.takeIf { it.isPlaying }?.let { painter.paint(it, behind = null) }
+            }
+        }
     }
     // Whoever comes back to the app finds it as they left it.
     LifecycleStartEffect(rest) { onStopOrDispose { rest.wake() } }
-    if (rest.isResting) {
+    var isThere by remember(rest) { mutableStateOf(false) }
+    if (rest.isResting) SideEffect { isThere = true }
+    if (rest.isResting || isThere) {
         ListenUpFullScreenDialog(onDismissRequest = rest::wake) {
-            RestingScreen(book = rest.book, onWake = rest::wake, covers = rest.covers, lightOf = lightOf)
+            RestingWindow(staysOn = rest.isResting && rest.isListening)
+            RestingScreen(
+                book = rest.book,
+                onWake = rest::wake,
+                painter = painter,
+                pictures = pictures,
+                isWaking = !rest.isResting,
+                onGone = {
+                    isThere = false
+                    pictures = null
+                },
+                covers = rest.covers,
+                lightOf = lightOf,
+            )
         }
     }
 }
 
+/** How long the page under it takes to melt away, and to come back. */
+private const val COMES_IN = 2.5
+private const val GOES_IN = 0.25
+
+/** How long one picture takes to go dark, and the next to come out of the dark. */
+private const val CLOSES_IN = 0.7
+private const val OPENS_IN = 0.9
+
+/**
+ * @param pictures Those of [book], if they are made already.
+ * @param isWaking Whether somebody pressed a key: then it goes, and says so with [onGone].
+ */
 @Composable
 internal fun RestingScreen(
     book: RestingBook?,
     onWake: () -> Unit,
+    painter: RestingPainter,
+    pictures: RestingPictures? = null,
+    isWaking: Boolean = false,
+    onGone: () -> Unit = {},
     covers: List<RestingCover> = [],
     lightOf: suspend (coverPath: String) -> Float? = { null },
 ) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    val fadeIn = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { fadeIn.animateTo(1f, tween(FADE_MS)) }
-    val isPausingSoon = book != null && everySecond(book) { it.isPausingSoon() }
-    // Once the sleep timer has paused the book, somebody is asleep: nothing shows until they are awake again.
-    var isAsleep by remember { mutableStateOf(false) }
-    if (book != null) SideEffect { isAsleep = isPausingSoon }
+    val seconds = rememberSeconds()
+    var presence by remember { mutableStateOf(Fade(from = 0.0, to = 1.0, lasts = COMES_IN)) }
+    LaunchedEffect(isWaking) {
+        if (!isWaking) return@LaunchedEffect
+        presence = presence.turnedTo(0.0, seconds.doubleValue, GOES_IN)
+        seconds.reach(presence.ends)
+        onGone()
+    }
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black)
             .onPreviewKeyEvent { event ->
                 val key = RestKey.of(event.key)
                 // Once it is let go: what is left of the press must not reach the screen underneath.
@@ -132,33 +164,139 @@ internal fun RestingScreen(
                 !key.acts
             }.focusRequester(focus)
             .focusable()
-            .clearAndSetSemantics {}
-            .graphicsLayer { alpha = fadeIn.value },
+            .clearAndSetSemantics { if (book != null) contentDescription = book.part ?: book.title }
+            .graphicsLayer { alpha = presence.at(seconds.doubleValue).toFloat() }
+            .background(Color.Black),
+        contentAlignment = AbsoluteAlignment.TopLeft,
     ) {
-        when {
-            book != null -> {
-                Wandering { DimBook(book, isPausingSoon, lightOf) }
-            }
-
-            isAsleep -> {}
-
-            covers.isNotEmpty() -> {
-                PassingCovers(covers, lightOf)
-            }
-
-            else -> {
-                Wandering { BreathingMark(Modifier.size(width = 80.dp, height = 75.dp)) }
-            }
-        }
+        Stage(book, painter, pictures, seconds) { Library(covers, lightOf, seconds) }
     }
 }
 
+/** What a resting screen shows. */
+private enum class Shows { BOOK, DARK, LIBRARY }
+
+/** How long a book that was paused from elsewhere stays, before the screen shows what it does when nothing plays. */
+private val PausedStays = 5.minutes
+
+@Composable
+private fun shows(
+    book: RestingBook?,
+    isPausingSoon: Boolean,
+): Shows {
+    val isListening = book?.isPlaying == true
+    // Once the sleep timer has paused the book, somebody is asleep: nothing shows until they are awake again.
+    var isAsleep by remember { mutableStateOf(false) }
+    if (isListening) SideEffect { isAsleep = isPausingSoon }
+    var stays by remember { mutableStateOf(isListening) }
+    LaunchedEffect(isListening) {
+        if (!isListening) delay(PausedStays)
+        stays = isListening
+    }
+    return when {
+        isListening -> Shows.BOOK
+        isAsleep -> Shows.DARK
+        book != null && stays -> Shows.BOOK
+        else -> Shows.LIBRARY
+    }
+}
+
+/** One picture at a time, and the dark between two. The next is made in that dark, so that only one is ever kept. */
+@Composable
+private fun Stage(
+    book: RestingBook?,
+    painter: RestingPainter,
+    pictures: RestingPictures?,
+    seconds: DoubleState,
+    library: @Composable () -> Unit,
+) {
+    val isPausingSoon = book != null && everySecond(book) { it.isPausingSoon() }
+    val shows = shows(book, isPausingSoon)
+    val next = shows to book?.id?.takeIf { shows == Shows.BOOK }
+    var onStage by remember { mutableStateOf(next) }
+    var painted by remember { mutableStateOf(pictures) }
+    var curtain by remember { mutableStateOf(Fade(from = 0.0, to = 0.0)) }
+    val latest by rememberUpdatedState(book)
+    LaunchedEffect(next) {
+        val [show, bookId] = next
+        if (next != onStage || painted?.bookId != bookId) {
+            curtain = curtain.turnedTo(1.0, seconds.doubleValue, CLOSES_IN)
+            seconds.reach(curtain.ends)
+            val behind = painted?.behind
+            painted = null
+            onStage = next
+            if (show == Shows.BOOK) painted = latest?.let { painter.paint(it, behind) }
+        }
+        if (show != Shows.DARK) curtain = curtain.turnedTo(0.0, seconds.doubleValue, OPENS_IN)
+    }
+    // The book on the stage goes with its own words, not with those of the one that comes after it.
+    var staged by remember { mutableStateOf(book) }
+    if (book != null && book.id == onStage.second) SideEffect { staged = book }
+    val mood =
+        when {
+            book?.isPlaying != true -> RestingMood.PAUSED
+            isPausingSoon -> RestingMood.LAST_MINUTE
+            else -> RestingMood.PLAYING
+        }
+    val light = remember { mutableStateOf(RestingLight(mood)) }
+    LaunchedEffect(mood, shows) {
+        if (shows == Shows.BOOK) light.value = light.value.turned(mood, seconds.doubleValue)
+    }
+
+    val here = staged
+    val drawn = painted
+    when (onStage.first) {
+        Shows.BOOK -> {
+            if (here != null && drawn?.bookId == here.id) RestingPlayer(here, drawn, light, seconds)
+        }
+
+        Shows.DARK -> {}
+
+        Shows.LIBRARY -> {
+            library()
+        }
+    }
+    Spacer(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer { alpha = curtain.at(seconds.doubleValue).toFloat() }
+            .background(Color.Black),
+    )
+}
+
+/** What shows while nothing plays. */
+@Composable
+private fun Library(
+    covers: List<RestingCover>,
+    lightOf: suspend (coverPath: String) -> Float?,
+    seconds: DoubleState,
+) {
+    if (covers.isNotEmpty()) {
+        PassingCovers(covers, lightOf, seconds)
+    } else if (LocalReduceMotion.current) {
+        FromPlaceToPlace { BreathingMark(null, Modifier.size(MarkWidth, MarkHeight)) }
+    } else {
+        BreathingMark(
+            seconds,
+            Modifier
+                .graphicsLayer {
+                    val dot = density / 2
+                    val [x, y] = frontAt(seconds.doubleValue, size.width / dot.toDouble(), size.height / dot.toDouble())
+                    translationX = x.toFloat() * dot
+                    translationY = y.toFloat() * dot
+                }.size(MarkWidth, MarkHeight),
+        )
+    }
+}
+
+private val MarkWidth = 80.dp
+private val MarkHeight = 75.dp
 private const val FADE_MS = 3_000
 private val StaysFor = 24.seconds
 
 /** What [read] says about the [book], looked at again every second: a tick of the player changes nothing here. */
 @Composable
-private fun <T> everySecond(
+internal fun <T> everySecond(
     book: RestingBook,
     read: (RestingBook) -> T,
 ): T {
@@ -171,42 +309,22 @@ private fun <T> everySecond(
     return now
 }
 
+private const val NANOS = 1e9
+
 /** Seconds since this came on the screen, frame by frame. */
 @Composable
-private fun rememberSeconds(): State<Float> =
-    produceState(0f) {
-        val start = withInfiniteAnimationFrameMillis { it }
-        while (true) withInfiniteAnimationFrameMillis { value = (it - start) / 1_000f }
+private fun rememberSeconds(): DoubleState {
+    val seconds = remember { mutableDoubleStateOf(0.0) }
+    LaunchedEffect(seconds) {
+        val start = withInfiniteAnimationFrameNanos { it }
+        while (true) withInfiniteAnimationFrameNanos { seconds.doubleValue = (it - start) / NANOS }
     }
-
-/** Moves [content] about the whole screen, or, for those who want things to hold still, fades it from place to place. */
-@Composable
-private fun Wandering(content: @Composable () -> Unit) {
-    if (LocalReduceMotion.current) {
-        FromPlaceToPlace { content() }
-        return
-    }
-    val seconds = rememberSeconds()
-    Box(
-        Modifier.layout { measurable, constraints ->
-            val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
-            layout(constraints.maxWidth, constraints.maxHeight) {
-                fun place(
-                    pace: Float,
-                    room: Int,
-                    start: Float,
-                ) = driftedTo(seconds.value * pace.dp.toPx(), room.toFloat(), start).roundToInt()
-                placeable.place(
-                    x = place(DRIFT_ACROSS, constraints.maxWidth - placeable.width, START_ACROSS),
-                    y = place(DRIFT_DOWN, constraints.maxHeight - placeable.height, START_DOWN),
-                )
-            }
-        },
-    ) { content() }
+    return seconds
 }
 
-private const val START_ACROSS = 0.13f
-private const val START_DOWN = 0.37f
+private suspend fun DoubleState.reach(moment: Double) {
+    snapshotFlow { doubleValue }.first { it >= moment }
+}
 
 @Composable
 private fun FromPlaceToPlace(content: @Composable (turn: Int) -> Unit) {
@@ -229,59 +347,7 @@ private fun FromPlaceToPlace(content: @Composable (turn: Int) -> Unit) {
     }
 }
 
-private val DimTitle = Color(0xFF84786F)
-private val DimText = Color(0xFF7C7068)
 private val DimMark = Color(0xFF544F4C)
-private const val LAST_MINUTE_MS = 57_000
-
-@Composable
-private fun DimBook(
-    book: RestingBook,
-    isPausingSoon: Boolean,
-    lightOf: suspend (coverPath: String) -> Float?,
-) {
-    val left = everySecond(book) { it.timeLeft() }
-    val shown = remember { Animatable(1f) }
-    LaunchedEffect(isPausingSoon) {
-        if (isPausingSoon) {
-            shown.snapTo(0.8f)
-            shown.animateTo(0.5f, tween(LAST_MINUTE_MS, easing = LinearEasing))
-            shown.animateTo(0f, tween(FADE_MS))
-        } else {
-            shown.snapTo(1f)
-        }
-    }
-    Column(Modifier.graphicsLayer { alpha = shown.value }.widthIn(max = 210.dp)) {
-        DimCover(
-            RestingCover(
-                bookId = book.id,
-                title = book.title,
-                coverPath = book.coverPath,
-                coverHash = book.coverHash,
-            ),
-            130.dp,
-            lightOf,
-        )
-        Text(
-            text = book.part ?: book.title,
-            style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.SemiBold),
-            color = DimTitle,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 12.dp),
-        )
-        Text(
-            text =
-                if (isPausingSoon) {
-                    stringResource(Res.string.tv_sleep_pausing_soon)
-                } else {
-                    stringResource(Res.string.book_time_left, shortDuration(left.inWholeMilliseconds))
-                },
-            style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.Normal),
-            color = DimText,
-        )
-    }
-}
 
 /** [cover], no brighter than any other. */
 @Composable
@@ -313,22 +379,24 @@ private val Slide = 45.dp
 private fun PassingCovers(
     covers: List<RestingCover>,
     lightOf: suspend (coverPath: String) -> Float?,
+    seconds: DoubleState,
 ) {
     if (LocalReduceMotion.current) {
         FromPlaceToPlace { turn -> DimCover(covers[turn % covers.size], PassingSize, lightOf) }
         return
     }
-    val seconds = rememberSeconds()
     // Which covers there are changes four times a minute; where they are, every frame, and only where it is drawn.
-    val numbers by remember(seconds) { derivedStateOf { passingCovers(seconds.value).map { it.number } } }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val numbers by remember(seconds) {
+        derivedStateOf { passingCovers(seconds.doubleValue.toFloat()).map { it.number } }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = AbsoluteAlignment.TopLeft) {
         val roomAcross = maxWidth - PassingSize
         val roomDown = maxHeight - PassingSize - Slide
         for (number in numbers) {
             key(number) {
                 Box(
                     Modifier.graphicsLayer {
-                        val cover = passingCovers(seconds.value).firstOrNull { it.number == number }
+                        val cover = passingCovers(seconds.doubleValue.toFloat()).firstOrNull { it.number == number }
                         alpha = cover?.alpha ?: 0f
                         if (cover != null) {
                             translationX = (roomAcross * cover.across).toPx()
@@ -344,11 +412,13 @@ private fun PassingCovers(
     }
 }
 
-/** The mark, its bars rising and falling. */
+/** The mark, its bars rising and falling with the [seconds], or still without them. */
 @Composable
-private fun BreathingMark(modifier: Modifier) {
+private fun BreathingMark(
+    seconds: DoubleState?,
+    modifier: Modifier,
+) {
     val mark = vectorResource(Res.drawable.brand_mark)
-    val seconds = if (LocalReduceMotion.current) null else rememberSeconds()
     val paths =
         remember(mark) {
             (mark.root.first() as VectorGroup).filterIsInstance<VectorPath>().map { it.pathData.toPath() }
@@ -371,7 +441,7 @@ private fun BreathingMark(modifier: Modifier) {
         }) {
             paths.forEachIndexed { index, path ->
                 // The bars come first in the drawing.
-                val height = if (index < BARS && seconds != null) barHeight(index, seconds.value) else 1f
+                val height = if (index < BARS && seconds != null) barHeight(index, seconds.doubleValue) else 1f
                 scale(1f, height, pivot = path.getBounds().topCenter) { drawPath(path, DimMark) }
             }
         }
@@ -383,9 +453,9 @@ private const val LOWEST_BAR = 0.55f
 
 private fun barHeight(
     bar: Int,
-    seconds: Float,
+    seconds: Double,
 ): Float {
-    val period = 2.6f + bar * 0.7f
-    val rise = (1 + sin(2 * PI.toFloat() * (seconds / period + bar * 0.3f))) / 2
+    val period = 2.6 + bar * 0.7
+    val rise = ((1 + sin(2 * PI * (seconds / period + bar * 0.3))) / 2).toFloat()
     return LOWEST_BAR + (1 - LOWEST_BAR) * rise
 }

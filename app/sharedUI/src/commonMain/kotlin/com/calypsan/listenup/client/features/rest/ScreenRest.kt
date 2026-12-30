@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
+import com.calypsan.listenup.client.presentation.player.ChapterName
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -16,10 +17,11 @@ import kotlin.time.Duration.Companion.minutes
 internal val RestsWhileListening = 2.minutes
 internal val RestsElsewhere = 5.minutes
 
-/** The book somebody is listening to while the screen rests. */
+/** The book in the player while the screen rests. */
 data class RestingBook(
     val id: String,
     val title: String,
+    val author: String,
     val coverPath: String?,
     val coverHash: String?,
     /** To the minute, so that reading it changes nothing more often than its words do. */
@@ -28,14 +30,20 @@ data class RestingBook(
     val isPausingSoon: () -> Boolean = { false },
     /** The part of it that plays on its own, by its name, or null for the book itself. */
     val part: String? = null,
+    /** The chapter it is at, or null for a book without chapters. */
+    val chapter: ChapterName? = null,
+    /** Whether it can be heard, or is about to be. Otherwise somebody paused it. */
+    val isPlaying: Boolean = true,
 )
 
-/** A cover to show on a resting screen while nothing plays. */
+/** Another book's cover on a resting screen. */
 data class RestingCover(
     val bookId: String,
     val title: String,
     val coverPath: String?,
     val coverHash: String?,
+    /** For the cover drawn for a book without one. */
+    val author: String = "",
 )
 
 /**
@@ -47,11 +55,16 @@ class ScreenRest {
     var isResting by mutableStateOf(false)
         private set
 
-    /** Null while nothing plays. */
+    /** Null while none is in the player, or it can't go on. */
     var book by mutableStateOf<RestingBook?>(null)
+
+    val isListening: Boolean get() = book?.isPlaying == true
 
     /** From the library that is open. Empty while none is: then nobody's books show. */
     var covers by mutableStateOf<List<RestingCover>>([])
+
+    /** Draws the covers behind a playing book, row by row, from the library that is open. */
+    var drawWall: suspend (playingBookId: String) -> List<RestingCover> = { [] }
 
     private val presses = MutableStateFlow(0)
 
@@ -65,10 +78,19 @@ class ScreenRest {
         touched()
     }
 
-    /** Lets the screen rest [after] the last press, again and again. */
-    internal suspend fun watch(after: Duration) {
+    /**
+     * Lets the screen rest [after] the last press, again and again.
+     *
+     * @param prepare What has to be done before it can. The screen stays as it is meanwhile, and a press calls it off.
+     */
+    internal suspend fun watch(
+        after: Duration,
+        prepare: suspend () -> Unit = {},
+    ) {
         presses.collectLatest {
+            if (isResting) return@collectLatest
             delay(after)
+            prepare()
             isResting = true
         }
     }

@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.features.rest
 import androidx.compose.ui.input.key.Key
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -34,6 +35,20 @@ class ScreenRestTest :
                 runCurrent()
                 rest.isResting shouldBe false
                 advanceTimeBy(3.minutes)
+                rest.isResting shouldBe true
+            }
+        }
+
+        test("it rests only once its pictures are made, and a press meanwhile calls it off") {
+            runTest {
+                val rest = ScreenRest()
+                backgroundScope.launch { rest.watch(2.minutes) { delay(8.seconds) } }
+                advanceTimeBy(125.seconds)
+                rest.isResting shouldBe false
+                rest.touched()
+                advanceTimeBy(10.seconds)
+                rest.isResting shouldBe false
+                advanceTimeBy(2.minutes)
                 rest.isResting shouldBe true
             }
         }

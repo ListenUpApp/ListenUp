@@ -32,7 +32,7 @@ class RestingScreenTest {
 
     private fun show(book: RestingBook? = null) {
         composeRule.mainClock.autoAdvance = false
-        composeRule.setContent { ThemedFor(rtl = false) { RestingScreen(book = book, onWake = { woken++ }) } }
+        composeRule.setContent { ThemedFor(rtl = false) { RestingScreen(book = book, onWake = { woken++ }, painter = PlainPainter()) } }
         composeRule.mainClock.advanceTimeBy(100)
     }
 
@@ -58,7 +58,9 @@ class RestingScreenTest {
         val rest = ScreenRest()
         composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
-            ThemedFor(rtl = false) { CompositionLocalProvider(LocalOpenOverlays provides overlays) { ScreenRestHost(rest) } }
+            ThemedFor(rtl = false) {
+                CompositionLocalProvider(LocalOpenOverlays provides overlays) { ScreenRestHost(rest, PlainPainter()) }
+            }
         }
         composeRule.mainClock.advanceTimeBy(RestsElsewhere.inWholeMilliseconds - 1_000)
         overlays.isAnyOpen shouldBe false
@@ -67,7 +69,7 @@ class RestingScreenTest {
         overlays.isAnyOpen shouldBe true
 
         rest.wake()
-        composeRule.mainClock.advanceTimeBy(100)
+        composeRule.mainClock.advanceTimeBy(400)
         overlays.isAnyOpen shouldBe false
     }
 
@@ -77,12 +79,14 @@ class RestingScreenTest {
             RestingBook(
                 id = "low-water",
                 title = "Low Water and Other Stories",
+                author = "Ines Marlowe",
                 coverPath = NO_COVER,
                 coverHash = null,
                 timeLeft = { 99.minutes },
                 part = "The Ferryman's Bell",
             )
         show(story)
+        composeRule.mainClock.advanceTimeBy(2_000)
         composeRule.onNodeWithText("The Ferryman's Bell", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithText("1h 39m left", useUnmergedTree = true).assertExists()
     }
