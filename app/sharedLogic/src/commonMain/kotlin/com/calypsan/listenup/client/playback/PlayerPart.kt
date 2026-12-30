@@ -42,7 +42,9 @@ internal class PlayerPart(
     /** Whether the whole of [bookId], and not only the part that it is played as, is over. */
     fun isBookOver(bookId: BookId): Boolean {
         val part = of(bookId) ?: return false
-        return readout.savedPosition.value?.takeIf { it.bookId == bookId.value }?.isFinishedSince(part) == true
+        return readout.savedPosition.value
+            ?.takeIf { it.bookId == bookId.value }
+            ?.isFinishedSince(part) == true
     }
 
     /** The listener picked the book [bookId] itself. */

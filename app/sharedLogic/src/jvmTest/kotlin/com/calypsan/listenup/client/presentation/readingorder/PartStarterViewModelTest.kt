@@ -207,28 +207,28 @@ private fun starterSpec(
     serviceSaves: Boolean = false,
     block: suspend JumpRig.(PartStarterViewModel) -> Unit,
 ) = partSpec(serviceSaves = serviceSaves) {
-        Dispatchers.setMain(StandardTestDispatcher(testScope.testScheduler))
-        val starter =
-            PartStarterViewModel(
-                partsOnRecord = realPartsOnRecord(db),
-                placeJump = jump,
-                history =
-                    ListeningHistoryRepositoryImpl(
-                        dao = db.listeningHistoryDao(),
-                        chapterDao = db.chapterDao(),
-                        authSession = FakeAuthSession(userId = "u1"),
-                        imageStorage = mock<ImageStorage> { every { getCoverPath(any()) } returns "/covers/b.jpg" },
-                        deviceInfo = { DeviceInfo(deviceName = "Test phone") },
-                        statsZone = flowOf { TimeZone.UTC },
-                    ),
-                errorBus = errorBus,
-            )
-        try {
-            testScope.runCurrent()
-            block(starter)
-        } finally {
-            starter.viewModelScope.coroutineContext.job
-                .cancelAndJoin()
-            Dispatchers.resetMain()
-        }
+    Dispatchers.setMain(StandardTestDispatcher(testScope.testScheduler))
+    val starter =
+        PartStarterViewModel(
+            partsOnRecord = realPartsOnRecord(db),
+            placeJump = jump,
+            history =
+                ListeningHistoryRepositoryImpl(
+                    dao = db.listeningHistoryDao(),
+                    chapterDao = db.chapterDao(),
+                    authSession = FakeAuthSession(userId = "u1"),
+                    imageStorage = mock<ImageStorage> { every { getCoverPath(any()) } returns "/covers/b.jpg" },
+                    deviceInfo = { DeviceInfo(deviceName = "Test phone") },
+                    statsZone = flowOf { TimeZone.UTC },
+                ),
+            errorBus = errorBus,
+        )
+    try {
+        testScope.runCurrent()
+        block(starter)
+    } finally {
+        starter.viewModelScope.coroutineContext.job
+            .cancelAndJoin()
+        Dispatchers.resetMain()
     }
+}

@@ -93,6 +93,9 @@ class ReadingOrderEditorViewModel internal constructor(
 
     private val eventChannel = Channel<ReadingOrderEditorEvent>(Channel.BUFFERED)
 
+    /** The removals that can still be undone. */
+    private val undoable = mutableMapOf<RemovedBookToken, RemovedBook>()
+
     private val additions =
         ReadingOrderAdditions(
             id = id,
@@ -169,9 +172,6 @@ class ReadingOrderEditorViewModel internal constructor(
 
     /** The question to the server how many people follow the order, for the delete dialog that is open. */
     private var counting: Job? = null
-
-    /** The removals that can still be undone. */
-    private val undoable = mutableMapOf<RemovedBookToken, RemovedBook>()
 
     // ── Name ────────────────────────────────────────────────────────────────────
 

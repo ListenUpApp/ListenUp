@@ -81,7 +81,10 @@ class PlayingPartViewModel internal constructor(
     private val shownPart: Flow<PlayingPart?> = shown.map { [_, part] -> part }.distinctUntilChanged()
 
     /** The part the loaded book is played as, at this moment. */
-    private val loadedPart: PlayingPart? get() = session.playingPart.value?.takeIf { it.bookId == session.currentBookId }
+    private val loadedPart: PlayingPart? get() =
+        session.playingPart.value?.takeIf {
+            it.bookId == session.currentBookId
+        }
 
     private val endedPart: Flow<PlayingPart?> =
         shown.map { [phase, part] -> part?.takeIf { phase == PlayerPhase.Finished } }.distinctUntilChanged()
@@ -202,13 +205,12 @@ class PlayingPartViewModel internal constructor(
         place: PlaybackPosition?,
         loadedPart: PlayingPart?,
         player: PlayerSessionState.Loaded?,
-    ): PlayingPart? {
-        return when {
+    ): PlayingPart? =
+        when {
             loadedPart != null -> loadedPart.takeUnless { place?.isFinishedSince(it) == true }
             player?.bookId == bookId -> null
             else -> place?.readingOrderEntryId?.let { partsOnRecord.find(ReadingOrderEntryId(it)) }
         }
-    }
 
     /**
      * Which end of the part that plays a skip made now is cut short by, or null when it goes as far as it says. Ask
