@@ -73,8 +73,8 @@ internal class ProfilePhotos(
     /** Where [profile]'s copy is, or null when there is none to draw. */
     fun fileOf(profile: ListedProfile): Path? {
         val photo = profile.photo ?: return null
-        return fileOf(profile.home, photo.version).takeIf {
-            SystemFileSystem.metadataOrNull(it)?.isRegularFile == true
+        return fileOf(profile.home, photo.version).takeIf { file ->
+            SystemFileSystem.metadataOrNull(file)?.isRegularFile == true
         }
     }
 
