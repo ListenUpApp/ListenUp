@@ -143,14 +143,14 @@ internal class PartChooser(
         val picked = choice.chapterAt(index) ?: return
         change { input ->
             val first = choice.part?.first
-            // A last chapter the book doesn't have any more is no end to keep.
-            val last = input.last?.takeIf { choice.part?.last == it }
+            // The part's own last chapter stays lost until another is chosen, and nothing is saved before.
+            val last = input.last?.takeIf { choice.isLastLost || choice.part?.last == it }
             val isNewFirst = input.marker == PartEnd.First || first == null || picked.number < first.number
             if (isNewFirst) {
                 input.copy(
                     query = "",
                     first = picked,
-                    last = last?.takeIf { it.number >= picked.number },
+                    last = last?.takeIf { choice.isLastLost || it.number >= picked.number },
                     marker = PartEnd.Last,
                 )
             } else {
@@ -213,6 +213,7 @@ internal sealed interface PartTarget {
  * @property parts the chosen parts, in the book's order; none while nothing is chosen.
  * @property bookLeaves whether they take the place of their whole book.
  * @property stories every story there is to choose.
+ * @property isLastLost whether the last chapter that was chosen isn't in the book any more, so another has to be.
  */
 internal data class PartChoice(
     val state: PartChooserUiState,
@@ -220,6 +221,7 @@ internal data class PartChoice(
     val parts: List<ReadingOrderPart> = [],
     val bookLeaves: Boolean = false,
     val stories: List<ReadingOrderPart> = [],
+    val isLastLost: Boolean = false,
     private val chapters: List<Chapter> = [],
 ) {
     /** Whether there is something to save. */
@@ -325,7 +327,9 @@ private class ChooserBook(
         hasStories: Boolean,
     ): PartChoice {
         val first = input.first?.let(::indexOf)
-        val last = input.last?.let(::indexOf)?.takeIf { first != null && it >= first }
+        val foundLast = input.last?.let(::indexOf)
+        val isLastLost = input.last != null && foundLast == null
+        val last = foundLast?.takeIf { first != null && it >= first }
         val run = if (first == null) IntRange.EMPTY else first..(last ?: first)
         val suggested =
             first?.let { suggestedPartName(chapters[it].title) }?.take(ReadingOrderPartName.MAX_LENGTH).orEmpty()
@@ -349,8 +353,8 @@ private class ChooserBook(
                     chapterCount = run.count(),
                     durationMs = if (run.isEmpty()) 0L else endOf(run.last) - chapters[run.first].startTime,
                     overlaps = if (run.isEmpty()) [] else overlapsWith(run, input.target, contents),
-                    hasLostChapters = input.target.hasLostChapters && first == null,
-                    canFinish = named != null && first != null && !input.isSaving,
+                    hasLostChapters = isLastLost || (input.target.hasLostChapters && first == null),
+                    canFinish = named != null && first != null && !isLastLost && !input.isSaving,
                     isSaving = input.isSaving,
                 ),
             target = input.target,
@@ -365,6 +369,7 @@ private class ChooserBook(
                         )
                     },
                 ),
+            isLastLost = isLastLost,
             chapters = chapters,
         )
     }

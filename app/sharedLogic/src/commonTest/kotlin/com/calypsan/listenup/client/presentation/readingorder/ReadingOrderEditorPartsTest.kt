@@ -428,6 +428,42 @@ class ReadingOrderEditorPartsTest :
             }
         }
 
+        test("a part that lost only its last chapter asks for that, and saves nothing until it is chosen") {
+            runTest {
+                val lost =
+                    ferry.copy(
+                        last = ReadingOrderPartChapter(number = 9, title = "Gone", startMs = 1),
+                        hasLostChapters = true,
+                    )
+                val editor = openWithTales(lost)
+                editor.on(PartChooserEvent.OpenForRow("ferry"))
+                editor.chooser.run {
+                    hasLostChapters shouldBe true
+                    ends shouldBe (1 to null)
+                    marker shouldBe PartEnd.Last
+                    canFinish shouldBe false
+                }
+
+                editor.on(PartChooserEvent.Rename("The Crossing"))
+                editor.on(PartChooserEvent.Done)
+                editor.parts.single() shouldBe lost
+                editor.on(PartChooserEvent.MoveMarker(PartEnd.First))
+                editor.on(PartChooserEvent.PickChapter(2))
+                editor.chooser.canFinish shouldBe false
+
+                editor.on(PartChooserEvent.PickChapter(3))
+                editor.chooser.run {
+                    hasLostChapters shouldBe false
+                    canFinish shouldBe true
+                }
+                editor.on(PartChooserEvent.Done)
+                editor.parts.single().run {
+                    name shouldBe "The Crossing"
+                    [first.number, last.number] shouldBe [3, 4]
+                }
+            }
+        }
+
         test("a removed part comes back as the same entry, where it was") {
             runTest {
                 val editor = openWithTales(ferry)
