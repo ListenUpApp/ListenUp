@@ -56,6 +56,9 @@ internal data class SeriesNameRow(
  * `@SkipQueryVerification` to bypass validation. That is a real cost — these queries are checked
  * only at runtime — and it goes away if `@Fts5` becomes usable on native.
  *
+ * Each table also holds the id its rows are joined by, and the trigram index reads that like any other text: every MATCH
+ * leaves that column out, or "100" would find whatever has it in its id. Its query must not be blank.
+ *
  * Tables:
  * - books_fts: bookId, title, subtitle, description, author, narrator, seriesName, genres
  * - contributors_fts: contributorId, name, sortName, aliases, description
@@ -122,7 +125,7 @@ internal interface SearchDao {
         SELECT b.*, fts.author AS authorName, (b.id IN ($HELD_BOOK_IDS_SQL)) AS isHeld
         FROM books_fts fts
         INNER JOIN books b ON fts.bookId = b.id
-        WHERE books_fts MATCH :query
+        WHERE books_fts MATCH '-bookId : (' || :query || ')'
           AND b.deletedAt IS NULL
         ORDER BY bm25(books_fts)
         LIMIT :limit
@@ -146,7 +149,7 @@ internal interface SearchDao {
         SELECT b.*, fts.author AS authorName, 0 AS isHeld
         FROM books_fts fts
         INNER JOIN books b ON fts.bookId = b.id
-        WHERE books_fts MATCH :query
+        WHERE books_fts MATCH '-bookId : (' || :query || ')'
           AND b.deletedAt IS NULL
           AND b.id NOT IN ($HELD_BOOK_IDS_SQL)
         ORDER BY bm25(books_fts)
@@ -167,7 +170,7 @@ internal interface SearchDao {
         SELECT c.*
         FROM contributors_fts fts
         INNER JOIN contributors c ON fts.contributorId = c.id
-        WHERE contributors_fts MATCH :query
+        WHERE contributors_fts MATCH '-contributorId : (' || :query || ')'
           AND c.deletedAt IS NULL
         ORDER BY bm25(contributors_fts)
         LIMIT :limit
@@ -187,7 +190,7 @@ internal interface SearchDao {
         SELECT s.*
         FROM series_fts fts
         INNER JOIN series s ON fts.seriesId = s.id
-        WHERE series_fts MATCH :query
+        WHERE series_fts MATCH '-seriesId : (' || :query || ')'
           AND s.deletedAt IS NULL
         ORDER BY bm25(series_fts)
         LIMIT :limit

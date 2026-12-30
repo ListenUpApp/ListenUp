@@ -107,7 +107,7 @@ internal class LibrarySearch(
         val found = ids.mapNotNullTo(mutableListOf()) { byId[it] }
         val seen = ids.toHashSet()
         for (query in [QueryUtils.toWordStartQuery(text), QueryUtils.toFtsQuery(text)]) {
-            if (query == null || found.size >= limit) continue
+            if (query.isNullOrEmpty() || found.size >= limit) continue
             // As many more as may turn out to be here already.
             val more = fill(query, limit + seen.size).filter { seen.add(idOf(it)) }
             found.addAll(more.take(limit - found.size))

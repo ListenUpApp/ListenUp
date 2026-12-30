@@ -4,6 +4,7 @@ import com.calypsan.listenup.client.data.local.db.BookEntity
 import com.calypsan.listenup.client.data.local.db.ContributorEntity
 import com.calypsan.listenup.client.data.local.db.HeldBookFixture
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
+import com.calypsan.listenup.client.data.local.db.SeriesEntity
 import com.calypsan.listenup.client.data.local.db.withHeldBookDb
 import com.calypsan.listenup.client.domain.model.SearchHitType
 import com.calypsan.listenup.client.shouldSucceed
@@ -11,6 +12,7 @@ import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ContributorId
 import com.calypsan.listenup.core.FolderId
 import com.calypsan.listenup.core.LibraryId
+import com.calypsan.listenup.core.SeriesId
 import com.calypsan.listenup.core.Timestamp
 import dev.mokkery.mock
 import io.kotest.assertions.withClue
@@ -103,23 +105,11 @@ class LibrarySearchTest :
 
         test("a person is found without the accents, before somebody whose biography has the name") {
             withHeldBookDb { db ->
-                val people = db.searchDao()
-                val contributors = db.contributorDao()
                 for ([id, name, about] in [
                     Triple("fan", "Ada Quill", "Compared to Zoe Brandt; Zoe Brandt wrote about her."),
                     Triple("zoe", "Zoë Brandt", null),
                 ]) {
-                    contributors.upsert(
-                        ContributorEntity(
-                            id = ContributorId(id),
-                            name = name,
-                            description = about,
-                            imagePath = null,
-                            createdAt = Timestamp(1),
-                            updatedAt = Timestamp(1),
-                        ),
-                    )
-                    people.insertContributorFts(id, name, sortName = null, aliases = null, description = about)
+                    db.addPerson(id, name, about)
                 }
 
                 db
@@ -128,6 +118,28 @@ class LibrarySearchTest :
                     .shouldSucceed()
                     .hits
                     .map { it.id } shouldBe ["zoe", "fan"]
+            }
+        }
+
+        test("an id is nothing to find: neither a book's, nor a person's, nor a series'") {
+            withHeldBookDb { db ->
+                db.add("a100f", "Kettles")
+                db.add("asked", "Lanterns", description = "The other 100 of them.")
+                db.addPerson("c100d", "Zoe Brandt", about = null)
+                db.seriesDao().upsert(
+                    SeriesEntity(
+                        id = SeriesId("e100b"),
+                        name = "Volume Set",
+                        description = null,
+                        createdAt = Timestamp(1),
+                        updatedAt = Timestamp(1),
+                    ),
+                )
+                db.searchDao().insertSeriesFts("e100b", "Volume Set", description = null)
+
+                db.search("100") shouldBe ["asked"]
+                db.playable("100", limit = 9) shouldBe ["asked"]
+                db.repository().search("100").shouldSucceed().hits.map { it.id } shouldBe ["asked"]
             }
         }
 
@@ -157,6 +169,24 @@ private suspend fun ListenUpDatabase.toAdd(
     typed: String,
     limit: Int,
 ) = repository().searchBooksToAdd(typed, limit).map { it.bookId.value }
+
+private suspend fun ListenUpDatabase.addPerson(
+    id: String,
+    name: String,
+    about: String?,
+) {
+    contributorDao().upsert(
+        ContributorEntity(
+            id = ContributorId(id),
+            name = name,
+            description = about,
+            imagePath = null,
+            createdAt = Timestamp(1),
+            updatedAt = Timestamp(1),
+        ),
+    )
+    searchDao().insertContributorFts(id, name, sortName = null, aliases = null, description = about)
+}
 
 /** A shelf of invented books, all with the same [description]. */
 private suspend fun ListenUpDatabase.crowd(description: String = "A quiet story.") {
