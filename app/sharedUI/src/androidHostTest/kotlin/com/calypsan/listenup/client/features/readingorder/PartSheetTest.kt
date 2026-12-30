@@ -77,7 +77,7 @@ class PartSheetTest {
 
         composeRule.onNodeWithText("Salt and Ivory").assert(isHeading()).assertIsDisplayed()
         composeRule
-            .onNodeWithText("from Lanterns Over Marrow Bay · Ch 11–20")
+            .onNodeWithText("from Lanterns Over Marrow Bay · Ch\u00A011–20")
             .assertContentDescriptionEquals("from Lanterns Over Marrow Bay, chapters 11 to 20")
         composeRule.onNodeWithText("Not started · 5h 3m").assertIsDisplayed()
         tap("Play")

@@ -305,7 +305,7 @@ class ReadingOrderEditorTest {
     fun `a story goes by its own name, says where it is from, and its menu edits it`() {
         render(withStory())
 
-        row("Salt and Ivory").assert(hasText("from The Final Empire · Ch 11–20"))
+        row("Salt and Ivory").assert(hasText("from The Final Empire · Ch\u00A011–20"))
         composeRule.onNodeWithText("Chapters changed.").assertDoesNotExist()
         openMenu("Salt and Ivory")
         composeRule.onNodeWithText("Edit part…").performClick()

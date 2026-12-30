@@ -285,7 +285,7 @@ class PartChooserPageTest {
 
         composeRule.onNodeWithText("Choose parts").assertIsDisplayed()
         composeRule.onNodeWithText("4 stories in this book").assertIsDisplayed()
-        story("Salt and Ivory").assertTextContains("Ch 11–20 · 4h 10m").assertIsOn().performClick()
+        story("Salt and Ivory").assertTextContains("Ch\u00A011–20 · 4h 10m").assertIsOn().performClick()
         story("Take the whole book out").assertIsOn().performClick()
         button("Select none").performClick()
         button("Choose chapters yourself").performClick()

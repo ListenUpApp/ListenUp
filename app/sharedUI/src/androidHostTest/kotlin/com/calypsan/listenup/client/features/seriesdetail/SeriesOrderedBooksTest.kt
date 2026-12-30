@@ -173,7 +173,7 @@ class SeriesOrderedBooksTest {
         render(withStory())
 
         val story = row("Salt and Ivory")
-        story.assertTextEquals("4", "Salt and Ivory", "from Warbreaker · Ch 11–20 · 39%")
+        story.assertTextEquals("4", "Salt and Ivory", "from Warbreaker · Ch\u00A011–20 · 39%")
         story.assertContentDescriptionEquals("4. Salt and Ivory, from Warbreaker, chapters 11 to 20. 39 percent")
         story.assert(hasState("Up next")).performClick()
 
@@ -186,7 +186,7 @@ class SeriesOrderedBooksTest {
         render(withStory(ShownChapters(11, 11)).copy(entryProgress = emptyMap(), resumeBook = null))
 
         row("Salt and Ivory")
-            .assertTextEquals("4", "Salt and Ivory", "from Warbreaker · Ch 11")
+            .assertTextEquals("4", "Salt and Ivory", "from Warbreaker · Ch\u00A011")
             .assertContentDescriptionEquals("4. Salt and Ivory, from Warbreaker, chapter 11.")
     }
 
