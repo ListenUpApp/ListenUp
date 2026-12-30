@@ -30,6 +30,8 @@ struct BookView: View {
             .background { WashView(colour: wash.colour).ignoresSafeArea() }
             .task(id: observer.state.page?.book) { await wash.follow(observer.state.page?.book) }
             .fullScreenCover(item: $sheet) { sheetPage($0) }
+            // Its chapters have nothing left to show, and this page says what became of the book.
+            .onChange(of: observer.state == .gone) { _, isGone in if isGone { sheet = nil } }
             .onChange(of: observer.state.page?.action) { _, action in
                 guard isWaiting, let action, action != .unavailable else { return }
                 isWaiting = false
