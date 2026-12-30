@@ -178,7 +178,7 @@ struct HomeView: View {
                     layout: layout,
                     selection: selection,
                     onOpenInProgress: openLibraryInProgress,
-                    onPlayPart: play
+                    onPlayPart: { play($0.bookId, part: $0.part) }
                 )
             case .stats:
                 statsCard(stats)
@@ -201,22 +201,22 @@ struct HomeView: View {
         }
     }
 
-    /// Whichever slot applies, drawn: every kind takes the same position. Every play goes through the play
-    /// entry Book Detail uses, from the saved position.
+    /// Whichever slot applies, drawn: every kind takes the same position. Every play of a book goes
+    /// through the play entry Book Detail uses, from the saved position.
     @ViewBuilder
     private func slotContent(_ ready: HomeReady, home: HomeViewModelWrapper) -> some View {
         switch ready.slot {
         case .justFinished(let finished):
             JustFinishedCard(
                 slot: finished,
-                onPlay: { deps.playerObserver.play(bookId: $0) },
+                onPlay: { play($0.id, part: $0.part) },
                 onDismiss: { home.dismissFinished(bookId: finished.bookId) },
                 onRate: { home.rateFinished(bookId: finished.bookId, halfStars: $0) }
             )
         case .nothingInProgress(let candidate):
             NothingInProgressView(
                 candidate: candidate,
-                onPlay: { deps.playerObserver.play(bookId: $0) },
+                onPlay: { play($0.id, part: $0.part) },
                 onBrowse: { onSelectTab(.library) },
                 onDiscover: { onSelectTab(.discover) }
             )
@@ -229,9 +229,13 @@ struct HomeView: View {
         }
     }
 
-    /// Plays the part that comes next in an order, from where it was left.
-    private func play(_ next: UpNextItem) {
-        if let part = next.part { partStarter?.play(part.entryId, of: part.bookTitle) }
+    /// Plays a book, or the part of it that comes next in an order, from where it was left.
+    private func play(_ bookId: String, part: PartToPlay?) {
+        if let part {
+            partStarter?.play(part.entryId, of: part.bookTitle)
+        } else {
+            deps.playerObserver.play(bookId: bookId)
+        }
     }
 
     private func statsCard(_ stats: HomeStatsObserver) -> some View {

@@ -18,11 +18,12 @@ struct FinishedView: View {
                 NextUp(
                     follows: next.orderName ?? next.seriesName,
                     book: BookRow(
-                        id: next.id, title: next.title, authorNames: "", hasDocuments: false,
+                        id: next.id, title: next.part?.bookTitle ?? next.title, authorNames: "", hasDocuments: false,
                         coverPath: next.coverPath, coverHash: next.coverHash
                     ),
                     name: next.title,
                     about: [
+                        next.from,
                         next.sequenceLabel.map { String(localized: .playerNpNextInSeriesBook($0)) },
                         DurationFormatting.abbreviated(ms: next.durationMs)
                     ]

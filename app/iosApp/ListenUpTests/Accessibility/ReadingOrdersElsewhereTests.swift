@@ -226,6 +226,25 @@ struct ReadingOrdersElsewhereTests {
         #expect(hosted.stop(labelled: label)?.isButton == true, "\(hosted.tree)")
     }
 
+    @Test func theNextStoryAfterABookSaysWhichBookItIsFrom() async {
+        let next = NextBookItem(from: NextInSeries(
+            bookId: "low", title: "Low Water and Other Stories", coverPath: nil, coverHash: nil, narratorNames: nil,
+            narratedByAi: false, seriesName: "Tidewater", sequenceLabel: "4", durationMs: 5_940_000,
+            order: NextInOrder(name: "Ultimate Read Order", number: 8),
+            part: BookPart(entryId: "bell", name: "The Ferryman's Bell")
+        ))
+        var played: [NextBookItem] = []
+        let hosted = await HostedView(NavigationStack {
+            NothingInProgressView(candidate: next, onPlay: { played.append($0) }, onBrowse: {}, onDiscover: {})
+        })
+        defer { hosted.close() }
+        let card = hosted.stops(labelContaining: "The Ferryman's Bell").first?.label ?? ""
+        #expect(card.contains("from Low Water and Other Stories"), "\(hosted.tree)")
+        #expect(!card.contains("Book 4"), "\(hosted.tree)")
+        #expect(hosted.activate(labelled: String(localized: "common.play")), "\(hosted.tree)")
+        #expect(played == [next])
+    }
+
     /// The menu's own button, outside a menu.
     @Test func playInAStorysMenuPlaysTheStory() async {
         var plays = 0

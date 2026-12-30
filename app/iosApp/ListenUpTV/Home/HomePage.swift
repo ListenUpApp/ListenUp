@@ -205,7 +205,7 @@ enum HomePage: Equatable {
 
     /// First what follows the series they finished, then books that open a series or stand alone.
     private static func new(_ listening: HomeSources.Listening, fresh: [HomeCard]) -> [HomeCard] {
-        let others = fresh.filter { $0.id != listening.candidate?.id }
+        let others = fresh.filter { $0.book.id != listening.candidate?.book.id }
         return Array(([listening.candidate].compactMap(\.self) + others).prefix(mostInFirstRow))
     }
 }

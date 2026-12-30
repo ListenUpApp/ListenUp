@@ -108,9 +108,7 @@ struct HomeView: View {
                             HomeCardView(
                                 card: card, size: row.kind.coverSize,
                                 showsWords: row.kind.isLarge || focused == spot, isBesideParts: row.hasParts,
-                                playPart: card.entryId.map { entryId in
-                                    { partStarter.play(entryId, of: card.book.title) }
-                                }
+                                playPart: card.entryId.map { part in { play(part, of: card.book) } }
                             ) { open(card, in: row.kind) }
                             .focused($focused, equals: spot)
                         }
@@ -129,12 +127,16 @@ struct HomeView: View {
 
     /// What they are in the middle of plays. Of anything else they see first what it is.
     private func open(_ card: HomeCard, in row: HomeRow.Kind) {
-        if row == .continueListening {
-            TelevisionPlayer.current.play(card.book.id)
-        } else {
+        if row != .continueListening {
             places.open(.book(card.book.id))
+        } else if let part = card.entryId {
+            play(part, of: card.book)
+        } else {
+            TelevisionPlayer.current.play(card.book.id)
         }
     }
+
+    private func play(_ part: String, of book: BookRow) { partStarter.play(part, of: book.title) }
 
     private func first(of rows: [HomeRow]) -> Spot? {
         guard let row = rows.first else { return nil }

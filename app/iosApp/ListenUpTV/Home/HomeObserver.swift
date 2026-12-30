@@ -134,6 +134,7 @@ extension HomeCard {
             book: BookRow(
                 id: next.bookId, title: next.title, authors: nil, coverPath: next.coverPath, coverHash: next.coverHash
             ),
+            part: next.part?.name, entryId: next.part?.entryId,
             line: String(localized: .homeNextInOrderIos(next.order?.name ?? next.seriesName))
         )
     }

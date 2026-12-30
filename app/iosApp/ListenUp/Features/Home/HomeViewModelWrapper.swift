@@ -317,7 +317,7 @@ struct ContinueItem: Identifiable, Equatable {
             progress: Double(book.shownProgress),
             progressPercent: Int(book.shownPercent),
             timeLeft: book.shownTimeLeft,
-            from: book.part.map { PartLine.from(part: $0.part.name, book: book.title) },
+            from: book.note.flatMap { PartLine.from($0) },
             remainingMs: book.shownRemainingMs,
             totalMs: book.totalDurationMs,
             narrators: book.narratorNames,
@@ -333,12 +333,6 @@ struct ContinueItem: Identifiable, Equatable {
 
 /// One Up Next card: the next book in a reading order you follow, or the next part of one, say a story of a collection.
 struct UpNextItem: Identifiable, Equatable {
-    /// The part to play, and the book it is from.
-    struct Part: Equatable {
-        let entryId: String
-        let bookTitle: String
-    }
-
     /// The order: each has one card, and it keeps its place when its next book changes.
     let id: String
     let orderName: String
@@ -350,7 +344,7 @@ struct UpNextItem: Identifiable, Equatable {
     /// A part goes by its own name.
     let title: String
     /// Nil for a whole book.
-    let part: Part?
+    let part: PartToPlay?
     let coverPath: String?
     let coverHash: String?
     /// Out of reach and not downloaded, by the rule a book in progress follows.
@@ -368,7 +362,7 @@ struct UpNextItem: Identifiable, Equatable {
         self.seriesId = card.seriesId
         self.bookId = card.bookId
         self.title = card.part?.name ?? card.title
-        self.part = card.part.map { Part(entryId: $0.entryId, bookTitle: card.title) }
+        self.part = card.part.map { PartToPlay(entryId: $0.entryId, bookTitle: card.title) }
         self.coverPath = card.coverPath
         self.coverHash = card.coverHash
         self.needsConnection = rules.needsConnection(card, connectivity: connectivity)

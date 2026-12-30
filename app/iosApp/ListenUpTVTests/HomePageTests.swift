@@ -179,6 +179,22 @@ struct HomePageTests {
         #expect(rows(HomePage(sources(listening))) == [.continueListening, .upNext])
     }
 
+    /// After a finished book, too, and it is offered once though Up Next has it as well.
+    @Test func aStoryFollowsAFinishedBookBesideTheStoryInProgress() {
+        let heron = BookPart(entryId: "alibi", name: "The Heron's Alibi")
+        let next = HomeCard(follows: NextInSeries(
+            bookId: "low-water", title: "Low Water and Other Stories", coverPath: nil, coverHash: nil,
+            narratorNames: nil, narratedByAi: false, seriesName: "Fenwick", sequenceLabel: "2", durationMs: 5_940_000,
+            order: NextInOrder(name: "Fenwick in Order", number: 2), part: heron
+        ))
+        #expect(next.name == "The Heron's Alibi" && next.entryId == "alibi")
+        #expect(next.from == "from Low Water and Other Stories")
+        let listening = HomeSources.Listening(inProgress: [inProgress(bell)], next: next, upNext: [upNext(heron)])
+        let page = HomePage(sources(listening))
+        #expect(rows(page) == [.continueListening])
+        #expect(firstRow(page).count == 2)
+    }
+
     @Test func onlyAPartSaysWhichBookItIsFrom() {
         #expect(inProgress(nil).from == nil)
         #expect(HomeRow(.continueListening, .books([inProgress(nil)]))?.hasParts == false)
