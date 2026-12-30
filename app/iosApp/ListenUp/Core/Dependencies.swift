@@ -164,6 +164,12 @@ final class Dependencies: Sendable {
         KoinHelper.shared.getBookListeningViewModel(bookId: bookId)
     }
     func createSeriesDetailViewModel() -> SeriesDetailViewModel { KoinHelper.shared.getSeriesDetailViewModel() }
+    /// Plays a part of a book from a reading order.
+    func createPartStarterViewModel() -> PartStarterViewModel { KoinHelper.shared.getPartStarterViewModel() }
+    /// The sheet of exactly this part of a book. Parametrized, so a fresh instance per place in an order.
+    func createPartSheetViewModel(entryId: String) -> PartSheetViewModel {
+        KoinHelper.shared.getPartSheetViewModel(entryId: entryId)
+    }
     func createSeriesEditViewModel() -> SeriesEditViewModel { KoinHelper.shared.getSeriesEditViewModel() }
     /// The editor of exactly this reading order. Parametrized, so a fresh instance per order.
     func createReadingOrderEditorViewModel(orderId: String) -> ReadingOrderEditorViewModel {

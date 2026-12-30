@@ -110,7 +110,20 @@ enum SeriesOrderText {
     /// `place(of:)` in words, "from Winter Tales, chapters 73 to 89"; nil where it reads well as it is.
     static func spokenPlace(of row: OrderedBookRow) -> String? {
         guard let chapters = row.part?.chapters else { return nil }
-        let (from, first, last) = (source(of: row), chapters.first, chapters.last)
+        return spoken(chapters, from: source(of: row))
+    }
+
+    /// `place(of:)` for a part shown on its own.
+    static func place(note: any EntryNote, chapters: ShownChapters?) -> String {
+        joined(source(note), chapters.map { String(localized: .partChaptersShort($0.label)) })
+    }
+
+    static func spokenPlace(note: any EntryNote, chapters: ShownChapters?) -> String? {
+        chapters.map { spoken($0, from: source(note)) }
+    }
+
+    private static func spoken(_ chapters: ShownChapters, from: String) -> String {
+        let (first, last) = (chapters.first, chapters.last)
         return first == last
             ? String(format: String(localized: "part.chapter_a11y"), from, first)
             : String(format: String(localized: "part.chapters_a11y"), from, first, last)
@@ -122,6 +135,10 @@ enum SeriesOrderText {
                 seriesName: row.place.seriesName, isAlsoIn: row.place.isAlsoIn, sequence: row.place.sequence
             )
         }
+        return source(note)
+    }
+
+    private static func source(_ note: any EntryNote) -> String {
         switch note.sealedType() {
         case .fromBook(let from): return String(localized: .partFrom(from.value.bookTitle))
         case .partOfTheBook: return String(localized: "part.of_the_book")

@@ -20,7 +20,10 @@ import Shared
 struct SeriesDetailView: View {
     let destination: SeriesDestination
     var makeObserver: (Dependencies) -> SeriesDetailObserver = {
-        SeriesDetailObserver(viewModel: $0.createSeriesDetailViewModel(), playerObserver: $0.playerObserver)
+        SeriesDetailObserver(
+            viewModel: $0.createSeriesDetailViewModel(), playerObserver: $0.playerObserver,
+            partStarter: PartStarterObserver(viewModel: $0.createPartStarterViewModel())
+        )
     }
 
     @Environment(\.orderLooks) private var orderLooks
@@ -110,6 +113,13 @@ struct SeriesDetailView: View {
                     onCancel: { observer.dismissNewOrder() }
                 )
             }
+            .sheet(
+                item: Binding(get: { observer.openedPart }, set: { if $0 == nil { observer.closePart() } })
+            ) { part in
+                PartSheet(entryId: part.id, starter: observer.partStarter)
+            }
+            // An open sheet asks for itself.
+            .asksBeforeLosingPlace(observer.partStarter, isHere: observer.openedPart == nil)
             .onChange(of: observer.orderToEdit) { _, orderId in
                 guard let orderId else { return }
                 observer.editorOpened()

@@ -120,15 +120,7 @@ struct SeriesBooksSections: View {
     private func numberedList(_ numbered: NumberedOrder) -> some View {
         if !numbered.books.isEmpty {
             Section {
-                ForEach(numbered.books) { entry in
-                    orderedRow(
-                        entry.book,
-                        number: entry.number,
-                        place: entry.place,
-                        // By number, not by book: an order may hold the book Continue resumes twice.
-                        isNext: observer.resume?.order?.number == entry.number
-                    )
-                }
+                ForEach(numbered.books) { entryRow($0) }
             } header: {
                 if !headingStandsAlone { heading }
             }
@@ -139,12 +131,14 @@ struct SeriesBooksSections: View {
                     Button(SeriesHierarchyText.showAll(numbered.notInOrder.count)) { observer.toggleNotInOrder() }
                 } else {
                     ForEach(numbered.notInOrder) { book in
-                        orderedRow(
-                            book,
+                        openingBook(book, SeriesOrderedBookRow(
+                            book: book,
                             number: nil,
                             place: DurationFormatting.hoursMinutes(ms: book.duration),
-                            isNext: book.id == observer.resumeTarget
-                        )
+                            progress: observer.progress(for: book.id),
+                            isFinished: observer.isFinished(book.id),
+                            isNext: isNextOutsideOrder(book)
+                        ))
                     }
                 }
             } header: {
@@ -178,22 +172,60 @@ struct SeriesBooksSections: View {
         )
     }
 
-    /// One place of a user-made order, or a book outside it: the row opens the book, its context menu plays it.
-    private func orderedRow(_ book: BookRow, number: Int?, place: String, isNext: Bool) -> some View {
+    /// Continue resumes `book` itself, and not a part of it that the order has.
+    private func isNextOutsideOrder(_ book: BookRow) -> Bool {
+        book.id == observer.resumeTarget && observer.resume?.partEntryId == nil
+    }
+
+    /// One place of a user-made order: a book opens its page, a part of one its sheet.
+    @ViewBuilder
+    private func entryRow(_ entry: NumberedBook) -> some View {
+        let progress = observer.entryProgress[entry.id]
         let row = SeriesOrderedBookRow(
-            book: book,
-            number: number,
-            place: place,
-            progress: observer.progress(for: book.id),
-            isFinished: observer.isFinished(book.id),
-            isNext: isNext
+            book: entry.book,
+            partName: entry.isPart ? entry.title : nil,
+            number: entry.number,
+            place: entry.place,
+            spokenPlace: entry.spokenPlace,
+            progress: progress?.listening,
+            isFinished: progress == .finished,
+            // By number, not by book: an order may hold the book Continue resumes twice.
+            isNext: observer.resume?.order?.number == entry.number
         )
-        return NavigationLink(value: BookDestination(id: book.id)) { row }
+        if entry.isPart {
+            openingPart(entry, row)
+        } else {
+            openingBook(entry.book, row)
+        }
+    }
+
+    /// The row opens the part's sheet, which plays it. A long press plays it at once.
+    private func openingPart(_ entry: NumberedBook, _ row: SeriesOrderedBookRow) -> some View {
+        Button { observer.openPart(entry.id) } label: {
+            row.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .listRowBackground(background(isNext: row.isNext))
+        .contextMenu {
+            Button(String(localized: "common.play"), systemImage: "play.fill") {
+                observer.partStarter.play(entry.id, of: entry.book.title)
+            }
+        }
+    }
+
+    /// The row opens the book, its context menu plays it.
+    private func openingBook(_ book: BookRow, _ row: SeriesOrderedBookRow) -> some View {
+        NavigationLink(value: BookDestination(id: book.id)) { row }
             .accessibilityElement(children: .combine)
-            .listRowBackground(Color.luSurface2.overlay(isNext ? Color.luTint.opacity(0.08) : Color.clear))
+            .listRowBackground(background(isNext: row.isNext))
             .bookContextMenu(bookId: book.id, selection: nil) {
                 row.padding(.horizontal, Spacing.m).padding(.vertical, Spacing.s)
             }
+    }
+
+    private func background(isNext: Bool) -> some View {
+        Color.luSurface2.overlay(isNext ? Color.luTint.opacity(0.08) : Color.clear)
     }
 }
 

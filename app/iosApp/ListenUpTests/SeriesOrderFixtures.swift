@@ -168,11 +168,13 @@ enum SeriesOrderFixture {
 
     /// An observer showing `state`, over a ViewModel with no series open.
     static func observer(
-        _ state: SeriesDetailUiStateReady, announce: @escaping @MainActor (String) -> Void = { _ in }
+        _ state: SeriesDetailUiStateReady, partStarter: PartStarterObserver? = nil,
+        announce: @escaping @MainActor (String) -> Void = { _ in }
     ) -> SeriesDetailObserver {
         let observer = SeriesDetailObserver(
             viewModel: Dependencies.shared.createSeriesDetailViewModel(),
             playerObserver: .detached(PlayerUiStateNothingLoaded.shared),
+            partStarter: partStarter,
             announce: announce
         )
         observer.apply(state)

@@ -377,7 +377,8 @@ struct ReadingOrderPartsTests {
     @Test func aBookFromOutsideTheSeriesSaysWhoWroteItAndHowLongItIs() {
         func origin(_ authors: String, _ duration: Int64) -> String? {
             ReadingOrderEditorText.origin(of: BookRow(
-                id: "low", title: Fixture.book, authorNames: authors, hasDocuments: false, coverPath: nil, duration: duration
+                id: "low", title: Fixture.book, authorNames: authors, hasDocuments: false, coverPath: nil,
+                duration: duration
             ))
         }
         #expect(origin("Mara Voss", 9 * 3_600_000)?.hasPrefix("Mara Voss · 9") == true)

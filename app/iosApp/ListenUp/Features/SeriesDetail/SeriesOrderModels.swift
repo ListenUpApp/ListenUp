@@ -93,14 +93,20 @@ struct DatedBook: Identifiable, Hashable {
     var id: String { book.id }
 }
 
-/// One row of a user-made order. Identified by its place, not its book: an order may hold a book twice.
+/// One row of a user-made order: a book, or a part of one. Identified by its place, not its book: an order may hold a
+/// book twice.
 struct NumberedBook: Identifiable, Hashable {
     let id: String
     /// Its place in the whole order.
     let number: Int
     let book: BookRow
-    /// "Mistborn Era 1 · Book 2", "Also in Cosmere", or the series' name.
+    /// The book's title, or the name of the part of it.
+    let title: String
+    /// "Mistborn Era 1 · Book 2", "Also in Cosmere", the series' name, or "from Winter Tales · Ch 73–89" for a part.
     let place: String
+    /// `place` in words, where it has a run of chapters in it.
+    let spokenPlace: String?
+    let isPart: Bool
 }
 
 /// A user-made order as this page lists it.
@@ -306,11 +312,10 @@ extension NumberedOrder {
                     id: row.entryId,
                     number: Int(row.number),
                     book: BookRow(row.book),
-                    place: SeriesOrderText.place(
-                        seriesName: row.place.seriesName,
-                        isAlsoIn: row.place.isAlsoIn,
-                        sequence: row.place.sequence
-                    )
+                    title: row.title,
+                    place: SeriesOrderText.place(of: row),
+                    spokenPlace: SeriesOrderText.spokenPlace(of: row),
+                    isPart: row.part != nil
                 )
             },
             booksHere: Int(list.booksHere),
