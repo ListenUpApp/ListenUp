@@ -77,7 +77,7 @@ class RetryScheduleTest :
                 rig.queue.drain(ignoringWaits = true).retryableFailures shouldBe 1
 
                 rig.failures() shouldContainExactly [1]
-                rig.queue.observeNextRetry().first() shouldBe (2.seconds - 1.5.seconds)
+                rig.queue.observeNextRetry().first() shouldBe 2.seconds - 1.5.seconds
                 rig.now += 500
                 rig.queue.drain()
                 rig.failures() shouldContainExactly [2]

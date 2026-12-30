@@ -737,10 +737,9 @@ internal class PendingOperationQueue(
                 dao.nextDispatchable(ownerUserId = owner).partition {
                     !ignoringWaits && retrySchedule.waitLeft(it, startedAt) > Duration.ZERO
                 }
-            val toRetry = waiting.mapTo(mutableListOf()) { it.clientOpId }
             var sent = 0
             var dropped = 0
-            val failures = mutableListOf<FailureDisposition>()
+            val failures = mutableMapOf<String, FailureDisposition>()
             val sentEntities = mutableListOf<SentEntityRef>()
             val held = mutableListOf<HeldOp>()
             val heldFor = mutableSetOf<Awaited>()
@@ -776,17 +775,17 @@ internal class PendingOperationQueue(
                     sent++
                     sentEntities += SentEntityRef(op.domainName, op.entityId)
                 } else {
-                    failures += failed.disposition
+                    failures[op.clientOpId] = failed.disposition
                     setAside += failed.setAside
-                    if (failed.disposition == FailureDisposition.Burn) toRetry += op.clientOpId
                 }
             }
-            announceNextRetry(toRetry)
+            val burned = failures.filterValues { it == FailureDisposition.Burn }.keys
+            announceNextRetry(waiting.map { it.clientOpId } + burned)
             DrainOutcome(
                 sent = sent,
-                retryableFailures = failures.count { it == FailureDisposition.Burn },
-                parkedFailures = failures.count { it == FailureDisposition.Parked },
-                terminalFailures = failures.count { it == FailureDisposition.Terminal },
+                retryableFailures = burned.size,
+                parkedFailures = failures.count { it.value == FailureDisposition.Parked },
+                terminalFailures = failures.count { it.value == FailureDisposition.Terminal },
                 remainingDispatchable = dao.countDispatchable(ownerUserId = owner),
                 sentEntities = sentEntities,
                 heldBack = countHeldBack(held, owner),
