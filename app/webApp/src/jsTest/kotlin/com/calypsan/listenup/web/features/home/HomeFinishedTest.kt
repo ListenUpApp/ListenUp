@@ -4,6 +4,7 @@ import com.calypsan.listenup.client.domain.model.NextInOrder
 import com.calypsan.listenup.client.presentation.home.HomeSlot
 import com.calypsan.listenup.web.MountRegistry
 import com.calypsan.listenup.web.awaitFrame
+import com.calypsan.listenup.web.features.nowplaying.fixedPlayback
 import com.calypsan.listenup.web.features.readingorder.FakePartStarter
 import com.calypsan.listenup.web.mountAt
 import io.kotest.core.spec.style.FunSpec
@@ -55,7 +56,7 @@ class HomeFinishedTest :
 
         test("Play next book plays the next book through the play entry") {
             var played: String? = null
-            card(actions = homeActions(onPlay = { played = it }))
+            card(actions = homeActions(onPlayWholeBook = { played = it }))
                 .buttonsNamed("Play next book: Words of Radiance")
                 .single()
                 .click()
@@ -70,9 +71,28 @@ class HomeFinishedTest :
                 "Next in Ultimate Read Order"
         }
 
+        test("the next book plays as the whole book inside the press, though it was left in a story") {
+            val played = mutableListOf<String>()
+            val home = fixedHome(readyHome(slot = finishedSlot()))
+            val playback = fixedPlayback(onPlayWholeBook = { played += it.value })
+            val [host, router, composition] = mountAt("/", openHome = home, openPlayback = playback)
+            try {
+                awaitFrame()
+                host.buttonsNamed("Play next book: Words of Radiance").single().click()
+                played shouldBe ["wor"]
+            } finally {
+                composition.dispose()
+                router.dispose()
+            }
+        }
+
         test("a story that is next goes by its own name, says its book, and is what the button plays") {
             val played = mutableListOf<String>()
-            val actions = homeActions(onPlay = { played += "book $it" }, onPlayPart = { played += "story $it" })
+            val actions =
+                homeActions(
+                    onPlayWholeBook = { played += "book $it" },
+                    onPlayPart = { played += "story $it" },
+                )
             val host = card(finishedSlot(next = nextStory()), actions)
 
             host.querySelector(".home-hero-next-t")?.textContent shouldBe "The Ferry"

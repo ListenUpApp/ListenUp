@@ -41,8 +41,7 @@ internal fun HomeRoute(
                 feeds.onHeroBookIdChange(id)
                 router.navigate(Routes.Book.detail(id))
             },
-            // The play entry Book Detail and Series use.
-            onPlay = { id -> playback.onPlayBook(BookId(id), null) },
+            onPlayWholeBook = { id -> playback.onPlayWholeBook(BookId(id)) },
             onPlayPart = partStarter.onPlay,
             onOpenLibrary = { router.navigate(Routes.library) },
             onOpenDiscover = { router.navigate(Routes.discover) },

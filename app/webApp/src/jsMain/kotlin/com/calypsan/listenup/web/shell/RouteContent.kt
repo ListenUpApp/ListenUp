@@ -54,6 +54,7 @@ import com.calypsan.listenup.web.nav.idUnder
 import com.calypsan.listenup.web.nav.isHeldBulkEdit
 import com.calypsan.listenup.web.nav.isServed
 import com.calypsan.listenup.web.nav.rememberSession
+import kotlinx.coroutines.flow.merge
 
 /**
  * The bulk editor over [bookIds]; or, when `/books/edit?held=…` names a selection the tab lost (a bookmark, a new tab,
@@ -87,10 +88,13 @@ private fun rememberKeptAbovePages(
     graph: WebGraph,
     onActionToast: ShowActionToast,
     onToast: (String) -> Unit,
+    playback: PlaybackSession,
 ): KeptAbovePages {
     val jumpToast = rememberJumpToast(onActionToast, onToast)
     val partStarter = rememberSession { graph.openPartStarter() }
-    LaunchedEffect(partStarter) { partStarter.jumps.collect(jumpToast::offerUndo) }
+    LaunchedEffect(partStarter, playback) {
+        merge(partStarter.jumps, playback.jumps, playback.part.jumps).collect(jumpToast::offerUndo)
+    }
     return remember(partStarter) { KeptAbovePages(HistoryMemory(jumpToast), partStarter) }
 }
 
@@ -116,7 +120,7 @@ internal fun RouteContent(
     heroBookId: String?,
     onHeroBookIdChange: (String) -> Unit,
 ) {
-    val kept = rememberKeptAbovePages(graph, onActionToast, onToast)
+    val kept = rememberKeptAbovePages(graph, onActionToast, onToast, playback)
     val shelfRoute = shelfRouteOf(route.segments)
     val bulkEditIds = route.bulkEditIds()
     val feeds = FeedSelection(graph.openMultiSelect, onHeroBookIdChange, onToast)

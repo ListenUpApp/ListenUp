@@ -4,8 +4,10 @@ import androidx.lifecycle.ViewModelStore
 import com.calypsan.listenup.client.presentation.player.PlayingPartUiState
 import com.calypsan.listenup.client.presentation.player.PlayingPartViewModel
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.web.features.readingorder.asJumps
 import com.calypsan.listenup.web.lifecycle.onTabHiding
 import com.calypsan.listenup.web.nav.RouteSession
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import org.koin.core.Koin
 
@@ -15,6 +17,8 @@ import org.koin.core.Koin
  */
 class PartPlayback(
     val state: StateFlow<PlayingPartUiState>,
+    /** Every "Play next" at the end of a part that left another place in the book it went on with, once each. */
+    val jumps: Flow<UndoableJump>,
     /** Play a book from a chapter's start, in book ms. One outside the part that plays leaves it, with a way back. */
     val onPlayFrom: (bookId: BookId, startMs: Long) -> Unit,
     /** Go to a chapter of the loaded book, by its place in the book's own list. */
@@ -43,6 +47,7 @@ internal fun graphPartPlayback(koin: Koin): PartPlayback {
     val stopWatchingTab = onTabHiding(viewModel::keepMark)
     return PartPlayback(
         state = viewModel.uiState,
+        jumps = viewModel.storyStarts.asJumps(),
         onPlayFrom = viewModel::playFrom,
         onGoToChapter = viewModel::goToChapter,
         actions =

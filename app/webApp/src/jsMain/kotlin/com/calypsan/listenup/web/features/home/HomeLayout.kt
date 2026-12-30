@@ -15,8 +15,8 @@ import org.w3c.dom.events.Event
 data class HomeActions(
     /** Opens a book. */
     val onOpenBook: (String) -> Unit,
-    /** The player's play entry, from the saved position. */
-    val onPlay: (String) -> Unit,
+    /** Plays a book as a whole, from where it was left. Call it straight from the press. */
+    val onPlayWholeBook: (String) -> Unit,
     /** Plays a story of a book by its entry in a reading order. Call it straight from the press. */
     val onPlayPart: (entryId: String) -> Unit,
     /** Opens the Library (Browse the Library). */
@@ -50,10 +50,10 @@ data class HomeActions(
     /** Opens the My shelves list: My shelves' See all. */
     val onSeeAllShelves: () -> Unit,
 ) {
-    /** Plays [next]: the story when it is one, whose book's id would play the whole book. */
+    /** Plays [next]: the story when it is one, else the whole book, though it was left in a story. */
     fun playNext(next: NextInSeries) {
         val part = next.part
-        if (part != null) onPlayPart(part.entryId) else onPlay(next.bookId)
+        if (part != null) onPlayPart(part.entryId) else onPlayWholeBook(next.bookId)
     }
 }
 
