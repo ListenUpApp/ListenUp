@@ -1,8 +1,11 @@
 package com.calypsan.listenup.web.features.readingorder
 
 import com.calypsan.listenup.client.playback.PlayerPhase
+import com.calypsan.listenup.client.domain.model.NextInSeries
+import com.calypsan.listenup.client.presentation.player.FinishedInfo
 import com.calypsan.listenup.client.presentation.player.PartEndedBook
 import com.calypsan.listenup.client.presentation.player.PartLeft
+import com.calypsan.listenup.client.presentation.player.PlayerUiState
 import com.calypsan.listenup.client.presentation.player.PlayingPartUiState
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.web.PHONE
@@ -107,6 +110,28 @@ internal suspend fun ViewportFrames.storyPlayer(
     return frame
 }
 
+private val springTales =
+    NextInSeries(
+        bookId = "spring",
+        title = "Spring Tales",
+        coverPath = null,
+        coverHash = null,
+        narratorNames = null,
+        seriesName = "Tales of the Year",
+        sequenceLabel = "2",
+        durationMs = WinterTales.CHAPTER_MS,
+    )
+
+/** What the player knows of the finished [WinterTales], with [next] to play after it. */
+private fun finishedWinter(next: NextInSeries?) =
+    FinishedInfo(
+        finishedAtMs = WinterTales.DEC_14,
+        startedAtMs = WinterTales.DEC_8,
+        durationMs = 12 * WinterTales.CHAPTER_MS,
+        yourHalfStars = null,
+        nextBook = next,
+    )
+
 /** The screens of a story at every size they are read at, with text at 100% and 200%, in both themes. */
 class StoryLayoutTest :
     FunSpec({
@@ -150,34 +175,57 @@ class StoryLayoutTest :
             }
         }
 
+        /** Now Playing in the whole shell, with [book] over or, in [part], a part of it. */
+        suspend fun atTheEnd(
+            width: Int,
+            height: Int,
+            book: PlayerUiState.Loaded,
+            part: PlayingPartUiState,
+            check: ViewportFrame.() -> Unit,
+        ) {
+            val frame = frames.host(width, height)
+            val playback =
+                fixedPlayback(state = book, progress = WinterTales.progress(minutes = 30), part = fixedPartPlayback(part))
+            val [_, router, composition] = mountAt("/playing", into = frame, openPlayback = playback)
+            try {
+                repeat(6) { awaitFrame() }
+                frame.window.document
+                    .asDynamic()
+                    .compatMode
+                    .unsafeCast<String>() shouldBe "CSS1Compat"
+                frame.check()
+            } finally {
+                composition.dispose()
+                router.dispose()
+            }
+        }
+
+        /** Every button of [card] is over the player bar, which is at the foot of the window. */
+        fun ViewportFrame.offersAreInView(card: String) {
+            val bar = rect(find(".tport"))
+            bar.bottom shouldBe height.toDouble().plusOrMinus(1.0)
+            val offers = findAll(".np-cardslot $card button")
+            offers.isEmpty() shouldBe false
+            offers.forEach { withClue(it.textContent) { rect(it).bottom shouldBeLessThanOrEqual bar.top } }
+        }
+
         [1280 to 800, 1280 to 900, 1440 to 900, 1920 to 1080].forEach { [width, height] ->
             test("what the end of a story offers is in view at $width × $height, over the player bar") {
-                val ends = STORY_PLAYER_STATES.filterValues { it is PlayingPartUiState.Ended }
-                ends.forEach { [name, state] ->
-                    val frame = frames.host(width, height)
-                    val playback =
-                        fixedPlayback(
-                            state = WinterTales.book(chapterIndex = 5, phase = PlayerPhase.Finished),
-                            progress = WinterTales.progress(minutes = 30),
-                            part = fixedPartPlayback(state),
-                        )
-                    val [_, router, composition] = mountAt("/playing", into = frame, openPlayback = playback)
-                    try {
-                        repeat(6) { awaitFrame() }
-                        frame.window.document
-                            .asDynamic()
-                            .compatMode
-                            .unsafeCast<String>() shouldBe "CSS1Compat"
-                        val bar = frame.rect(frame.find(".tport"))
-                        bar.bottom shouldBe height.toDouble().plusOrMinus(1.0)
-                        val offers = frame.findAll(".np-cardslot .np-part-end button")
-                        offers.isEmpty() shouldBe false
-                        offers.forEach { button ->
-                            withClue("$name: ${button.textContent}") { frame.rect(button).bottom shouldBeLessThanOrEqual bar.top }
-                        }
-                    } finally {
-                        composition.dispose()
-                        router.dispose()
+                val book = WinterTales.book(chapterIndex = 5, phase = PlayerPhase.Finished)
+                STORY_PLAYER_STATES.filterValues { it is PlayingPartUiState.Ended }.forEach { [name, part] ->
+                    withClue(name) { atTheEnd(width, height, book, part) { offersAreInView(".np-part-end") } }
+                }
+            }
+
+            test("what the end of a book offers is in view at $width × $height, and its words beside its cover") {
+                val ended = WinterTales.book(chapterIndex = 11, phase = PlayerPhase.Finished)
+                [springTales, null].forEach { next ->
+                    val book = ended.copy(finished = finishedWinter(next))
+                    atTheEnd(width, height, book, PlayingPartUiState.WholeBook) {
+                        offersAreInView(".np-card.finished")
+                        val cover = rect(find(".np-bookcol.is-over > .np-cover"))
+                        cover.width shouldBe 128.0.plusOrMinus(1.0)
+                        cover.right shouldBeLessThanOrEqual rect(find(".np-bookcol.is-over > .np-who")).left
                     }
                 }
             }
