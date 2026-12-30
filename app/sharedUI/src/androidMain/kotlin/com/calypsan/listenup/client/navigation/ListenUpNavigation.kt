@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.entryProvider
@@ -342,7 +343,6 @@ internal fun MutableList<NavKey>.followLibrarySetup(readiness: LibraryReadiness)
  * When user logs out, SettingsRepository clears auth tokens,
  * triggering automatic switch to UnauthenticatedNavigation.
  */
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun AuthenticatedNavigation(
     authSession: AuthSession,
@@ -474,55 +474,31 @@ private fun AuthenticatedNavigation(
                 LocalTvRoutes provides tvRoutes,
             ) {
                 LibrarySurface(tvRoutes, searchRequests) {
-                    // Hero transitions: the layout must enclose BOTH halves of every shared pair, so it
-                    // wraps NavDisplay only. AuthenticatedNavOverlays stays outside deliberately — the
-                    // now-playing bar is not an entry, and a cover flying past it should pass under it.
-                    val transitions = rememberScreenTransitions()
-                    // Under the player, which covers it when it opens.
-                    UnderStandingOffer(backStack) {
-                        SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
-                            CompositionLocalProvider(LocalHeroTransitionScope provides this) {
-                                NavDisplay(
-                                    backStack = backStack,
-                                    sharedTransitionScope = this@SharedTransitionLayout,
-                                    entryDecorators =
-                                        [
-                                            rememberSaveableStateHolderNavEntryDecorator(),
-                                            rememberViewModelStoreNavEntryDecorator(),
-                                        ],
-                                    sceneStrategies = rememberSceneStrategies(),
-                                    // Only handle back if we're not at root - at size 1 the system's back-to-home
-                                    // animation takes over.
-                                    onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
-                                    transitionSpec = { transitions.push() },
-                                    popTransitionSpec = { transitions.pop() },
-                                    predictivePopTransitionSpec = { edge -> transitions.predictivePop(edge) },
-                                    entryProvider =
-                                        authenticatedNavEntries(
-                                            backStack = backStack,
-                                            shell = shell,
-                                            nowPlayingViewModel = nowPlayingViewModel,
-                                            startupViewModel = startupViewModel,
-                                            scope = scope,
-                                            syncRepository = syncRepository,
-                                            signInAgain = {
-                                                signInAgainEntries(
-                                                    backStack = backStack,
-                                                    authSession = authSession,
-                                                    welcome = welcome,
-                                                    onChangeServer = serverConfig::disconnectFromServer,
-                                                )
-                                            },
-                                            profileRefreshKey = profileRefreshKey,
-                                            onProfileRefreshed = { profileRefreshKey++ },
-                                            homeRepository = homeRepository,
-                                            snackbarHostState = snackbarHostState,
-                                            pendingSelectionExit = pendingSelectionExit,
-                                        ),
-                                )
-                            }
-                        }
-                    }
+                    LibraryPages(
+                        backStack = backStack,
+                        entries =
+                            authenticatedNavEntries(
+                                backStack = backStack,
+                                shell = shell,
+                                nowPlayingViewModel = nowPlayingViewModel,
+                                startupViewModel = startupViewModel,
+                                scope = scope,
+                                syncRepository = syncRepository,
+                                signInAgain = {
+                                    signInAgainEntries(
+                                        backStack = backStack,
+                                        authSession = authSession,
+                                        welcome = welcome,
+                                        onChangeServer = serverConfig::disconnectFromServer,
+                                    )
+                                },
+                                profileRefreshKey = profileRefreshKey,
+                                onProfileRefreshed = { profileRefreshKey++ },
+                                homeRepository = homeRepository,
+                                snackbarHostState = snackbarHostState,
+                                pendingSelectionExit = pendingSelectionExit,
+                            ),
+                    )
 
                     AuthenticatedNavOverlays(
                         backStack = backStack,
@@ -535,6 +511,43 @@ private fun AuthenticatedNavigation(
                         },
                     )
                 }
+            }
+        }
+    }
+}
+
+/** Every page of the library, one over the other, with what stands over all of them but under the player. */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun LibraryPages(
+    backStack: NavBackStack<NavKey>,
+    entries: (NavKey) -> NavEntry<NavKey>,
+) {
+    // Hero transitions: the layout must enclose BOTH halves of every shared pair, so it
+    // wraps NavDisplay only. AuthenticatedNavOverlays stays outside deliberately — the
+    // now-playing bar is not an entry, and a cover flying past it should pass under it.
+    val transitions = rememberScreenTransitions()
+    // Under the player, which covers it when it opens.
+    UnderStandingOffer(backStack) {
+        SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
+            CompositionLocalProvider(LocalHeroTransitionScope provides this) {
+                NavDisplay(
+                    backStack = backStack,
+                    sharedTransitionScope = this@SharedTransitionLayout,
+                    entryDecorators =
+                        [
+                            rememberSaveableStateHolderNavEntryDecorator(),
+                            rememberViewModelStoreNavEntryDecorator(),
+                        ],
+                    sceneStrategies = rememberSceneStrategies(),
+                    // Only handle back if we're not at root - at size 1 the system's back-to-home
+                    // animation takes over.
+                    onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
+                    transitionSpec = { transitions.push() },
+                    popTransitionSpec = { transitions.pop() },
+                    predictivePopTransitionSpec = { edge -> transitions.predictivePop(edge) },
+                    entryProvider = entries,
+                )
             }
         }
     }
