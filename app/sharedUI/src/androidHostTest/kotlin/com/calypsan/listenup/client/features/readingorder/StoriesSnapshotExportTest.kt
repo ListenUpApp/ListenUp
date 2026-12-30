@@ -314,7 +314,7 @@ class StoriesSnapshotExportTest {
                     numbered.resumeBook?.copy(
                         bookId = "lanterns",
                         title = "Salt and Ivory",
-                        order = ResumeOrderUi("Tide by tide", 4),
+                        order = ResumeOrderUi("Tide by tide", 4, total = 8),
                         part = BookPart("entry-4", "Salt and Ivory"),
                     ),
             )

@@ -68,7 +68,7 @@ internal fun ContinueButton(
                 if (hasStarted) Res.string.series_continue_title else Res.string.series_start_title,
                 resume.title,
             )
-        where = resumePlace(resume, numbered?.total)
+        where = resumePlace(resume)
     } else {
         val index = state.books.indexOfFirst { it.id == targetId }
         val target = state.books.getOrNull(index) ?: return
@@ -117,17 +117,15 @@ internal fun ContinueButton(
     }
 }
 
-/** Where the entry sits: its place among the [total] of the order being followed, else in its series. */
+/** Where the entry sits: its place in the order being followed, else in its series. */
 @Composable
-private fun resumePlace(
-    resume: SeriesResumeUi,
-    total: Int?,
-): String {
+private fun resumePlace(resume: SeriesResumeUi): String {
     val order = resume.order
     val sequence = resume.sequence
     return when {
-        order != null && total != null -> {
-            [order.name, stringResource(Res.string.series_x_of_y, order.number, total)].joinToString(META_SEPARATOR)
+        order != null -> {
+            [order.name, stringResource(Res.string.series_x_of_y, order.number, order.total)]
+                .joinToString(META_SEPARATOR)
         }
 
         sequence != null -> {

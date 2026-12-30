@@ -212,7 +212,7 @@ class SeriesOrderedBooksTest {
     fun `Continue names the story, its place in the order, and plays it`() {
         render(withStory())
 
-        composeRule.onNodeWithText("Ultimate Read Order · 4 of 4").assertExists()
+        composeRule.onNodeWithText("Ultimate Read Order · 4 of 12").assertExists()
         composeRule.onNodeWithText("Continue Salt and Ivory").performClick()
 
         playedParts shouldBe ["entry-4"]
@@ -317,7 +317,7 @@ class SeriesOrderedBooksTest {
         render(CosmereOrders.ultimate)
 
         composeRule.onNodeWithText("Continue The Hero of Ages").assertExists()
-        composeRule.onNodeWithText("Ultimate Read Order · 3 of 3").assertExists()
+        composeRule.onNodeWithText("Ultimate Read Order · 3 of 12").assertExists()
     }
 
     @Test
