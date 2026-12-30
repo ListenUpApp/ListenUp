@@ -181,6 +181,17 @@ struct PartEndedTests {
     }
 }
 
+@Suite("What is left of a part")
+struct PartTimeLeftTests {
+    /// Its last half minute rounds to no minutes at all.
+    @Test func underAMinuteItCountsTheSeconds() {
+        #expect(PartTimeLeft.words(leftMs: 24_000) == "24 seconds left in this part")
+        #expect(PartTimeLeft.words(leftMs: 59_900) == "59 seconds left in this part")
+        #expect(PartTimeLeft.words(leftMs: 119_000) == "1 min left in this part")
+        #expect(PartTimeLeft.words(leftMs: 13_800_000) == "3 hr, 50 min left in this part")
+    }
+}
+
 /// The card and the list as VoiceOver finds them.
 @Suite("A part in the player, hosted")
 struct PlayerPartHostedTests {

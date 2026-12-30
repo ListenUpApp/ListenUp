@@ -118,12 +118,16 @@ struct ChapterScrubberSection: View {
     }
 }
 
-/// "3 hr, 50 min left in this part"
-private struct PartTimeLeft: View {
+/// "3 hr, 50 min left in this part", and "24 seconds left in this part" at its end.
+struct PartTimeLeft: View {
     let leftMs: Int64
 
+    static func words(leftMs: Int64) -> String {
+        String(localized: .partLeft(DurationFormatting.countingDown(ms: leftMs)))
+    }
+
     var body: some View {
-        Text(String(localized: .partLeft(DurationFormatting.abbreviated(ms: leftMs))))
+        Text(Self.words(leftMs: leftMs))
             .multilineTextAlignment(.center)
             .accessibilityLabel(String(localized: .partLeft(MiniPlayerAccessoryModel.spokenDuration(ms: leftMs))))
     }

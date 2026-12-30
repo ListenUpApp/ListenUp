@@ -99,7 +99,7 @@ struct NowPlayingTitleBlock: View {
                 .font(.title2.bold())
                 .foregroundStyle(.primary)
                 .multilineTextAlignment(.center)
-                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 2)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                 .accessibilityAddTraits(.isHeader)
             partNote.multilineTextAlignment(.center)
             Text(Self.phoneChapterLine(
@@ -132,7 +132,7 @@ struct NowPlayingTitleBlock: View {
             Text(note)
                 .font(.subheadline)
                 .foregroundStyle(Color.luOnWashSecondary)
-                .lineLimit(form == .oneLine ? 1 : (dynamicTypeSize.isAccessibilitySize ? 3 : 2))
+                .lineLimit(form == .oneLine ? 1 : (dynamicTypeSize.isAccessibilitySize ? nil : 2))
         }
     }
 
@@ -185,7 +185,7 @@ struct NowPlayingTitleBlock: View {
             Text(observer.shownTitle)
                 .font(.title2.bold())
                 .foregroundStyle(.primary)
-                .lineLimit(isOneLine ? 1 : (isLarge ? 3 : 2))
+                .lineLimit(isOneLine ? 1 : (isLarge ? nil : 2))
                 .accessibilityAddTraits(.isHeader)
             partNote
 

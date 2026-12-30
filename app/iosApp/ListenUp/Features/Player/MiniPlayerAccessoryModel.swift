@@ -166,14 +166,7 @@ struct MiniPlayerAccessoryModel: Equatable {
     /// "8 mins", "1 hr, 5 mins": the system's abbreviated units, floored, so a minute is never promised early. Under a
     /// minute the seconds are spelled out ("42 seconds"), because the system's abbreviation ("42 secs.") ends in a
     /// period that would sit mid-line before "left".
-    static func shortDuration(ms: Int64) -> String {
-        let clamped = max(0, ms)
-        if clamped < 60_000 {
-            return Duration.seconds(clamped / 1_000).formatted(.units(allowed: [.seconds], width: .wide))
-        }
-        return Duration.milliseconds(clamped).formatted(
-            .units(allowed: [.hours, .minutes], width: .abbreviated, fractionalPart: .hide(rounded: .down)))
-    }
+    static func shortDuration(ms: Int64) -> String { DurationFormatting.countingDown(ms: ms) }
 
     /// `shortDuration` as VoiceOver should say it: the same floored amount with its units spelled out ("8 minutes",
     /// "1 hour, 5 minutes"), so an abbreviation like "min" or "hr" is never read as letters.

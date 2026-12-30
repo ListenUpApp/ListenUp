@@ -29,6 +29,16 @@ enum DurationFormatting {
         Duration.milliseconds(max(0, ms)).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
     }
 
+    /// "8 min", floored, and "42 seconds" under a minute: what is left while it plays, which never reads "0 min".
+    static func countingDown(ms: Int64) -> String {
+        let clamped = max(0, ms)
+        if clamped < 60_000 {
+            return Duration.seconds(clamped / 1_000).formatted(.units(allowed: [.seconds], width: .wide))
+        }
+        return Duration.milliseconds(clamped).formatted(
+            .units(allowed: [.hours, .minutes], width: .abbreviated, fractionalPart: .hide(rounded: .down)))
+    }
+
     /// "40 hr, 31 min left" — Book Detail's and Home's time left (spec §6.2). Library's cards keep "40h 31m left"
     /// (open question 3).
     static func timeLeft(ms: Int64) -> String {
