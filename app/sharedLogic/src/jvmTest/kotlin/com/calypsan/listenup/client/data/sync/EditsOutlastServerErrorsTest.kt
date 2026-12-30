@@ -121,6 +121,21 @@ class EditsOutlastServerErrorsTest :
             }
         }
 
+        test("a later edit of the same tag goes as soon as the failing one before it is given up") {
+            withDevice { device ->
+                device.server.refusedName = "Detective"
+                device.launchApp()
+                device.rename(TAG_ID, "Detective")
+                device.rename(TAG_ID, EDITED)
+
+                val _ = device.namesShownFor(36.minutes)
+                device.server.names[TAG_ID] shouldBe BEFORE
+
+                val _ = device.namesShownFor(15.seconds)
+                device.server.names[TAG_ID] shouldBe EDITED
+            }
+        }
+
         test("while the session is parked a waiting edit goes nowhere, and once it goes on the edit is sent") {
             withDevice { device ->
                 device.server.wellAt = 1.seconds.inWholeMilliseconds
@@ -172,11 +187,16 @@ private class TroubledServer(
 
     /** The one tag whose writes it takes even before [wellAt]. */
     var takesOnly: String? = null
+
+    /** A name it answers with an error however well it is. */
+    var refusedName: String? = null
     val names = mutableMapOf(TAG_ID to BEFORE)
 
     fun answer(op: PendingOperation): AppResult<Unit> {
         if (nowMillis() < wellAt && op.entityId != takesOnly) return AppResult.Failure(TransportError.Server5xx(statusCode = 503))
-        when (val mutation = contractJson.decodeFromString(TagMutation.serializer(), op.payload)) {
+        val mutation = contractJson.decodeFromString(TagMutation.serializer(), op.payload)
+        if (mutation == refusedName?.let(TagMutation::Rename)) return AppResult.Failure(TransportError.Server5xx(statusCode = 500))
+        when (mutation) {
             is TagMutation.Rename -> names[op.entityId] = mutation.newName
             TagMutation.Delete -> names -= op.entityId
         }
