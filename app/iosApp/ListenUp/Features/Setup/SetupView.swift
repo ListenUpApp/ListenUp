@@ -5,8 +5,18 @@ import Shared
 ///
 /// Navigation is fully automatic — on success `SetupViewModel` persists tokens,
 /// flipping `AuthState` to `.authenticated`, and `RootView` transitions to
-/// `MainTabView`. No back button; setup is a one-way first-run gate.
+/// `MainTabView`. Servers leads back to choosing another server, as on the sign-in screen.
 struct SetupView: View {
+
+    // MARK: - Configuration
+
+    /// False for someone joining a device others already use: their server is given, and the screen around this one
+    /// leads back to the others.
+    let canChangeServer: Bool
+
+    // MARK: - Environment
+
+    @Environment(\.dependencies) private var dependencies
 
     // MARK: - State
 
@@ -16,11 +26,13 @@ struct SetupView: View {
     @State private var email = ""
     @State private var password = ""
     @State private var confirm = ""
+    @State private var changeServerError: String?
     @FocusState private var focusedField: SetupFocusField?
 
     // MARK: - Initialization
 
-    init() {
+    init(canChangeServer: Bool = true) {
+        self.canChangeServer = canChangeServer
         _viewModel = State(initialValue: SetupViewModelWrapper(
             viewModel: Dependencies.shared.makeSetupViewModel()
         ))
@@ -29,9 +41,13 @@ struct SetupView: View {
     // MARK: - Body
 
     var body: some View {
-        AuthScaffold {
+        AuthScaffold(
+            leadingAction: canChangeServer
+                ? AuthNav(label: String(localized: "connect.servers")) { changeServer() }
+                : nil
+        ) {
             header
-            if let error = viewModel.generalError {
+            if let error = changeServerError ?? viewModel.generalError {
                 ErrorBanner(message: error)
             }
             nameFields
@@ -157,7 +173,23 @@ struct SetupView: View {
         }
     }
 
+    /// Nothing has been forgotten when this fails, so the listener can simply try again. Not while the account is being
+    /// created: it would land on a server already left.
+    private func changeServer() {
+        guard !viewModel.isLoading else { return }
+        changeServerError = nil
+        Task {
+            do {
+                try await dependencies.serverConfig.disconnectFromServer()
+            } catch {
+                Log.error("Change server failed", error: error)
+                changeServerError = String(localized: "auth.change_server_failed")
+            }
+        }
+    }
+
     private func submit() {
+        changeServerError = nil
         viewModel.submit(
             firstName: firstName,
             lastName: lastName,
