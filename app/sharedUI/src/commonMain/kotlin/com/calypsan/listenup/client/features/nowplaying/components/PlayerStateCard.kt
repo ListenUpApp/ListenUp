@@ -43,11 +43,18 @@ import com.calypsan.listenup.client.domain.model.NextInSeries
 import com.calypsan.listenup.client.features.home.finishedDaysAgo
 import com.calypsan.listenup.client.features.home.finishedEyebrow
 import com.calypsan.listenup.client.features.home.finishedMeta
+import com.calypsan.listenup.client.features.home.nextBookLabel
+import com.calypsan.listenup.client.features.nowplaying.LocalPlayerPart
+import com.calypsan.listenup.client.features.nowplaying.partState
+import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.presentation.error.playerCause
 import com.calypsan.listenup.client.presentation.error.playerTitle
 import com.calypsan.listenup.client.presentation.player.PlayerCard
 import com.calypsan.listenup.client.presentation.player.PlayerCardAction
 import com.calypsan.listenup.client.presentation.player.PlayerCardTone
+import com.calypsan.listenup.client.presentation.player.PlayerCards
+import com.calypsan.listenup.client.presentation.player.PlayerUiState
+import kotlin.time.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.TimeZoneContext
 import listenup.composeapp.generated.resources.Res
@@ -69,11 +76,41 @@ import listenup.composeapp.generated.resources.player_retry
 import listenup.composeapp.generated.resources.player_sheet_fading_body
 import listenup.composeapp.generated.resources.player_sheet_fading_title
 import org.jetbrains.compose.resources.stringResource
-import kotlin.time.Clock
-import com.calypsan.listenup.client.features.home.nextBookLabel
 
 /** The next book's cover: square, like every cover in the player (F4). */
 private val NextCover = 56.dp
+
+/**
+ * The transport, or what takes its place: [PlayerStateCard], or [PartEndedCard] where a part of the book is over and
+ * the book isn't. Between the last of the part and what comes after it being read, neither.
+ */
+@Composable
+internal fun PlayerCardOrTransport(
+    state: PlayerUiState.Loaded,
+    onAction: (PlayerCardAction) -> Unit,
+    onRate: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    transport: @Composable () -> Unit,
+) {
+    val shown = state.partState()
+    val partActions = LocalPlayerPart.current?.actions
+    val card = PlayerCards.of(state)
+    when {
+        state.phase == PlayerPhase.Finished && shown.part != null && partActions != null -> {
+            shown.ending?.let {
+                PartEndedCard(ended = it, bookTitle = state.book.title, actions = partActions, modifier = modifier)
+            }
+        }
+
+        card != null -> {
+            PlayerStateCard(card = card, onAction = onAction, onRate = onRate, modifier = modifier)
+        }
+
+        else -> {
+            transport()
+        }
+    }
+}
 
 /**
  * The card that takes the transport's place: a problem with its ways out, the finished
@@ -209,7 +246,7 @@ private fun FinishedCard(
 }
 
 @Composable
-private fun FlatCard(
+internal fun FlatCard(
     container: Color,
     ink: Color,
     modifier: Modifier,
@@ -245,13 +282,45 @@ private fun FinishedRating(
 /** "Next in the series" or in a reading order: a square cover, the title, and its place there. */
 @Composable
 private fun NextBookRow(next: NextInSeries) {
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
+    NextRow(
+        bookId = next.bookId,
+        coverPath = next.coverPath,
+        coverHash = next.coverHash,
+        label = nextBookLabel(next, seriesLabel = Res.string.home_next_in_series),
+        bookTitle = next.title,
+        title = next.title,
+        place =
+            (next.order?.run { number.toString() } ?: next.sequenceLabel)?.let { sequence ->
+                stringResource(Res.string.player_np_next_in_series_book, sequence)
+            },
+        titleLines = 1,
+    )
+}
+
+/** What comes next: the cover of its book, [bookTitle], and under [label] its [title] and [place]. */
+@Composable
+internal fun NextRow(
+    bookId: String,
+    coverPath: String?,
+    coverHash: String?,
+    label: String,
+    bookTitle: String,
+    title: String,
+    place: String?,
+    titleLines: Int,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         BookCoverImage(
-            bookId = next.bookId,
-            coverPath = next.coverPath,
-            coverHash = next.coverHash,
+            bookId = bookId,
+            coverPath = coverPath,
+            coverHash = coverHash,
             contentDescription = null,
-            title = next.title,
+            title = bookTitle,
             // Decorative: the text names the book.
             modifier =
                 Modifier
@@ -262,19 +331,19 @@ private fun NextBookRow(next: NextInSeries) {
         )
         Column {
             Text(
-                nextBookLabel(next, seriesLabel = Res.string.home_next_in_series),
+                label,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = next.title,
+                text = title,
                 style = MaterialTheme.typography.titleSmall,
-                maxLines = 1,
+                maxLines = titleLines,
                 overflow = TextOverflow.Ellipsis,
             )
-            (next.order?.run { number.toString() } ?: next.sequenceLabel)?.let { sequence ->
+            if (place != null) {
                 Text(
-                    stringResource(Res.string.player_np_next_in_series_book, sequence),
+                    place,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

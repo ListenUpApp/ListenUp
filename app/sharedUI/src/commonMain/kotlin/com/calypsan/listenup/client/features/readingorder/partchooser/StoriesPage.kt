@@ -40,6 +40,7 @@ import com.calypsan.listenup.client.presentation.readingorder.PartChooserPurpose
 import com.calypsan.listenup.client.presentation.readingorder.PartChooserUiState
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.admin_inbox_select_all
+import listenup.composeapp.generated.resources.common_add
 import listenup.composeapp.generated.resources.part_chapters_short
 import listenup.composeapp.generated.resources.part_chooser_parts_title
 import listenup.composeapp.generated.resources.part_chooser_select_none
@@ -47,6 +48,7 @@ import listenup.composeapp.generated.resources.part_chooser_stories
 import listenup.composeapp.generated.resources.part_chooser_stories_one
 import listenup.composeapp.generated.resources.part_chooser_take_out
 import listenup.composeapp.generated.resources.part_chooser_take_out_detail
+import listenup.composeapp.generated.resources.part_chooser_use
 import listenup.composeapp.generated.resources.part_chooser_use_count
 import listenup.composeapp.generated.resources.part_chooser_use_count_one
 import listenup.composeapp.generated.resources.part_chooser_yourself
@@ -108,6 +110,7 @@ private fun finishLabel(
 ): String {
     val isUse = purpose == PartChooserPurpose.Use
     return when {
+        count == 0 -> stringResource(if (isUse) Res.string.part_chooser_use else Res.string.common_add)
         isUse && count == 1 -> stringResource(Res.string.part_chooser_use_count_one)
         isUse -> stringResource(Res.string.part_chooser_use_count, count)
         count == 1 -> stringResource(Res.string.series_order_add_parts_one)

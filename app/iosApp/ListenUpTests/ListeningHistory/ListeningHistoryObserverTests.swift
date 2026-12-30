@@ -69,8 +69,8 @@ struct ListeningHistoryObserverTests {
     @Test func aPlaceAboutToBeLostRaisesTheQuestion() {
         let observer = commands.observer()
         observer.apply(wouldLosePlace)
-        #expect(observer.question?.title == "Go back to Ch 14 · 0:31?")
-        #expect(observer.question?.message == "You're at Ch 15 · 12:40 now.")
+        #expect(observer.question?.title == "Go back to Ch\u{00A0}14 · 0:31?")
+        #expect(observer.question?.message == "You're at Ch\u{00A0}15 · 12:40 now.")
         #expect(commands.plays.isEmpty)
     }
 

@@ -229,6 +229,7 @@ data class PartMarked(
 )
 
 /** What the listener had said about a part before they marked it. Opaque: hand back the one [PartMarked] brought. */
-class PartMarkToken internal constructor(
+@ConsistentCopyVisibility
+data class PartMarkToken internal constructor(
     internal val before: PartMark,
 )

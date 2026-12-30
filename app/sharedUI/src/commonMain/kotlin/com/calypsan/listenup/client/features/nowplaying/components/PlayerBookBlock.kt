@@ -1,12 +1,5 @@
 package com.calypsan.listenup.client.features.nowplaying.components
 
-import listenup.composeapp.generated.resources.book_narrated_by_ai
-import com.calypsan.listenup.client.design.icons.ListenUpIcons
-import com.calypsan.listenup.client.presentation.player.MorphElement
-import com.calypsan.listenup.client.features.nowplaying.morph.morphReveal
-import com.calypsan.listenup.client.presentation.player.MorphEnd
-import com.calypsan.listenup.client.features.nowplaying.morph.morphAnchor
-import com.calypsan.listenup.client.features.nowplaying.morph.MorphPart
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,38 +8,54 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import listenup.composeapp.generated.resources.book_detail_narrated_by
-import androidx.compose.ui.platform.testTag
-import androidx.compose.material3.Icon
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import com.calypsan.listenup.client.design.text.LayoutStart
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.calypsan.listenup.client.design.MinTouchTarget
 import com.calypsan.listenup.client.design.components.BookCoverImage
+import com.calypsan.listenup.client.design.components.fromBook
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
+import com.calypsan.listenup.client.design.icons.ListenUpIcons
+import com.calypsan.listenup.client.design.text.LayoutStart
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.features.contributors.ClickableContributorLine
+import com.calypsan.listenup.client.features.nowplaying.LocalPlayerPart
 import com.calypsan.listenup.client.features.nowplaying.asBookContributors
 import com.calypsan.listenup.client.features.nowplaying.authorLine
 import com.calypsan.listenup.client.features.nowplaying.chapterCounter
 import com.calypsan.listenup.client.features.nowplaying.chapterTitleLine
+import com.calypsan.listenup.client.features.nowplaying.morph.MorphPart
+import com.calypsan.listenup.client.features.nowplaying.morph.morphAnchor
+import com.calypsan.listenup.client.features.nowplaying.morph.morphReveal
+import com.calypsan.listenup.client.features.nowplaying.partState
+import com.calypsan.listenup.client.features.nowplaying.shownTitle
+import com.calypsan.listenup.client.presentation.player.MorphElement
+import com.calypsan.listenup.client.presentation.player.MorphEnd
 import com.calypsan.listenup.client.presentation.player.PlayerContributor
 import com.calypsan.listenup.client.presentation.player.PlayerSeriesRef
 import com.calypsan.listenup.client.presentation.player.PlayerUiState
+import com.calypsan.listenup.client.presentation.player.PlayingPartUiState
 import listenup.composeapp.generated.resources.Res
+import listenup.composeapp.generated.resources.book_detail_narrated_by
+import listenup.composeapp.generated.resources.book_narrated_by_ai
+import listenup.composeapp.generated.resources.part_back_to
 import listenup.composeapp.generated.resources.player_go_to_series
 import listenup.composeapp.generated.resources.player_np_by
 import listenup.composeapp.generated.resources.player_np_byline_fold
@@ -184,7 +193,7 @@ internal fun PlayerTitleBlock(
     val lineWidth = if (centred) Modifier.fillMaxWidth() else Modifier
     Column(modifier = modifier, horizontalAlignment = alignment) {
         Text(
-            text = state.book.title,
+            text = state.shownTitle(),
             style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = textAlign,
@@ -192,6 +201,7 @@ internal fun PlayerTitleBlock(
             overflow = TextOverflow.Ellipsis,
             modifier = lineWidth.morphAnchor(MorphEnd.NowPlaying, MorphPart.Title),
         )
+        PartLine(state = state, textAlign = textAlign, modifier = lineWidth.morphReveal(MorphElement.Chapter))
         Spacer(Modifier.height(PhoneLineGap))
         Text(
             text = state.chapterTitleLine(),
@@ -216,6 +226,41 @@ internal fun PlayerTitleBlock(
                 arrangement = lineArrangement,
             )
         }
+    }
+}
+
+/**
+ * Under the name of a part, the book it is from. After leaving a part for another chapter of its book, the way back to it
+ * instead. Nothing for a book that plays as itself.
+ */
+@Composable
+private fun PartLine(
+    state: PlayerUiState.Loaded,
+    textAlign: TextAlign,
+    modifier: Modifier,
+) {
+    val playerPart = LocalPlayerPart.current ?: return
+    val shown = state.partState()
+    val part = shown.part
+    val left = shown.left
+    if (part != null) {
+        Spacer(Modifier.height(PhoneLineGap))
+        Text(
+            text = fromBook(part = part.name, book = state.book.title),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = textAlign,
+            modifier = modifier,
+        )
+    } else if (left != null) {
+        val haptics = LocalHaptics.current
+        TextButton(
+            onClick = {
+                haptics.press()
+                playerPart.actions.returnToIt()
+            },
+            modifier = Modifier.heightIn(min = MinTouchTarget),
+        ) { Text(stringResource(Res.string.part_back_to, left.name), textAlign = textAlign) }
     }
 }
 
@@ -283,16 +328,18 @@ private fun WideTitleBlock(
     modifier: Modifier,
 ) {
     Column(modifier = modifier, horizontalAlignment = Alignment.Start) {
-        state.book.series
-            .firstOrNull()
-            ?.let { series -> SeriesLink(series = series, onSeries = onSeries) }
+        val series = state.book.series.firstOrNull()
+        if (series != null && state.partState() == PlayingPartUiState.WholeBook) {
+            SeriesLink(series = series, onSeries = onSeries)
+        }
         Text(
-            text = state.book.title,
+            text = state.shownTitle(),
             style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Medium),
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = titleLines,
             overflow = TextOverflow.Ellipsis,
         )
+        PartLine(state = state, textAlign = TextAlign.LayoutStart, modifier = Modifier)
         Spacer(Modifier.height(Spacing.xs))
         Bylines(
             state = state,

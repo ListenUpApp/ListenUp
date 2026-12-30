@@ -70,6 +70,7 @@ internal fun NowPlayingHost(
     onNavigateToContributor: (String) -> Unit,
     navigation: PlayerNavigation,
     viewModel: PlayerViewModel,
+    parts: PlayingPartViewModel,
     onBarFootprintChanged: (Dp) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -82,6 +83,7 @@ internal fun NowPlayingHost(
     val provideProgress = { progressState.value }
 
     PlayerEventsEffect(viewModel = viewModel, navigation = navigation)
+    OnEndingOutOfSight(isOpen = viewModel.expanded, onLeft = parts::leaveEnding, onStopped = parts::keepMark)
     val isSnackbarVisible = snackbarHostState?.currentSnackbarData != null
 
     // Pick the bar by the *live* window width, not a static device label: a foldable folded to its
@@ -199,7 +201,7 @@ internal fun NowPlayingHost(
                 onNextChapter = viewModel::nextChapter,
                 onSpeedClick = viewModel::showSpeedPicker,
                 onChaptersClick = viewModel::showChapterPicker,
-                onSeekToChapter = viewModel::seekToChapter,
+                onSeekToChapter = chapterPicker(viewModel),
                 onSleepTimerClick = viewModel::showSleepTimer,
                 onGoToContributor = { contributorId ->
                     viewModel.collapse()
@@ -356,6 +358,11 @@ internal fun PlayerEventsEffect(
     }
 }
 
+/** Plays the chapter at an index. One outside the part that plays leaves it, with a way back. */
+@Composable
+private fun chapterPicker(viewModel: PlayerViewModel): (index: Int) -> Unit =
+    LocalPlayerPart.current?.run { actions.goToChapter } ?: viewModel::seekToChapter
+
 /** The [viewModel]'s open picker or sheet, for Now Playing and the reader's listening pane alike. */
 @Composable
 internal fun OverlayDispatch(
@@ -365,6 +372,7 @@ internal fun OverlayDispatch(
     viewModel: PlayerViewModel,
     onNavigateToContributor: (String) -> Unit,
 ) {
+    val goToChapter = chapterPicker(viewModel)
     when (overlay) {
         PlayerOverlay.None -> { /* no overlay */ }
 
@@ -373,7 +381,11 @@ internal fun OverlayDispatch(
                 ChapterPickerSheet(
                     chapters = loaded.chapters,
                     playingLeft = { progress().chapterLeftToTheMinute },
-                    onChapterSelected = viewModel::seekToChapter,
+                    part = loaded.partState(),
+                    onChapterSelected = { index ->
+                        goToChapter(index)
+                        viewModel.hideOverlay()
+                    },
                     onDismiss = viewModel::hideOverlay,
                 )
             }

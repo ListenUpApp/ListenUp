@@ -1,12 +1,18 @@
 package com.calypsan.listenup.client.features.nowplaying.components
 
-import com.calypsan.listenup.client.presentation.player.MorphEnd
-import com.calypsan.listenup.client.features.nowplaying.morph.morphAnchor
-import com.calypsan.listenup.client.features.nowplaying.morph.MorphPart
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.calypsan.listenup.client.design.components.PlaybackSlider
+import com.calypsan.listenup.client.features.nowplaying.leftMs
+import com.calypsan.listenup.client.features.nowplaying.morph.MorphPart
+import com.calypsan.listenup.client.features.nowplaying.morph.morphAnchor
+import com.calypsan.listenup.client.features.nowplaying.shortDuration
+import com.calypsan.listenup.client.playback.PlayingPart
+import com.calypsan.listenup.client.presentation.player.MorphEnd
 import com.calypsan.listenup.client.presentation.player.PlayerProgress
+import listenup.composeapp.generated.resources.Res
+import listenup.composeapp.generated.resources.part_left
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Now Playing's chapter-scoped scrubber: [PlaybackSlider] over elapsed · −remaining.
@@ -17,6 +23,7 @@ import com.calypsan.listenup.client.presentation.player.PlayerProgress
  * @param progress Deferred read of the fast-changing playback progress.
  * @param isPlaying Audio is advancing: the track waves.
  * @param isBusy When true (a stall, or a problem card), the scrubber holds still and takes no seek.
+ * @param part The part of the book that plays, for how much of it is left, between the times.
  * @param onSeek Called once, on release, with the chapter fraction to seek to.
  */
 @Composable
@@ -26,6 +33,7 @@ fun PlayerScrubber(
     isBusy: Boolean,
     onSeek: (Float) -> Unit,
     modifier: Modifier = Modifier,
+    part: PlayingPart? = null,
 ) {
     val p = progress()
     PlaybackSlider(
@@ -36,6 +44,7 @@ fun PlayerScrubber(
         onSeek = onSeek,
         enabled = !isBusy,
         modifier = modifier,
+        between = part?.let { stringResource(Res.string.part_left, shortDuration(it.leftMs(p))) },
         trackModifier = Modifier.morphAnchor(MorphEnd.NowPlaying, MorphPart.Line),
     )
 }

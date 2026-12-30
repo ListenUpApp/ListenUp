@@ -11,7 +11,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.calypsan.listenup.client.design.components.UserAvatar
 import com.calypsan.listenup.client.features.tv.canHear
-import com.calypsan.listenup.client.features.tv.inBook
+import com.calypsan.listenup.client.features.nowplaying.inBook
 import com.calypsan.listenup.client.features.tv.isOver
 import androidx.compose.ui.platform.LocalContext
 import com.calypsan.listenup.client.domain.repository.UserRepository

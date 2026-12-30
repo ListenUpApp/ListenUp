@@ -382,10 +382,7 @@ class MakingOrdersTest {
     fun `the dialog creates an order with the name as typed, once there is one`() {
         render(Cosmere.parentPage().forMaker().copy(newOrder = NewOrderUi()))
 
-        composeRule
-            .onNodeWithText(
-                "Books can come from Cosmere and its sub-series. Everyone who can see Cosmere can choose this order.",
-            ).assertExists()
+        composeRule.onNodeWithText("Everyone who can see Cosmere can choose this order.").assertExists()
         composeRule.onNodeWithText("Create").assertIsNotEnabled()
         composeRule.onNode(hasSetTextAction() and hasText("Name")).performTextInput("My way")
         composeRule.onNodeWithText("Create").assertIsEnabled().performClick()

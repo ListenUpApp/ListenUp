@@ -65,10 +65,8 @@ internal fun List<Chapter>.shownChapterNumbers(
 ): ShownChapters? {
     val numbers = ChapterNumbers.of(this)
     val shown = (first..last).mapNotNull(numbers::numberAt)
-    return when {
-        shown.isEmpty() || shown.zipWithNext().any { [one, next] -> next <= one } -> null
-        else -> ShownChapters(shown.first(), shown.last())
-    }
+    val isRange = shown.isNotEmpty() && shown.zipWithNext().all { [one, next] -> next > one }
+    return if (isRange) ShownChapters(shown.first(), shown.last()) else null
 }
 
 /**

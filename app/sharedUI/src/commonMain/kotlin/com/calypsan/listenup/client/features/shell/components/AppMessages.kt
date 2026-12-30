@@ -1,10 +1,10 @@
 package com.calypsan.listenup.client.features.shell.components
 
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.calypsan.listenup.api.error.SyncError
+import com.calypsan.listenup.client.design.components.AppSnackbarHost
 import com.calypsan.listenup.core.error.ErrorBus
 import org.koin.compose.koinInject
 
@@ -21,7 +21,7 @@ internal fun AppMessages(
     modifier: Modifier = Modifier,
     errorBus: ErrorBus = koinInject(),
 ) {
-    SnackbarHost(hostState = snackbarHostState, modifier = modifier)
+    AppSnackbarHost(hostState = snackbarHostState, modifier = modifier)
     GlobalErrorSnackbar(
         snackbarHostState = snackbarHostState,
         canRetry = { it is SyncError.RealtimeDisconnected },

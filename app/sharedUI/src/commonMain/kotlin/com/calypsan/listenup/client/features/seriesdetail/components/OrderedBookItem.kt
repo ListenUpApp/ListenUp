@@ -22,6 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -34,31 +36,35 @@ import com.calypsan.listenup.client.design.components.RestrictedBookMarker
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.theme.HeroInk
 import com.calypsan.listenup.client.design.theme.Spacing
+import com.calypsan.listenup.client.design.util.isLargeFontScale
 import com.calypsan.listenup.client.domain.model.BookListItem
-import com.calypsan.listenup.client.presentation.seriesdetail.BookPlaceUi
+import com.calypsan.listenup.client.presentation.seriesdetail.EntryProgressUi
 import com.calypsan.listenup.client.presentation.seriesdetail.OrderedBookRow
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
-import com.calypsan.listenup.domain.BookProgress
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.common_percent
-import listenup.composeapp.generated.resources.series_also_in
+import listenup.composeapp.generated.resources.part_entry_a11y
+import listenup.composeapp.generated.resources.part_percent_a11y
 import listenup.composeapp.generated.resources.series_book_finished
-import listenup.composeapp.generated.resources.series_continue_where
 import listenup.composeapp.generated.resources.series_order_up_next
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * One book of a user-made order as it is drawn.
+ * One entry of a user-made order as it is drawn: a book, or a part of one.
  *
+ * @property title the book's title, or the part's name.
  * @property number its place in the whole order; null for a book outside it.
  * @property meta the line under the title: "Mistborn Era 1 · Book 3 · 42%".
+ * @property spoken what a screen reader says in place of the lines; null where they can be read as they are.
  * @property isNext whether this is the place Continue resumes.
  */
 internal data class OrderedBookUi(
     val book: BookListItem,
+    val title: String,
     val number: Int?,
     val meta: String,
-    val progress: BookProgress.InProgress?,
+    val spoken: String?,
+    val progress: EntryProgressUi.InProgress?,
     val isFinished: Boolean,
     val isNext: Boolean,
 )
@@ -71,13 +77,16 @@ internal fun orderedBookUi(
 ): OrderedBookUi {
     // By number, not by book: an order may hold the book Continue resumes twice.
     val isNext = state.resumeBook?.order?.number == row.number
-    val progress = state.bookProgress[row.book.id]
-    val isFinished = row.book.id in state.finishedBookIds
-    val status = statusLabel(progress, isFinished, isNext)
+    val entry = state.entryProgress[row.entryId]
+    val progress = entry as? EntryProgressUi.InProgress
+    val isFinished = entry is EntryProgressUi.Finished
+    val status = statusLabel(progress?.percent, isFinished, isNext)
     return OrderedBookUi(
         book = row.book,
+        title = row.title,
         number = row.number,
-        meta = listOfNotNull(placeLabel(row.place), status).joinToString(META_SEPARATOR),
+        meta = listOfNotNull(entryLine(row), status).joinToString(META_SEPARATOR),
+        spoken = row.part?.let { spokenPart(row, progress?.percent, status) },
         progress = progress,
         isFinished = isFinished,
         isNext = isNext,
@@ -93,41 +102,44 @@ internal fun unorderedBookUi(
     val progress = state.bookProgress[book.id]
     val isFinished = book.id in state.finishedBookIds
     val isNext = book.id == state.resumeTarget
-    val status = statusLabel(progress, isFinished, isNext)
+    val status = statusLabel(progress?.percent, isFinished, isNext)
     return OrderedBookUi(
         book = book,
+        title = book.title,
         number = null,
         meta = listOfNotNull(book.formatDuration(), status).joinToString(META_SEPARATOR),
-        progress = progress,
+        spoken = null,
+        progress = progress?.let { EntryProgressUi.InProgress(it.percent, it.fraction, it.remainingMs) },
         isFinished = isFinished,
         isNext = isNext,
     )
 }
 
-/** "Mistborn Era 1 · Book 2", "Also in Cosmere", or the series' name alone. */
-@Composable
-internal fun placeLabel(place: BookPlaceUi): String {
-    val sequence = place.sequence
-    return when {
-        sequence != null -> stringResource(Res.string.series_continue_where, place.seriesName, sequence)
-        place.isAlsoIn -> stringResource(Res.string.series_also_in, place.seriesName)
-        else -> place.seriesName
-    }
-}
-
 /** "Finished", "42%", "Up next", or null for a book not begun. */
 @Composable
 private fun statusLabel(
-    progress: BookProgress.InProgress?,
+    percent: Int?,
     isFinished: Boolean,
     isNext: Boolean,
 ): String? =
     when {
         isFinished -> stringResource(Res.string.series_book_finished)
-        progress != null -> stringResource(Res.string.common_percent, progress.percent)
+        percent != null -> stringResource(Res.string.common_percent, percent)
         isNext -> stringResource(Res.string.series_order_up_next)
         else -> null
     }
+
+/** "17. Edgedancer, from Winter Tales, chapters 73 to 89. 39 percent". "Ch 73–89" and "39%" are for the eye. */
+@Composable
+private fun spokenPart(
+    row: OrderedBookRow,
+    percent: Int?,
+    status: String?,
+): String {
+    val entry = stringResource(Res.string.part_entry_a11y, row.number, row.title, spokenEntryLine(row))
+    val spokenStatus = percent?.let { stringResource(Res.string.part_percent_a11y, it) } ?: status
+    return listOfNotNull(entry, spokenStatus).joinToString(" ")
+}
 
 /** [item] as [layout] draws it: a row on a phone, a cover card in the wide grid. [shape] is the row's in its group. */
 @Composable
@@ -154,7 +166,10 @@ internal fun OrderedBookItem(
             .clickable(role = Role.Button) {
                 haptics.press()
                 onClick()
-            }.semantics { spokenState?.let { stateDescription = it } }
+            }.semantics {
+                item.spoken?.let { contentDescription = it }
+                spokenState?.let { stateDescription = it }
+            }
     when (layout) {
         SeriesBookLayout.Rows -> OrderedBookRow(item, modifier)
         SeriesBookLayout.Cards -> OrderedBookCard(item, modifier)
@@ -172,26 +187,34 @@ private fun OrderedBookRow(
         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
         PlaceNumber(item, Modifier.widthIn(min = 28.dp))
-        Box {
-            BookCoverImage(
-                bookId = item.book.id.value,
-                coverPath = item.book.coverPath,
-                coverHash = item.book.coverHash,
-                contentDescription = null,
-                title = item.book.title,
-                author =
-                    item.book.authors
-                        .firstOrNull()
-                        ?.name,
-                modifier = Modifier.size(48.dp).clip(MaterialTheme.shapes.small),
-            )
-            RestrictedBookMarker(
-                bookId = item.book.id.value,
-                compact = true,
-                modifier = Modifier.align(Alignment.TopStart).padding(2.dp),
-            )
+        // At a large font the title needs the cover's room; the mark of a book kept from others stays.
+        if (isLargeFontScale()) {
+            RestrictedBookMarker(bookId = item.book.id.value, compact = true)
+        } else {
+            RowCover(item.book)
         }
         OrderedBookText(item, Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun RowCover(book: BookListItem) {
+    Box {
+        BookCoverImage(
+            bookId = book.id.value,
+            coverPath = book.coverPath,
+            coverHash = book.coverHash,
+            contentDescription = null,
+            title = book.title,
+            author = book.authors.firstOrNull()?.name,
+            // Decorative, its placeholder's lettering too: the title stands beside it.
+            modifier = Modifier.size(48.dp).clip(MaterialTheme.shapes.small).clearAndSetSemantics {},
+        )
+        RestrictedBookMarker(
+            bookId = book.id.value,
+            compact = true,
+            modifier = Modifier.align(Alignment.TopStart).padding(2.dp),
+        )
     }
 }
 
@@ -245,7 +268,7 @@ private fun OrderedBookText(
     val colors = MaterialTheme.colorScheme
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
-            text = item.book.title,
+            text = item.title,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             color = if (item.isNext) colors.onPrimaryContainer else colors.onSurface,

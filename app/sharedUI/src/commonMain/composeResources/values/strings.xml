@@ -1744,7 +1744,7 @@ One beautiful library.</string>
     <string name="history_on_device_detail">On %1$s</string>
     <string name="history_paused">Paused %1$s</string>
     <string name="history_paused_minutes">%1$d min</string>
-    <string name="history_place">Ch %1$d · %2$s</string>
+    <string name="history_place">Ch %1$d · %2$s</string>
     <string name="history_place_named">%1$s · %2$s</string>
     <string name="history_place_range">%1$s → %2$s</string>
     <string name="history_play_book_place_a11y">Play from %1$s</string>
@@ -2536,7 +2536,7 @@ One beautiful library.</string>
     <string name="part_book_marked_finished_named">%1$s is marked as finished.</string>
     <string name="part_chapter_a11y">%1$s, chapter %2$d</string>
     <string name="part_chapters_a11y">%1$s, chapters %2$d to %3$d</string>
-    <string name="part_chapters_short">Ch %1$s</string>
+    <string name="part_chapters_short">Ch %1$s</string>
     <string name="part_end">End of this part</string>
     <string name="part_end_of">End of %1$s</string>
     <string name="part_entry_a11y">%1$d. %2$s, %3$s.</string>

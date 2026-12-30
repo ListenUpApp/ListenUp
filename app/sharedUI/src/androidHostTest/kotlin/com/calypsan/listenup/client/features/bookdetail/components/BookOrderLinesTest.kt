@@ -90,6 +90,18 @@ class BookOrderLinesTest {
     }
 
     @Test
+    fun `an order that holds parts of the book names them, two at most`() {
+        val tales = followed.copy(orderName = "Winter, in order")
+        val names = ["The Ferry", "Lucky Tom", "Old Snow", "The Last Sledge"]
+        render(names.indices.map { tales.copy(orderId = "o$it", parts = names.take(it + 1)) })
+
+        for (line in ["The Ferry", "The Ferry and Lucky Tom", "The Ferry, Lucky Tom and 1 more", "The Ferry, Lucky Tom and 2 more"]) {
+            composeRule.onNodeWithText("$line in Winter, in order").assertExists()
+        }
+        composeRule.onNodeWithText("Book 4", substring = true).assertDoesNotExist()
+    }
+
+    @Test
     fun `a followed line is a full-size target`() {
         render([followed])
         composeRule

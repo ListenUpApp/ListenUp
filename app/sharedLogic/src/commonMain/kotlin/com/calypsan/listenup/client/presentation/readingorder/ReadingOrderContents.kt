@@ -165,7 +165,7 @@ private fun List<ReadingOrderEntry>.toRows(
     series: OrderSeries,
     entryBooks: EntryBooks,
 ): List<OrderedBookRow> =
-    mapNotNull { entryBooks.rowOf(it, number = 0, books = series.books, places = series.places) }.numbered()
+    mapNotNull { entryBooks.rowOf(entry = it, number = 0, books = series.books, places = series.places) }.numbered()
 
 /**
  * These rows in the sequence [entryIds] gives, by the rule a save follows: one it doesn't name, which another device

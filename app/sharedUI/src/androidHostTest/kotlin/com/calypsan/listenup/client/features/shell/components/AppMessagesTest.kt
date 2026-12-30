@@ -6,6 +6,8 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -102,12 +104,12 @@ class AppMessagesTest {
     fun `an error while the list of books is open is said in the list, and not again once it closes`() {
         showEditorOnTop()
         composeRule.onNodeWithText("Add books").performClick()
-        composeRule.onNodeWithText("Add books from Cosmere").assertExists()
+        composeRule.onNode(isHeading() and hasText("Add books")).assertExists()
 
         errors.emit(offline)
         awaitText(offlineMessage)
         snackbars.currentSnackbarData.shouldBeNull()
-        composeRule.onNodeWithText("Add books from Cosmere").assertExists()
+        composeRule.onNode(isHeading() and hasText("Add books")).assertExists()
         composeRule.mainClock.advanceTimeBy(2_000) // Time to read it.
 
         composeRule.onNodeWithText("Cancel").performClick()

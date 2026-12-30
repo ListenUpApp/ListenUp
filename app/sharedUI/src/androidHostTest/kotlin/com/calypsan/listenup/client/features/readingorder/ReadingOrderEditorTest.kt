@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
@@ -19,6 +18,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
@@ -26,13 +27,16 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isNotEnabled
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -47,12 +51,15 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.api.error.ReadingOrderError
 import com.calypsan.listenup.api.error.TransportError
+import com.calypsan.listenup.client.design.components.AppSnackbarHost
 import com.calypsan.listenup.client.design.components.LocalAskServerAgain
 import com.calypsan.listenup.client.design.components.LocalNowPlayingInsets
 import com.calypsan.listenup.client.design.components.LocalSnackbarHostState
 import com.calypsan.listenup.client.design.theme.ListenUpTheme
 import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import com.calypsan.listenup.client.domain.readingorder.ShownChapters
 import com.calypsan.listenup.client.features.seriesdetail.Cosmere
+import com.calypsan.listenup.client.features.seriesdetail.CosmereOrders
 import com.calypsan.listenup.client.features.shell.components.GlobalErrorSnackbar
 import com.calypsan.listenup.client.presentation.readingorder.AddBooksUiState
 import com.calypsan.listenup.client.presentation.readingorder.OrderDeletionUi
@@ -161,7 +168,7 @@ class ReadingOrderEditorTest {
                                     onGone = { gone += it },
                                 )
                             }
-                            Column { SnackbarHost(snackbars) }
+                            Column { AppSnackbarHost(snackbars) }
                         }
                     }
                 }
@@ -252,16 +259,16 @@ class ReadingOrderEditorTest {
         render()
         composeRule.onNodeWithText("Add books").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Add books from Cosmere").assertExists()
+        composeRule.onNode(isHeading() and hasText("Add books")).assertExists()
 
         chooser = ChooserFixtures.stories(purpose = PartChooserPurpose.Use, bookLeaves = null)
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Add books from Cosmere").assertDoesNotExist()
+        composeRule.onNode(isHeading() and hasText("Add books")).assertDoesNotExist()
         composeRule.onNodeWithText("Use 4 parts").assertIsDisplayed()
 
         chooser = PartChooserUiState.Closed
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Add books from Cosmere").assertExists()
+        composeRule.onNode(isHeading() and hasText("Add books")).assertExists()
         log.calls.contains("clearPicker") shouldBe false
     }
 
@@ -271,7 +278,7 @@ class ReadingOrderEditorTest {
 
         val _ = addedChannel.trySend(PartsAdded(["Salt and Ivory"], bookCount = 0, undo = PartsAddedToken()))
         awaitText("Added Salt and Ivory")
-        composeRule.onNodeWithText("Undo").performClick()
+        composeRule.onNodeWithContentDescription("Undo: added Salt and Ivory").performClick()
         composeRule.waitForIdle()
 
         log.calls shouldBe ["undoParts"]
@@ -285,6 +292,62 @@ class ReadingOrderEditorTest {
         awaitText("Added 2 parts")
         val _ = addedChannel.trySend(PartsAdded(["One", "Two"], bookCount = 1, undo = PartsAddedToken()))
         awaitText("Added 3 to the order")
+    }
+
+    /** The order with a story of The Final Empire fourth. */
+    private fun withStory(hasLostChapters: Boolean = false) =
+        EditorFixtures.ready(
+            EditorFixtures.rows.take(3) +
+                CosmereOrders.story(4, "Salt and Ivory", Cosmere.finalEmpire, ShownChapters(11, 20), hasLostChapters),
+        )
+
+    @Test
+    fun `a story goes by its own name, says where it is from, and its menu edits it`() {
+        render(withStory())
+
+        row("Salt and Ivory").assert(hasText("from The Final Empire · Ch\u00A011–20"))
+        composeRule.onNodeWithText("Chapters changed.").assertDoesNotExist()
+        openMenu("Salt and Ivory")
+        composeRule.onNodeWithText("Edit part…").performClick()
+        composeRule.waitForIdle()
+
+        log.calls shouldBe [openChooser("entry-4")]
+    }
+
+    @Test
+    fun `a story whose chapters were lost says so, and chooses them again`() {
+        render(withStory(hasLostChapters = true))
+
+        composeRule.onNode(hasClickAction() and hasText("Choose again")).assertTouchTargetAtLeast().performClick()
+
+        log.calls shouldBe [openChooser("entry-4")]
+    }
+
+    private val olderServer = FeatureAvailability.NeedsNewerServer("0.9.22", "0.9.20", isAdmin = true)
+
+    @Test
+    fun `a server that takes no parts fades the row's part, says why, and leaves the rest of the menu`() {
+        render(dividable.copy(partsSupport = olderServer))
+
+        actionLabels("The Final Empire").contains("Add part of this book…") shouldBe false
+        openMenu("The Final Empire")
+        composeRule.onNode(hasClickAction() and hasText("Add part of this book…")).assertIsNotEnabled()
+        composeRule.onNode(hasClickAction() and hasText("Move up")).assertIsEnabled()
+        composeRule.onNodeWithText("Needs ListenUp server 0.9.22 or newer").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Adding part of a book needs a newer server").assertIsDisplayed()
+        composeRule.onNodeWithText("Update ListenUp on the server to add parts of books.").assertIsDisplayed()
+        log.calls.shouldBeEmpty()
+    }
+
+    @Test
+    fun `a server that changes no order says why once`() {
+        render(dividable.copy(partsSupport = olderServer, editing = olderServer))
+
+        openMenu("The Final Empire")
+
+        composeRule.onAllNodes(hasText("Needs ListenUp server 0.9.22 or newer") and hasAnyAncestor(isPopup())).assertCountEquals(1)
     }
 
     // ── What it shows ───────────────────────────────────────────────────────────
@@ -327,7 +390,7 @@ class ReadingOrderEditorTest {
         composeRule.onNodeWithText("No books in this order yet").assertIsDisplayed()
         composeRule.onNodeWithText("Add books").performClick()
 
-        composeRule.onNodeWithText("Add books from Cosmere").assertExists()
+        composeRule.onNode(isHeading() and hasText("Add books")).assertExists()
     }
 
     // ── A server too old to edit its books ──────────────────────────────────────
@@ -342,7 +405,7 @@ class ReadingOrderEditorTest {
         composeRule.onNodeWithText("Needs ListenUp server 0.9.21 or newer").assertIsDisplayed()
         composeRule.onNodeWithText("Add books").performClick()
 
-        composeRule.onNodeWithText("Add books from Cosmere").assertDoesNotExist()
+        composeRule.onNode(isHeading() and hasText("Add books")).assertDoesNotExist()
         composeRule.onNodeWithText("Reading order editing needs a newer server").assertIsDisplayed()
     }
 
@@ -1012,12 +1075,12 @@ class ReadingOrderEditorTest {
     fun `an error arriving over the list of books leaves the list open`() {
         val bus = renderWithErrors()
         composeRule.onNodeWithText("Add books").performClick()
-        composeRule.onNodeWithText("Add books from Cosmere").assertExists()
+        composeRule.onNode(isHeading() and hasText("Add books")).assertExists()
 
         bus.emit(TransportError.NetworkUnavailable())
         errorArrives()
 
-        composeRule.onNodeWithText("Add books from Cosmere").assertExists()
+        composeRule.onNode(isHeading() and hasText("Add books")).assertExists()
         log.calls shouldBe []
     }
 
@@ -1082,7 +1145,7 @@ class ReadingOrderEditorTest {
         composeRule.waitForIdle()
 
         log.calls shouldBe ["clearPicker"]
-        composeRule.onNodeWithText("Add books from Cosmere").assertDoesNotExist()
+        composeRule.onNode(isHeading() and hasText("Add books")).assertDoesNotExist()
     }
 
     @Test
@@ -1095,7 +1158,7 @@ class ReadingOrderEditorTest {
         send(ReadingOrderEditorEvent.BooksAdded(3))
 
         awaitText("Added 3 books")
-        composeRule.onNodeWithText("Add books from Cosmere").assertDoesNotExist()
+        composeRule.onNode(isHeading() and hasText("Add books")).assertDoesNotExist()
         log.calls shouldBe ["add"]
     }
 
@@ -1106,7 +1169,7 @@ class ReadingOrderEditorTest {
 
         send(ReadingOrderEditorEvent.BooksAdded(0))
 
-        composeRule.onNodeWithText("Add books from Cosmere").assertDoesNotExist()
+        composeRule.onNode(isHeading() and hasText("Add books")).assertDoesNotExist()
         composeRule.onNodeWithText("Added", substring = true).assertDoesNotExist()
         snackbars.currentSnackbarData shouldBe null
     }

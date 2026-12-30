@@ -1,10 +1,13 @@
 package com.calypsan.listenup.client.features.readingorder.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,6 +37,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -52,11 +57,14 @@ import com.calypsan.listenup.client.design.theme.HeroInk
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.isAvailable
-import com.calypsan.listenup.client.features.seriesdetail.components.placeLabel
+import com.calypsan.listenup.client.features.seriesdetail.components.entryLine
+import com.calypsan.listenup.client.features.seriesdetail.components.spokenEntryLine
 import com.calypsan.listenup.client.presentation.seriesdetail.OrderedBookRow
 import kotlin.math.roundToInt
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.series_order_add_part_of
+import listenup.composeapp.generated.resources.series_order_chapters_changed
+import listenup.composeapp.generated.resources.series_order_choose_again
 import listenup.composeapp.generated.resources.series_order_edit_part
 import listenup.composeapp.generated.resources.series_order_move_down
 import listenup.composeapp.generated.resources.series_order_move_to_bottom
@@ -79,6 +87,9 @@ internal enum class OrderEntryAction(
     EditPart(Res.string.series_order_edit_part),
     Remove(Res.string.series_order_remove_book),
     ;
+
+    /** Whether it adds or changes a part of a book. */
+    val isAboutParts: Boolean get() = this == AddPart || this == EditPart
 
     /** The moves stand together in the menu, and what changes the order's contents under them. */
     val changesContents: Boolean get() = this >= AddPart
@@ -106,11 +117,19 @@ internal fun entryActions(
  * Whether the rows can be moved and removed on the connected server.
  *
  * @property onExplain says why not, once a row's menu has closed.
+ * @property parts whether the server takes parts of books, which came later than the rest.
+ * @property onExplainParts says why not, as [onExplain] does.
  */
 internal data class RowEditing(
     val availability: FeatureAvailability,
     val onExplain: () -> Unit,
-)
+    val parts: FeatureAvailability,
+    val onExplainParts: () -> Unit,
+) {
+    /** Whether [action] can be chosen. One that can't stays in the menu, faded. */
+    fun allows(action: OrderEntryAction): Boolean =
+        availability.isAvailable && (!action.isAboutParts || parts.isAvailable)
+}
 
 /**
  * One book of the order being edited: its handle, its place, what it is, and its menu. The handle drags it, as does
@@ -140,7 +159,7 @@ internal fun OrderEntryRow(
     val offered = entryActions(index, count, partAction)
     val canEdit = editing.availability.isAvailable
     val spokenActions =
-        offered.filter { canEdit }.map { action ->
+        offered.filter(editing::allows).map { action ->
             CustomAccessibilityAction(stringResource(action.label)) {
                 onAction(action)
                 true
@@ -163,21 +182,7 @@ internal fun OrderEntryRow(
                 .heightIn(min = ROW_HEIGHT),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier =
-                Modifier
-                    .size(MinTouchTarget)
-                    .alpha(if (canEdit) 1f else DISABLED_CONTENT_ALPHA)
-                    .pointerInput(row.entryId, drag, canEdit) { if (canEdit) dragOrderRow(row.entryId, drag) },
-            contentAlignment = Alignment.Center,
-        ) {
-            // Nothing to say: a screen reader moves the row with its actions.
-            Icon(
-                ListenUpIcons.DragIndicatorFilled,
-                contentDescription = null,
-                tint = if (isLifted) colors.onPrimaryContainer else colors.onSurfaceVariant,
-            )
-        }
+        DragHandle(entryId = row.entryId, drag = drag, isLifted = isLifted, canEdit = canEdit)
         // Beside the handle, not around it: held still, a handle inside this would be dragged by both.
         Row(
             modifier =
@@ -189,17 +194,55 @@ internal fun OrderEntryRow(
                     },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            EntryText(row = row, isLifted = isLifted)
+            EntryText(
+                row = row,
+                isLifted = isLifted,
+                onChooseAgain =
+                    if (partAction == OrderEntryAction.EditPart && editing.allows(partAction)) {
+                        { onAction(OrderEntryAction.EditPart) }
+                    } else {
+                        null
+                    },
+            )
         }
-        EntryMenu(title = row.book.title, actions = offered, editing = editing, onAction = onAction)
+        EntryMenu(title = row.title, actions = offered, editing = editing, onAction = onAction)
     }
 }
 
-/** The book's place in the order, its title, and where it sits among the series. */
+@Composable
+private fun DragHandle(
+    entryId: String,
+    drag: OrderRowDrag,
+    isLifted: Boolean,
+    canEdit: Boolean,
+) {
+    val colors = MaterialTheme.colorScheme
+    Box(
+        modifier =
+            Modifier
+                .size(MinTouchTarget)
+                .alpha(if (canEdit) 1f else DISABLED_CONTENT_ALPHA)
+                .pointerInput(entryId, drag, canEdit) { if (canEdit) dragOrderRow(entryId, drag) },
+        contentAlignment = Alignment.Center,
+    ) {
+        // Nothing to say: a screen reader moves the row with its actions.
+        Icon(
+            ListenUpIcons.DragIndicatorFilled,
+            contentDescription = null,
+            tint = if (isLifted) colors.onPrimaryContainer else colors.onSurfaceVariant,
+        )
+    }
+}
+
+/**
+ * The entry's place in the order, its title, and where it is from. A part whose chapters were lost says so, with
+ * [onChooseAgain] where they can be chosen.
+ */
 @Composable
 private fun RowScope.EntryText(
     row: OrderedBookRow,
     isLifted: Boolean,
+    onChooseAgain: (() -> Unit)?,
 ) {
     val colors = MaterialTheme.colorScheme
     Text(
@@ -215,16 +258,56 @@ private fun RowScope.EntryText(
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(
-            text = row.book.title,
+            text = row.title,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             color = if (isLifted) colors.onPrimaryContainer else colors.onSurface,
         )
+        val spoken = spokenEntryLine(row)
         Text(
-            text = placeLabel(row.place),
+            text = entryLine(row),
+            modifier = Modifier.semantics { contentDescription = spoken },
             style = MaterialTheme.typography.bodySmall,
             color = if (isLifted) HeroInk.muted() else colors.onSurfaceVariant,
         )
+        if (row.part?.hasLostChapters == true) LostChapters(onChooseAgain)
+    }
+}
+
+/** "Chapters changed. Choose again": the book was scanned again, and an end of the part isn't there any more. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LostChapters(onChooseAgain: (() -> Unit)?) {
+    val haptics = LocalHaptics.current
+    val action =
+        if (onChooseAgain == null) {
+            Modifier
+        } else {
+            Modifier
+                .clip(MaterialTheme.shapes.small)
+                .clickable(role = Role.Button) {
+                    haptics.press()
+                    onChooseAgain()
+                }.heightIn(min = MinTouchTarget)
+        }
+    FlowRow(
+        modifier = action,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+        verticalArrangement = Arrangement.Center,
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(Res.string.series_order_chapters_changed),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        if (onChooseAgain != null) {
+            Text(
+                text = stringResource(Res.string.series_order_choose_again),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
     }
 }
 
@@ -251,13 +334,20 @@ private fun EntryMenu(
                 if (index > 0 && action.changesContents != actions[index - 1].changesContents) HorizontalDivider()
                 DropdownMenuItem(
                     text = { Text(stringResource(action.label)) },
-                    enabled = editing.availability.isAvailable,
+                    enabled = editing.allows(action),
                     onClick = {
                         haptics.press()
                         isOpen = false
                         onAction(action)
                     },
                 )
+                // Only what is wrong with this one: when nothing can be changed, the last line says so for all.
+                if (action.isAboutParts && editing.availability.isAvailable) {
+                    UnavailableReasonMenuItem(editing.parts) {
+                        isOpen = false
+                        editing.onExplainParts()
+                    }
+                }
             }
             UnavailableReasonMenuItem(editing.availability) {
                 isOpen = false

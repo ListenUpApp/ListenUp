@@ -50,8 +50,6 @@ import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.design.components.ListenUpButton
 import com.calypsan.listenup.client.design.components.ListenUpSearchField
 import com.calypsan.listenup.client.design.components.ListenUpTextField
-import com.calypsan.listenup.client.design.components.ListenUpTopAppBar
-import com.calypsan.listenup.client.design.components.limitedTo
 import com.calypsan.listenup.client.design.components.listenUpOutlinedBorder
 import com.calypsan.listenup.client.design.components.rememberForwardingTextFieldState
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
@@ -71,6 +69,7 @@ import listenup.composeapp.generated.resources.common_back
 import listenup.composeapp.generated.resources.common_save
 import listenup.composeapp.generated.resources.part_chooser_add
 import listenup.composeapp.generated.resources.part_chooser_chapters_title
+import listenup.composeapp.generated.resources.part_chooser_name_too_long
 import listenup.composeapp.generated.resources.part_chooser_search
 import listenup.composeapp.generated.resources.part_chooser_search_no_matches
 import listenup.composeapp.generated.resources.part_chooser_tap_first
@@ -99,18 +98,10 @@ internal fun ChaptersPage(
     val focus = remember { ChapterFocus() }
     var landing by remember { mutableStateOf<Landing?>(null) }
     var hasPicked by rememberSaveable { mutableStateOf(false) }
-    // The state lists only what the search finds, so the last number is kept from when it listed them all.
-    var total by rememberSaveable { mutableIntStateOf(0) }
-    if (state.query.isEmpty()) total = state.chapters.mapNotNull { it.number }.maxOrNull() ?: 0
+    val total = rememberChapterTotal(state)
 
     ShowChosenAtFirst(state, wholeList)
-    LaunchedEffect(landing, state.query) {
-        val target = landing ?: return@LaunchedEffect
-        if (state.query.isNotEmpty()) return@LaunchedEffect
-        wholeList.bringIntoView(state.chapters.indexOfFirst { it.index == target.index })
-        if (target.takesFocus) focus.moveTo(target.index)
-        landing = null
-    }
+    LandOnChapter(state = state, landing = landing, list = wholeList, focus = focus, onLanded = { landing = null })
     val closeSearch = {
         isSearching = false
         onEvent(PartChooserEvent.ChangeQuery(""))
@@ -127,12 +118,7 @@ internal fun ChaptersPage(
             }
         },
         above = {
-            if (!isSearching) {
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    if (state.hasLostChapters) ChooserNote(stringResource(Res.string.series_order_chapters_changed))
-                    if (state.first != null) PartNameField(state, onEvent)
-                }
-            }
+            if (!isSearching) NameAndNote(state, onEvent)
         },
         controls = {
             overlapLabel(state.overlaps)?.let { ChooserNote(it) }
@@ -153,7 +139,7 @@ internal fun ChaptersPage(
                 chapter = chapter,
                 end = state.endAt(chapter.index),
                 becomes = state.marker,
-                total = total.takeIf { it > 0 },
+                total = total,
                 focus = focus.of(chapter.index),
                 onPick = {
                     hasPicked = true
@@ -168,6 +154,43 @@ internal fun ChaptersPage(
     }
     // Not on opening a part to change it: nothing has been chosen yet by then.
     if (hasPicked) Announcement(state.spokenChoice().orEmpty())
+}
+
+/** The last chapter's number, or null where none has one. The state lists only what a search finds, so it is kept. */
+@Composable
+private fun rememberChapterTotal(state: PartChooserUiState.Chapters): Int? {
+    var total by rememberSaveable { mutableIntStateOf(0) }
+    if (state.query.isEmpty()) total = state.chapters.mapNotNull { it.number }.maxOrNull() ?: 0
+    return total.takeIf { it > 0 }
+}
+
+/** What the part is called, and a word where its chapters were lost. */
+@Composable
+private fun NameAndNote(
+    state: PartChooserUiState.Chapters,
+    onEvent: (PartChooserEvent) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        if (state.hasLostChapters) ChooserNote(stringResource(Res.string.series_order_chapters_changed))
+        if (state.first != null) PartNameField(state, onEvent)
+    }
+}
+
+/** Brings the chapter of [landing] into view, once the whole list is there. */
+@Composable
+private fun LandOnChapter(
+    state: PartChooserUiState.Chapters,
+    landing: Landing?,
+    list: LazyListState,
+    focus: ChapterFocus,
+    onLanded: () -> Unit,
+) {
+    LaunchedEffect(landing, state.query) {
+        if (landing == null || state.query.isNotEmpty()) return@LaunchedEffect
+        list.bringIntoView(state.chapters.indexOfFirst { it.index == landing.index })
+        if (landing.takesFocus) focus.moveTo(landing.index)
+        onLanded()
+    }
 }
 
 /** Opens at the chapters that are chosen already, as they are when a part is being changed. */
@@ -302,7 +325,10 @@ private fun PartNameField(
         placeholder = state.suggestedName,
         shape = OutlinedTextFieldDefaults.shape,
         isError = state.isNameTooLong,
-        inputTransformation = limitedTo(ReadingOrderPartName.MAX_LENGTH),
+        supportingText =
+            ifOrNull(state.isNameTooLong) {
+                stringResource(Res.string.part_chooser_name_too_long, ReadingOrderPartName.MAX_LENGTH)
+            },
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
         onKeyboardAction = { focus.clearFocus() },
         modifier = Modifier.fillMaxWidth(),

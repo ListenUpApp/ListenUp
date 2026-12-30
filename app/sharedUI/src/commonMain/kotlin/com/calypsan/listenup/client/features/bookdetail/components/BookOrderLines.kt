@@ -14,6 +14,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,9 +34,11 @@ import listenup.composeapp.generated.resources.book_order_also_in
 import listenup.composeapp.generated.resources.book_order_also_in_one
 import listenup.composeapp.generated.resources.book_order_in
 import listenup.composeapp.generated.resources.book_order_in_one
+import listenup.composeapp.generated.resources.book_order_parts_more
+import listenup.composeapp.generated.resources.book_order_parts_two
+import listenup.composeapp.generated.resources.book_order_parts_in
 import listenup.composeapp.generated.resources.book_order_place
 import org.jetbrains.compose.resources.stringResource
-import androidx.compose.material3.TextButton
 
 private val LineMinHeight = 48.dp
 private val LineIcon = 20.dp
@@ -107,17 +110,26 @@ private fun FollowedOrderLine(
     }
 }
 
-/** "Book 4 of 12 in Ultimate Read Order", with the number and the order's name standing out. */
+/**
+ * "Book 4 of 12 in Ultimate Read Order", with the number and the order's name standing out; or, of an order that holds
+ * parts of the book instead, their names: "The Ferry and Lucky Tom in Winter, in order".
+ */
 @Composable
 private fun placeInOrder(line: BookOrderLine): AnnotatedString {
-    val plain = stringResource(Res.string.book_order_place, line.number, line.total, line.orderName)
+    val names = partNames(line.parts)
+    val plain =
+        if (names == null) {
+            stringResource(Res.string.book_order_place, line.number, line.total, line.orderName)
+        } else {
+            stringResource(Res.string.book_order_parts_in, names, line.orderName)
+        }
     val number = line.number.toString()
     val numberAt = plain.indexOf(number)
     val nameAt = plain.lastIndexOf(line.orderName)
     val numberStyle = SpanStyle(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
     return buildAnnotatedString {
         append(plain)
-        addStyle(numberStyle, numberAt, numberAt + number.length)
+        if (names == null) addStyle(numberStyle, numberAt, numberAt + number.length)
         addStyle(
             SpanStyle(fontWeight = FontWeight.Bold, fontStyle = FontStyle.Italic),
             nameAt,
@@ -125,6 +137,16 @@ private fun placeInOrder(line: BookOrderLine): AnnotatedString {
         )
     }
 }
+
+/** "The Ferry, Lucky Tom and 7 more": the [parts] of a book that an order holds, or null when it holds the book. */
+@Composable
+internal fun partNames(parts: List<String>): String? =
+    when (parts.size) {
+        0 -> null
+        1 -> parts.first()
+        2 -> stringResource(Res.string.book_order_parts_two, parts[0], parts[1])
+        else -> stringResource(Res.string.book_order_parts_more, parts[0], parts[1], parts.size - 2)
+    }
 
 /** "Also in 2 reading orders" below a followed line, "In 2 reading orders" on its own. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

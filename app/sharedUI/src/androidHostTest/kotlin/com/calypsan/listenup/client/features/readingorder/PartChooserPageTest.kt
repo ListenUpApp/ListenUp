@@ -92,6 +92,16 @@ class PartChooserPageTest {
     // ── The two ends ────────────────────────────────────────────────────────────
 
     @Test
+    fun `a name that is too long stays as it was typed, says the limit, and can't be added`() {
+        val name = "bell ".repeat(50).trim()
+        render(ChooserFixtures.chapters(first = 11, last = 20).copy(name = name, isNameTooLong = true, canFinish = false))
+
+        composeRule.onNodeWithText(name).assertExists()
+        composeRule.onNodeWithText("Use 200 characters or fewer.").assertExists()
+        button("Add part").assertIsNotEnabled()
+    }
+
+    @Test
     fun `it starts by asking for the first chapter, without a name or a button`() {
         render(ChooserFixtures.chapters())
 
@@ -275,7 +285,7 @@ class PartChooserPageTest {
 
         composeRule.onNodeWithText("Choose parts").assertIsDisplayed()
         composeRule.onNodeWithText("4 stories in this book").assertIsDisplayed()
-        story("Salt and Ivory").assertTextContains("Ch 11–20 · 4h 10m").assertIsOn().performClick()
+        story("Salt and Ivory").assertTextContains("Ch\u00A011–20 · 4h 10m").assertIsOn().performClick()
         story("Take the whole book out").assertIsOn().performClick()
         button("Select none").performClick()
         button("Choose chapters yourself").performClick()
@@ -296,7 +306,7 @@ class PartChooserPageTest {
         render(ChooserFixtures.stories(chosen = [], bookLeaves = false))
 
         story("Salt and Ivory").assertIsOff()
-        button("Add 0 parts").assertIsNotEnabled()
+        button("Add").assertIsNotEnabled()
         button("Select all").performClick()
 
         events shouldBe [PartChooserEvent.SelectAllStories(true)]

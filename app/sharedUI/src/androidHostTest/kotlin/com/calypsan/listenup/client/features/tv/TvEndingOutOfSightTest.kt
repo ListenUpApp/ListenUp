@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.features.tv
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
+import com.calypsan.listenup.client.features.nowplaying.OnEndingOutOfSight
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import kotlinx.coroutines.flow.MutableStateFlow

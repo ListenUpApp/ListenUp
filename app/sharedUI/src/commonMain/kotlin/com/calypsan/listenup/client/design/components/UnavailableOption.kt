@@ -1,24 +1,12 @@
 package com.calypsan.listenup.client.design.components
 
-import listenup.composeapp.generated.resources.server_support_part_opening_option
-import listenup.composeapp.generated.resources.server_support_part_opening_admin
-import listenup.composeapp.generated.resources.server_support_part_opening_connect
-import listenup.composeapp.generated.resources.server_support_titles_connect
-import listenup.composeapp.generated.resources.server_support_titles_admin
-import listenup.composeapp.generated.resources.server_support_titles_newer
-import listenup.composeapp.generated.resources.server_support_titles_version
-import listenup.composeapp.generated.resources.server_support_titles_title
-import listenup.composeapp.generated.resources.server_support_ai_narration_admin
-import listenup.composeapp.generated.resources.server_support_ai_narration_connect
-import listenup.composeapp.generated.resources.server_support_ai_narration_option
-import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -48,10 +37,16 @@ import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.isAvailable
 import listenup.composeapp.generated.resources.Res
+import listenup.composeapp.generated.resources.common_ok
 import listenup.composeapp.generated.resources.device_sign_in_row_admin
 import listenup.composeapp.generated.resources.device_sign_in_row_connect
 import listenup.composeapp.generated.resources.device_sign_in_row_option
-import listenup.composeapp.generated.resources.common_ok
+import listenup.composeapp.generated.resources.server_support_ai_narration_admin
+import listenup.composeapp.generated.resources.server_support_ai_narration_connect
+import listenup.composeapp.generated.resources.server_support_ai_narration_option
+import listenup.composeapp.generated.resources.server_support_book_parts_admin
+import listenup.composeapp.generated.resources.server_support_book_parts_connect
+import listenup.composeapp.generated.resources.server_support_book_parts_option
 import listenup.composeapp.generated.resources.server_support_explain_admin
 import listenup.composeapp.generated.resources.server_support_explain_connect
 import listenup.composeapp.generated.resources.server_support_explain_connect_title
@@ -63,6 +58,17 @@ import listenup.composeapp.generated.resources.server_support_learn_more
 import listenup.composeapp.generated.resources.server_support_needs_connection
 import listenup.composeapp.generated.resources.server_support_needs_newer
 import listenup.composeapp.generated.resources.server_support_needs_version
+import listenup.composeapp.generated.resources.server_support_outside_books_admin
+import listenup.composeapp.generated.resources.server_support_outside_books_connect
+import listenup.composeapp.generated.resources.server_support_outside_books_option
+import listenup.composeapp.generated.resources.server_support_part_opening_admin
+import listenup.composeapp.generated.resources.server_support_part_opening_connect
+import listenup.composeapp.generated.resources.server_support_part_opening_option
+import listenup.composeapp.generated.resources.server_support_titles_admin
+import listenup.composeapp.generated.resources.server_support_titles_connect
+import listenup.composeapp.generated.resources.server_support_titles_newer
+import listenup.composeapp.generated.resources.server_support_titles_title
+import listenup.composeapp.generated.resources.server_support_titles_version
 import org.jetbrains.compose.resources.stringResource
 
 /** The height Material gives anything that can be tapped. */
@@ -107,6 +113,12 @@ sealed interface ExplainedName {
 
     /** Choosing by hand what becomes of the track that opens a part. Something to do as well. */
     data object MergingByHand : ExplainedName
+
+    /** Adding part of a book to a reading order. */
+    data object AddingBookParts : ExplainedName
+
+    /** Adding books to a reading order that aren't in its series. */
+    data object AddingOutsideBooks : ExplainedName
 }
 
 /**
@@ -206,6 +218,15 @@ private fun markingAiNarrationLabel() =
 @Composable
 private fun mergingByHandLabel() = ExplainedName.Label(stringResource(Res.string.server_support_part_opening_option))
 
+/** The same, for adding part of a book to a reading order. */
+@Composable
+private fun addingBookPartsLabel() = ExplainedName.Label(stringResource(Res.string.server_support_book_parts_option))
+
+/** The same, for adding books from outside a reading order's series. */
+@Composable
+private fun addingOutsideBooksLabel() =
+    ExplainedName.Label(stringResource(Res.string.server_support_outside_books_option))
+
 /** "Bedtime needs a newer server" */
 @Composable
 private fun ExplainedName.title(): String =
@@ -215,6 +236,8 @@ private fun ExplainedName.title(): String =
         ExplainedName.SigningInDevice -> signingInDeviceLabel().title()
         ExplainedName.MarkingAiNarration -> markingAiNarrationLabel().title()
         ExplainedName.MergingByHand -> mergingByHandLabel().title()
+        ExplainedName.AddingBookParts -> addingBookPartsLabel().title()
+        ExplainedName.AddingOutsideBooks -> addingOutsideBooksLabel().title()
     }
 
 /** That the app can't tell yet whether the option works. */
@@ -226,6 +249,8 @@ private fun ExplainedName.unknown(): String =
         ExplainedName.SigningInDevice -> stringResource(Res.string.device_sign_in_row_connect)
         ExplainedName.MarkingAiNarration -> stringResource(Res.string.server_support_ai_narration_connect)
         ExplainedName.MergingByHand -> stringResource(Res.string.server_support_part_opening_connect)
+        ExplainedName.AddingBookParts -> stringResource(Res.string.server_support_book_parts_connect)
+        ExplainedName.AddingOutsideBooks -> stringResource(Res.string.server_support_outside_books_connect)
     }
 
 /** "This server runs ListenUp 0.9.1. Bedtime needs 0.9.21 or newer." */
@@ -260,6 +285,14 @@ private fun FeatureAvailability.NeedsNewerServer.fact(name: ExplainedName): Stri
         ExplainedName.MergingByHand -> {
             fact(mergingByHandLabel())
         }
+
+        ExplainedName.AddingBookParts -> {
+            fact(addingBookPartsLabel())
+        }
+
+        ExplainedName.AddingOutsideBooks -> {
+            fact(addingOutsideBooksLabel())
+        }
     }
 }
 
@@ -272,6 +305,8 @@ private fun FeatureAvailability.NeedsNewerServer.remedy(name: ExplainedName): St
         name == ExplainedName.SigningInDevice -> stringResource(Res.string.device_sign_in_row_admin)
         name == ExplainedName.MarkingAiNarration -> stringResource(Res.string.server_support_ai_narration_admin)
         name == ExplainedName.MergingByHand -> stringResource(Res.string.server_support_part_opening_admin)
+        name == ExplainedName.AddingBookParts -> stringResource(Res.string.server_support_book_parts_admin)
+        name == ExplainedName.AddingOutsideBooks -> stringResource(Res.string.server_support_outside_books_admin)
         else -> stringResource(Res.string.server_support_titles_admin)
     }
 

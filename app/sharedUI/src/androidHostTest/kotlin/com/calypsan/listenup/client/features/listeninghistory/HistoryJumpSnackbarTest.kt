@@ -42,7 +42,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-private const val PLAYING = "Playing from Ch 14 · 0:31"
+private const val PLAYING = "Playing from Ch\u00A014 · 0:31"
 private val MiniPlayer = 88.dp
 
 /** A jump says where it landed, and offers Undo until the listener takes it, closes it, or it can do nothing more. */
@@ -93,7 +93,7 @@ class HistoryJumpSnackbarTest {
         awaitSpent: suspend () -> Unit = { awaitCancellation() },
     ) = composeRule.runOnIdle {
         standing.offerJumpUndo(
-            place = place,
+            message = { "Playing from ${placeMessage(place)}" },
             messages = messages,
             awaitPlaying = awaitPlaying,
             canUndo = { canUndo },
