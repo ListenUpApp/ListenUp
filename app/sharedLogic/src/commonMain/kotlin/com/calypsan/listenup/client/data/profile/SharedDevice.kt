@@ -143,7 +143,10 @@ internal class SharedDevice(
             .account()
             .observePerson()
             .catch { logger.warn(it) { "Lost sight of who is listening" } }
-            .collect { registry.describe(home, it) }
+            .collect { person ->
+                // With others here the list still has to say whose this is, and signing in again needs their address.
+                if (person != null || registry.profiles().size == 1) registry.describe(home, person)
+            }
 
     /** Whoever's profile is open: in their library, or signed in on the way there. */
     suspend fun person(): ProfilePerson? =
@@ -525,7 +528,7 @@ internal class SharedDevice(
     @Suppress("SuspendFunSwallowedCancellation") // ensureActive passes on this scope's own; see below
     private suspend fun openGraph(home: ProfileHome): ProfileAccount? =
         try {
-            graphs.open(home)
+            graphs.open(home).also { it.catchUpWithServer() }
         } catch (e: Exception) {
             // A timeout inside the new graph is a cancellation too; only this scope's own ending is passed on.
             currentCoroutineContext().ensureActive()

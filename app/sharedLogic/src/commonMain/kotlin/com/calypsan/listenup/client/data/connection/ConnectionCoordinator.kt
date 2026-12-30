@@ -221,7 +221,7 @@ class ConnectionCoordinator internal constructor(
 }
 
 /** Stable host:port identity — scheme + trailing slash dropped, lower-cased. */
-private fun hostKey(url: ServerUrl): String =
+internal fun hostKey(url: ServerUrl): String =
     url.value
         .substringAfter("://")
         .trimEnd('/')

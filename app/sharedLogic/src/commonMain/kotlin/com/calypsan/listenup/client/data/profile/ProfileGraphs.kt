@@ -38,6 +38,12 @@ internal interface ProfileAccount {
     /** Puts an empty profile on [server], so whoever signs in next needn't find it. */
     suspend fun startOn(server: KnownServer)
 
+    /**
+     * Clears a library that came from another server than this device uses by now, because somebody else was here when
+     * that one was replaced. Whoever's it is signs in again.
+     */
+    suspend fun catchUpWithServer()
+
     /** From now on holds on to the password someone signs in with or resets theirs to, for [typedPassword]. */
     fun holdTypedPassword()
 

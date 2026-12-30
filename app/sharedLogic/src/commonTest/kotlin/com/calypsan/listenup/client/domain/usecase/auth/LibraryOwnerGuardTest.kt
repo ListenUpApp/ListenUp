@@ -45,6 +45,7 @@ class LibraryOwnerGuardTest :
             storedUserId: String? = null,
             signOutFails: Boolean = false,
             hasPin: Boolean = false,
+            newServer: String? = null,
         ) {
             val calls = mutableListOf<String>()
             var drops = 0
@@ -62,6 +63,8 @@ class LibraryOwnerGuardTest :
                     deleteDeviceFiles = { calls += "deleteFiles" },
                     hasPin = { hasPin },
                     dropConnections = { drops++ },
+                    newServerHere = { newServer },
+                    serverReplaced = { calls += "server $it" },
                 )
         }
 
@@ -106,6 +109,17 @@ class LibraryOwnerGuardTest :
                 rig.calls.shouldBeEmpty()
                 rig.storage.read(OWNER_KEY) shouldBe "alice"
                 rig.guard.beforeSignIn("alice")
+            }
+        }
+
+        test("a server that was installed again knows them by a new id, and their PIN doesn't lock them out") {
+            runTest {
+                val rig = Rig(owner = "alice", hasPin = true, newServer = "server-b")
+
+                rig.guard.beforeSignIn("alice-again")
+
+                rig.calls shouldBe ["signOut", "deleteFiles", "server server-b"]
+                rig.storage.read(OWNER_KEY) shouldBe "alice-again"
             }
         }
 
@@ -180,7 +194,18 @@ class LibraryOwnerGuardTest :
 
                         override suspend fun readCredential(key: String): String? = throw SecureStorageUnavailableException(key)
                     }
-                val guard = LibraryOwnerGuard(unreadable, { null }, { null }, { error("wiped") }, { error("wiped") }, { false }, {})
+                val guard =
+                    LibraryOwnerGuard(
+                        secureStorage = unreadable,
+                        persistedUserId = { null },
+                        storedUserId = { null },
+                        localSignOut = { error("wiped") },
+                        deleteDeviceFiles = { error("wiped") },
+                        hasPin = { false },
+                        dropConnections = {},
+                        newServerHere = { null },
+                        serverReplaced = {},
+                    )
 
                 shouldThrow<SecureStorageUnavailableException> { guard.beforeSignIn("bob") }
 

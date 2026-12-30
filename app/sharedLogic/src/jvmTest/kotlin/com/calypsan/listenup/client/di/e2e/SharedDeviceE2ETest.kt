@@ -44,7 +44,9 @@ import com.calypsan.listenup.client.domain.repository.AuthRepository
 import com.calypsan.listenup.client.domain.repository.DeviceSignInRepository
 import com.calypsan.listenup.client.domain.repository.ProfilePinRepository
 import com.calypsan.listenup.client.domain.repository.AuthSession
+import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.domain.repository.ServerConfig
+import com.calypsan.listenup.client.domain.repository.VerifiedServer
 import com.calypsan.listenup.client.domain.usecase.auth.AdoptServerUseCase
 import com.calypsan.listenup.client.presentation.auth.DeviceCodeUiState
 import com.calypsan.listenup.client.presentation.auth.DeviceCodeViewModel
@@ -53,6 +55,7 @@ import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -83,12 +86,7 @@ class SharedDeviceE2ETest :
 
         beforeTest {
             server = ProfileServer()
-            ProfileDevice().use { device ->
-                device.use(ProfileHome.Original, server.url) {
-                    koin.get<AuthRepository>().setup(person("anna")).shouldBeInstanceOf<AppResult.Success<*>>()
-                    koin.get<AuthRepository>().register(person("ben")).shouldBeInstanceOf<AppResult.Success<*>>()
-                }
-            }
+            server.hasAnnaAndBen()
         }
         afterTest { server.close() }
 
@@ -196,6 +194,42 @@ class SharedDeviceE2ETest :
                 device.remove(ProfileHome.Original) shouldBe DeviceAnswer.Done
                 device.stage.value.shouldBeInstanceOf<DeviceStage.Library>()
                 current.serverUrl() shouldBe server.url
+            }
+        }
+
+        test("after their server was installed again everybody still gets in, and nothing of the old one stays") {
+            onSharedDevice(url = null) {
+                val ben = annaAndBenOn(server.url)
+                device.open(ProfileHome.Original, "1111") shouldBe DeviceAnswer.Done
+                ProfileServer().use { newServer ->
+                    newServer.hasAnnaAndBen()
+
+                    current.adopt(newServer.url)
+                    current.signIn("anna")
+                    device.showList()
+
+                    device.openWithPassword(ben, PASSWORD) shouldBe DeviceAnswer.Done
+                    device.choosePin("3333") shouldBe DeviceAnswer.Done
+                    current.serverUrl() shouldBe newServer.url
+                    current.shelves() shouldNotContain "Ben's"
+                }
+            }
+        }
+
+        test("a password gets its owner in when their server was installed again and nobody has noticed yet") {
+            onSharedDevice(url = null) {
+                val ben = annaAndBenOn(server.url) as ProfileHome.Own
+                val keys = hardware.keychain
+                val prefix = "profile.${ben.id.value}"
+                keys.save("connected_server_id", "the-old-one")
+                keys.save("$prefix.library_server_id", "the-old-one")
+                keys.save("$prefix.library_owner_user_id", "ben-on-the-old-one")
+
+                device.openWithPassword(ben, PASSWORD) shouldBe DeviceAnswer.Done
+                device.choosePin("3333") shouldBe DeviceAnswer.Done
+
+                keys.read("$prefix.library_server_id") shouldBe keys.read("connected_server_id")
+                keys.read("connected_server_id") shouldNotBe "the-old-one"
             }
         }
 
@@ -316,6 +350,33 @@ class SharedDeviceE2ETest :
         }
     })
 
+private suspend fun ProfileServer.hasAnnaAndBen() =
+    ProfileDevice().use { device ->
+        device.use(ProfileHome.Original, url) {
+            koin.get<AuthRepository>().setup(person("anna")).shouldBeInstanceOf<AppResult.Success<*>>()
+            koin.get<AuthRepository>().register(person("ben")).shouldBeInstanceOf<AppResult.Success<*>>()
+        }
+    }
+
+/** Takes the server at [url] with the id it gives, as every way to a server does. */
+private suspend fun KoinApplication.adopt(url: String) {
+    val found = koin.get<InstanceRepository>().verifyServer(url).shouldBeInstanceOf<AppResult.Success<VerifiedServer>>()
+    koin.get<AdoptServerUseCase>()(url, found.data.serverInfo.instanceId)
+}
+
+/** Anna's PIN is 1111, and Ben, whose home this returns, has 2222 and a shelf. The list shows. */
+private suspend fun OneApp.annaAndBenOn(url: String): ProfileHome {
+    current.adopt(url)
+    current.signIn("anna")
+    current.setPin("1111")
+    device.startAdding() shouldBe DeviceAnswer.Done
+    current.signIn("ben")
+    device.choosePin("2222") shouldBe DeviceAnswer.Done
+    current.makeShelf("Ben's")
+    device.showList() shouldBe DeviceAnswer.Done
+    return registry.last()
+}
+
 private suspend fun KoinApplication.serverUrl() = koin.get<ServerConfig>().getServerUrl()?.value
 
 /**
@@ -434,7 +495,7 @@ private suspend fun KoinApplication.setPin(pin: String) {
 
 /** The app on one device, with no screens to put away. */
 private class OneApp(
-    private val hardware: ProfileDevice,
+    val hardware: ProfileDevice,
     var url: String?,
     scope: CoroutineScope,
 ) : ProfileGraphs {

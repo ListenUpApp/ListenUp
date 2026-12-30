@@ -79,6 +79,15 @@ internal class KoinProfileAccount(
         }
     }
 
+    override suspend fun catchUpWithServer() {
+        try {
+            koin.get<AdoptServerUseCase>().catchUp()
+        } catch (e: SecureStorageUnavailableException) {
+            // Tried again the next time it opens. Until then every call carries a sign-in the new server refuses.
+            logger.warn(e) { "Can't tell whether a library is from this device's server" }
+        }
+    }
+
     override fun holdTypedPassword() {
         koin.get<TypedPassword>().isWanted = true
     }
