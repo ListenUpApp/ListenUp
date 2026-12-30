@@ -49,6 +49,13 @@ internal class ImageRepositoryImpl(
     override fun ensureBookCoverCached(bookId: BookId) =
         fetches.ask("book ${bookId.value}") { val _ = imageDownloader.downloadCover(bookId) }
 
+    override suspend fun awaitBookCoverCached(bookId: BookId): Boolean {
+        if (!bookCoverExists(bookId)) {
+            fetches.askLast("book ${bookId.value}") { val _ = imageDownloader.downloadCover(bookId) }
+        }
+        return bookCoverExists(bookId)
+    }
+
     override fun ensureContributorImageCached(contributorId: String) =
         fetches.ask("contributor $contributorId") { val _ = imageDownloader.downloadContributorImage(contributorId) }
 

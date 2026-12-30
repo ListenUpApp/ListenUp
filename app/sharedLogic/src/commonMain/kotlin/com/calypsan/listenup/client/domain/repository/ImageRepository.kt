@@ -58,6 +58,17 @@ interface ImageRepository {
     fun ensureBookCoverCached(bookId: BookId)
 
     /**
+     * Waits until a book's cover is on the device, fetching it if it isn't: after everything the `ensure…Cached`
+     * functions were asked for, so that it never keeps an image waiting that somebody is looking at.
+     *
+     * Whoever stops waiting takes the request back, unless the fetch has begun.
+     *
+     * @param bookId Unique identifier for the book
+     * @return Whether the cover is there now
+     */
+    suspend fun awaitBookCoverCached(bookId: BookId): Boolean
+
+    /**
      * Best-effort: ensure a contributor's image is cached on local disk for offline use.
      *
      * Fire-and-forget analogue of [ensureBookCoverCached] for contributor photos. Returns
