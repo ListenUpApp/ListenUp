@@ -49,6 +49,25 @@ struct ReadingOrdersElsewhereTests {
         #expect(text.runs.count == 2)
     }
 
+    /// An order that holds parts of the book names them, and has no number for it.
+    @Test func partsOfABookGoByTheirNames() {
+        func line(_ parts: String...) -> String {
+            let item = BookOrderLineItem(
+                orderId: "o", orderName: "Tidewater", number: 4, total: 12, seriesId: "s", parts: parts
+            )
+            return String(BookOrderText.place(item).characters)
+        }
+        #expect(line("The Ferry") == "The Ferry in Tidewater")
+        #expect(line("The Ferry", "Lucky Tom") == "The Ferry and Lucky Tom in Tidewater")
+        #expect(line("The Ferry", "Lucky Tom", "The Weir", "Salt") == "The Ferry, Lucky Tom and 2 more in Tidewater")
+        let row = ElsewhereFixture.otherRow(
+            "o", "Tidewater", maker: "Jess", number: 4, total: 12, parts: ["The Ferry", "Lucky Tom"]
+        )
+        #expect(BookOrderText.place(OtherOrderItem(row)) == "The Ferry and Lucky Tom · by Jess")
+        let unknown = ElsewhereFixture.otherRow("o", "Tidewater", maker: nil, number: 4, total: 12, parts: ["Salt"])
+        #expect(BookOrderText.place(OtherOrderItem(unknown)) == "Salt")
+    }
+
     /// A long name wraps in full at the largest text, inside the screen.
     @Test func aLongOrderNameFitsTheLargestText() async throws {
         let line = BookOrderLineItem(
