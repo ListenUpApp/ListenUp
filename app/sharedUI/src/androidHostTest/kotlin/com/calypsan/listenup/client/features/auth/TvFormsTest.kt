@@ -1,5 +1,11 @@
 package com.calypsan.listenup.client.features.auth
 
+import com.calypsan.listenup.client.presentation.auth.LoginErrorType
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasText
@@ -64,9 +70,9 @@ class TvFormsTest {
     }
 
     @Composable
-    private fun SignIn() =
+    private fun SignIn(state: LoginUiState = LoginUiState.Idle) =
         AuthScaffold(title = "Sign in", onBack = { calls += "back" }) {
-            LoginFields(state = LoginUiState.Idle, onSubmit = { _, _ -> calls += "sign in" })
+            LoginFields(state = state, onSubmit = { _, _ -> calls += "sign in" })
             LoginFooter(
                 openRegistration = true,
                 onRegister = { calls += "register" },
@@ -90,6 +96,21 @@ class TvFormsTest {
         picture("android-tv-password-form-end")
         composeRule.press("OK")
         calls shouldContainExactly ["sign in", "change server"]
+    }
+
+    @Test
+    fun `Sign in keeps the focus while the server answers and when it says no`() {
+        var state by mutableStateOf<LoginUiState>(LoginUiState.Idle)
+        show { SignIn(state) }
+        composeRule.onNodeWithText("Password").performImeAction()
+        composeRule.waitForIdle()
+        calls shouldContainExactly ["sign in"]
+        for (next in listOf(LoginUiState.Loading, LoginUiState.Error(LoginErrorType.InvalidCredentials))) {
+            state = next
+            composeRule.waitForIdle()
+            composeRule.onNode(isFocused() and !hasSetTextAction()).assertExists()
+        }
+        composeRule.onNodeWithText("Sign in").assertIsFocused()
     }
 
     @Test

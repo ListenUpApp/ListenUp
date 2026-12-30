@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.features.auth
 
+import androidx.compose.ui.focus.focusRequester
+import com.calypsan.listenup.client.features.auth.components.rememberFormSending
 import com.calypsan.listenup.client.features.devicesignin.remoteFocusRing
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.derivedStateOf
@@ -195,11 +197,12 @@ internal fun LoginFields(
     var passwordVisible by remember { mutableStateOf(false) }
 
     val focusManager = LocalFocusManager.current
+    val sending = rememberFormSending()
     val isLoading = state is LoginUiState.Loading
     val validationField = ((state as? LoginUiState.Error)?.type as? LoginErrorType.ValidationError)?.field
 
     fun submit() {
-        focusManager.clearFocus()
+        sending.leaveFields()
         if (!isLoading) onSubmit(email.text.toString(), password.text.toString())
     }
 
@@ -244,10 +247,9 @@ internal fun LoginFields(
 
     ListenUpButton(
         onClick = { submit() },
-        modifier = Modifier.remoteFocusRing(corner = 28.dp),
+        modifier = Modifier.focusRequester(sending.button).remoteFocusRing(corner = 28.dp),
         text = stringResource(Res.string.auth_sign_in),
         leadingIcon = ListenUpIcons.Login,
-        enabled = !isLoading,
         isLoading = isLoading,
     )
 }

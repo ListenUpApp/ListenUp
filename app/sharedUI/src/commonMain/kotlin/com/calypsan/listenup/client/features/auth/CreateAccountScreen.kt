@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.features.auth
 
+import androidx.compose.ui.focus.focusRequester
+import com.calypsan.listenup.client.features.auth.components.rememberFormSending
 import com.calypsan.listenup.client.features.devicesignin.remoteFocusRing
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -274,14 +276,15 @@ internal fun CreateAccountFields(
     var confirmVisible by remember { mutableStateOf(false) }
 
     val focusManager = LocalFocusManager.current
+    val sending = rememberFormSending()
     val passwordText = password.text.toString()
     val confirmText = confirm.text.toString()
     val confirmMismatch = confirmText.isNotEmpty() && passwordText != confirmText
-    val canSubmit = !isLoading && (!requirePasswordMatch || (passwordText.isNotEmpty() && passwordText == confirmText))
+    val isComplete = !requirePasswordMatch || (passwordText.isNotEmpty() && passwordText == confirmText)
 
     fun submit() {
-        focusManager.clearFocus()
-        if (canSubmit) {
+        sending.leaveFields()
+        if (isComplete && !isLoading) {
             onSubmit(
                 firstName.text.toString(),
                 lastName.text.toString(),
@@ -368,10 +371,10 @@ internal fun CreateAccountFields(
 
     ListenUpButton(
         onClick = { submit() },
-        modifier = Modifier.remoteFocusRing(corner = 28.dp),
+        modifier = Modifier.focusRequester(sending.button).remoteFocusRing(corner = 28.dp),
         text = submitLabel,
         leadingIcon = ListenUpIcons.PersonAdd,
-        enabled = canSubmit,
+        enabled = isComplete,
         isLoading = isLoading,
     )
 }

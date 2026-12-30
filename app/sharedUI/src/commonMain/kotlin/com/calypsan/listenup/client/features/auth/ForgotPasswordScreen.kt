@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.features.auth
 
+import androidx.compose.ui.focus.focusRequester
+import com.calypsan.listenup.client.features.auth.components.rememberFormSending
 import com.calypsan.listenup.client.features.devicesignin.remoteFocusRing
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
@@ -402,8 +404,10 @@ private fun EnterCodeContent(
     // Typing a new code retires the old "wrong code" message; seeding the field does not.
     code.ForwardEdits { errorDismissed = true }
 
+    val sending = rememberFormSending()
+
     fun submit() {
-        focusManager.clearFocus()
+        sending.leaveFields()
         if (code.text.isNotBlank() && newPassword.text.isNotBlank() && !state.isCompleting) {
             onSubmit(code.text.toString(), newPassword.text.toString())
         }
@@ -446,9 +450,9 @@ private fun EnterCodeContent(
         AttemptsRemaining(state.attemptsRemaining)
         ListenUpButton(
             text = stringResource(Res.string.common_continue),
-            modifier = Modifier.remoteFocusRing(corner = 28.dp),
+            modifier = Modifier.focusRequester(sending.button).remoteFocusRing(corner = 28.dp),
             onClick = { submit() },
-            enabled = code.text.isNotBlank() && newPassword.text.isNotBlank() && !state.isCompleting,
+            enabled = code.text.isNotBlank() && newPassword.text.isNotBlank(),
             isLoading = state.isCompleting,
         )
     }
