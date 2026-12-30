@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import com.calypsan.listenup.client.presentation.readingorder.AddBooksUiState
 import com.calypsan.listenup.client.presentation.readingorder.OrderDeletionUi
 import com.calypsan.listenup.client.presentation.readingorder.OrderFollowersUi
+import com.calypsan.listenup.client.presentation.readingorder.PartChooserUiState
 import com.calypsan.listenup.client.presentation.readingorder.ReadingOrderEditorUiState
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesCrumb
 import com.calypsan.listenup.web.design.Button
@@ -29,7 +30,7 @@ import org.w3c.dom.HTMLElement
  * One reading order, open to change: its name, its books in sequence, and the books that could join them.
  *
  * There is no Save and no Cancel. Every change is saved as it is made, offline included, and the path above is the way
- * out. Pure in [state] and [addBooks]: [ReadingOrderEditorRoute] holds the session.
+ * out. Pure in [state], [addBooks] and [partChooser]: [ReadingOrderEditorRoute] holds the session.
  *
  * [announcement] is what the last move came to, for a screen reader. Each new [titleFocusRequest] above zero puts
  * focus on the title: where an Undo whose button is gone leaves the reader.
@@ -40,6 +41,7 @@ fun ReadingOrderEditorPage(
     seriesId: String,
     state: ReadingOrderEditorUiState,
     addBooks: AddBooksUiState,
+    partChooser: PartChooserUiState,
     actions: ReadingOrderEditorActions,
     /** Saves the name as the page or the tab goes. The route knows whether there is still an order to name. */
     onLeaveName: (String) -> Unit,
@@ -97,6 +99,7 @@ fun ReadingOrderEditorPage(
                 AddBooksPanel(ready.seriesName, addBooks, actions)
             }
             ready.deletion?.takeIf { !counting }?.let { DeleteOrderDialog(ready, it, actions) }
+            PartChooserDialog(partChooser, actions.onPartChooser)
         }
         // Here from the start, so a screen reader is already listening when there is something to say. Assertive,
         // because each step of a move answers a key just pressed.

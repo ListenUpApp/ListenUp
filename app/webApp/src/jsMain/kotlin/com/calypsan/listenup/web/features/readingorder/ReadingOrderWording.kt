@@ -1,6 +1,7 @@
 package com.calypsan.listenup.web.features.readingorder
 
 import com.calypsan.listenup.client.presentation.readingorder.AddBooksGroupUi
+import com.calypsan.listenup.client.presentation.readingorder.AddBooksUiState
 import com.calypsan.listenup.client.presentation.readingorder.AddableBookUi
 import com.calypsan.listenup.client.presentation.readingorder.OrderFollowersUi
 import com.calypsan.listenup.client.presentation.readingorder.ReadingOrderEditorEvent
@@ -38,7 +39,15 @@ internal fun spoken(event: ReadingOrderEditorEvent): String? =
 
 internal fun booksAdded(count: Int): String = if (count == 1) "Added 1 book" else "Added $count books"
 
-internal fun addBooksLabel(count: Int): String = if (count == 1) "Add 1 book" else "Add $count books"
+/** "Add 2 books", "Add 2 parts", or "Add 3 to the order" for some of each. */
+internal fun addLabel(state: AddBooksUiState.Ready): String {
+    val count = state.selectedCount
+    return when (state.selectedParts) {
+        0 -> if (count == 1) "Add 1 book" else "Add $count books"
+        count -> "Add ${partCount(count)}"
+        else -> "Add $count to the order"
+    }
+}
 
 /** "Mistborn › Mistborn Era 1", "Also in Cosmere", or null when the one group there is needs no heading. */
 internal fun AddBooksGroupUi.heading(): String? =

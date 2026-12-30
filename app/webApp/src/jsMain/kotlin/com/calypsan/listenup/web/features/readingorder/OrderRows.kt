@@ -2,6 +2,7 @@ package com.calypsan.listenup.web.features.readingorder
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import com.calypsan.listenup.client.presentation.readingorder.PartChooserEvent
 import com.calypsan.listenup.client.presentation.readingorder.ReadingOrderEditorUiState
 import com.calypsan.listenup.client.presentation.seriesdetail.OrderedBookRow
 import com.calypsan.listenup.web.design.Button
@@ -38,7 +39,7 @@ internal fun OrderRows(
             id(BOOKS_HEADING_ID)
             headingIn(reorder)
         }) {
-            Text("Books · ${state.rows.size} ")
+            Text("In this order · ${state.rows.size} ")
             Span(attrs = { classes("ro-hint") }) {
                 Text("— drag a handle, or focus it and use Space and the arrow keys")
             }
@@ -51,7 +52,7 @@ internal fun OrderRows(
         }) {
             state.rows.forEachIndexed { index, row ->
                 key(row.entryId) {
-                    OrderRow(row, index, lastIndex = state.rows.lastIndex, state.liftedEntryId, reorder, actions)
+                    OrderRow(state, row, index, reorder, actions)
                 }
             }
         }
@@ -60,15 +61,15 @@ internal fun OrderRows(
 
 @Composable
 private fun OrderRow(
+    state: ReadingOrderEditorUiState.Ready,
     row: OrderedBookRow,
     index: Int,
-    lastIndex: Int,
-    liftedEntryId: String?,
     reorder: RowReorder,
     actions: ReadingOrderEditorActions,
 ) {
-    val title = row.book.title
-    val isLifted = row.entryId == liftedEntryId
+    val title = row.title
+    val lastIndex = state.rows.lastIndex
+    val isLifted = row.entryId == state.liftedEntryId
     Li(attrs = {
         classes("ro-row")
         if (isLifted) classes("is-lifted")
@@ -99,7 +100,7 @@ private fun OrderRow(
             RowButton("Remove $title", WebIcon.X) { actions.onRemove(row.entryId) }
         }
         PopupMenu(
-            items = rowMenu(row.entryId, isFirst = index == 0, isLast = index == lastIndex, actions),
+            items = rowMenu(state, row, index, actions),
             label = "Options for $title",
             icon = WebIcon.More,
             triggerClasses = buttonClasses(ButtonKind.Icon, ButtonSize.Md),
@@ -120,18 +121,37 @@ private fun RowButton(
 }
 
 private fun rowMenu(
-    entryId: String,
-    isFirst: Boolean,
-    isLast: Boolean,
+    state: ReadingOrderEditorUiState.Ready,
+    row: OrderedBookRow,
+    index: Int,
     actions: ReadingOrderEditorActions,
-): List<MenuAction> =
-    [
+): List<MenuAction> {
+    val entryId = row.entryId
+    val isFirst = index == 0
+    val isLast = index == state.rows.lastIndex
+    return listOfNotNull(
         MenuAction("Move up", WebIcon.ChevronUp, { actions.onMoveUp(entryId) }, enabled = !isFirst),
         MenuAction("Move down", WebIcon.ChevronDown, { actions.onMoveDown(entryId) }, enabled = !isLast),
         MenuAction("Move to top", WebIcon.ArrowUp, { actions.onMoveToTop(entryId) }, enabled = !isFirst),
         MenuAction("Move to bottom", WebIcon.ArrowDown, { actions.onMoveToBottom(entryId) }, enabled = !isLast),
+        partAction(state, row, actions),
         MenuAction("Remove from order", WebIcon.X, { actions.onRemove(entryId) }),
-    ]
+    )
+}
+
+/** "Add part of this book…" on a book that has parts, "Edit part…" on a part, and nothing on any other. */
+private fun partAction(
+    state: ReadingOrderEditorUiState.Ready,
+    row: OrderedBookRow,
+    actions: ReadingOrderEditorActions,
+): MenuAction? {
+    val open = { actions.onPartChooser(PartChooserEvent.OpenForRow(row.entryId)) }
+    return when {
+        row.part != null -> MenuAction("Edit part…", WebIcon.Pencil, open)
+        state.offersPartOf(row) -> MenuAction("Add part of this book…", WebIcon.Scissors, open)
+        else -> null
+    }
+}
 
 /** The attribute a row carries its entry's id in: how [RowReorder] finds a row again after it has moved. */
 internal const val ENTRY_ATTR = "data-entry"

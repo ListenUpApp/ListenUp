@@ -7,6 +7,7 @@ import com.calypsan.listenup.client.presentation.readingorder.AddBooksUiState
 import com.calypsan.listenup.client.presentation.readingorder.AddableBookUi
 import com.calypsan.listenup.client.presentation.readingorder.OrderDeletionUi
 import com.calypsan.listenup.client.presentation.readingorder.OrderFollowersUi
+import com.calypsan.listenup.client.presentation.readingorder.PartChooserEvent
 import com.calypsan.listenup.client.presentation.readingorder.PartChooserUiState
 import com.calypsan.listenup.client.presentation.readingorder.PartsAdded
 import com.calypsan.listenup.client.presentation.readingorder.ReadingOrderEditorEvent
@@ -123,6 +124,9 @@ internal class FakeOrderEditor(
         private set
     private var beforeLift: List<OrderedBookRow> = []
 
+    /** What the chooser does when it is used; [storyEditor] gives it one that works. */
+    var onChooserEvent: (PartChooserEvent) -> Unit = {}
+
     /** Why every name is refused, if it is: under the field, or in [reported] when it is saved on the way out. */
     var refusal: AppError? = null
 
@@ -135,7 +139,7 @@ internal class FakeOrderEditor(
 
     val ready: ReadingOrderEditorUiState.Ready get() = state.value as ReadingOrderEditorUiState.Ready
 
-    fun titles(): List<String> = ready.rows.map { it.book.title }
+    fun titles(): List<String> = ready.rows.map { it.title }
 
     fun update(change: ReadingOrderEditorUiState.Ready.() -> ReadingOrderEditorUiState.Ready) {
         state.value = ready.change()
@@ -200,7 +204,7 @@ internal class FakeOrderEditor(
                 removed[token] = index to row
                 lastRemoval = token
                 show(ready.rows - row)
-                val _ = events.trySend(ReadingOrderEditorEvent.Removed(row.book.title, token))
+                val _ = events.trySend(ReadingOrderEditorEvent.Removed(row.title, token))
             },
             onUndoRemove = { token ->
                 val [index, row] = removed.getValue(token)
@@ -210,7 +214,10 @@ internal class FakeOrderEditor(
             onBookQuery = { calls += "query:$it" },
             onToggleBook = { calls += "toggle:$it" },
             onChooseWholeBook = { calls += "wholeBook:$it" },
-            onPartChooser = { calls += "chooser:$it" },
+            onPartChooser = {
+                calls += "chooser:$it"
+                onChooserEvent(it)
+            },
             onUndoPartsAdded = { calls += "undoParts" },
             onClearBooks = { calls += "clearBooks" },
             onAddBooks = { calls += "addBooks" },
@@ -273,6 +280,6 @@ internal class FakeOrderEditor(
         event: (String, Int, Int) -> ReadingOrderEditorEvent,
     ) {
         val row = ready.rows.first { it.entryId == id }
-        val _ = events.trySend(event(row.book.title, row.number, ready.rows.size))
+        val _ = events.trySend(event(row.title, row.number, ready.rows.size))
     }
 }

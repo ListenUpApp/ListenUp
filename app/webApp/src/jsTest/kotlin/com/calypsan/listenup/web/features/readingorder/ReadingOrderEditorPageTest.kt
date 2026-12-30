@@ -78,7 +78,7 @@ class ReadingOrderEditorPageTest :
                         "Mistborn Era 1 · Book 3",
                         "Also in Cosmere",
                     ]
-                find(".ro-books-h").textContent shouldContain "Books · 5"
+                find(".ro-books-h").textContent shouldContain "In this order · 5"
                 find(".ro-books-h").textContent shouldContain
                     "drag a handle, or focus it and use Space and the arrow keys"
                 find(".ro-series").textContent shouldBe "SeriesCosmere"
