@@ -67,9 +67,9 @@ struct SignInView: View {
             passwordView.leadsBack(onBack)
         default:
             NavigationStack {
-                CodeView(observer: observer, isJoining: isJoining, offersOtherServer: offersOtherServer) {
-                    isTypingPassword = true
-                }
+                CodeView(
+                    observer: observer, isJoining: isJoining, offersOtherServer: offersOtherServer, onBack: onBack
+                ) { isTypingPassword = true }
                 .leadsBack(onBack)
                 .navigationDestination(isPresented: $isTypingPassword) { passwordView }
             }
