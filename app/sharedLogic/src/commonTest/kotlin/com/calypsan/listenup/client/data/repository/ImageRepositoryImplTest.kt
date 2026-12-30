@@ -305,7 +305,7 @@ class ImageRepositoryImplTest :
             }
         }
 
-        test("fetches that never end give their places back after half a minute, and may be asked for again") {
+        test("fetches that never end give their places back after a while, and may be asked for again") {
             runTest {
                 val started = mutableListOf<String>()
                 var arrivedAt: Duration? = null
@@ -321,11 +321,28 @@ class ImageRepositoryImplTest :
                 runCurrent()
                 repo.ensureBookCoverCached(BookId("waiting"))
                 advanceUntilIdle()
-                arrivedAt shouldBe 30.seconds
+                arrivedAt shouldBe 65.seconds
 
                 repo.ensureBookCoverCached(BookId("stuck-0"))
                 advanceUntilIdle()
                 started.count { it == "stuck-0" } shouldBe 2
+            }
+        }
+
+        test("a cover that needs the whole minute a request may take still arrives") {
+            runTest {
+                val arrived = mutableListOf<String>()
+                val repo =
+                    repositoryFetchingCovers(this) { id ->
+                        delay(60.seconds)
+                        arrived += id
+                        AppResult.Success(true)
+                    }
+
+                repo.ensureBookCoverCached(BookId("large"))
+                advanceUntilIdle()
+
+                arrived shouldBe ["large"]
             }
         }
 
