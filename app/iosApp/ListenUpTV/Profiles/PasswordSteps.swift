@@ -4,6 +4,8 @@ import SwiftUI
 /// Someone's account password, which a new PIN follows. Offline only waiting helps: the field comes back by itself.
 struct EnterPasswordView: View {
     let password: EnterPasswordValue
+    /// What the way back is called, where it doesn't lead to the PIN or the profiles.
+    var backTitle: String?
     let onPassword: (String) -> Void
     let onBack: () -> Void
 
@@ -26,13 +28,18 @@ struct EnterPasswordView: View {
             }
             HStack(spacing: 32) {
                 if password.isOnline {
+                    // Not disabled while it checks, which would send the focus to the way back: `submit` ignores the press.
                     Button(action: submit) {
                         if password.isChecking { ProgressView() } else { Text(String(localized: "common.continue")) }
                     }
-                    .disabled(typed.isEmpty || password.isChecking)
+                    .disabled(typed.isEmpty)
+                    .accessibilityLabel(String(localized: "common.continue"))
+                    .accessibilityValue(
+                        password.isChecking ? String(localized: "common.accessibility_loading") : ""
+                    )
                 }
                 // Back from a forgotten PIN steps to the PIN itself, which is as good a place to start again.
-                Button(password.backTitle.titleStyled, action: onBack).disabled(password.isChecking)
+                Button((backTitle ?? password.backTitle).titleStyled, action: onBack).disabled(password.isChecking)
             }
             if password.isOnline {
                 ForEach(password.texts.dropFirst(), id: \.self) { Text($0).foregroundStyle(.secondary) }

@@ -215,6 +215,7 @@
 				Features/Profiles/DeviceScreensObserver.swift,
 				Features/Profiles/PeopleQuestion.swift,
 				Features/Profiles/PinEntry.swift,
+				Features/Profiles/PinSetupObserver.swift,
 				Features/Profiles/ProfileValues.swift,
 				Features/Profiles/ProfileWords.swift,
 				Features/Search/SearchQueryLength.swift,
