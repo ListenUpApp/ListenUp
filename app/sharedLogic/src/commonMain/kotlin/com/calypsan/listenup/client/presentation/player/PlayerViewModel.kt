@@ -335,6 +335,14 @@ class PlayerViewModel internal constructor(
         session.playBook(bookId, startAtMs)
     }
 
+    /**
+     * Play [bookId] as the whole book, from where it was left, though that was in a part of it: the next book that a
+     * screen names, where [playBook] would go on with the part, or start one that has ended over.
+     */
+    fun playWholeBook(bookId: BookId) {
+        session.playWholeBook(bookId)
+    }
+
     /** Toggle play and pause. */
     fun playPause() {
         session.playPause()

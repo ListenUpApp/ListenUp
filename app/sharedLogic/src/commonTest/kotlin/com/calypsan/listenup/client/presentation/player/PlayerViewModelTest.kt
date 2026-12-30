@@ -345,6 +345,21 @@ class PlayerViewModelTest :
             }
         }
 
+        test("a book picked as a whole plays whole, though it was left partway through a story") {
+            runTest {
+                val rig = PlayerViewModelRig(this)
+                try {
+                    rig.s.withBook("b2")
+                    rig.s.nowMs = 10_000
+                    rig.vm.playWholeBook(BookId("b2"))
+                    rig.s.session.currentBookId shouldBe BookId("b2")
+                    rig.s.parts.isNewerChoice(BookId("b2"), savedAtMs = 5_000) shouldBe true
+                } finally {
+                    rig.close()
+                }
+            }
+        }
+
         test("a story that has just gone from the order says so, and never plays its whole book") {
             runTest {
                 withStoryNext(NoPartsOnRecord) { rig ->
