@@ -33,26 +33,40 @@ struct BookPageTests {
 
     @Test func theBookPlaysOnceWhenTheServerIsFound() {
         var search = ServerSearch()
-        #expect(!search.found())
+        let beforeTheClick = search.found()
         search.begin()
-        #expect(search.found())
-        #expect(!search.found())
+        let once = search.found()
+        let twice = search.found()
+        #expect(!beforeTheClick)
+        #expect(once)
+        #expect(!twice)
+    }
+
+    @Test func anotherClickStartsTheTimeAgain() {
+        var search = ServerSearch()
+        search.begin()
+        let first = search.clicks
+        search.begin()
+        #expect(search.clicks != first)
+        #expect(search.isLooking)
     }
 
     @Test func onceThePageSaysThereIsNoServerNothingIsLeftOfTheClick() {
         var search = ServerSearch()
         search.begin()
         search.end()
+        let isFound = search.found()
         #expect(!search.isLooking)
-        #expect(!search.found())
+        #expect(!isFound)
     }
 
     @Test func aBookDoesNotInterruptWhatTheyWentOnTo() {
         var search = ServerSearch()
         search.begin()
         search.moveOn()
+        let isFound = search.found()
         #expect(search.isLooking)
-        #expect(!search.found())
+        #expect(!isFound)
     }
 
     private func page(_ action: BookPage.Action) -> BookPage {

@@ -235,6 +235,20 @@ class TvPagesTest {
     }
 
     @Test
+    fun `asking again starts the time again`() {
+        showBook(book(PrimaryAction.UnavailableOffline))
+        composeRule.mainClock.autoAdvance = false
+        press("OK")
+        composeRule.mainClock.advanceTimeBy(10_000L)
+        press("OK")
+        composeRule.mainClock.advanceTimeBy(10_000L)
+        content = book()
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+        calls shouldContainExactly ["again", "again", "play"]
+    }
+
+    @Test
     fun `somebody who went on to something else isn't surprised by it playing`() {
         showBook(book(PrimaryAction.UnavailableOffline))
         press("OK", "Right")

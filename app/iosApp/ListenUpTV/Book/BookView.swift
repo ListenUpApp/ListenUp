@@ -39,7 +39,7 @@ struct BookView: View {
             }
             .onChange(of: focused) { if focused != .play { search.moveOn() } }
             .onDisappear { search.end() }
-            .task(id: search.isLooking) {
+            .task(id: search.clicks) {
                 guard search.isLooking else { return }
                 try? await Task.sleep(for: ServerSearch.time)
                 if !Task.isCancelled { search.end() }
@@ -224,18 +224,24 @@ struct ServerSearch: Equatable {
 
     /// Whether the page says that it looks.
     private(set) var isLooking = false
+    /// How often they asked. Each click has the whole time to itself.
+    private(set) var clicks = 0
     /// Whether the book is to play when the server is found.
     private var isWaiting = false
 
     mutating func begin() {
         isLooking = true
         isWaiting = true
+        clicks += 1
     }
 
     /// They went on to something else, which a book that starts would interrupt.
     mutating func moveOn() { isWaiting = false }
 
-    mutating func end() { self = ServerSearch() }
+    mutating func end() {
+        isLooking = false
+        isWaiting = false
+    }
 
     /// The book can play now. True if that is what they are waiting for.
     mutating func found() -> Bool {

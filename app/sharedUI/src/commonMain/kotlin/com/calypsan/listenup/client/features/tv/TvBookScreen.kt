@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -338,7 +339,9 @@ private fun Buttons(
     // OK without a connection asks again, and plays the moment it can, unless they have gone on or the search has ended.
     var isWaiting by remember(content.book.id) { mutableStateOf(false) }
     var isLooking by remember(content.book.id) { mutableStateOf(false) }
-    LaunchedEffect(isLooking) {
+    // Each press has the whole time to itself.
+    var presses by remember(content.book.id) { mutableIntStateOf(0) }
+    LaunchedEffect(presses) {
         if (isLooking) {
             delay(SaysItLooks)
             isLooking = false
@@ -374,6 +377,7 @@ private fun Buttons(
                 if (isOffline) {
                     isWaiting = true
                     isLooking = true
+                    presses++
                     actions.tryAgain()
                 } else {
                     actions.play()
