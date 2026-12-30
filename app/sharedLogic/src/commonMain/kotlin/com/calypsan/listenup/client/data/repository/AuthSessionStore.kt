@@ -435,14 +435,33 @@ internal class AuthSessionStore(
             }
         scope
             .launch {
-                val answer = answeredAs(askServerWhatIsNeeded())
+                val answer = answeredAs(askServerWhatIsNeeded() ?: signInUnasked())
                 checkMutex.withLock {
                     if (check == newestCheck) authState.compareAndSet(DomainAuthState.CheckingServer, answer)
                 }
             }.join()
     }
 
-    private suspend fun askServerWhatIsNeeded(): DomainAuthState {
+    override suspend fun askAgainIfNotSetUp() {
+        val check =
+            checkMutex.withLock {
+                if (authState.value != DomainAuthState.NeedsSetup) return
+                ++newestCheck
+            }
+        scope
+            .launch {
+                val answer = askServerWhatIsNeeded() ?: return@launch
+                checkMutex.withLock {
+                    if (check == newestCheck) authState.compareAndSet(DomainAuthState.NeedsSetup, answer)
+                }
+            }.join()
+    }
+
+    /** Signing in, for a server that can't say what it needs. */
+    private suspend fun signInUnasked() = DomainAuthState.NeedsLogin(openRegistration = getCachedOpenRegistration())
+
+    /** What the server says this device needs, or null when it can't be asked. */
+    private suspend fun askServerWhatIsNeeded(): DomainAuthState? {
         logger.info { "checkServerStatus: Starting" }
         val startMark = TimeSource.Monotonic.markNow()
         val result =
@@ -452,7 +471,7 @@ internal class AuthSessionStore(
                 throw e
             } catch (e: Exception) {
                 logger.warn(e) { "checkServerStatus: couldn't ask the server (${startMark.elapsedNow()})" }
-                return DomainAuthState.NeedsLogin(openRegistration = getCachedOpenRegistration())
+                return null
             }
         return when (result) {
             is AppResult.Success -> {
@@ -468,7 +487,7 @@ internal class AuthSessionStore(
 
             is AppResult.Failure -> {
                 logger.info { "checkServerStatus: getServerInfo failed (${startMark.elapsedNow()}): ${result.message}" }
-                DomainAuthState.NeedsLogin(openRegistration = getCachedOpenRegistration())
+                null
             }
         }
     }
