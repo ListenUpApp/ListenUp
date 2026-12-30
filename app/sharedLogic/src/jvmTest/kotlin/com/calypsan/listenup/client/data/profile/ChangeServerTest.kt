@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.data.profile
 
 import com.calypsan.listenup.api.dto.ServerInfo
 import com.calypsan.listenup.api.dto.auth.RegistrationPolicy
+import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.error.ServerConnectError
 import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.result.AppResult
@@ -247,6 +248,21 @@ class ChangeServerTest :
                     .start()
                     .auth.authState.value
                     .shouldBeInstanceOf<AuthState.NeedsLogin>()
+            }
+        }
+
+        test("choosing the same server again leaves a lapsed session its library") {
+            runTest {
+                val shelf = shelf().with()
+                shelf.storage.save("user_id", "u-anna")
+                val anna = Launch(shelf, this, annasHome).start()
+                val lapsed = AuthState.SessionLapsed(UserId("u-anna"))
+                anna.auth.authState.value shouldBe lapsed
+                anna.auth.begin()
+
+                anna.choose(homeServer.url, homeServer.instanceId).shouldBeNull()
+
+                anna.auth.authState.value shouldBe lapsed
             }
         }
 
