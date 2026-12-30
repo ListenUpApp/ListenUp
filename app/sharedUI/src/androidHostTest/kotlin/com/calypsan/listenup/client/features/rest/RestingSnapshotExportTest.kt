@@ -133,9 +133,9 @@ class RestingSnapshotExportTest {
                 val title = TITLES[it % TITLES.size]
                 RestingCover("b$it", title, coverFile(it, title).takeIf { _ -> it != 7 }, coverHash = null, author = "Ida Fenwick")
             }
-        val painter = CoverPainter(RuntimeEnvironment.getApplication()) { wall }
+        val painter = CoverPainter(RuntimeEnvironment.getApplication()) { FakeRestingLibrary(wall) }
         val [pictures, took] = measureTimedValue { runBlocking { painter.paint(book, behind = null) } }
-        println("Painted over $others others in $took")
+        File(dir, "times.txt").appendText("Painted over $others others in $took\n")
         composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
             CompositionLocalProvider(LocalReduceMotion provides reducesMotion, LocalLayoutDirection provides direction) {

@@ -4,7 +4,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.Dp
 
 /** The still pictures a resting screen moves about while a book plays. Each is made once, before it shows. */
-internal class RestingPictures(
+internal data class RestingPictures(
     /** The book they are of. */
     val bookId: String,
     val cover: CoverPicture,
@@ -12,7 +12,7 @@ internal class RestingPictures(
 )
 
 /** A cover turned down, with its corners cut. */
-internal class CoverPicture(
+internal data class CoverPicture(
     /** One clear dot wider than the cover on every side: that keeps its edges smooth between two places. */
     val picture: ImageBitmap,
     val width: Dp,
@@ -24,13 +24,13 @@ internal sealed interface Backdrop {
     val picture: ImageBitmap
 
     /** Covers of other books. It repeats in all directions. */
-    class Wall(
+    data class Wall(
         override val picture: ImageBitmap,
         val bookIds: Set<String>,
     ) : Backdrop
 
     /** The colours of the cover in front, for a library too small for a wall. */
-    class Ground(
+    data class Ground(
         override val picture: ImageBitmap,
     ) : Backdrop
 }

@@ -33,12 +33,16 @@ internal data class Cut(
     val height: Int get() = bottom - top
 }
 
+private const val RED_LUMA = 0.2126
+private const val GREEN_LUMA = 0.7152
+private const val BLUE_LUMA = 0.0722
+
 /** How much each colour adds to how bright something looks ([sRGB](https://www.w3.org/TR/WCAG22/#dfn-relative-luminance)). */
 private fun luma(
     red: Double,
     green: Double,
     blue: Double,
-) = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+) = RED_LUMA * red + GREEN_LUMA * green + BLUE_LUMA * blue
 
 /** One strong colour looks brighter than its share in [luma] says. */
 private const val STRONGEST = 0.8
@@ -58,6 +62,9 @@ internal fun lightOf(dots: Dots): Double {
     return maxOf(luma(means[0], means[1], means[2]), STRONGEST * means.max())
 }
 
+/** Below this a cover is black, and nothing makes it brighter. */
+private const val ALMOST_BLACK_COVER = 0.01
+
 /** How much of a picture's light is let through. A pale one is turned down more, so that all give about the same. */
 internal enum class Dimming(
     private val target: Double,
@@ -69,7 +76,7 @@ internal enum class Dimming(
     ;
 
     /** @param light How bright the picture is, as [lightOf] tells. */
-    fun of(light: Double): Double = (target / light.coerceAtLeast(0.01)).coerceIn(least, most)
+    fun of(light: Double): Double = (target / light.coerceAtLeast(ALMOST_BLACK_COVER)).coerceIn(least, most)
 }
 
 /** How far two dots of one bar may differ in any colour: a compressed picture's bars are never quite even. */
@@ -88,7 +95,7 @@ private const val UNEVEN = 0.02
 internal fun withoutBars(dots: Dots): Cut {
     val left = (0 until dots.width).takeWhile { dots.isEvenColumn(it, like = 0) }.size
     val top = (0 until dots.height).takeWhile { dots.isEvenRow(it, like = 0) }.size
-    val whole = Cut(0, 0, dots.width, dots.height)
+    val whole = Cut(left = 0, top = 0, right = dots.width, bottom = dots.height)
     if (left == dots.width || top == dots.height) return whole
     val right = (dots.width - 1 downTo 0).takeWhile { dots.isEvenColumn(it, like = dots.width - 1) }.size
     val bottom = (dots.height - 1 downTo 0).takeWhile { dots.isEvenRow(it, like = dots.height - 1) }.size

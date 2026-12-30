@@ -22,6 +22,7 @@ import com.calypsan.listenup.client.presentation.player.PlayerProgress
 import com.calypsan.listenup.client.presentation.player.PlayingPartViewModel
 import com.calypsan.listenup.client.presentation.player.PlayerUiState
 import com.calypsan.listenup.client.presentation.player.PlayerViewModel
+import com.calypsan.listenup.client.domain.repository.ImageRepository
 import com.calypsan.listenup.client.domain.repository.LibraryWallRepository
 import com.calypsan.listenup.client.domain.repository.WallBook
 import com.calypsan.listenup.client.domain.repository.drawOrEmpty
@@ -43,7 +44,7 @@ internal fun ProvideScreenRest(
     val isTelevision = remember(context) { DeviceContextProvider(context).detect().isLeanback }
     CompositionLocalProvider(LocalScreenRest provides rest.takeIf { isTelevision }, content = content)
     if (isTelevision) {
-        val painter = remember(context, rest) { CoverPainter(context) { rest.drawWall(it) } }
+        val painter = remember(context, rest) { CoverPainter(context) { rest.library } }
         ListenUpTheme(darkTheme = true, dynamicColor = false) { ScreenRestHost(rest, painter, ::lightOfCover) }
     }
 }
@@ -54,20 +55,21 @@ internal fun RestOverPlayingBook(
     viewModel: PlayerViewModel,
     parts: PlayingPartViewModel,
     wall: LibraryWallRepository = koinInject(),
+    images: ImageRepository = koinInject(),
 ) {
     val rest = LocalScreenRest.current ?: return
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val loaded = (state as? PlayerUiState.Loaded)?.takeIf { it.phase.isListening || it.phase == PlayerPhase.Paused }
     val playing = loaded?.book
     val chapter = loaded?.chapterName
-    val isPlaying = loaded?.phase?.isListening == true
+    val isPlaying = loaded != null && loaded.phase.isListening
     val partState by parts.uiState.collectAsStateWithLifecycle()
     val part = partState.part?.takeIf { it.bookId.value == playing?.id }
-    DisposableEffect(rest, wall) {
-        rest.drawWall = { playingId -> wall.drawOrEmpty(BookId(playingId)).map { it.toRestingCover() } }
+    DisposableEffect(rest, wall, images) {
+        rest.library = OpenLibrary(wall, images)
         onDispose {
             rest.covers = []
-            rest.drawWall = { [] }
+            rest.library = null
         }
     }
     DisposableEffect(rest, playing, part, chapter, isPlaying) {
@@ -87,6 +89,19 @@ internal fun RestOverPlayingBook(
                 )
             }
         onDispose { rest.book = null }
+    }
+}
+
+private class OpenLibrary(
+    private val wall: LibraryWallRepository,
+    private val images: ImageRepository,
+) : RestingLibrary {
+    override suspend fun drawWall(playingBookId: String): List<RestingCover> =
+        wall.drawOrEmpty(BookId(playingBookId)).map { it.toRestingCover() }
+
+    override suspend fun fetchCover(bookId: String): String? {
+        val id = BookId(bookId)
+        return if (images.awaitBookCoverCached(id)) images.getBookCoverPath(id) else null
     }
 }
 

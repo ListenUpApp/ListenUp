@@ -117,12 +117,16 @@ internal fun stillAt(seconds: Double): StandingStill {
         behind = takenAt(here),
         over = takenAt(next),
         overShows = if (isEven) eased(melted) else 1 - eased(melted),
-        turn = if (melted > 0.5) turn + 1 else turn,
+        turn = if (2 * melted > 1) turn + 1 else turn,
         frontShows = if (melted < 0) 1.0 else eased(abs(2 * melted - 1)),
     )
 }
 
-private fun takenAt(turn: Int): Double = turn * 97.0 + 20
+/** Far enough apart that no cover stands where another just was. */
+private const val TAKEN_APART = 97.0
+private const val FIRST_TAKEN = 20.0
+
+private fun takenAt(turn: Int): Double = turn * TAKEN_APART + FIRST_TAKEN
 
 /** Where the front stands the [turn]th time, given how [wide] and [tall] it is. */
 internal fun frontStillAt(
@@ -193,7 +197,14 @@ internal data class RestingLight(
     fun turned(
         mood: RestingMood,
         seconds: Double,
-    ): RestingLight = if (mood == this.mood) this else RestingLight(mood, seconds, sheetAt(seconds), wordsAt(seconds))
+    ): RestingLight =
+        if (mood ==
+            this.mood
+        ) {
+            this
+        } else {
+            RestingLight(mood, since = seconds, sheetBefore = sheetAt(seconds), wordsBefore = wordsAt(seconds))
+        }
 
     private fun settled(
         before: Double,

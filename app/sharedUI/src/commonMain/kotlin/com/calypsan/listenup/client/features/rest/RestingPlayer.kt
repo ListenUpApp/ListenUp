@@ -112,10 +112,12 @@ internal fun RestingPlayer(
         standing?.value?.let { frontStillAt(it.turn, FRONT_WIDE, tall) }
             ?: frontAt(seconds.doubleValue, FRONT_WIDE, tall)
 
-    fun frontShows(): Double = standing?.value?.frontShows ?: 1.0
+    fun still(): StandingStill? = standing?.value
+
+    fun frontShows(): Double = still()?.frontShows ?: 1.0
 
     Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = AbsoluteAlignment.TopLeft) {
-        Behind(pictures.behind, at = { standing?.value?.behind ?: seconds.doubleValue })
+        Behind(pictures.behind, at = { still()?.behind ?: seconds.doubleValue })
         if (standing != null) {
             Behind(pictures.behind, at = { standing.value.over }, shows = { standing.value.overShows })
         }
@@ -274,7 +276,7 @@ private fun DrawScope.drawShade(
         scale(1f, (SHADE_TALL / SHADE_WIDE).toFloat(), pivot = Offset.Zero)
     }) {
         drawCircle(
-            Brush.radialGradient(*shadeStops, center = Offset.Zero, radius = radius),
+            Brush.radialGradient(colorStops = shadeStops, center = Offset.Zero, radius = radius),
             radius = radius,
             center = Offset.Zero,
         )

@@ -107,7 +107,9 @@ class CoverPainterTest {
         coverPath: String?,
     ) = RestingCover("b$number", "Tide Table $number", coverPath, coverHash = null, author = "Ida Fenwick")
 
-    private fun painter(wall: List<RestingCover> = []) = CoverPainter(RuntimeEnvironment.getApplication()) { wall }
+    private fun painter(library: RestingLibrary = FakeRestingLibrary()) = CoverPainter(RuntimeEnvironment.getApplication()) { library }
+
+    private fun painter(wall: List<RestingCover>) = painter(FakeRestingLibrary(wall))
 
     @Test
     fun `the wall is one picture, its covers asked for once each, one by one, no larger than they are shown`() =
@@ -132,6 +134,19 @@ class CoverPainterTest {
             // The second row goes on at the left where it ends at the right.
             Color.red(dots.getPixel(1, 400)).shouldBeInRange(30..110)
             Color.red(dots.getPixel(1638, 400)).shouldBeInRange(30..110)
+        }
+
+    @Test
+    fun `a cover that isn't on the device is fetched through the library, and one that can't be had is drawn`() =
+        runTest {
+            val file = coverFile(Color.RED)
+            val library = FakeRestingLibrary { bookId -> file.takeIf { bookId == "saltmarsh" } }
+            val away = book(coverPath = null).copy(coverHash = "h1")
+            painter(library).paint(away, behind = null)
+            asked.single().first shouldBe file
+            painter(library).paint(away.copy(id = "orbit"), behind = null)
+            asked shouldHaveSize 1
+            library.fetched shouldBe ["saltmarsh", "orbit"]
         }
 
     @Test

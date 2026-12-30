@@ -26,10 +26,10 @@ import coil3.request.bitmapConfig
 import coil3.size.Precision
 import coil3.size.Scale
 import coil3.toBitmap
-import com.calypsan.listenup.client.design.components.findCover
 import com.calypsan.listenup.client.domain.repository.LIBRARY_WALL_COLUMNS
 import com.calypsan.listenup.client.domain.repository.LIBRARY_WALL_ROWS
 import com.calypsan.listenup.client.widget.generatedCover
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -68,21 +68,28 @@ private const val CLEAR = 1
  * Makes a resting screen's pictures with the covers on this device, or the server's. One at a time, each decoded no
  * larger than it is shown and let go before the next, and none of them into the app's own image cache.
  *
- * @param drawWall Which books stand behind the one it is given, place by place, or none.
+ * @param library The library that is open, if one is.
  */
 internal class CoverPainter(
     private val context: Context,
-    private val drawWall: suspend (playingBookId: String) -> List<RestingCover>,
+    private val worker: CoroutineDispatcher = Dispatchers.Default,
+    private val library: () -> RestingLibrary?,
 ) : RestingPainter {
     override suspend fun paint(
         book: RestingBook,
         behind: Backdrop?,
     ): RestingPictures =
-        withContext(Dispatchers.Default) {
+        withContext(worker) {
             val dot = context.resources.displayMetrics.density / DOTS_TO_A_DP
             val cover =
                 coverOf(
-                    RestingCover(book.id, book.title, book.coverPath, book.coverHash, book.author),
+                    RestingCover(
+                        bookId = book.id,
+                        title = book.title,
+                        coverPath = book.coverPath,
+                        coverHash = book.coverHash,
+                        author = book.author,
+                    ),
                     side = (WIDE_COVER * dot).roundToInt(),
                     waits = CoverWaits,
                 )
@@ -118,7 +125,7 @@ internal class CoverPainter(
         Canvas(picture).withTranslation(CLEAR.toFloat(), CLEAR.toFloat()) {
             val wideAsShown = across.toFloat()
             val tallAsShown = down.toFloat()
-            val paint = cover.paint(cut, wideAsShown, tallAsShown, Dimming.FRONT)
+            val paint = cover.paint(cut, wide = wideAsShown, tall = tallAsShown, dimming = Dimming.FRONT)
             drawRoundRect(0f, 0f, wideAsShown, tallAsShown, COVER_ROUNDING * dot, COVER_ROUNDING * dot, paint)
         }
         val density = context.resources.displayMetrics.density
@@ -126,7 +133,7 @@ internal class CoverPainter(
     }
 
     private suspend fun wallBehind(bookId: String): Backdrop.Wall? {
-        val places = drawWall(bookId)
+        val places = library()?.drawWall(bookId).orEmpty()
         if (places.size < LIBRARY_WALL_ROWS * LIBRARY_WALL_COLUMNS) return null
         val picture = createBitmap(WALL_PICTURE_WIDE, WALL_PICTURE_TALL)
         val canvas = Canvas(picture)
@@ -135,7 +142,8 @@ internal class CoverPainter(
         val began = TimeSource.Monotonic.markNow()
         for ([cover, standsAt] in places.withIndex().groupBy({ it.value }, { it.index })) {
             val decoded = coverOf(cover, side, waits = WallWaits - began.elapsedNow())
-            val paint = decoded.paint(withoutBars(decoded.dots()), WALL_COVER, WALL_COVER, Dimming.WALL)
+            val paint =
+                decoded.paint(withoutBars(decoded.dots()), wide = WALL_COVER, tall = WALL_COVER, dimming = Dimming.WALL)
             canvas.withScale(
                 x = WALL_PICTURE_WIDE / WALL_WIDTH.toFloat(),
                 y = WALL_PICTURE_TALL / WALL_HEIGHT.toFloat(),
@@ -179,21 +187,23 @@ internal class CoverPainter(
         waits: Duration,
     ): Bitmap =
         withTimeoutOrNull(waits) { decode(cover, side) }
-            ?: generatedCover(cover.bookId, cover.title, cover.author, side, radiusPx = 0f)
+            ?: generatedCover(
+                bookId = cover.bookId,
+                title = cover.title,
+                author = cover.author,
+                sidePx = side,
+                radiusPx = 0f,
+            )
 
     private suspend fun decode(
         cover: RestingCover,
         side: Int,
     ): Bitmap? {
-        val path = cover.coverPath
-        val source =
-            when {
-                path != null -> ImageRequest.Builder(context).data(path)
-                cover.coverHash == null -> return null
-                else -> findCover(context, cover.bookId, cover.coverHash, keep = false).newBuilder()
-            }
+        val path = cover.coverPath ?: cover.coverHash?.let { library()?.fetchCover(cover.bookId) } ?: return null
         val request =
-            source
+            ImageRequest
+                .Builder(context)
+                .data(path)
                 .size(side, side)
                 .scale(Scale.FILL)
                 .precision(Precision.INEXACT)
@@ -201,7 +211,8 @@ internal class CoverPainter(
                 .bitmapConfig(Bitmap.Config.ARGB_8888)
                 .allowHardware(false)
                 .build()
-        return (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap()
+        val result = SingletonImageLoader.get(context).execute(request) as? SuccessResult ?: return null
+        return result.image.toBitmap()
     }
 }
 
@@ -213,21 +224,24 @@ private fun Bitmap.paint(
     dimming: Dimming,
 ): Paint {
     val scale = maxOf(wide / cut.width, tall / cut.height)
-    val let = dimming.of(lightOf(dots(cut))).toFloat()
+    val share = dimming.of(lightOf(dots(cut))).toFloat()
     val place =
         Matrix().apply {
             setTranslate(-(cut.left + cut.width / 2f), -(cut.top + cut.height / 2f))
             postScale(scale, scale)
             postTranslate(wide / 2, tall / 2)
         }
+    val picture = BitmapShader(this, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+    picture.setLocalMatrix(place)
+    val turnedDown = ColorMatrix()
+    turnedDown.setScale(share, share, share, 1f)
     return Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG).apply {
-        colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setScale(let, let, let, 1f) })
-        shader =
-            BitmapShader(this@paint, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(place) }
+        colorFilter = ColorMatrixColorFilter(turnedDown)
+        shader = picture
     }
 }
 
-private fun Bitmap.dots(cut: Cut = Cut(0, 0, width, height)): Dots {
+private fun Bitmap.dots(cut: Cut = Cut(left = 0, top = 0, right = width, bottom = height)): Dots {
     val colours = IntArray(cut.width * cut.height)
     getPixels(colours, 0, cut.width, cut.left, cut.top, cut.width, cut.height)
     return Dots(colours, cut.width, cut.height)

@@ -169,7 +169,9 @@ internal fun RestingScreen(
             .background(Color.Black),
         contentAlignment = AbsoluteAlignment.TopLeft,
     ) {
-        Stage(book, painter, pictures, seconds) { Library(covers, lightOf, seconds) }
+        Stage(book = book, painter = painter, pictures = pictures, seconds = seconds) {
+            Library(covers, lightOf, seconds)
+        }
     }
 }
 
@@ -247,7 +249,11 @@ private fun Stage(
     val drawn = painted
     when (onStage.first) {
         Shows.BOOK -> {
-            if (here != null && drawn?.bookId == here.id) RestingPlayer(here, drawn, light, seconds)
+            if (here != null &&
+                drawn?.bookId == here.id
+            ) {
+                RestingPlayer(book = here, pictures = drawn, light = light, seconds = seconds)
+            }
         }
 
         Shows.DARK -> {}

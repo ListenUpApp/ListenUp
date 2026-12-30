@@ -46,6 +46,15 @@ data class RestingCover(
     val author: String = "",
 )
 
+/** Where a resting screen's covers come from. */
+internal interface RestingLibrary {
+    /** Draws the covers behind the playing book, row by row, or none where there are too few. */
+    suspend fun drawWall(playingBookId: String): List<RestingCover>
+
+    /** The file of a cover that wasn't on the device yet, or null if it can't be had. It keeps no visible cover waiting. */
+    suspend fun fetchCover(bookId: String): String?
+}
+
 /**
  * Whether the screen of a television rests. A picture that stands still for hours leaves its mark on an OLED screen, so
  * when nobody has pressed anything for a while something mostly black takes its place.
@@ -63,8 +72,8 @@ class ScreenRest {
     /** From the library that is open. Empty while none is: then nobody's books show. */
     var covers by mutableStateOf<List<RestingCover>>([])
 
-    /** Draws the covers behind a playing book, row by row, from the library that is open. */
-    var drawWall: suspend (playingBookId: String) -> List<RestingCover> = { [] }
+    /** The library that is open, for the covers behind a playing book. */
+    internal var library: RestingLibrary? = null
 
     private val presses = MutableStateFlow(0)
 
