@@ -166,7 +166,25 @@ enum HomePage: Equatable {
     /// The most books the first row holds.
     static let mostInFirstRow = 10
 
-    init(_ sources: HomeSources) {
+    /// The covers that show while the library arrives.
+    var coversSoFar: [HomeCard] {
+        switch self {
+        case .arriving(_, let soFar), .stopped(_, let soFar):
+            if case .books(let books) = soFar?.content { books } else { [] }
+        case .loading, .failed, .empty, .rows: []
+        }
+    }
+
+    /// The covers on screen, as they are now, and after them the new ones. The newest books would push each other out
+    /// about twice a second.
+    private static func kept(_ shown: [HomeCard], with recent: [HomeCard]) -> [HomeCard] {
+        let kept = shown.map { card in recent.first { $0.id == card.id } ?? card }
+        let added = recent.filter { card in !shown.contains { $0.id == card.id } }
+        return Array((kept + added).prefix(mostInFirstRow))
+    }
+
+    /// `shown` is what `coversSoFar` was on the page before this one.
+    init(_ sources: HomeSources, shown: [HomeCard] = []) {
         guard let listening = sources.listening.value else {
             self = if case .failed = sources.listening { .failed(sources.failure ?? "") } else { .loading }
             return
@@ -175,7 +193,7 @@ enum HomePage: Equatable {
         let started = Self.started(listening, loaded: sources.loaded)
         if started.isEmpty, listening.notice != .listeningNotLoaded {
             if listening.isArriving {
-                let soFar = HomeRow(.soFar, .books(recent))
+                let soFar = HomeRow(.soFar, .books(Self.kept(shown, with: recent)))
                 if let notice = listening.notice {
                     self = .stopped(notice, soFar: soFar)
                 } else {

@@ -23,6 +23,7 @@ import com.calypsan.listenup.client.features.shell.ShellDestination
 import com.calypsan.listenup.client.features.shell.ShellStart
 import com.calypsan.listenup.client.features.tv.ReelActions
 import com.calypsan.listenup.client.features.tv.RowActions
+import com.calypsan.listenup.client.features.tv.TvBook
 import com.calypsan.listenup.client.features.tv.TvHomeActions
 import com.calypsan.listenup.client.features.tv.TvHomeContent
 import com.calypsan.listenup.client.features.tv.TvHomeScreen
@@ -62,6 +63,11 @@ internal fun TvShellEntry(routes: TvRoutes) {
     }
 }
 
+/** The covers that have been on screen while the library arrives. */
+private class ShownSoFar {
+    var books: List<TvBook> = []
+}
+
 /** Home on a television, over the same view models as every other Home. */
 @Composable
 private fun TvHomeEntry(
@@ -98,6 +104,7 @@ private fun TvHomeEntry(
     val context = LocalContext.current
     val hasMicrophone = remember(context) { context.canHear() }
 
+    val soFar = remember { ShownSoFar() }
     val content =
         remember(homeState, fresh, recent, others, loaded) {
             tvHomeContent(
@@ -107,8 +114,9 @@ private fun TvHomeEntry(
                     recent = recent,
                     others = others,
                     loaded = loaded,
+                    shownSoFar = soFar.books,
                 ),
-            )
+            ).also { soFar.books = (it as? TvHomeContent.Arriving)?.soFar?.books.orEmpty() }
         }
     val rest = LocalScreenRest.current
     // They stay for the other pages, until the library closes (RestOverPlayingBook).

@@ -148,6 +148,20 @@ struct HomePageTests {
         #expect(rows.seen(isSignedOut: true) == rows)
     }
 
+    @Test func coversStayWhileALibraryArrives() {
+        func page(_ recent: [String], after before: HomePage) -> HomePage {
+            var all = sources(.init(isArriving: true))
+            all.recent = .ready(recent.map(card))
+            return HomePage(all, shown: before.coversSoFar)
+        }
+        let first = page(["b", "a"], after: .loading)
+        let second = page(["d", "c", "b"], after: first)
+        #expect(second.coversSoFar.map(\.id) == ["b", "a", "d", "c"])
+        let full = page((0..<10).map { "later \($0)" }, after: second)
+        #expect(full.coversSoFar.count == HomePage.mostInFirstRow)
+        #expect(full.coversSoFar.prefix(4) == second.coversSoFar[...])
+    }
+
     // MARK: - Where the focus goes
 
     private var arriving: HomePage { .arriving(nil, soFar: nil) }
