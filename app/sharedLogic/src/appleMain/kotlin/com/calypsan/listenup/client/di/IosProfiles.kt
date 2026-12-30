@@ -4,6 +4,7 @@ import com.calypsan.listenup.client.data.local.db.originalDatabasePath
 import com.calypsan.listenup.client.data.local.images.AppleStoragePaths
 import com.calypsan.listenup.client.data.profile.DeviceStage
 import com.calypsan.listenup.client.data.profile.ProfileEraser
+import com.calypsan.listenup.client.data.profile.ProfilePhotos
 import com.calypsan.listenup.client.data.profile.ProfileRegistry
 import com.calypsan.listenup.client.data.profile.ProfileUi
 import com.calypsan.listenup.client.data.profile.SharedDevice
@@ -72,6 +73,7 @@ object IosProfiles {
                 },
             storage = storage,
             eraser = ProfileEraser(deviceDir, storage, Path(originalDatabasePath())),
+            photos = ProfilePhotos(deviceDir, registry),
             scope = scope,
             openAtStart = registry.atStart(alwaysAsksWhoIsListening),
             alwaysAsks = alwaysAsksWhoIsListening,

@@ -1,6 +1,13 @@
 import SwiftUI
 @preconcurrency import Shared
 
+/// The photo this device keeps of someone, to draw while their library is closed.
+struct FacePhotoValue: Equatable {
+    let path: String
+    /// How it sits in its circle; nil is the centre crop.
+    var frame: ImageFrameValue?
+}
+
 /// One person on this device, as a native value: the list re-reads it on every diff.
 struct ProfileFaceValue: Identifiable, Equatable {
     let id: String
@@ -13,6 +20,8 @@ struct ProfileFaceValue: Identifiable, Equatable {
     var email: String?
     /// Only signing in again brings their library back.
     var needsSignIn = false
+    /// Nil for their initials.
+    var photo: FacePhotoValue?
 
     /// Never empty.
     var shownName: String { name.isEmpty ? String(localized: "profiles.list_unnamed") : name }
@@ -30,7 +39,8 @@ extension ProfileFaceValue {
     init(_ face: ProfileFace) {
         self.init(
             id: face.id, name: face.name, firstName: face.firstName, userId: face.userId,
-            email: face.email, needsSignIn: face.needsSignIn
+            email: face.email, needsSignIn: face.needsSignIn,
+            photo: face.photo.map { FacePhotoValue(path: $0.path, frame: ImageFrameValue($0.frame)) }
         )
     }
 }

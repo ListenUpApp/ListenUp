@@ -7,6 +7,8 @@ import com.calypsan.listenup.client.features.devicesignin.PinOnPhoneScreen
 import com.calypsan.listenup.client.navigation.rememberServerName
 import com.calypsan.listenup.client.features.profiles.PinSetupEnd
 import com.calypsan.listenup.client.features.profiles.PinSetupScreen
+import com.calypsan.listenup.client.design.components.rememberUserAvatarImage
+import com.calypsan.listenup.client.presentation.profiles.FacePhoto
 import com.calypsan.listenup.client.presentation.profiles.ProfileFace
 import com.calypsan.listenup.client.presentation.profiles.LeaveToAdd
 import com.calypsan.listenup.client.presentation.profiles.PinGoal
@@ -137,6 +139,7 @@ private fun PinSetupEntry(
     val users: UserRepository = koinInject()
     val user by remember(users) { users.observeCurrentUser() }.collectAsStateWithLifecycle(initialValue = null)
     val profiles = LocalDeviceProfiles.current
+    val photo = rememberUserAvatarImage(user?.idString.orEmpty())
     val face =
         ProfileFace(
             id = "",
@@ -144,6 +147,7 @@ private fun PinSetupEntry(
             userId = user?.idString.orEmpty(),
             email = null,
             needsSignIn = false,
+            photo = photo?.let { FacePhoto(path = it.localPath, frame = it.frame, version = it.cacheKey) },
         )
     // A remote is a poor way to type a password, and whoever is here has it on their phone already.
     var asksOnPhone by rememberSaveable(args) { mutableStateOf(args.toAddSomeone) }

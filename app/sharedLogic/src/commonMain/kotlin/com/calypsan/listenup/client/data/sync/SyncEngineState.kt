@@ -50,9 +50,9 @@ internal data class EngineSnapshot(
      */
     val realtimeWanted: Boolean = false,
     /**
-     * Whether this device's first catch-up is running: the engine started against a cursor store that had never
-     * advanced. Home shows "first sync" while it does. Cleared when that catch-up ends, success or failure, so
-     * nothing waits on it forever.
+     * Whether this device's first catch-up is running: the engine started before a pass had got past the books.
+     * Home shows "first sync" while it does. Cleared when that catch-up ends, success or failure, so nothing waits
+     * on it forever.
      */
     val isFirstCatchUp: Boolean = false,
 )

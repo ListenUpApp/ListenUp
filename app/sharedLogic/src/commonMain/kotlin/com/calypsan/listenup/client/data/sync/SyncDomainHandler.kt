@@ -31,14 +31,21 @@ internal interface SyncDomainHandler<T : Any> {
      * and let reconcile repair it.
      *
      * `false` (digest opt-out domains — `playback_positions`): the server digests by an identity
-     * the client never stores, so the reconciler skips the domain entirely. The per-domain cursor
-     * is then the ONLY redelivery mechanism, so the cursor-advance sites
+     * the client never stores, so the reconciler can only compare how many rows there are
+     * ([localLiveCount]), which misses a row that is here but old. The per-domain cursor
+     * is then the only sure redelivery mechanism, so the cursor-advance sites
      * ([SyncCatchUpClient], [SyncEventDispatcher]) must NOT step the cursor past a revision that
      * failed to apply — otherwise `pullSince(cursor)` can never redeliver it and the loss is
      * permanent. Compiled from the descriptor's `DigestParticipation`.
      */
     val hasDigestBackstop: Boolean
         get() = true
+
+    /**
+     * How many live rows this device has, for a domain that opts out of the digest: fewer than the server counts
+     * means rows are missing. Null for every other domain, whose digest says more.
+     */
+    suspend fun localLiveCount(): Int? = null
 
     /**
      * The stable sync id for [item] — the same id used on the firehose envelope and as the local

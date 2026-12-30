@@ -44,12 +44,37 @@ class SyncEngineFirstCatchUpTest :
             }
         }
 
-        test("a store that already holds a cursor never marks a first catch-up") {
+        test("a first pass cut off among the books is still the first when it goes on") {
             runBlocking {
                 val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
                 val db = createInMemoryTestDatabase()
                 try {
-                    SyncCursorStore(db.syncCursorDao()).setCursor(domainName = "tags", revision = 42L)
+                    SyncCursorStore(db.syncCursorDao()).setCursor(domainName = "books", revision = 42L)
+                    val gate = CompletableDeferred<Unit>()
+                    val catchUp = FirstPullGatedCatchUp(gate)
+                    val state = SyncEngineState()
+                    val engine =
+                        buildStartTestEngine(db, state, catchUp, FakeIdempotencySyncStreamClient(state), scope)
+
+                    val started = scope.launch { engine.start(currentUserId = "user-a") }
+                    catchUp.entered.await()
+                    state.value.isFirstCatchUp shouldBe true
+
+                    gate.complete(Unit)
+                    started.join()
+                    state.value.isFirstCatchUp shouldBe false
+                } finally {
+                    db.closeAfterCancelling(scope)
+                }
+            }
+        }
+
+        test("a store whose first pass got past the books never marks a first catch-up") {
+            runBlocking {
+                val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+                val db = createInMemoryTestDatabase()
+                try {
+                    SyncCursorStore(db.syncCursorDao()).setCursor(domainName = "contributors", revision = 42L)
                     val gate = CompletableDeferred<Unit>()
                     val catchUp = FirstPullGatedCatchUp(gate)
                     val state = SyncEngineState()

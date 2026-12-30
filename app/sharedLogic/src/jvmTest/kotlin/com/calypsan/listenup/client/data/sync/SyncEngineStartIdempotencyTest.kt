@@ -154,7 +154,8 @@ internal fun buildStartTestEngine(
     catchUp: CatchUp,
     sse: SyncStreamClient,
     scope: CoroutineScope,
-): SyncEngine = buildEngine(db, state, catchUp, sse, scope)
+    reconciler: SyncReconciler? = null,
+): SyncEngine = buildEngine(db, state, catchUp, sse, scope, reconciler)
 
 private fun buildEngine(
     db: ListenUpDatabase,
@@ -162,6 +163,7 @@ private fun buildEngine(
     catchUp: CatchUp,
     sse: SyncStreamClient,
     scope: CoroutineScope,
+    reconciler: SyncReconciler? = null,
 ): SyncEngine {
     val registry = ClientSyncDomainRegistry()
     registry.register(IdempotencyNoopTagHandler)
@@ -191,7 +193,7 @@ private fun buildEngine(
         store = store,
         catchUp = catchUp,
         syncStreamClient = sse,
-        reconciler = noopSyncReconciler(registry, store, catchUp),
+        reconciler = reconciler ?: noopSyncReconciler(registry, store, catchUp),
         dispatcher = dispatcher,
         presenceRefreshSignal = PresenceRefreshSignal(),
         scope = scope,

@@ -32,6 +32,9 @@ internal interface ProfileAccount {
     /** [person], now and whenever that changes. */
     fun observePerson(): Flow<ProfilePerson?>
 
+    /** Their photo, now and whenever it, its framing or its file changes. Brings the file here when it is missing. */
+    fun observePhoto(): Flow<LibraryPhoto>
+
     /** The server this profile is on, or null when it has none. */
     suspend fun server(): KnownServer?
 

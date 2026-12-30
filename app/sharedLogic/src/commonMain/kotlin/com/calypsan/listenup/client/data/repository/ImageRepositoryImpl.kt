@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.data.repository
 
 import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.api.dto.image.ImageFrame
+import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.client.domain.repository.ServerSupport
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.api.result.AppResult
@@ -12,11 +13,10 @@ import com.calypsan.listenup.client.domain.repository.ImageRepository
 import com.calypsan.listenup.client.domain.repository.ImageStagingRepository
 import com.calypsan.listenup.client.domain.repository.ImageStorage
 import io.github.oshai.kotlinlogging.KotlinLogging
-import kotlinx.atomicfu.locks.reentrantLock
-import kotlinx.atomicfu.locks.withLock
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
 
 private val logger = KotlinLogging.logger {}
 
@@ -37,8 +37,9 @@ internal class ImageRepositoryImpl(
     private val serverSupport: ServerSupport,
 ) : ImageRepository,
     ImageStagingRepository {
-    private val seriesCoverLock = reentrantLock()
-    private val seriesCoversInFlight = mutableSetOf<String>()
+    // An image is whole in memory until it is on disk. Going fast through a library whose images aren't there yet asks
+    // for hundreds within seconds, which is more than a television's app may use altogether.
+    private val fetches = NewestFirstQueue(scope = appScope, atOnce = FETCHES_AT_ONCE)
 
     // ========== Book Cover Operations ==========
 
@@ -46,34 +47,30 @@ internal class ImageRepositoryImpl(
 
     override suspend fun downloadBookCover(bookId: BookId): AppResult<Boolean> = imageDownloader.downloadCover(bookId)
 
-    override fun ensureBookCoverCached(bookId: BookId) {
-        // Fire-and-forget cache warm; a failed background fetch is retried on next access.
-        appScope.launch { val _ = downloadBookCover(bookId) }
-    }
+    // Fire-and-forget cache warms: one that fails is asked for again by whatever shows the image next.
 
-    override fun ensureContributorImageCached(contributorId: String) {
-        appScope.launch { val _ = imageDownloader.downloadContributorImage(contributorId) }
-    }
+    override fun ensureBookCoverCached(bookId: BookId) =
+        fetch("book ${bookId.value}") { imageDownloader.downloadCover(bookId) }
 
-    override fun ensureSeriesCoverCached(seriesId: String) {
-        // One fetch per series at a time. The lock is never held across a suspension point.
-        val isNewFetch = seriesCoverLock.withLock { seriesCoversInFlight.add(seriesId) }
-        if (!isNewFetch) return
-        appScope.launch {
-            try {
-                val _ = imageDownloader.downloadSeriesCover(seriesId)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                logger.warn(e) { "Series cover fetch failed for $seriesId; the next open retries" }
-            } finally {
-                seriesCoverLock.withLock { seriesCoversInFlight.remove(seriesId) }
-            }
+    override fun ensureContributorImageCached(contributorId: String) =
+        fetch("contributor $contributorId") { imageDownloader.downloadContributorImage(contributorId) }
+
+    override fun ensureSeriesCoverCached(seriesId: String) =
+        fetch("series $seriesId") { imageDownloader.downloadSeriesCover(seriesId) }
+
+    override fun ensureUserAvatarCached(userId: String) =
+        fetch("user $userId") { imageDownloader.downloadUserAvatar(userId, forceRefresh = false) }
+
+    private fun fetch(
+        image: String,
+        download: suspend () -> AppResult<Boolean>,
+    ) = fetches.ask(image) {
+        val result =
+            withTimeoutOrNull(FETCH_LIMIT) { download() }
+                ?: AppResult.Failure(TransportError.Timeout(debugInfo = "Not there after $FETCH_LIMIT"))
+        if (result is AppResult.Failure) {
+            logger.warn { "Fetching $image failed: [${result.error.code}] ${result.error.debugInfo}" }
         }
-    }
-
-    override fun ensureUserAvatarCached(userId: String) {
-        appScope.launch { val _ = imageDownloader.downloadUserAvatar(userId, forceRefresh = false) }
     }
 
     override suspend fun saveBookCoverStaging(
@@ -221,5 +218,15 @@ internal class ImageRepositoryImpl(
                 is AppResult.Success -> {}
             }
         }
+    }
+
+    private companion object {
+        const val FETCHES_AT_ONCE = 3
+
+        /**
+         * How long one image may keep its place, all its retries included; without it a server that stops answering
+         * holds every place for minutes. A 1.5 MB cover that shares the line with two others makes it at 1.2 Mbit/s.
+         */
+        val FETCH_LIMIT = 30.seconds
     }
 }
