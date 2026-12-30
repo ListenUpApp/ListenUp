@@ -57,6 +57,7 @@ import com.calypsan.listenup.client.playback.PlaybackStart
 import com.calypsan.listenup.client.playback.PlayerEngine
 import com.calypsan.listenup.client.playback.ProgressTracker
 import com.calypsan.listenup.client.playback.ServerConversion
+import com.calypsan.listenup.client.presentation.player.PlayerUiState
 import com.calypsan.listenup.client.presentation.player.PlayerViewModel
 import com.calypsan.listenup.client.presentation.player.PlayingPartViewModel
 import com.calypsan.listenup.client.presentation.readingorder.PartStarterViewModel
@@ -137,9 +138,13 @@ class PlayNextOffersTheWayBackTest {
 
     private fun placeIn(bookId: String): Long? = runBlocking { (positions.get(BookId(bookId)) as AppResult.Success).data?.positionMs }
 
-    private fun show() {
+    /** Plays something by [start], with the player open: it opens once there is a book to show. */
+    private fun listen(start: () -> Unit) {
         composeRule.showForPicture(isDark = false) { App() }
+        composeRule.runOnIdle(start)
+        waitUntil("something plays") { player.uiState.value is PlayerUiState.Loaded && engine.phase.value == EnginePhase.PLAYING }
         composeRule.runOnIdle { player.expand() }
+        waitUntil("the player is open") { isPlayerOpen() }
     }
 
     /** The app around the player: the page under it, and its two snackbars. */
@@ -201,11 +206,11 @@ class PlayNextOffersTheWayBackTest {
 
     private fun undos() = composeRule.onAllNodesWithText("Undo").fetchSemanticsNodes().size
 
+    private fun isPlayerOpen() = composeRule.onAllNodesWithContentDescription("Collapse player").fetchSemanticsNodes().isNotEmpty()
+
     private fun closePlayer() {
         composeRule.runOnIdle { player.collapse() }
-        waitUntil("the player has gone") {
-            composeRule.onAllNodesWithContentDescription("Collapse player").fetchSemanticsNodes().isEmpty()
-        }
+        waitUntil("the player has gone") { !isPlayerOpen() }
         composeRule.waitForIdle()
     }
 
@@ -214,9 +219,7 @@ class PlayNextOffersTheWayBackTest {
     }
 
     private fun wholeBookEnds() {
-        show()
-        composeRule.runOnIdle { player.playBook(BookId("lantern")) }
-        waitUntil("the book plays") { engine.phase.value == EnginePhase.PLAYING }
+        listen { player.playBook(BookId("lantern")) }
         composeRule.runOnIdle { engine.end() }
         playNext()
         hear("harbour")
@@ -224,9 +227,7 @@ class PlayNextOffersTheWayBackTest {
     }
 
     private fun storyEnds() {
-        show()
-        composeRule.runOnIdle { graph.koin.get<PartStarterViewModel>().play("bell", askFirst = false) }
-        waitUntil("the story plays") { engine.phase.value == EnginePhase.PLAYING }
+        listen { graph.koin.get<PartStarterViewModel>().play("bell", askFirst = false) }
         composeRule.runOnIdle { engine.seekTo(4 * BOOK_MS / 10) }
         playNext()
         hear("mill")
@@ -248,7 +249,8 @@ class PlayNextOffersTheWayBackTest {
         wholeBookEnds()
         picture("40-undo-in-the-player-phone")
         undoPutsThePlaceBack("harbour")
-        waitFor("The Lantern Room")
+        // The end card again, as before Play next.
+        waitFor("Play next")
         picture("42-after-undo-from-a-book")
     }
 
@@ -257,6 +259,9 @@ class PlayNextOffersTheWayBackTest {
         storyEnds()
         undoPutsThePlaceBack("mill")
         waitFor("The Drowned Bell")
+        // Nothing plays: the story that had ended is ready to play again.
+        composeRule.onNodeWithContentDescription("Play").assertIsDisplayed()
+        engine.loadedBookId.value shouldBe null
         picture("43-after-undo-from-a-story")
     }
 
