@@ -41,6 +41,9 @@ class HomeStorySnapshotExportTest {
 
     private val dir = System.getenv("LU_SNAPSHOT_DIR")
 
+    private val nextStory =
+        [upNextCard(title = "Winter Tales", number = 1, story = "The Lamplighter's Daughter")]
+
     @Before
     fun onlyWhenAsked() {
         assumeTrue("Set LU_SNAPSHOT_DIR to export Home's story cards", !dir.isNullOrBlank())
@@ -73,9 +76,6 @@ class HomeStorySnapshotExportTest {
     @Test
     @Config(qualifiers = "w1000dp-h380dp-xhdpi")
     fun upNextTablet() = export("android-up-next-tablet", HomeWidth.Expanded, upNext = nextStory)
-
-    private val nextStory =
-        [upNextCard(title = "Winter Tales", number = 1, story = "The Lamplighter's Daughter")]
 
     private fun item(
         id: String,

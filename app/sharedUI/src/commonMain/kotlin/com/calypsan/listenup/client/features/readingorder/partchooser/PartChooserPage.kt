@@ -104,7 +104,7 @@ private val PartChooserUiState.Stories.choice: String
 
 /** The two ends and the name if one was typed, to compare. */
 private val PartChooserUiState.Chapters.choice: String
-    get() = "${first?.index} ${last?.index} ${name.takeIf { it != suggestedName }}"
+    get() = [first?.index, last?.index, name.takeIf { it != suggestedName }].joinToString()
 
 /** Whether leaving the page goes back to one that is still there, rather than closing the chooser on the editor. */
 internal val PartChooserUiState.stepsBack: Boolean
