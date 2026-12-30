@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.navigation
 
+import com.calypsan.listenup.client.features.tv.UnderTvBanner
 import com.calypsan.listenup.client.navigation.entries.signInAgainEntries
 import androidx.navigation3.scene.SceneStrategy
 import com.calypsan.listenup.client.features.rest.RestOverPlayingBook
@@ -589,6 +590,29 @@ private fun LibrarySurface(
     }
 }
 
+/** A television's [page] under the connection banner. Everything else has the banner over the page. */
+@Composable
+private fun AboveTvPage(
+    top: NavKey?,
+    page: @Composable () -> Unit,
+) {
+    val routes = tvRoutes()
+    if (routes == null) {
+        page()
+        return
+    }
+    val connection: ConnectionHealthViewModel = koinViewModel()
+    val state by connection.state.collectAsStateWithLifecycle()
+    val isPlayerOpen by routes.player.expanded.collectAsStateWithLifecycle()
+    UnderTvBanner(
+        state = state,
+        isCovered = isPlayerOpen || !showsConnectionBannerOver(top),
+        onSignIn = connection::signIn,
+        onDismiss = connection::dismiss,
+        page = page,
+    )
+}
+
 /** [screens] with the standing offer over them, but not over the reader or the sign-in form, which need the whole screen. */
 @Composable
 private fun UnderStandingOffer(
@@ -596,7 +620,9 @@ private fun UnderStandingOffer(
     screens: @Composable () -> Unit,
 ) {
     val top = backStack.lastOrNull()
-    StandingOfferArea(isShellUp = top == Shell, isAllowed = top != Login && !top.coversPlayer, screens = screens)
+    AboveTvPage(top) {
+        StandingOfferArea(isShellUp = top == Shell, isAllowed = top != Login && !top.coversPlayer, screens = screens)
+    }
 }
 
 /**
@@ -826,7 +852,8 @@ private fun BoxScope.AuthenticatedNavOverlays(
             }
         }
     }
-    if (showsConnectionBannerOver(backStack.lastOrNull())) {
+    // A television has it above the page (AboveTvPage), where it covers nothing.
+    if (tvRoutes == null && showsConnectionBannerOver(top)) {
         ConnectionHealthBanner(
             state = connectionHealth,
             onSignIn = connectionHealthViewModel::signIn,
