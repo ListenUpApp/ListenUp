@@ -111,7 +111,8 @@ internal fun NowPlayingChapterList(
                                 ChapterRow(
                                     row = row,
                                     listed = listed,
-                                    isCurrent = row.index == currentIndex && !isOver,
+                                    isHere = row.index == currentIndex,
+                                    isOver = isOver,
                                     chapterRemainingMs = chapterRemainingMs,
                                     chapterFraction = chapterFraction,
                                     onPick = onPick,
@@ -138,11 +139,14 @@ internal fun NowPlayingChapterList(
 private fun ChapterRow(
     row: PlayerChapterRow,
     listed: ListedChapters,
-    isCurrent: Boolean,
+    /** The book is in this chapter, or stopped in it at its end. */
+    isHere: Boolean,
+    isOver: Boolean,
     chapterRemainingMs: Long,
     chapterFraction: Float,
     onPick: (Int) -> Unit,
 ) {
+    val isCurrent = isHere && !isOver
     val part = row.partItHeads()
     val now: @Composable () -> Unit = {
         Span(attrs = { classes("np-row-now") }) {
@@ -159,6 +163,8 @@ private fun ChapterRow(
         }
         attr("type", "button")
         attr("data-i", row.index.toString())
+        // Where the bar's Chapters and the C key take focus, also once nothing plays any more.
+        if (isHere) attr("data-here", "")
         row.number?.let { attr("data-n", it.toString()) }
         val label = PlayerSheetWords.chapterRowLabel(row, isCurrent, chapterRemainingMs)
         attr("aria-label", listed.spoken(row, label))

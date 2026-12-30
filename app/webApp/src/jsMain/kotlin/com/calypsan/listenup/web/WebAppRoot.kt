@@ -288,9 +288,9 @@ private fun PlayerSurfaces(
     )
 }
 
-/** On `/playing` the chapter list is already on the page: the bar's Chapters takes focus to its current row. */
+/** On `/playing` the chapter list is already on the page: the bar's Chapters takes focus to the chapter the book is in. */
 private fun focusNowPlayingChapters() {
-    (document.querySelector(".np-list .np-row.on") as? HTMLElement)?.focus()
+    (document.querySelector(".np-list .np-row[data-here]") as? HTMLElement)?.focus()
 }
 
 /** What the shell's content lambda reports to [LocalCompositionProbe] each time it runs. */
