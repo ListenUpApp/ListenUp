@@ -16,11 +16,15 @@ import dev.mokkery.mock
 import dev.mokkery.verifySuspend
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.time.Duration.Companion.seconds
 
@@ -259,6 +263,44 @@ class ImageRepositoryImplTest :
             }
         }
 
+        test("a fetch whose connection was closed under it leaves the others their turn") {
+            runTest {
+                val arrived = mutableListOf<String>()
+                val repo =
+                    repositoryFetchingCovers(this) { id ->
+                        if (id.startsWith("cut-off")) throw CancellationException("Parent job is Completed")
+                        arrived += id
+                        AppResult.Success(true)
+                    }
+
+                repeat(10) { repo.ensureBookCoverCached(BookId("waiting-$it")) }
+                repeat(5) { repo.ensureBookCoverCached(BookId("cut-off-$it")) }
+                advanceUntilIdle()
+
+                arrived.size shouldBe 10
+            }
+        }
+
+        test("when the app's scope ends, what waits is no longer fetched") {
+            runTest {
+                val started = mutableListOf<String>()
+                val appScope = CoroutineScope(coroutineContext + Job())
+                val repo =
+                    repositoryFetchingCovers(appScope) { id ->
+                        started += id
+                        delay(1.seconds)
+                        AppResult.Success(true)
+                    }
+
+                repeat(10) { repo.ensureBookCoverCached(BookId("book-$it")) }
+                runCurrent()
+                appScope.cancel()
+                advanceUntilIdle()
+
+                started.size shouldBe 3
+            }
+        }
+
         test("a contributor photo goes up with its frame only on a server that keeps one") {
             runTest {
                 val frame = ImageFrame(0.5, 0.2, 1.5)
@@ -283,3 +325,18 @@ class ImageRepositoryImplTest :
             }
         }
     })
+
+private fun repositoryFetchingCovers(
+    appScope: CoroutineScope,
+    fetch: suspend (String) -> AppResult<Boolean>,
+): ImageRepositoryImpl {
+    val imageDownloader: ImageDownloaderContract = mock()
+    everySuspend { imageDownloader.downloadCover(any()) } calls { args -> fetch(args.arg<BookId>(0).value) }
+    return ImageRepositoryImpl(
+        imageDownloader = imageDownloader,
+        imageStorage = mock(),
+        imageApi = mock(),
+        appScope = appScope,
+        serverSupport = FakeServerSupport(),
+    )
+}
