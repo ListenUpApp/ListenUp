@@ -199,7 +199,7 @@ class MakingOrdersTest :
                 find("dialog .dlg-t").textContent shouldBe "New reading order"
                 find("dialog .ro-series").textContent shouldBe "SeriesCosmere"
                 find("dialog .ro-note").textContent shouldBe
-                    "Books can come from Cosmere and its sub-series. Everyone who can see Cosmere can choose this order."
+                    "Everyone who can see Cosmere can choose this order."
                 awaitFocus { dialogField() }
             }
         }

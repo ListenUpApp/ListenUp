@@ -100,7 +100,7 @@ internal fun NewOrderDialog(
                 autocomplete = "off",
             )
             OrderSeriesRow(state.seriesName)
-            P(attrs = { classes("ro-note") }) { Text(whoCanChoose(state.seriesName, state.childSeries.isNotEmpty())) }
+            P(attrs = { classes("ro-note") }) { Text(whoCanChoose(state.seriesName)) }
             DialogActions(
                 confirmLabel = "Create",
                 onConfirm = {},

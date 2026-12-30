@@ -103,14 +103,8 @@ internal fun deletionBody(followers: OrderFollowersUi): String =
         }
     }
 
-/** The note under the series' name: who can choose the order, and where its books can come from. */
-internal fun whoCanChoose(
-    seriesName: String,
-    hasSubSeries: Boolean,
-): String {
-    val everyone = "Everyone who can see $seriesName can choose this order."
-    return if (hasSubSeries) "Books can come from $seriesName and its sub-series. $everyone" else everyone
-}
+/** The note under the series' name: who can choose the order. */
+internal fun whoCanChoose(seriesName: String): String = "Everyone who can see $seriesName can choose this order."
 
 private const val AT_THE_END = "will be added at the end"
 

@@ -130,7 +130,7 @@ private fun OrderPanel(
                     onTyping = actions.onClearNameError,
                 )
                 OrderSeriesRow(state.seriesName)
-                P(attrs = { classes("ro-note") }) { Text(whoCanChoose(state.seriesName, state.hasSubSeries)) }
+                P(attrs = { classes("ro-note") }) { Text(whoCanChoose(state.seriesName)) }
                 OrderRows(state, actions, undoRequest)
             }
         }
