@@ -3,19 +3,18 @@ package com.calypsan.listenup.client.appfunctions
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.assistant.AssistantPlayerConnection
-import com.calypsan.listenup.client.assistant.AssistantQueries
 import com.calypsan.listenup.client.testing.SlowStartRig
 import com.calypsan.listenup.core.BookId
 import dev.mokkery.mock
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class) // runCurrent
 class SessionAssistantStarterTest :
@@ -29,7 +28,7 @@ class SessionAssistantStarterTest :
                         SessionAssistantStarter(
                             connection = AssistantPlayerConnection(mock(), rig.session),
                             starter = rig.starter,
-                            library = AssistantLibrary(AssistantQueries(mock(), mock(), mock(), mock(), mock()), mock(), mock(), mock()),
+                            nameOf = { null },
                         )
                     runCurrent()
                     val answer = async(start = CoroutineStart.UNDISPATCHED) { starter.play(BookId("b1"), within = 10.seconds) }

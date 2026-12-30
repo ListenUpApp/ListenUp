@@ -10,20 +10,27 @@ import com.calypsan.listenup.api.error.ValidationError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.TestData
 import com.calypsan.listenup.client.domain.WeeklyStats
+import com.calypsan.listenup.client.domain.model.BookPart
+import com.calypsan.listenup.client.domain.model.BookPartInProgress
 import com.calypsan.listenup.client.domain.model.ContinueListeningBook
 import com.calypsan.listenup.client.domain.model.SearchHit
 import com.calypsan.listenup.client.domain.model.SearchHitType
 import com.calypsan.listenup.client.domain.model.SearchResult
 import com.calypsan.listenup.client.domain.model.Shelf
 import com.calypsan.listenup.client.domain.model.ShelfDetail
+import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
 import com.calypsan.listenup.client.domain.repository.SearchRepository
 import com.calypsan.listenup.client.domain.repository.ShelfRepository
 import com.calypsan.listenup.client.domain.repository.StatsRepository
+import com.calypsan.listenup.client.playback.KnownParts
+import com.calypsan.listenup.client.playback.NoPartsOnRecord
+import com.calypsan.listenup.client.playback.PartsOnRecord
 import com.calypsan.listenup.client.playback.PlaybackStarter
 import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.playback.PlayerSessionRig
 import com.calypsan.listenup.client.playback.PlayerSessionState
 import com.calypsan.listenup.client.playback.SleepTimerMode
+import com.calypsan.listenup.client.playback.playingPart
 import com.calypsan.listenup.client.test.fake.BusyDatabase
 import com.calypsan.listenup.client.test.fake.FakeBookRepository
 import com.calypsan.listenup.client.test.fake.FakeHomeRepository
@@ -379,6 +386,47 @@ class AssistantIntentsTest :
             rig.engine.loaded.phase shouldBe PlayerPhase.Playing
         }
 
+        test("a book left in a story is started and answered as that story, while it still loads too") {
+            runTest {
+                val story = playingPart(BookId("b1"), startMs = 100_000, endMs = 200_000, bookDurationMs = 300_000)
+                val rig = IntentsRig(this, KnownParts(story))
+                try {
+                    rig.engine.withBook("b1")
+                    val _ =
+                        rig.engine.positions.savePlaybackState(
+                            BookId("b1"),
+                            PlaybackUpdate.PeriodicUpdate(150_000, speed = 1f, readingOrderEntryId = story.entryId.value),
+                        )
+                    val ready = CompletableDeferred<Unit>()
+                    rig.engine.engine.loadSuspension = { ready.await() }
+                    runCurrent()
+
+                    rig.intents.playBook("b1") shouldBe AssistantStart("b1", story.name, isStillStarting = true, null)
+                    ready.complete(Unit)
+                    runCurrent()
+                } finally {
+                    rig.engine.close()
+                }
+            }
+        }
+
+        intentsTest("the book the player holds as itself is answered by its title") { rig ->
+            rig.engine.withBook("b1")
+            runCurrent()
+            rig.intents.playBook("b1").bookTitle shouldBe rig.titleOf("b1")
+        }
+
+        intentsTest("continue listening names the stories, and still answers their books") { rig ->
+            val inStory =
+                inProgress("b1").copy(part = BookPartInProgress(BookPart("e1", "The Snow Queen"), 40, 60_000L))
+            rig.home.continueListeningBooks = [inStory, inProgress("gone"), inProgress("b2")]
+
+            val answer = rig.intents.continueListening(null)
+
+            answer.books.map { it.id.value } shouldBe ["b1", "b2"]
+            answer.names shouldBe ["The Snow Queen", inProgress("b2").title]
+        }
+
         intentsTest("with nothing to resume, the answer names no book and no refusal") { rig ->
             runCurrent()
 
@@ -470,6 +518,7 @@ private fun FunSpec.intentsTest(
  */
 private class IntentsRig(
     scope: TestScope,
+    partsOnRecord: PartsOnRecord = NoPartsOnRecord,
 ) {
     val search = FakeSearch()
     val books = FakeBookRepository(["b1", "b2", "b3", "b4", "b5", "b6"].map { TestData.bookListItem(id = it) })
@@ -480,7 +529,7 @@ private class IntentsRig(
     val signIn = FakeSignIn()
     val player = FakeAssistantPlayer()
     val playerState = MutableStateFlow<PlayerSessionState>(player.loadedBook!!)
-    val engine = PlayerSessionRig(scope)
+    val engine = PlayerSessionRig(scope, partsOnRecord = partsOnRecord)
     val intents =
         AssistantIntents(
             queries = AssistantQueries(search, books, home, stats, signIn),
@@ -496,6 +545,7 @@ private class IntentsRig(
                 ),
             signIn = signIn,
             books = books,
+            names = engine.playedName,
             inbox = inbox,
             playerState = playerState,
             timeSource = scope.testScheduler.timeSource,

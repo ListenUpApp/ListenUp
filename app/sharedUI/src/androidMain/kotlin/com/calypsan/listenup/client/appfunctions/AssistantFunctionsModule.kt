@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.appfunctions
 import com.calypsan.listenup.client.assistant.AssistantPlayerConnection
 import com.calypsan.listenup.client.assistant.AssistantReadiness
 import com.calypsan.listenup.client.assistant.AssistantSignIn
+import com.calypsan.listenup.client.assistant.PlayedName
 import com.calypsan.listenup.client.di.androidAssistantCoreModule
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.module
@@ -28,6 +29,8 @@ internal val assistantFunctionsModule =
         }
         single { AssistantShelves(shelving = get()) }
         single { AssistantPlayerControls(commands = get(), signIn = get()) }
-        single<AssistantStarter> { SessionAssistantStarter(connection = get(), starter = get(), library = get()) }
+        single<AssistantStarter> {
+            SessionAssistantStarter(connection = get(), starter = get(), nameOf = get<PlayedName>()::of)
+        }
         single { AssistantPlayback(signIn = get(), starter = get()) }
     }

@@ -105,7 +105,7 @@ class AssistantPlayerCommands(
 data class CommandedBook(
     /** The book's id. */
     val bookId: BookId,
-    /** The book's title, or null when this device has none for it. */
+    /** What the book goes by, the story of it that is loaded or its title ([PlayedName]); null when this device has none. */
     val title: String?,
 )
 

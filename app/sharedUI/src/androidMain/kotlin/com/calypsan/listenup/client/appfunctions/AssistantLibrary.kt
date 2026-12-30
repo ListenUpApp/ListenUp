@@ -50,10 +50,10 @@ internal class AssistantLibrary(
             val credited = authorsById[book.bookId] ?: return@mapNotNull null
             AudiobookInProgress(
                 bookId = book.bookId,
-                title = book.title,
+                title = book.shownTitle,
                 authors = credited,
-                progressPercent = book.progressPercent,
-                remainingSeconds = book.timeRemainingMs / MS_PER_SECOND,
+                progressPercent = book.shownPercent,
+                remainingSeconds = book.shownRemainingMs / MS_PER_SECOND,
                 isDownloaded = book.isDownloaded,
             )
         }
@@ -69,9 +69,6 @@ internal class AssistantLibrary(
             topGenres = week.topGenres.map { it.genreName },
         )
     }
-
-    /** [bookId]'s title, or null when this device doesn't have the book. */
-    suspend fun titleOf(bookId: BookId): String? = books.getBookListItem(bookId.value)?.title
 
     private companion object {
         const val MS_PER_SECOND = 1_000L

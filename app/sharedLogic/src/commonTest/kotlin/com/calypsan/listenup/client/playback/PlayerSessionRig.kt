@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.playback
 
 import com.calypsan.listenup.client.TestData
+import com.calypsan.listenup.client.assistant.PlayedName
 import com.calypsan.listenup.client.data.repository.LoadedBookRepositoryImpl
 import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
@@ -98,6 +99,8 @@ internal class PlayerSessionRig(
             scope = scope,
             nowMillis = { nowMs },
         )
+
+    val playedName = PlayedName(session, activePositions, partsOnRecord, books)
 
     /** Put [id] in the local mirror: a live row, its detail and its chapters. The engine prepares the same. */
     fun withBook(

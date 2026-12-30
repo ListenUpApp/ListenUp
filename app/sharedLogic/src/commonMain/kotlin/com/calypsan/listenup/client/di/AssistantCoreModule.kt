@@ -6,6 +6,7 @@ import com.calypsan.listenup.client.assistant.AssistantQueries
 import com.calypsan.listenup.client.assistant.AssistantReadiness
 import com.calypsan.listenup.client.assistant.AssistantShelving
 import com.calypsan.listenup.client.assistant.AssistantSignIn
+import com.calypsan.listenup.client.assistant.PlayedName
 import com.calypsan.listenup.client.assistant.SessionAssistantPlayer
 import org.koin.dsl.module
 
@@ -18,7 +19,8 @@ import org.koin.dsl.module
  */
 internal val assistantCoreModule =
     module {
-        single { AssistantReadiness(signIn = get(), session = get(), books = get()) }
+        single { PlayedName(session = get(), positions = get(), partsOnRecord = get(), books = get()) }
+        single { AssistantReadiness(signIn = get(), session = get(), books = get(), names = get()) }
         single { AssistantQueries(search = get(), books = get(), home = get(), stats = get(), signIn = get()) }
         single { AssistantShelving(shelves = get(), books = get(), signIn = get()) }
         single<AssistantPlayer> { SessionAssistantPlayer(session = get(), readiness = get()) }
