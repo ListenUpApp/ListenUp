@@ -22,19 +22,10 @@ internal class TvRoutes(
     val parts: PlayingPartViewModel,
 ) {
     /**
-     * Whether the page that shows is made for a television. Those lead to the player themselves, or are left with one
-     * press of Back, and so need no bar for it.
+     * Whether the page that shows needs no bar for the player. Those made for a television lead there themselves, or are
+     * left with one press of Back; on those that let somebody in, the bar would only be in the way of the buttons.
      */
-    fun showsPlayerItself(): Boolean =
-        when (backStack.lastOrNull()) {
-            Shell, MyShelves, Settings, Licenses -> true
-
-            is TvSearch, is BookDetail, is SeriesDetail, is ContributorDetail, is ContributorBooks, is ShelfDetail,
-            is LicenseDetail,
-            -> true
-
-            else -> false
-        }
+    fun showsPlayerItself(): Boolean = backStack.lastOrNull().needsNoPlayerBar()
 
     fun openLibrary() {
         backStack.popBackTo(Shell)
@@ -70,6 +61,20 @@ internal class TvRoutes(
         player.expand()
     }
 }
+
+/** See [TvRoutes.showsPlayerItself]. */
+internal fun NavKey?.needsNoPlayerBar(): Boolean =
+    when (this) {
+        Shell, MyShelves, Settings, Licenses -> true
+
+        is TvSearch, is BookDetail, is SeriesDetail, is ContributorDetail, is ContributorBooks, is ShelfDetail,
+        is LicenseDetail,
+        -> true
+
+        Login, ForgotPassword, LibrarySetup -> true
+
+        else -> false
+    }
 
 /** Set for the whole library; read it with [tvRoutes]. */
 internal val LocalTvRoutes = staticCompositionLocalOf<TvRoutes?> { null }
