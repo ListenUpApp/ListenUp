@@ -9,7 +9,6 @@ import com.calypsan.listenup.client.design.components.LocalSnackbarHostState
 import com.calypsan.listenup.client.design.components.LocalStandingOffer
 import com.calypsan.listenup.client.design.components.StandingOffer
 import com.calypsan.listenup.client.design.components.showInstead
-import com.calypsan.listenup.client.domain.history.HistoryPlace
 import com.calypsan.listenup.client.presentation.history.ListeningHistoryEvent
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -37,7 +36,7 @@ internal fun HistoryJumpSnackbar(events: Flow<ListeningHistoryEvent>) {
             when (event) {
                 is ListeningHistoryEvent.Jumped -> {
                     standing.offerJumpUndo(
-                        place = event.place,
+                        message = { getString(Res.string.history_playing_from, placeMessage(event.place)) },
                         messages = messages,
                         awaitPlaying = event.undo::awaitPlaying,
                         canUndo = event.undo::canUndo,
@@ -55,12 +54,12 @@ internal fun HistoryJumpSnackbar(events: Flow<ListeningHistoryEvent>) {
 }
 
 /**
- * "Playing from Ch 14 · 0:31", once [awaitPlaying] says so. With Undo, which runs [undo], if it then [canUndo]: up
+ * Says [message], "Playing from Ch 14 · 0:31", once [awaitPlaying] says so. With Undo, which runs [undo], if it then [canUndo]: up
  * until that is pressed, or [awaitSpent] answers, or ✕ or closing the app takes it away, which runs [letGo]. Otherwise
  * one of the [messages], which leaves by itself.
  */
 internal fun StandingOffer.offerJumpUndo(
-    place: HistoryPlace,
+    message: suspend () -> String,
     messages: SnackbarHostState,
     awaitPlaying: suspend () -> Boolean,
     canUndo: () -> Boolean,
@@ -69,9 +68,9 @@ internal fun StandingOffer.offerJumpUndo(
     undo: () -> Unit,
 ) = replaceWith(onAppClosed = letGo) {
     if (!awaitPlaying()) return@replaceWith
-    val message = getString(Res.string.history_playing_from, placeMessage(place))
+    val said = message()
     if (!canUndo()) {
-        val _ = messages.showInstead(message)
+        val _ = messages.showInstead(said)
         return@replaceWith
     }
     val label = getString(Res.string.history_undo)
@@ -80,7 +79,7 @@ internal fun StandingOffer.offerJumpUndo(
             flow {
                 val answer =
                     showSnackbar(
-                        message = message,
+                        message = said,
                         actionLabel = label,
                         withDismissAction = true,
                         duration = SnackbarDuration.Indefinite,

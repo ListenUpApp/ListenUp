@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
@@ -29,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,38 +38,38 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import androidx.window.core.layout.WindowSizeClass
+import com.calypsan.listenup.client.design.components.DetailUnavailable
+import com.calypsan.listenup.client.design.components.FloatingBackButton
 import com.calypsan.listenup.client.design.components.ListenUpLoadingIndicator
 import com.calypsan.listenup.client.design.components.ListenUpScaffold
+import com.calypsan.listenup.client.design.components.SegmentGap
+import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.features.contributors.FullCastSheet
+import com.calypsan.listenup.client.features.readingorder.PartStarterMessages
+import com.calypsan.listenup.client.features.seriesdetail.components.NewReadingOrderDialog
+import com.calypsan.listenup.client.features.seriesdetail.components.SeriesBookLayout
+import com.calypsan.listenup.client.features.seriesdetail.components.SeriesBookListActions
+import com.calypsan.listenup.client.features.seriesdetail.components.SeriesOrderSheet
+import com.calypsan.listenup.client.features.seriesdetail.components.StickyHeadings
+import com.calypsan.listenup.client.features.seriesdetail.components.SubSeriesSection
+import com.calypsan.listenup.client.features.seriesdetail.components.seriesBookList
+import com.calypsan.listenup.client.features.seriesedit.components.AddSubSeriesSheet
+import com.calypsan.listenup.client.presentation.readingorder.PartStarterViewModel
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailViewModel
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderChoiceUi
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderList
+import com.calypsan.listenup.client.presentation.seriesedit.AddSubSeriesEvent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.job
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.book_detail_authors
 import listenup.composeapp.generated.resources.book_detail_cast_count_authors
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
-import androidx.compose.foundation.lazy.grid.LazyGridScope
-import com.calypsan.listenup.client.features.seriesdetail.components.SeriesBookLayout
-import com.calypsan.listenup.client.features.seriesdetail.components.SeriesBookListActions
-import com.calypsan.listenup.client.features.seriesdetail.components.StickyHeadings
-import com.calypsan.listenup.client.features.seriesdetail.components.SubSeriesSection
-import com.calypsan.listenup.client.features.seriesdetail.components.seriesBookList
-import com.calypsan.listenup.client.features.seriesedit.components.AddSubSeriesSheet
-import com.calypsan.listenup.client.presentation.seriesedit.AddSubSeriesEvent
-import com.calypsan.listenup.client.design.components.DetailUnavailable
-import com.calypsan.listenup.client.design.components.FloatingBackButton
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.lifecycle.viewModelScope
-import com.calypsan.listenup.client.design.components.SegmentGap
-import com.calypsan.listenup.client.design.haptics.LocalHaptics
-import com.calypsan.listenup.client.features.seriesdetail.components.NewReadingOrderDialog
-import com.calypsan.listenup.client.features.seriesdetail.components.SeriesOrderSheet
-import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderList
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.job
 
 /**
  * Series detail — a color-blocked hero with the expressive fanned cover deck, a "Continue"
@@ -95,6 +97,7 @@ fun SeriesDetailScreen(
     /** A reading order to show without following it; null for the one the reader follows here. */
     lookAtOrderId: String?,
     viewModel: SeriesDetailViewModel = koinViewModel(),
+    partStarter: PartStarterViewModel = koinViewModel(),
 ) {
     val look = rememberSeriesPageLook(seriesId, lookAtOrderId)
     SeriesOrderMessages(
@@ -106,6 +109,8 @@ fun SeriesDetailScreen(
         messageScope = messageScope,
         undoLifetime = viewModel.viewModelScope.coroutineContext.job,
     )
+
+    PartStarterMessages(partStarter.events)
 
     val state by viewModel.state.collectAsStateWithLifecycle()
     OpenSeriesPage(
@@ -144,6 +149,8 @@ fun SeriesDetailScreen(
                     val hierarchy =
                         SeriesPageHierarchyActions(
                             onSeriesClick = onSeriesClick,
+                            // It plays at once: Undo is the answer when that loses a place in the book.
+                            onPlayPart = { partStarter.play(it, askFirst = false) },
                             onToggleSection = viewModel::toggleSection,
                             onAddSubSeries = { viewModel.onAddSubSeriesEvent(AddSubSeriesEvent.Opened) },
                             onChooseOrder = viewModel::chooseOrder,
@@ -191,6 +198,7 @@ fun SeriesDetailScreen(
 /** What a series page's hierarchy and order parts do: open another series, fold a group, pick or make an order. */
 internal data class SeriesPageHierarchyActions(
     val onSeriesClick: (String) -> Unit = {},
+    val onPlayPart: (entryId: String) -> Unit = {},
     val onToggleSection: (String) -> Unit = {},
     val onAddSubSeries: () -> Unit = {},
     val onChooseOrder: (SeriesOrderChoiceUi) -> Unit = {},
@@ -205,6 +213,7 @@ internal data class SeriesPageHierarchyActions(
     fun bookListActions(onBookClick: (String) -> Unit) =
         SeriesBookListActions(
             onBookClick = onBookClick,
+            onPartClick = onPlayPart,
             onSeriesClick = onSeriesClick,
             onToggleSection = onToggleSection,
             onChooseOrder = onChooseOrder,
@@ -332,6 +341,7 @@ internal fun NarrowSeriesDetailContent(
             ContinueButton(
                 state = state,
                 onPlayBook = onPlayBook,
+                onPlayPart = hierarchy.onPlayPart,
                 modifier = Modifier.padding(top = madeUp).padding(horizontal = Spacing.lg, vertical = 6.dp),
             )
         }
@@ -414,7 +424,12 @@ internal fun WideSeriesDetailContent(
                     onSeriesClick = hierarchy.onSeriesClick,
                 )
                 Spacer(Modifier.height(Spacing.xl))
-                ContinueButton(state = state, onPlayBook = onPlayBook, modifier = Modifier.fillMaxWidth())
+                ContinueButton(
+                    state = state,
+                    onPlayBook = onPlayBook,
+                    onPlayPart = hierarchy.onPlayPart,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
 

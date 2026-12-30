@@ -93,7 +93,7 @@ class HistoryJumpSnackbarTest {
         awaitSpent: suspend () -> Unit = { awaitCancellation() },
     ) = composeRule.runOnIdle {
         standing.offerJumpUndo(
-            place = place,
+            message = { "Playing from ${placeMessage(place)}" },
             messages = messages,
             awaitPlaying = awaitPlaying,
             canUndo = { canUndo },

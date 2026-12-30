@@ -1,10 +1,13 @@
 package com.calypsan.listenup.client.features.readingorder.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,6 +37,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -52,11 +57,14 @@ import com.calypsan.listenup.client.design.theme.HeroInk
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.isAvailable
-import com.calypsan.listenup.client.features.seriesdetail.components.placeLabel
+import com.calypsan.listenup.client.features.seriesdetail.components.entryLine
+import com.calypsan.listenup.client.features.seriesdetail.components.spokenEntryLine
 import com.calypsan.listenup.client.presentation.seriesdetail.OrderedBookRow
 import kotlin.math.roundToInt
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.series_order_add_part_of
+import listenup.composeapp.generated.resources.series_order_chapters_changed
+import listenup.composeapp.generated.resources.series_order_choose_again
 import listenup.composeapp.generated.resources.series_order_edit_part
 import listenup.composeapp.generated.resources.series_order_move_down
 import listenup.composeapp.generated.resources.series_order_move_to_bottom
@@ -189,17 +197,30 @@ internal fun OrderEntryRow(
                     },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            EntryText(row = row, isLifted = isLifted)
+            EntryText(
+                row = row,
+                isLifted = isLifted,
+                onChooseAgain =
+                    if (partAction == OrderEntryAction.EditPart && canEdit) {
+                        { onAction(OrderEntryAction.EditPart) }
+                    } else {
+                        null
+                    },
+            )
         }
-        EntryMenu(title = row.book.title, actions = offered, editing = editing, onAction = onAction)
+        EntryMenu(title = row.title, actions = offered, editing = editing, onAction = onAction)
     }
 }
 
-/** The book's place in the order, its title, and where it sits among the series. */
+/**
+ * The entry's place in the order, its title, and where it is from. A part whose chapters were lost says so, with
+ * [onChooseAgain] where they can be chosen.
+ */
 @Composable
 private fun RowScope.EntryText(
     row: OrderedBookRow,
     isLifted: Boolean,
+    onChooseAgain: (() -> Unit)?,
 ) {
     val colors = MaterialTheme.colorScheme
     Text(
@@ -215,16 +236,55 @@ private fun RowScope.EntryText(
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(
-            text = row.book.title,
+            text = row.title,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             color = if (isLifted) colors.onPrimaryContainer else colors.onSurface,
         )
+        val spoken = spokenEntryLine(row)
         Text(
-            text = placeLabel(row.place),
+            text = entryLine(row),
+            modifier = Modifier.semantics { contentDescription = spoken },
             style = MaterialTheme.typography.bodySmall,
             color = if (isLifted) HeroInk.muted() else colors.onSurfaceVariant,
         )
+        if (row.part?.hasLostChapters == true) LostChapters(onChooseAgain)
+    }
+}
+
+/** "Chapters changed. Choose again": the book was scanned again, and an end of the part isn't there any more. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LostChapters(onChooseAgain: (() -> Unit)?) {
+    val haptics = LocalHaptics.current
+    val action =
+        if (onChooseAgain == null) {
+            Modifier
+        } else {
+            Modifier
+                .clip(MaterialTheme.shapes.small)
+                .clickable(role = Role.Button) {
+                    haptics.press()
+                    onChooseAgain()
+                }.heightIn(min = MinTouchTarget)
+        }
+    FlowRow(
+        modifier = action,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(Res.string.series_order_chapters_changed),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        if (onChooseAgain != null) {
+            Text(
+                text = stringResource(Res.string.series_order_choose_again),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
     }
 }
 

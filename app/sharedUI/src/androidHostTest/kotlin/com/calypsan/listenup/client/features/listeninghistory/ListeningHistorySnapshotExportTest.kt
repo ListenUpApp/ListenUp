@@ -274,7 +274,7 @@ class ListeningHistorySnapshotExportTest {
                     val standing = viewModel { StandingOffer() }
                     LaunchedEffect(standing) {
                         standing.offerJumpUndo(
-                            place = place(14, "0:31"),
+                            message = { "Playing from ${placeMessage(place(14, "0:31"))}" },
                             messages = SnackbarHostState(),
                             awaitPlaying = { true },
                             canUndo = { true },

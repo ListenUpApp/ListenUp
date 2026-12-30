@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
@@ -27,6 +28,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -52,7 +54,9 @@ import com.calypsan.listenup.client.design.components.LocalNowPlayingInsets
 import com.calypsan.listenup.client.design.components.LocalSnackbarHostState
 import com.calypsan.listenup.client.design.theme.ListenUpTheme
 import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import com.calypsan.listenup.client.domain.readingorder.ShownChapters
 import com.calypsan.listenup.client.features.seriesdetail.Cosmere
+import com.calypsan.listenup.client.features.seriesdetail.CosmereOrders
 import com.calypsan.listenup.client.features.shell.components.GlobalErrorSnackbar
 import com.calypsan.listenup.client.presentation.readingorder.AddBooksUiState
 import com.calypsan.listenup.client.presentation.readingorder.OrderDeletionUi
@@ -285,6 +289,35 @@ class ReadingOrderEditorTest {
         awaitText("Added 2 parts")
         val _ = addedChannel.trySend(PartsAdded(["One", "Two"], bookCount = 1, undo = PartsAddedToken()))
         awaitText("Added 3 to the order")
+    }
+
+    /** The order with a story of The Final Empire fourth. */
+    private fun withStory(hasLostChapters: Boolean = false) =
+        EditorFixtures.ready(
+            EditorFixtures.rows.take(3) +
+                CosmereOrders.story(4, "Salt and Ivory", Cosmere.finalEmpire, ShownChapters(11, 20), hasLostChapters),
+        )
+
+    @Test
+    fun `a story goes by its own name, says where it is from, and its menu edits it`() {
+        render(withStory())
+
+        row("Salt and Ivory").assert(hasText("from The Final Empire · Ch 11–20"))
+        composeRule.onNodeWithText("Chapters changed.").assertDoesNotExist()
+        openMenu("Salt and Ivory")
+        composeRule.onNodeWithText("Edit part…").performClick()
+        composeRule.waitForIdle()
+
+        log.calls shouldBe [openChooser("entry-4")]
+    }
+
+    @Test
+    fun `a story whose chapters were lost says so, and chooses them again`() {
+        render(withStory(hasLostChapters = true))
+
+        composeRule.onNode(hasClickAction() and hasText("Choose again")).assertTouchTargetAtLeast().performClick()
+
+        log.calls shouldBe [openChooser("entry-4")]
     }
 
     // ── What it shows ───────────────────────────────────────────────────────────
