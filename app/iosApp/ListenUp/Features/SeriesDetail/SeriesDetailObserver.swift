@@ -66,12 +66,12 @@ final class SeriesDetailObserver {
     }
 
     /// The line under Continue when it names the book: its place in the order showing ("Ultimate Read Order ·
-    /// Book 8"), else in its series ("Mistborn Era 1 · Book 3") — which is also where a book outside that order sits.
+    /// 8 of 12"), else in its series ("Mistborn Era 1 · Book 3") — which is also where a book outside that order sits.
     /// Nil on a flat page in a built-in order.
     var continueSubtitle: String? {
         guard continueNamesTheBook, let resume else { return nil }
         if let place = resume.order {
-            return SeriesHierarchyText.continueWhere(seriesName: place.name, sequence: String(place.number))
+            return SeriesHierarchyText.continueWhere(orderName: place.name, number: place.number, total: place.total)
         }
         return SeriesHierarchyText.continueWhere(seriesName: resume.seriesName, sequence: resume.sequence)
     }

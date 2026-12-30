@@ -309,7 +309,7 @@ struct SeriesOrderContinueTests {
         let observer = Fixture.observer(Fixture.ready(order: Fixture.following(), resume: Fixture.resume(at: 4)))
         #expect(!observer.isGrouped)
         #expect(observer.continueButtonTitle == "Continue The Hero of Ages")
-        #expect(observer.continueSubtitle == "Ultimate Read Order · Book 4")
+        #expect(observer.continueSubtitle == "Ultimate Read Order · 4 of 12")
     }
 
     /// The order is finished, so Continue has moved on to a book outside it: no series number beside the order's own.
@@ -333,7 +333,7 @@ struct SeriesOrderContinueTests {
         let inOrder = Fixture.observer(
             Fixture.ready(order: Fixture.following(), childSeries: [child], resume: Fixture.resume(at: 4))
         )
-        #expect(inOrder.continueSubtitle == "Ultimate Read Order · Book 4")
+        #expect(inOrder.continueSubtitle == "Ultimate Read Order · 4 of 12")
         let outside = Fixture.observer(Fixture.ready(childSeries: [child], resume: Fixture.resume(at: nil)))
         #expect(outside.continueSubtitle == "Mistborn Era 1 · Book 3")
     }
