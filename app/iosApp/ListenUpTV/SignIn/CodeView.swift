@@ -22,6 +22,7 @@ struct CodeView: View {
             ) {
                 Button(String(localized: "device_sign_in.tv_new_code").titleStyled) { observer.newCode() }
                 passwordButton
+                if offersOtherServer { ChangeServerButton() }
             }
         } else {
             HStack(spacing: 100) {

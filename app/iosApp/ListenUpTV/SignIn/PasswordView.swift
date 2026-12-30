@@ -31,6 +31,7 @@ struct PasswordView: View {
             problem(viewModel.passwordError)
             problem(viewModel.generalError)
             HStack(spacing: 32) {
+                // Not disabled while it checks, which would send the focus to the next button: `signIn` ignores the press.
                 Button(action: signIn) {
                     if viewModel.isLoading {
                         ProgressView()
@@ -38,7 +39,9 @@ struct PasswordView: View {
                         Text(String(localized: "auth.sign_in").titleStyled)
                     }
                 }
-                .disabled(!isReady)
+                .disabled(!hasTyped)
+                .accessibilityLabel(String(localized: "auth.sign_in").titleStyled)
+                .accessibilityValue(viewModel.isLoading ? String(localized: "common.accessibility_loading") : "")
                 if offersOtherServer { ChangeServerButton() }
             }
         }
@@ -47,14 +50,14 @@ struct PasswordView: View {
         .onChange(of: viewModel.isSuccess) { _, isSuccess in if isSuccess { onSignedIn() } }
     }
 
-    private var isReady: Bool { !email.isEmpty && !password.isEmpty && !viewModel.isLoading }
+    private var hasTyped: Bool { !email.isEmpty && !password.isEmpty }
 
     private func signIn() {
-        if isReady { viewModel.login(email: email, password: password) }
+        if hasTyped, !viewModel.isLoading { viewModel.login(email: email, password: password) }
     }
 
     @ViewBuilder
     private func problem(_ text: String?) -> some View {
-        if let text { Text(text).foregroundStyle(.red) }
+        if let text { ProblemText(text: text) }
     }
 }

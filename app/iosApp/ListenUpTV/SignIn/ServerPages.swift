@@ -25,7 +25,7 @@ struct SelectServerView: View {
         NavigationStack {
             HStack(alignment: .top, spacing: 100) {
                 introduction.frame(width: 560, alignment: .leading)
-                servers
+                ScrollView { servers }.scrollClipDisabled()
             }
             .frame(maxHeight: .infinity, alignment: .top)
             .padding(.top, 120)
@@ -101,9 +101,7 @@ struct SelectServerView: View {
             .focused($focus, equals: .typed)
             .padding(.top, Spacing.l)
             if offersRescan { rescan }
-            if let error = viewModel.error {
-                Text(error).foregroundStyle(.red)
-            }
+            if let error = viewModel.error { ProblemText(text: error) }
         }
         .frame(maxWidth: .infinity)
         .focusSection()
@@ -198,9 +196,7 @@ private struct ServerAddressView: View {
             .disabled(!viewModel.hasAddress)
             .accessibilityLabel(String(localized: "connect.connect"))
             .accessibilityValue(viewModel.isLoading ? String(localized: "common.accessibility_loading") : "")
-            if let error = viewModel.error {
-                Text(error).foregroundStyle(.red)
-            }
+            if let error = viewModel.error { ProblemText(text: error) }
         }
         .frame(maxWidth: 1080)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -234,21 +230,30 @@ struct ServerNotSetUpView: View {
     }
 }
 
-/// Back to choosing a server.
+/// Back to choosing a server. It asks first: the way to this one is forgotten, and finding it may take typing.
 struct ChangeServerButton: View {
+    @State private var asks = false
     @State private var hasFailed = false
 
     var body: some View {
-        Button(String(localized: "auth.change_server").titleStyled) {
-            Task {
-                do {
-                    try await KoinHelper.shared.getServerConfig().disconnectFromServer()
-                } catch {
-                    Log.error("Could not leave the server", error: error)
-                    hasFailed = true
-                }
+        Button(String(localized: "auth.change_server").titleStyled) { asks = true }
+            .alert(String(localized: "tv.change_server_question").titleStyled, isPresented: $asks) {
+                Button(String(localized: "common.cancel"), role: .cancel) {}
+                Button(String(localized: "auth.change_server").titleStyled, action: leave)
+            } message: {
+                Text(String(localized: "tv.change_server_text"))
+            }
+            .alert(String(localized: "auth.change_server_failed"), isPresented: $hasFailed) {}
+    }
+
+    private func leave() {
+        Task {
+            do {
+                try await KoinHelper.shared.getServerConfig().disconnectFromServer()
+            } catch {
+                Log.error("Could not leave the server", error: error)
+                hasFailed = true
             }
         }
-        .alert(String(localized: "auth.change_server_failed"), isPresented: $hasFailed) {}
     }
 }
