@@ -19,6 +19,7 @@ import com.calypsan.listenup.web.design.Cover
 import com.calypsan.listenup.web.design.Icon
 import com.calypsan.listenup.web.design.LoadingState
 import com.calypsan.listenup.web.design.ModalDialog
+import com.calypsan.listenup.web.design.RestrictedMarker
 import com.calypsan.listenup.web.design.NodeHolder
 import com.calypsan.listenup.web.design.ProgressBar
 import com.calypsan.listenup.web.design.WebIcon
@@ -112,6 +113,7 @@ private fun PartSummary(
             size = COVER_SIZE,
             radius = COVER_RADIUS,
             decorative = true,
+            overlay = { RestrictedMarker(book.id.value, compact = true) },
         )
         Div(attrs = { classes("part-words") }) {
             P(attrs = { classes("part-t") }) { Text(state.name) }
