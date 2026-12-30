@@ -57,6 +57,7 @@ import com.calypsan.listenup.client.features.tv.TvPageFrame
 import com.calypsan.listenup.client.navigation.entries.TvSettingsEntry
 import com.calypsan.listenup.client.navigation.entries.librarySetupEntry
 import com.calypsan.listenup.client.presentation.profiles.DeviceScreen
+import com.calypsan.listenup.client.presentation.profiles.PasswordReason
 import com.calypsan.listenup.client.presentation.settings.SettingsViewModel
 import com.calypsan.listenup.client.presentation.startup.LibraryReadiness
 import com.calypsan.listenup.core.error.ErrorBus
@@ -296,7 +297,7 @@ class SharedTelevisionTest {
         text(LIST).assertIsDisplayed()
     }
 
-    /** Ines is gone, and Theo's face leads to his keypad. */
+    /** Ines is gone, and Theo's face leads to his password, which lets him in: he has no PIN here. */
     private fun assertOnlyTheoCanGetIn() {
         waitForTheList()
         calls shouldContainExactly ["session ended"]
@@ -305,8 +306,9 @@ class SharedTelevisionTest {
         button(THEO).choose()
         composeRule.waitUntil(timeoutMillis = 10_000) {
             shadowOf(Looper.getMainLooper()).idle()
-            (profiles.screens.screen.value as? DeviceScreen.EnterPin)?.run { face.name } == THEO
+            (profiles.screens.screen.value as? DeviceScreen.EnterPassword)?.run { face.name } == THEO
         }
+        (profiles.screens.screen.value as DeviceScreen.EnterPassword).reason shouldBe PasswordReason.NO_PIN_YET
     }
 
     @Test
