@@ -303,7 +303,7 @@ private class ChooserBook(
                             ChooserStoryUi(
                                 index = index,
                                 name = story.name,
-                                chapters = chapters.shownChapterNumbers(run.first, run.last),
+                                chapters = numbers.shownChapterNumbers(run.first, run.last),
                                 durationMs = endOf(run.last) - chapters[run.first].startTime,
                                 isChosen = story in input.chosenStories,
                             )
@@ -419,7 +419,7 @@ private class ChooserBook(
                 if (shared.isEmpty()) {
                     null
                 } else {
-                    PartOverlapUi(other.name, chapters.shownChapterNumbers(shared.first, shared.last))
+                    PartOverlapUi(other.name, numbers.shownChapterNumbers(shared.first, shared.last))
                 }
             }
     }
