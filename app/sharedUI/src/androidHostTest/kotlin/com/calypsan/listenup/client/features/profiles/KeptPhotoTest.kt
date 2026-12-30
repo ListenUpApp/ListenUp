@@ -8,6 +8,7 @@ import android.graphics.RectF
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -20,6 +21,7 @@ import com.calypsan.listenup.client.design.image.restoreCoil
 import com.calypsan.listenup.client.design.theme.ListenUpTheme
 import com.calypsan.listenup.client.device.DeviceContext
 import com.calypsan.listenup.client.device.DeviceType
+import com.calypsan.listenup.client.features.tv.RemoteKeys
 import com.calypsan.listenup.client.presentation.profiles.DeviceScreen
 import com.calypsan.listenup.client.presentation.profiles.FacePhoto
 import com.calypsan.listenup.client.presentation.profiles.PasswordReason
@@ -72,7 +74,10 @@ class KeptPhotoTest {
         type: DeviceType,
         content: @Composable () -> Unit,
     ) = composeRule.setContent {
-        CompositionLocalProvider(LocalDeviceContext provides DeviceContext(type)) {
+        CompositionLocalProvider(
+            LocalDeviceContext provides DeviceContext(type),
+            LocalInputModeManager provides if (type == DeviceType.Tv) RemoteKeys else LocalInputModeManager.current,
+        ) {
             ListenUpTheme(darkTheme = type == DeviceType.Tv, dynamicColor = false, content = content)
         }
     }
