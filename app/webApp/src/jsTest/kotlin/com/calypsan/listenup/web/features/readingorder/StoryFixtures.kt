@@ -2,6 +2,7 @@ package com.calypsan.listenup.web.features.readingorder
 
 import com.calypsan.listenup.client.domain.model.BookContributor
 import com.calypsan.listenup.client.domain.model.BookPart
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.readingorder.EntryNote
 import com.calypsan.listenup.client.domain.readingorder.ShownChapters
 import com.calypsan.listenup.client.presentation.readingorder.AddBooksGroupUi
@@ -14,6 +15,8 @@ import com.calypsan.listenup.client.presentation.readingorder.PartChooserPurpose
 import com.calypsan.listenup.client.presentation.readingorder.PartChooserUiState
 import com.calypsan.listenup.client.presentation.readingorder.PartEnd
 import com.calypsan.listenup.client.presentation.readingorder.PartOverlapUi
+import com.calypsan.listenup.client.presentation.readingorder.PartPlayOffer
+import com.calypsan.listenup.client.presentation.readingorder.PartSheetUiState
 import com.calypsan.listenup.client.presentation.seriesdetail.BookPlaceUi
 import com.calypsan.listenup.client.presentation.seriesdetail.EntryProgressUi
 import com.calypsan.listenup.client.presentation.seriesdetail.OrderedBookRow
@@ -28,7 +31,9 @@ import com.calypsan.listenup.domain.readingorder.ReadingOrderPartName
 import com.calypsan.listenup.web.features.nowplaying.UndoableJump
 import com.calypsan.listenup.web.features.seriesdetail.readySeries
 import com.calypsan.listenup.web.features.seriesdetail.seriesBook
+import kotlin.js.Date
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 
 /** A collection of stories in an invented series, and an order that takes one of its stories on its own. */
@@ -155,6 +160,22 @@ internal object LanternCoast {
                             isNotInOrderCollapsed = true,
                         ),
                 ),
+        )
+
+    /** The ferryman's story opened from its order, left partway. */
+    fun part(): PartSheetUiState.Ready =
+        PartSheetUiState.Ready(
+            bookId = collection.id.value,
+            bookTitle = collection.title,
+            name = bell.title,
+            note = EntryNote.FromBook(collection.title),
+            chapters = ShownChapters(1, 3),
+            durationMs = 101 * MINUTE,
+            progress = EntryProgressUi.InProgress(39, 0.39f, 62 * MINUTE),
+            finishedAtMs = null,
+            isFinishedWithBook = false,
+            play = PartPlayOffer.Continue,
+            marking = FeatureAvailability.Available,
         )
 
     fun stories(isChosen: Boolean): List<ChooserStoryUi> =
@@ -342,5 +363,40 @@ internal class FakePartStarter {
             onStartOver = { calls += "startOver:$it" },
             close = {},
         )
+    }
+}
+
+/** One opened part, which marks as the real one does and remembers in [calls] what it was asked for. */
+internal class FakePartDialog(
+    opensWith: PartSheetUiState = LanternCoast.part(),
+) {
+    val state = MutableStateFlow(opensWith)
+    val calls = mutableListOf<String>()
+    private val undoMarks = Channel<() -> Unit>(Channel.UNLIMITED)
+
+    val open: OpenPartDialog = { entryId ->
+        calls += "open:$entryId"
+        PartDialogSession(
+            state = state,
+            undoMarks = undoMarks.receiveAsFlow(),
+            onMark = ::mark,
+            close = { calls += "close" },
+        )
+    }
+
+    private fun mark(isFinished: Boolean) {
+        calls += "mark:$isFinished"
+        val before = state.value as PartSheetUiState.Ready
+        state.value =
+            if (isFinished) {
+                before.copy(
+                    progress = EntryProgressUi.Finished,
+                    finishedAtMs = Date.now().toLong(),
+                    play = PartPlayOffer.ListenAgain,
+                )
+            } else {
+                before.copy(progress = null, finishedAtMs = null, play = PartPlayOffer.Play)
+            }
+        val _ = undoMarks.trySend { state.value = before }
     }
 }

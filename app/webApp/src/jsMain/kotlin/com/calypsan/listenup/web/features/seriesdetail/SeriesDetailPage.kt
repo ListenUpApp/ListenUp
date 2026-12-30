@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.seriesdetail
 
+import com.calypsan.listenup.client.presentation.seriesdetail.OrderedBookRow
 import com.calypsan.listenup.web.design.ButtonSize
 import com.calypsan.listenup.web.design.ButtonKind
 import com.calypsan.listenup.web.design.Button
@@ -58,6 +59,7 @@ fun SeriesDetailPage(
     onOpenBook: (String) -> Unit,
     onPlayBook: (String) -> Unit,
     onPlayPart: (entryId: String) -> Unit,
+    onOpenPart: (OrderedBookRow) -> Unit,
     onEdit: () -> Unit,
     onOpenSeries: (String) -> Unit,
     onToggleSection: (String) -> Unit,
@@ -93,6 +95,7 @@ fun SeriesDetailPage(
                         onOpenBook,
                         onPlayBook,
                         onPlayPart,
+                        onOpenPart,
                         onEdit,
                         onOpenSeries,
                         onToggleSection,
@@ -153,6 +156,7 @@ internal class SeriesPageActions(
     val onOpenBook: (String) -> Unit,
     val onPlayBook: (String) -> Unit,
     val onPlayPart: (entryId: String) -> Unit,
+    val onOpenPart: (OrderedBookRow) -> Unit,
     val onEdit: () -> Unit,
     val onOpenSeries: (String) -> Unit,
     val onToggleSection: (String) -> Unit,

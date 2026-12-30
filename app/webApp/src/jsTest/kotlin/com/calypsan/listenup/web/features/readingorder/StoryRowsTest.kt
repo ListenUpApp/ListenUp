@@ -114,7 +114,7 @@ class StoryRowsTest :
             root.all("ol.sd-books .sd-done").size shouldBe 2
         }
 
-        test("Continue and a story's row play the story, and a book's row opens the book") {
+        test("Continue plays the story, its row opens it, and a book's row opens the book") {
             val played = mutableListOf<String>()
             val opened = mutableListOf<String>()
             val root =
@@ -123,7 +123,8 @@ class StoryRowsTest :
                         LanternCoast.seriesPage(),
                         onPlayBook = { played += "book:$it" },
                         onPlayPart = { played += "part:$it" },
-                        onOpenBook = { opened += it },
+                        onOpenPart = { opened += "part:${it.entryId}" },
+                        onOpenBook = { opened += "book:$it" },
                     )
                 }
 
@@ -133,8 +134,8 @@ class StoryRowsTest :
             root.bell().click()
             root.all("ol.sd-books .sd-book").last().click()
 
-            played shouldContainExactly ["part:e-bell", "part:e-bell"]
-            opened shouldContainExactly ["lc3"]
+            played shouldContainExactly ["part:e-bell"]
+            opened shouldContainExactly ["part:e-bell", "book:lc3"]
         }
 
         test("playing a story says which place it left, and Undo still works on another page") {
@@ -151,7 +152,7 @@ class StoryRowsTest :
             val toasts = mounts.mount { Div { ToastHost(queue) } }
             try {
                 awaitFrame()
-                host.bell().click()
+                host.all(".sd-actions button").single().click()
                 starter.calls shouldContainExactly ["play:e-bell"]
 
                 val words = "Playing The Ferryman’s Bell. You were at Ch 5 · 12:40"

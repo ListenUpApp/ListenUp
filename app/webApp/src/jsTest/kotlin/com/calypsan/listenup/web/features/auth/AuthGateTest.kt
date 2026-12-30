@@ -28,6 +28,7 @@ import com.calypsan.listenup.web.features.admin.fixedServerSettings
 import com.calypsan.listenup.web.features.admin.fixedLibrarySettings
 import com.calypsan.listenup.web.features.devices.fixedDevices
 import com.calypsan.listenup.web.features.hardcover.fixedHardcover
+import com.calypsan.listenup.web.features.readingorder.FakePartDialog
 import com.calypsan.listenup.web.features.readingorder.FakePartStarter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.Flow
@@ -212,6 +213,7 @@ private fun Gate(
                 openSeriesEdit = fixedSeriesEdit(SeriesEditUiState.Loading),
                 openReadingOrderEditor = FakeOrderEditor().open,
                 openPartStarter = FakePartStarter().open,
+                openPartDialog = FakePartDialog().open,
                 openNotifications = fixedNotifications(NotificationsUiState.Empty),
                 openNotificationPrefs = fixedNotificationPrefs(NotificationPrefsUiState.Loading),
                 openProfile = fixedProfile(UserProfileUiState.Loading),

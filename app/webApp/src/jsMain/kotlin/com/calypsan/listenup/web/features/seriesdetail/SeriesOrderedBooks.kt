@@ -62,9 +62,9 @@ internal fun OrderedBooks(
                 key(row.entryId) {
                     Li {
                         NumberedBook(state, row) {
-                            // A part has no page of its own, so its row plays it.
+                            // A part has no page of its own.
                             if (row.part != null) {
-                                actions.onPlayPart(row.entryId)
+                                actions.onOpenPart(row)
                             } else {
                                 actions.onOpenBook(row.book.id.value)
                             }
