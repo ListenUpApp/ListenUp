@@ -127,10 +127,6 @@ internal class PlaceJump(
 
     /** Play [part], and answer the way back to what its book and the player were doing. */
     fun playPart(part: PlayingPart): JumpUndo {
-        val isLoaded =
-            session.wayBack.standing
-                ?.part
-                ?.entryId == part.entryId
         val point = undoPointFor(part.bookId)
         session.partPlay.play(part)
         // Where it starts is known only once it is loaded.
@@ -139,7 +135,7 @@ internal class PlaceJump(
             point = point,
             goesOnAt = { place ->
                 val isOwnPlace = place.readingOrderEntryId == part.entryId.value
-                if (isLoaded && (isOwnPlace || !point.isOutrun)) null else goesOnAt(part, place)
+                if (point.hadLoaded(part) && (isOwnPlace || !point.isOutrun)) null else goesOnAt(part, place)
             },
         ) { positionMs -> startedAtMs ?: positionMs.also { startedAtMs = it } }
     }
@@ -374,8 +370,11 @@ private class UndoPoint(
     val playheadMs: Long?
         get() = standingInBook?.takeIf { kept.fromElsewhere == null }?.playheadBeside(kept.saved)
 
-    /** Whether the book has a newer place than the player had it at: another device listened on. */
-    val isOutrun: Boolean get() = origin === this && standingInBook != null && playheadMs == null
+    /** Whether the player had [part] loaded before the first of the jumps that share the place. */
+    fun hadLoaded(part: PlayingPart): Boolean = origin.standingInBook?.part?.entryId == part.entryId
+
+    /** Whether the book then had a newer place than the player had it at: another device listened on. */
+    val isOutrun: Boolean get() = origin.run { standingInBook != null && playheadMs == null }
 
     /**
      * Where to move the player when it still holds the book, or null when only a fresh load will do: the player had
