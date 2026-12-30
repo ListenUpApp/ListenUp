@@ -183,7 +183,8 @@ class MainActivity : ComponentActivity() {
         // onPause was the wrong signal for it.
         val syncLifecycle =
             SyncLifecyclePolicy(syncRepository) {
-                authSession.authState.map { it is AuthState.Authenticated }
+                // A lapsed session counts too. Nothing is sent for it, but its own server may come back.
+                authSession.authState.map { it is AuthState.Authenticated || it is AuthState.SessionLapsed }
             }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { syncLifecycle.runWhileStarted() }
