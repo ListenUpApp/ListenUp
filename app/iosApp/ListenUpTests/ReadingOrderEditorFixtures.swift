@@ -16,11 +16,13 @@ enum ReadingOrderEditorFixture {
     static func ready(
         name: String = "Ultimate Read Order", nameError: (any AppError)? = nil, rows: [OrderedBookRow] = rows,
         hasSubSeries: Bool = true, isOnline: Bool = true, deletion: OrderDeletionUi? = nil,
-        editing: any FeatureAvailability = FeatureAvailabilityAvailable.shared
+        editing: any FeatureAvailability = FeatureAvailabilityAvailable.shared,
+        partsSupport: any FeatureAvailability = FeatureAvailabilityAvailable.shared, dividable: Set<BookId> = []
     ) -> any ReadingOrderEditorUiState {
         ReadingOrderEditorUiStateReady(
             name: name, nameError: nameError, seriesName: "Cosmere", hasSubSeries: hasSubSeries, rows: rows,
-            liftedEntryId: nil, isOnline: isOnline, deletion: deletion, editing: editing
+            liftedEntryId: nil, isOnline: isOnline, deletion: deletion, editing: editing,
+            partsSupport: partsSupport, dividableBooks: dividable
         )
     }
 
@@ -29,11 +31,12 @@ enum ReadingOrderEditorFixture {
     }
 
     static func book(
-        _ id: String, _ title: String, sequence: String? = nil, numberInOrder: Int32? = nil, isSelected: Bool = false
+        _ id: String, _ title: String, sequence: String? = nil, numberInOrder: Int32? = nil, isSelected: Bool = false,
+        partNames: [String] = [], hasParts: Bool = false
     ) -> AddableBookUi {
         AddableBookUi(
             book: libraryBook(id, title: title), sequence: sequence, numberInOrder: numberInOrder,
-            isSelected: isSelected
+            isSelected: isSelected, partNames: partNames, hasParts: hasParts
         )
     }
 
@@ -57,9 +60,13 @@ enum ReadingOrderEditorFixture {
     ]
 
     static func addBooks(
-        _ groups: [AddBooksGroupUi] = groups, query: String = "", selected: Int32 = 1
+        _ groups: [AddBooksGroupUi] = groups, query: String = "", selected: Int32 = 1, selectedParts: Int32 = 0,
+        partsSupport: any FeatureAvailability = FeatureAvailabilityAvailable.shared
     ) -> any AddBooksUiState {
-        AddBooksUiStateReady(seriesName: "Cosmere", query: query, groups: groups, selectedCount: selected)
+        AddBooksUiStateReady(
+            seriesName: "Cosmere", query: query, groups: groups, selectedCount: selected,
+            selectedParts: selectedParts, partsSupport: partsSupport
+        )
     }
 
     /// An observer showing `state`, whose every request of the shared code goes to `edits`.

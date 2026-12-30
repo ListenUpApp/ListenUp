@@ -32,13 +32,15 @@ enum SeriesOrderFixture {
 
     static func row(
         _ number: Int32, _ book: BookListItem, series: String = "Mistborn Era 1", isAlsoIn: Bool = false,
-        sequence: String? = nil, entryId: String? = nil
+        sequence: String? = nil, entryId: String? = nil, part: OrderedPartUi? = nil, note: (any EntryNote)? = nil
     ) -> OrderedBookRow {
         OrderedBookRow(
             entryId: entryId ?? "entry-\(number)",
             number: number,
             book: book,
-            place: BookPlaceUi(seriesName: series, isAlsoIn: isAlsoIn, sequence: sequence)
+            place: BookPlaceUi(seriesName: series, isAlsoIn: isAlsoIn, sequence: sequence),
+            part: part,
+            note: note
         )
     }
 
@@ -131,6 +133,7 @@ enum SeriesOrderFixture {
         name: String = "Cosmere", books: [BookListItem] = books, order: SeriesOrderUi = .builtIn(),
         childSeries: [ChildSeriesUi] = [], bookSections: [SeriesBookSection] = [], resume: SeriesResumeUi? = nil,
         progress: [BookId: BookProgressInProgress] = [:], finished: Set<BookId> = [],
+        entryProgress: [String: any EntryProgressUi] = [:],
         canMakeOrders: Bool = false, makingOrders: any FeatureAvailability = FeatureAvailabilityAvailable.shared,
         newOrder: NewOrderUi? = nil, nudge: NewBooksNudgeUi? = nil,
         ancestors: [SeriesCrumb] = []
@@ -142,7 +145,7 @@ enum SeriesOrderFixture {
             books: books, bookProgress: progress, finishedBookIds: finished,
             resumeTarget: resume.map { BookId(value: $0.bookId) },
             ancestors: ancestors, childSeries: childSeries, bookSections: bookSections, resumeBook: resume,
-            order: order,
+            entryProgress: entryProgress, order: order,
             canMakeOrders: canMakeOrders, makingOrders: makingOrders, newOrder: newOrder, nudge: nudge,
             canEditMetadata: false, isOnline: true
         )
@@ -152,7 +155,7 @@ enum SeriesOrderFixture {
     static func resume(at number: Int32?) -> SeriesResumeUi {
         SeriesResumeUi(
             bookId: "hoa", title: "The Hero of Ages", seriesName: "Mistborn Era 1", sequence: "3", hasStarted: true,
-            order: number.map { ResumeOrderUi(name: ultimate, number: $0) }
+            order: number.map { ResumeOrderUi(name: ultimate, number: $0) }, part: nil
         )
     }
 
