@@ -210,7 +210,15 @@ private fun JsonElement.toKeptPhoto(): KeptPhoto? =
     }
 
 private fun RegistryFile.toListing(): Listing {
-    val listed = profiles.map { ListedProfile(homeOf(it.id), it.person, it.failedOpens, it.photo?.toKeptPhoto()) }
+    val listed =
+        profiles.map {
+            ListedProfile(
+                home = homeOf(it.id),
+                person = it.person,
+                failedOpens = it.failedOpens,
+                photo = it.photo?.toKeptPhoto(),
+            )
+        }
     require(listed.isNotEmpty()) { "A device with no profiles" }
     val named = homeOf(open)
     return Listing(
