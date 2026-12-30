@@ -59,7 +59,7 @@ import com.calypsan.listenup.client.navigation.entries.librarySetupEntry
 import com.calypsan.listenup.client.presentation.profiles.DeviceScreen
 import com.calypsan.listenup.client.presentation.settings.SettingsViewModel
 import com.calypsan.listenup.client.presentation.startup.LibraryReadiness
-import com.calypsan.listenup.core.UserId
+import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.core.error.ErrorBus
 import dev.mokkery.MockMode
 import dev.mokkery.answering.calls
