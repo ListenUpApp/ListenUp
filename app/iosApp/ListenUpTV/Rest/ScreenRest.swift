@@ -15,6 +15,8 @@ final class ScreenRest {
     /// From the library that is open. Empty while none is: then nobody's books show.
     var covers: [BookRow] = []
 
+    /// Of the book that played as the screen began to rest, made while its page still showed.
+    @ObservationIgnored private(set) var pictures: RestingPictures?
     @ObservationIgnored private var darkness: UIWindow?
     @ObservationIgnored private weak var lit: UIWindow?
 
@@ -29,24 +31,55 @@ final class ScreenRest {
         window.addGestureRecognizer(watcher)
     }
 
+    /// How long the page takes to melt away, and to come back.
+    private static let comesIn = 2.5
+    private static let goesIn = 0.25
+
+    /// Makes the pictures first, while the page still shows. A touch meanwhile cancels the task, and nothing changes.
+    func rest() async {
+        guard !isResting, TelevisionPlayer.isListening, let player = TelevisionPlayer.holdingBook else {
+            show(nil)
+            return
+        }
+        let pictures = await RestingPainter.paint(player.observer.loadedBook)
+        if !Task.isCancelled { show(pictures) }
+    }
+
     /// A window of its own, so that it covers whatever is open and takes the press that wakes the screen.
-    func rest() {
+    private func show(_ pictures: RestingPictures?) {
         guard !isResting, let scene = lit?.windowScene, scene.activationState == .foregroundActive else { return }
         isResting = true
+        self.pictures = pictures
+        darkness?.isHidden = true
         let window = UIWindow(windowScene: scene)
         window.windowLevel = .alert + 1
+        window.isOpaque = false
+        window.backgroundColor = .clear
         window.rootViewController = RestingController { [weak self] in self?.wake() }
+        window.alpha = 0
         window.makeKeyAndVisible()
         darkness = window
+        UIView.animate(withDuration: Self.comesIn, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) {
+            window.alpha = 1
+        }
     }
 
     func wake() {
         touched()
         guard isResting else { return }
         isResting = false
-        darkness?.isHidden = true
-        darkness?.rootViewController = nil
-        darkness = nil
+        pictures = nil
+        guard let window = darkness else { return }
+        // The picture that is on its way in goes back from where it is.
+        UIView.animate(
+            withDuration: Self.goesIn, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState]
+        ) {
+            window.alpha = 0
+        } completion: { [weak self] _ in
+            window.isHidden = true
+            window.rootViewController = nil
+            if self?.darkness === window { self?.darkness = nil }
+        }
         lit?.makeKeyAndVisible()
     }
 }
@@ -84,7 +117,6 @@ private final class RestingController: UIHostingController<RestingScreen> {
         self.onWake = onWake
         super.init(rootView: RestingScreen())
         view.backgroundColor = .black
-        view.accessibilityElementsHidden = true
     }
 
     @available(*, unavailable)
@@ -130,7 +162,7 @@ struct RestsWhenLeftAlone: ViewModifier {
                     return
                 }
                 try? await Task.sleep(for: RestRules.wait(isListening: isListening))
-                if !Task.isCancelled { rest.rest() }
+                if !Task.isCancelled { await rest.rest() }
             }
     }
 }

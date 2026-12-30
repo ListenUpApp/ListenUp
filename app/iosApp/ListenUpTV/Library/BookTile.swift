@@ -76,24 +76,12 @@ struct CoverSquare: View {
                     if let image = state.image {
                         image.resizable().scaledToFit()
                     } else if state.error != nil || request == nil {
-                        name
+                        CoverName(book: book)
                     }
                 }
             }
             .clipShape(.rect(cornerRadius: cornerRadius))
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-    }
-
-    private var name: some View {
-        VStack(alignment: .leading) {
-            Text(book.title).font(.headline).lineLimit(4)
-            Spacer()
-            Text(book.authorNames).font(.caption).lineLimit(2)
-        }
-        .multilineTextAlignment(.leading)
-        .padding(Spacing.xl)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color(white: 0.22))
     }
 
     /// Nil until the tile has a size, so that covers are only ever kept as small as they are shown.
@@ -106,5 +94,22 @@ struct CoverSquare: View {
             targetPixels: (width * displayScale).rounded(),
             serverBase: ImageServerBase.shared.url
         )
+    }
+}
+
+/// What stands for a cover where there is none: a plain tile with the book's name.
+struct CoverName: View {
+    let book: BookRow
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            Text(book.title).font(.headline).lineLimit(4)
+            Spacer()
+            Text(book.authorNames).font(.caption).lineLimit(2)
+        }
+        .multilineTextAlignment(.leading)
+        .padding(Spacing.xl)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color(white: 0.22))
     }
 }
