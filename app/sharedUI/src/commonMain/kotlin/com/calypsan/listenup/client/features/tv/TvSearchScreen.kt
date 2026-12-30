@@ -86,6 +86,7 @@ private const val MIC = "mic"
 private const val BOOKS = "books"
 private const val SERIES = "series"
 private const val PEOPLE = "people"
+private val FoundRows = [BOOKS, SERIES, PEOPLE]
 
 private val FieldHeight = 46.dp
 private val CoverWhileTyping = 120.dp
@@ -159,6 +160,7 @@ internal fun TvSearchScreen(
         }
     FollowVoice(spoken, places, next)
     FollowKeyboard(isKeyboardUp, next)
+    if (found != null) FollowAnswer(found, places, next)
     val first = results.entries.firstOrNull()
     LaunchedEffect(next.goesToResults, first?.key, first?.value) {
         if (next.goesToResults && first != null) {
@@ -258,6 +260,28 @@ private fun FollowKeyboard(
         if (isUp != wasUp) next.goesToResults = !isUp
         if (wasUp && !isUp) next.opensKeyboard = false
         wasUp = isUp
+    }
+}
+
+/**
+ * Another answer is looked at from its beginning. The keyboard may go before the last letters are searched for, and
+ * then the focus is on the first book of the answer before, which may stand far down the new one.
+ */
+@Composable
+private fun FollowAnswer(
+    found: TvSearchContent.Found,
+    places: TvPlaces,
+    next: NextSteps,
+) {
+    val answer = [found.books.map { it.id }, found.series.map { it.id }, found.people.map { it.id }].hashCode()
+    var last by rememberSaveable { mutableStateOf<Int?>(null) }
+    // Read now: the book with the focus may leave the page before the effect runs, and take the focus with it.
+    val row = places.row
+    LaunchedEffect(answer) {
+        if (answer == last) return@LaunchedEffect
+        last = answer
+        FoundRows.forEach(places::forget)
+        if (row in FoundRows) next.goesToResults = true
     }
 }
 

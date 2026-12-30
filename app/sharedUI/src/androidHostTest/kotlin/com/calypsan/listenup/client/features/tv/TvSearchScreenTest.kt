@@ -395,6 +395,39 @@ class TvSearchScreenTest {
         composeRule.onNodeWithContentDescription("Book 30.", substring = true).assertIsDisplayed()
     }
 
+    /** The keyboard goes away while the last letters are still to be searched for. */
+    private fun assertLateAnswerLeadsToItsFirst(books: Int) {
+        show()
+        settle { content = found(books = books) }
+        settle { isKeyboardUp = false }
+        assertOn("Book 1.")
+
+        settle { content = found(books = books).run { copy(books = this.books.reversed()) } }
+
+        assertOn("Book $books.")
+        composeRule.onNodeWithContentDescription("Book $books.", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `an answer that comes after the keyboard went has the focus on its first book`() =
+        assertLateAnswerLeadsToItsFirst(books = 2)
+
+    @Test
+    fun `it does so when the book that had the focus is far down the row now`() =
+        assertLateAnswerLeadsToItsFirst(books = 30)
+
+    @Test
+    fun `another answer is gone into at its first book, wherever they were in the last`() {
+        show(startWith = "holmes")
+        settle { content = found(books = 5) }
+        press("Right", "Right", "Up")
+        assertOn(FIELD)
+        settle { content = found(books = 5).run { copy(books = this.books.reversed()) } }
+        assertOn(FIELD)
+        press("Down")
+        assertOn("Book 5.")
+    }
+
     @Test
     @Config(fontScale = 1.3f)
     fun `with larger words the other kinds are under the books`() {
