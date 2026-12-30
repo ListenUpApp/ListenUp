@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.auth
 
+import com.calypsan.listenup.client.features.devicesignin.remoteFocusRing
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.text.input.TextFieldState
@@ -306,7 +307,7 @@ internal fun CreateAccountFields(
                     imeAction = ImeAction.Next,
                 ),
             onKeyboardAction = { focusManager.moveFocus(FocusDirection.Next) },
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).remoteFocusRing(corner = 20.dp),
         )
         ListenUpTextField(
             state = lastName,
@@ -319,12 +320,13 @@ internal fun CreateAccountFields(
                     imeAction = ImeAction.Next,
                 ),
             onKeyboardAction = { focusManager.moveFocus(FocusDirection.Next) },
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).remoteFocusRing(corner = 20.dp),
         )
     }
 
     ListenUpTextField(
         state = email,
+        modifier = Modifier.remoteFocusRing(corner = 20.dp),
         label = stringResource(Res.string.common_email),
         enabled = !isLoading,
         isError = validationField == SetupField.EMAIL,
@@ -335,6 +337,7 @@ internal fun CreateAccountFields(
 
     ListenUpTextField(
         state = password,
+        modifier = Modifier.remoteFocusRing(corner = 20.dp),
         label = stringResource(Res.string.auth_password_label),
         enabled = !isLoading,
         isError = validationField == SetupField.PASSWORD,
@@ -349,6 +352,7 @@ internal fun CreateAccountFields(
 
     ListenUpTextField(
         state = confirm,
+        modifier = Modifier.remoteFocusRing(corner = 20.dp),
         label = stringResource(Res.string.auth_confirm_password),
         enabled = !isLoading,
         isError = validationField == SetupField.PASSWORD_CONFIRM || confirmMismatch,
@@ -364,6 +368,7 @@ internal fun CreateAccountFields(
 
     ListenUpButton(
         onClick = { submit() },
+        modifier = Modifier.remoteFocusRing(corner = 28.dp),
         text = submitLabel,
         leadingIcon = ListenUpIcons.PersonAdd,
         enabled = canSubmit,
@@ -389,6 +394,7 @@ private fun SignInPrompt(onSignIn: () -> Unit) {
                 haptics.press()
                 onSignIn()
             },
+            modifier = Modifier.remoteFocusRing(corner = 20.dp),
         ) {
             Text(stringResource(Res.string.auth_sign_in))
         }

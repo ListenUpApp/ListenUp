@@ -206,9 +206,7 @@ fun ListenUpNavigation(
         }
 
         AuthState.NeedsServerUrl -> {
-            CompositionLocalProvider(LocalDeviceContext provides koinInject<DeviceContext>()) {
-                AndroidServerSetupNavigation()
-            }
+            AndroidServerSetupNavigation()
         }
 
         AuthState.CheckingServer -> {
@@ -473,7 +471,6 @@ private fun AuthenticatedNavigation(
                 LocalSnackbarHostState provides snackbarHostState,
                 LocalStandingOffer provides viewModel { StandingOffer() },
                 LocalUnsavedWorkHolds provides unsavedWork,
-                LocalDeviceContext provides koinInject<DeviceContext>(),
                 LocalTvRoutes provides tvRoutes,
             ) {
                 LibrarySurface(tvRoutes, searchRequests) {

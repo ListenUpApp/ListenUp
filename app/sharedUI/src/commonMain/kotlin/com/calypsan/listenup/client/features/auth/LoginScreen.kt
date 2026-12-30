@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.auth
 
+import com.calypsan.listenup.client.features.devicesignin.remoteFocusRing
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.rememberUpdatedState
@@ -204,6 +205,7 @@ internal fun LoginFields(
 
     ListenUpTextField(
         state = email,
+        modifier = Modifier.remoteFocusRing(corner = 20.dp),
         label = stringResource(Res.string.common_email),
         enabled = !isLoading,
         isError = validationField == LoginField.EMAIL,
@@ -214,6 +216,7 @@ internal fun LoginFields(
 
     ListenUpTextField(
         state = password,
+        modifier = Modifier.remoteFocusRing(corner = 20.dp),
         label = stringResource(Res.string.auth_password_label),
         enabled = !isLoading,
         isError = validationField == LoginField.PASSWORD,
@@ -233,6 +236,7 @@ internal fun LoginFields(
                 haptics.press()
                 onForgotPassword()
             },
+            modifier = Modifier.remoteFocusRing(corner = 20.dp),
         ) {
             Text(stringResource(Res.string.auth_forgot_password))
         }
@@ -240,6 +244,7 @@ internal fun LoginFields(
 
     ListenUpButton(
         onClick = { submit() },
+        modifier = Modifier.remoteFocusRing(corner = 28.dp),
         text = stringResource(Res.string.auth_sign_in),
         leadingIcon = ListenUpIcons.Login,
         enabled = !isLoading,
@@ -273,6 +278,7 @@ internal fun LoginFooter(
                     haptics.press()
                     onRegister()
                 },
+                modifier = Modifier.remoteFocusRing(corner = 20.dp),
             ) {
                 Text(stringResource(Res.string.auth_create_account))
             }
@@ -296,6 +302,7 @@ internal fun LoginFooter(
                     haptics.press()
                     onClaimInvite()
                 },
+                modifier = Modifier.remoteFocusRing(corner = 20.dp),
             ) {
                 Text(stringResource(Res.string.invite_enter_code))
             }
@@ -316,6 +323,7 @@ internal fun LoginFooter(
                     haptics.press()
                     onResetRoot()
                 },
+                modifier = Modifier.remoteFocusRing(corner = 20.dp),
             ) {
                 Text(
                     text = stringResource(Res.string.auth_reset_root),

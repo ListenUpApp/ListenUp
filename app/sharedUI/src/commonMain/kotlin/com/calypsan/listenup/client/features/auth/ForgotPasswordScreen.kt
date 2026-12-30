@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.auth
 
+import com.calypsan.listenup.client.features.devicesignin.remoteFocusRing
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
 import listenup.composeapp.generated.resources.auth_forgot_password_account
@@ -247,6 +248,7 @@ private fun EnterEmailContent(
         if (knownEmail.isBlank()) {
             ListenUpTextField(
                 state = email,
+                modifier = Modifier.remoteFocusRing(corner = 20.dp),
                 label = stringResource(Res.string.common_email),
                 leadingIcon = ListenUpIcons.MailOutline,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
@@ -261,6 +263,7 @@ private fun EnterEmailContent(
         HowItWorks()
         ListenUpButton(
             text = stringResource(Res.string.auth_forgot_password_send_request),
+            modifier = Modifier.remoteFocusRing(corner = 28.dp),
             onClick = { submit() },
             enabled = knownEmail.isNotBlank() || email.text.isNotBlank(),
             leadingIcon = ListenUpIcons.Send,
@@ -364,6 +367,7 @@ private fun AwaitingApprovalContent(
         }
         ListenUpButton(
             text = stringResource(Res.string.auth_check_status),
+            modifier = Modifier.remoteFocusRing(corner = 28.dp),
             onClick = onCheckStatus,
             leadingIcon = ListenUpIcons.Refresh,
         )
@@ -425,6 +429,7 @@ private fun EnterCodeContent(
         }
         ListenUpTextField(
             state = newPassword,
+            modifier = Modifier.remoteFocusRing(corner = 20.dp),
             label = stringResource(Res.string.auth_password_label),
             trailingIcon = if (passwordVisible) ListenUpIcons.VisibilityOff else ListenUpIcons.Visibility,
             onTrailingClick = { passwordVisible = !passwordVisible },
@@ -441,6 +446,7 @@ private fun EnterCodeContent(
         AttemptsRemaining(state.attemptsRemaining)
         ListenUpButton(
             text = stringResource(Res.string.common_continue),
+            modifier = Modifier.remoteFocusRing(corner = 28.dp),
             onClick = { submit() },
             enabled = code.text.isNotBlank() && newPassword.text.isNotBlank() && !state.isCompleting,
             isLoading = state.isCompleting,
@@ -593,14 +599,14 @@ private fun DeniedContent(
                 border = listenUpOutlinedBorder(),
                 onClick = onBack,
                 shape = ButtonGroupDefaults.connectedLeadingButtonShape,
-                modifier = Modifier.weight(1f).height(PAIR_HEIGHT),
+                modifier = Modifier.weight(1f).height(PAIR_HEIGHT).remoteFocusRing(corner = 28.dp),
             ) {
                 Text(backLabel)
             }
             Button(
                 onClick = onRetry,
                 shape = ButtonGroupDefaults.connectedTrailingButtonShape,
-                modifier = Modifier.weight(RETRY_WEIGHT).height(PAIR_HEIGHT),
+                modifier = Modifier.weight(RETRY_WEIGHT).height(PAIR_HEIGHT).remoteFocusRing(corner = 28.dp),
             ) {
                 Text(stringResource(Res.string.auth_forgot_password_retry))
             }
@@ -626,6 +632,7 @@ private fun CompleteContent(
         )
         ListenUpButton(
             text = stringResource(Res.string.setup_back_to_sign_in),
+            modifier = Modifier.remoteFocusRing(corner = 28.dp),
             onClick = onBackToSignIn,
             leadingIcon = ListenUpIcons.Login,
         )
@@ -646,6 +653,7 @@ private fun ErrorContent(
     ) {
         ListenUpButton(
             text = stringResource(Res.string.common_try_again),
+            modifier = Modifier.remoteFocusRing(corner = 28.dp),
             onClick = onBack,
         )
     }

@@ -1,5 +1,16 @@
 package com.calypsan.listenup.client.features.auth.components
 
+import com.calypsan.listenup.client.features.tv.ClearOfEdges
+import com.calypsan.listenup.client.design.LocalDeviceContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -96,6 +107,9 @@ private val Slogan =
  *
  * Screens supply only their [content] (fields + actions); the chrome is identical everywhere, except that a screen may
  * say something of its own under the brand mark of the split layout, in [panel].
+ *
+ * Where a remote moves the focus, the page is moved with it, and the focus starts on the first field or button of
+ * [content] unless the screen sees to that itself, with [startsInFocus] off.
  */
 @Composable
 fun AuthScaffold(
@@ -104,29 +118,33 @@ fun AuthScaffold(
     subtitle: String? = null,
     badge: AuthBadge? = null,
     onBack: (() -> Unit)? = null,
+    startsInFocus: Boolean = true,
     panel: @Composable ColumnScope.() -> Unit = { AuthPitch(Slogan) },
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-        BoxWithConstraints {
-            if (maxWidth >= TwoPaneMinWidth) {
-                AuthSplitLayout(
-                    availableWidth = maxWidth,
-                    title = title,
-                    subtitle = subtitle,
-                    badge = badge,
-                    onBack = onBack,
-                    panel = panel,
-                    content = content,
-                )
-            } else {
-                AuthHeroLayout(
-                    title = title,
-                    subtitle = subtitle,
-                    badge = badge,
-                    onBack = onBack,
-                    content = content,
-                )
+    KeepRemoteFocusInView {
+        Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+            BoxWithConstraints {
+                if (maxWidth >= TwoPaneMinWidth) {
+                    AuthSplitLayout(
+                        availableWidth = maxWidth,
+                        title = title,
+                        subtitle = subtitle,
+                        badge = badge,
+                        onBack = onBack,
+                        startsInFocus = startsInFocus,
+                        panel = panel,
+                        content = content,
+                    )
+                } else {
+                    AuthHeroLayout(
+                        title = title,
+                        subtitle = subtitle,
+                        badge = badge,
+                        onBack = onBack,
+                        content = content,
+                    )
+                }
             }
         }
     }
@@ -188,6 +206,7 @@ private fun AuthSplitLayout(
     subtitle: String?,
     badge: AuthBadge?,
     onBack: (() -> Unit)?,
+    startsInFocus: Boolean,
     panel: @Composable ColumnScope.() -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -223,10 +242,40 @@ private fun AuthSplitLayout(
                 }
                 AuthTitleBlock(title = title, subtitle = subtitle, badge = badge, onColor = false)
                 Spacer(Modifier.height(28.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(20.dp), content = content)
+                TouchTargetsOnlyForTouch {
+                    Column(
+                        modifier = if (startsInFocus) Modifier.remoteStartsHere() else Modifier,
+                        verticalArrangement = Arrangement.spacedBy(20.dp),
+                        content = content,
+                    )
+                }
             }
         }
     }
+}
+
+/** How near an edge a remote's focus may come before the page moves: enough to bring the title back. */
+private val RemoteScrollMargin = 160.dp
+
+/** Moves [form] under a remote's focus, so that nothing it stands on is cut off. A finger scrolls for itself. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun KeepRemoteFocusInView(form: @Composable () -> Unit) {
+    if (!LocalDeviceContext.current.isLeanback) {
+        form()
+        return
+    }
+    val margin = with(LocalDensity.current) { RemoteScrollMargin.toPx() }
+    CompositionLocalProvider(LocalBringIntoViewSpec provides remember(margin) { ClearOfEdges(margin) }, content = form)
+}
+
+/** Puts a remote on the first field or button of this form when it opens. Without a focus a remote is stranded. */
+@Composable
+private fun Modifier.remoteStartsHere(): Modifier {
+    if (!LocalDeviceContext.current.isLeanback) return this
+    val form = remember { FocusRequester() }
+    LaunchedEffect(Unit) { form.requestFocus() }
+    return focusRequester(form).focusGroup()
 }
 
 /** The app in a sentence, and under it a quieter [detail]. The headline shrinks before anything is cut off. */

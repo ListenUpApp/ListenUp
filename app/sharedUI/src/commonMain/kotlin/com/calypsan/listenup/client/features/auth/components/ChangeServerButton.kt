@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.auth.components
 
+import com.calypsan.listenup.client.features.devicesignin.remoteFocusRing
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,7 +30,7 @@ internal fun ChangeServerButton(
             onClick()
         },
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth().height(52.dp),
+        modifier = Modifier.fillMaxWidth().height(52.dp).remoteFocusRing(corner = 28.dp),
     ) {
         Icon(ListenUpIcons.Dns, contentDescription = null)
         Spacer(Modifier.width(8.dp))

@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.invite
 
+import com.calypsan.listenup.client.features.devicesignin.remoteFocusRing
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
@@ -168,6 +169,7 @@ private fun CodeEntryStep(
     ) {
         ListenUpTextField(
             state = code,
+            modifier = Modifier.remoteFocusRing(corner = 20.dp),
             label = stringResource(Res.string.invite_code_placeholder),
             leadingIcon = ListenUpIcons.Badge,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -178,6 +180,7 @@ private fun CodeEntryStep(
         )
         ListenUpButton(
             onClick = { onCodeEntered(code.text.toString().trim()) },
+            modifier = Modifier.remoteFocusRing(corner = 28.dp),
             text = stringResource(Res.string.common_continue),
             enabled = code.text.isNotBlank(),
         )
@@ -233,10 +236,12 @@ private fun ConfirmServerStep(
 
         ListenUpButton(
             onClick = onConfirm,
+            modifier = Modifier.remoteFocusRing(corner = 28.dp),
             text = stringResource(Res.string.invite_confirm_server_continue),
         )
         ListenUpButton(
             onClick = onCancel,
+            modifier = Modifier.remoteFocusRing(corner = 28.dp),
             text = stringResource(Res.string.invite_confirm_server_cancel),
             filled = false,
         )
@@ -278,6 +283,7 @@ internal fun ClaimStep(
 
         ListenUpTextField(
             state = firstName,
+            modifier = Modifier.remoteFocusRing(corner = 20.dp),
             label = stringResource(Res.string.auth_first_name),
             leadingIcon = ListenUpIcons.Person,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
@@ -286,6 +292,7 @@ internal fun ClaimStep(
 
         ListenUpTextField(
             state = lastName,
+            modifier = Modifier.remoteFocusRing(corner = 20.dp),
             label = stringResource(Res.string.auth_last_name),
             leadingIcon = ListenUpIcons.Person,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
@@ -294,6 +301,7 @@ internal fun ClaimStep(
 
         ListenUpTextField(
             state = password,
+            modifier = Modifier.remoteFocusRing(corner = 20.dp),
             label = stringResource(Res.string.auth_password_label),
             supportingText = "At least 8 characters",
             leadingIcon = ListenUpIcons.Lock,
@@ -307,6 +315,7 @@ internal fun ClaimStep(
 
         ListenUpButton(
             onClick = { onClaim(password.text.toString(), firstName.text.toString(), lastName.text.toString()) },
+            modifier = Modifier.remoteFocusRing(corner = 28.dp),
             text = stringResource(Res.string.invite_get_started),
             leadingIcon = ListenUpIcons.Login,
             enabled = firstName.text.isNotBlank() && lastName.text.isNotBlank() && password.text.isNotBlank(),
@@ -385,7 +394,11 @@ private fun ErrorStep(
             subtitle = message,
             onBack = onCancel,
         ) {
-            ListenUpButton(onClick = onCancel, text = stringResource(Res.string.common_dismiss))
+            ListenUpButton(
+                onClick = onCancel,
+                text = stringResource(Res.string.common_dismiss),
+                modifier = Modifier.remoteFocusRing(corner = 28.dp),
+            )
         }
     }
 }

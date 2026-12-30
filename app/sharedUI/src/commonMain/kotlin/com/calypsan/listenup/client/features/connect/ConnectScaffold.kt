@@ -1,8 +1,6 @@
 package com.calypsan.listenup.client.features.connect
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
@@ -13,12 +11,9 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -31,7 +26,6 @@ import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.features.auth.components.AuthPitch
 import com.calypsan.listenup.client.features.auth.components.AuthScaffold
 import com.calypsan.listenup.client.features.devicesignin.withBold
-import com.calypsan.listenup.client.features.tv.ClearOfEdges
 import com.calypsan.listenup.client.presentation.connect.SETUP_GUIDE_ADDRESS
 import com.calypsan.listenup.client.presentation.connect.SETUP_GUIDE_URL
 import listenup.composeapp.generated.resources.Res
@@ -39,9 +33,6 @@ import listenup.composeapp.generated.resources.connect_setup_guide_elsewhere
 import listenup.composeapp.generated.resources.connect_setup_guide_qr_a11y
 import listenup.composeapp.generated.resources.connect_setup_guide_scan
 import org.jetbrains.compose.resources.stringResource
-
-/** How near an edge a remote's focus may come before the page moves: enough to bring the title back with Rescan. */
-private val ScrollMargin = 160.dp
 
 private val PlateWidth = 270.dp
 private val PlateCorner = 24.dp
@@ -57,7 +48,6 @@ private val CodeInk = Color(0xFF1A1110)
  * says where to find it: in a sentence, or with a code to scan once the search has [foundNothing]. Neither is a stop
  * for the remote.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ConnectScaffold(
     title: String,
@@ -71,24 +61,22 @@ internal fun ConnectScaffold(
         AuthScaffold(title = title, modifier = modifier, subtitle = subtitle, onBack = onBack, content = content)
         return
     }
-    val margin = with(LocalDensity.current) { ScrollMargin.toPx() }
     val type = MaterialTheme.typography
     // Small print one step larger, to be read from a sofa.
     MaterialTheme(
         typography =
             type.copy(labelMedium = type.labelLarge, bodySmall = type.bodyMedium, bodyMedium = type.bodyLarge),
     ) {
-        CompositionLocalProvider(LocalBringIntoViewSpec provides remember(margin) { ClearOfEdges(margin) }) {
-            AuthScaffold(
-                title = title,
-                modifier = modifier,
-                // There is nothing to choose from, and the room goes to what to do about that.
-                subtitle = subtitle.takeUnless { foundNothing },
-                onBack = onBack,
-                panel = { if (foundNothing) SetupGuideCode() else SetupGuidePitch() },
-                content = content,
-            )
-        }
+        AuthScaffold(
+            title = title,
+            modifier = modifier,
+            // There is nothing to choose from, and the room goes to what to do about that.
+            subtitle = subtitle.takeUnless { foundNothing },
+            onBack = onBack,
+            startsInFocus = false,
+            panel = { if (foundNothing) SetupGuideCode() else SetupGuidePitch() },
+            content = content,
+        )
     }
 }
 
