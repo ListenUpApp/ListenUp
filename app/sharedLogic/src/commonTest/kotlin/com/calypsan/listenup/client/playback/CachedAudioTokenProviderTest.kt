@@ -78,6 +78,25 @@ class CachedAudioTokenProviderTest :
         // streams authenticate by URL signature, so the provider now refreshes only when a
         // consumer asks for a usable token.
 
+        test("a lapsed session's token isn't handed out, and is again once the session goes on") {
+            runTest {
+                val clock = VirtualClock(testScheduler)
+                val expiry = clock.now().toEpochMilliseconds() + 15.minutes.inWholeMilliseconds
+                val repo = FakeAudioAuthRepository { AppResult.Success(contractSession("t1", expiry)) }
+                var isLapsed = false
+                val session = FakeStorageAuthSession(stored = null)
+                val provider = CachedAudioTokenProvider(session, repo, clock, isLapsed = { isLapsed })
+                provider.prepareForPlayback()
+                provider.getToken() shouldBe "t1"
+
+                isLapsed = true
+                provider.getToken() shouldBe null
+
+                isLapsed = false
+                provider.getToken() shouldBe "t1"
+            }
+        }
+
         // A regression pin for the removed construction-time refresh and 5-minute loop: nothing in
         // the provider may schedule work of its own. Constructing it is what every background wake
         // (SyncWorker, FCM, Android Auto) did, so this is the shape that used to rotate 37 times.

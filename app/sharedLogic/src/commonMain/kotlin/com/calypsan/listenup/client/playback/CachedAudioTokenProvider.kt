@@ -72,6 +72,11 @@ class CachedAudioTokenProvider(
      * [com.calypsan.listenup.client.di.sharedAudioTokenProvider] for the production hook.
      */
     private val onSessionRotated: () -> Unit = {},
+    /**
+     * Whether the session has lapsed. Its token isn't handed out then, not even while it would still be valid:
+     * another server may answer at this address by now.
+     */
+    private val isLapsed: () -> Boolean = { false },
 ) : AudioTokenProvider {
     @Volatile
     private var cachedToken: AccessToken? = null
@@ -81,7 +86,7 @@ class CachedAudioTokenProvider(
 
     private val refreshMutex = Mutex()
 
-    override fun getToken(): String? = cachedToken?.value
+    override fun getToken(): String? = cachedToken?.value?.takeUnless { isLapsed() }
 
     override suspend fun prepareForPlayback() {
         if (hasUsableToken()) return
