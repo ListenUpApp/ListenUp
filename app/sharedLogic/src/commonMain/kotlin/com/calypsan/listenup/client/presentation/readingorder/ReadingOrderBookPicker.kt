@@ -1,6 +1,10 @@
 package com.calypsan.listenup.client.presentation.readingorder
 
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderPart
+import com.calypsan.listenup.client.domain.model.BookListItem
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import com.calypsan.listenup.client.domain.repository.AddableBookSearch
+import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.presentation.seriesdetail.OrderedBookRow
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesBookSection
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesSectionKind
@@ -8,18 +12,36 @@ import com.calypsan.listenup.core.BookId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
 /** The editor's list of books to add: the search, and what the reader has chosen. It writes nothing. */
 internal class ReadingOrderBookPicker(
     contents: Flow<ReadingOrderContents>,
+    books: BookRepository,
+    search: AddableBookSearch,
+    guestsSupport: Flow<FeatureAvailability>,
 ) {
     private val inputs = MutableStateFlow(PickerInputs())
 
+    /** What was last known of the rest of the library: [take] adds no book from there that is no longer to be seen. */
+    private var library: Map<BookId, BookListItem> = emptyMap()
+
     /** What the list shows. */
     val state: Flow<AddBooksUiState> =
-        combine(contents, inputs) { current, input ->
-            if (current is ReadingOrderContents.Open) render(current, input) else AddBooksUiState.Loading
+        combine(
+            contents,
+            inputs,
+            observeLibraryBooks(
+                words = inputs.map { it.words },
+                chosen = inputs.map { it.bookIds },
+                support = guestsSupport,
+                search = search,
+                books = books,
+            ),
+        ) { current, input, found ->
+            library = found.books
+            if (current is ReadingOrderContents.Open) render(current, input, found) else AddBooksUiState.Loading
         }
 
     fun changeQuery(query: String) = inputs.update { it.copy(query = query) }
@@ -78,11 +100,30 @@ internal class ReadingOrderBookPicker(
     private fun render(
         contents: ReadingOrderContents.Open,
         input: PickerInputs,
+        library: LibraryBooks,
     ): AddBooksUiState.Ready {
-        val words = input.query.trim()
+        val byChapter =
+            library.matches.books
+                .takeIf { library.matches.words == input.words }
+                .orEmpty()
+                .filter { it.chapterTitle != null }
+                .mapTo(HashSet()) { it.bookId }
         val taken = contents.choosable(input)
         val partCount = taken.filterIsInstance<TakenItem.Parts>().sumOf { it.parts.size }
         val numbers = contents.wholeBooks.reversed().associate { it.book.id to it.number }
+
+        fun rowOf(book: BookListItem): AddableBookUi {
+            val number = numbers[book.id]
+            val parts = input.parts[book.id].orEmpty()
+            return AddableBookUi(
+                book = book,
+                sequence = contents.series.places[book.id]?.sequence,
+                numberInOrder = number,
+                isSelected = parts.isNotEmpty() || (number == null && book.id.value in input.chosen),
+                partNames = parts.map { it.name },
+                hasParts = book.id in contents.dividableBooks,
+            )
+        }
         return AddBooksUiState.Ready(
             seriesName = contents.series.name,
             query = input.query,
@@ -90,24 +131,26 @@ internal class ReadingOrderBookPicker(
                 contents.series.sections.mapNotNull { section ->
                     val books =
                         section.books
-                            .filter { it.title.contains(words, ignoreCase = true) }
-                            .map { book ->
-                                val number = numbers[book.id]
-                                val parts = input.parts[book.id].orEmpty()
-                                AddableBookUi(
-                                    book = book,
-                                    sequence = contents.series.places[book.id]?.sequence,
-                                    numberInOrder = number,
-                                    isSelected = parts.isNotEmpty() || (number == null && book.id.value in input.chosen),
-                                    partNames = parts.map { it.name },
-                                    hasParts = book.id in contents.dividableBooks,
-                                )
-                            }
+                            .filter { it.title.contains(input.words, ignoreCase = true) || it.id in byChapter }
+                            .map(::rowOf)
                     if (books.isEmpty()) null else section.toGroup(books, contents.series.hasSubSeries)
                 },
             selectedCount = taken.count { it is TakenItem.WholeBook } + partCount,
             selectedParts = partCount,
+            restOfLibrary = library.restFor(contents, input, ::rowOf),
         )
+    }
+
+    /** The books from outside the series of [contents]: those found, or without a search those chosen. */
+    private fun LibraryBooks.restFor(
+        contents: ReadingOrderContents.Open,
+        input: PickerInputs,
+        rowOf: (BookListItem) -> AddableBookUi,
+    ): RestOfLibraryUi? {
+        val ids = if (input.words.isEmpty()) input.bookIds else matches.books.map { it.bookId }
+        val rest = ids.filter { it !in contents.series.books }.mapNotNull(books::get)
+        val hasSearched = input.words.isNotEmpty() && matches.words.isNotEmpty()
+        return if (rest.isNotEmpty() || hasSearched) RestOfLibraryUi(support, rest.map(rowOf)) else null
     }
 
     /** The rows that are whole books. A book that is there only in part can still be added whole. */
@@ -115,9 +158,9 @@ internal class ReadingOrderBookPicker(
 
     private fun ReadingOrderContents.Open.choosable(input: PickerInputs): List<TakenItem> {
         val inOrder = wholeBooks.mapTo(HashSet()) { it.book.id }
-        return series.sections
-            .flatMap { it.books }
-            .map { it.id }
+        val ofSeries = series.sections.flatMap { it.books }.map { it.id }
+        val guests = input.bookIds.filter { it in library }
+        return (ofSeries + guests)
             .distinct()
             .mapNotNull { bookId ->
                 val parts = input.parts[bookId]
@@ -152,4 +195,9 @@ private data class PickerInputs(
     val query: String = "",
     val chosen: Set<String> = emptySet(),
     val parts: Map<BookId, List<ReadingOrderPart>> = emptyMap(),
-)
+) {
+    val words: String get() = query.trim()
+
+    /** Every book chosen, whole or in parts. */
+    val bookIds: Set<BookId> get() = chosen.mapTo(LinkedHashSet(), ::BookId) + parts.keys
+}

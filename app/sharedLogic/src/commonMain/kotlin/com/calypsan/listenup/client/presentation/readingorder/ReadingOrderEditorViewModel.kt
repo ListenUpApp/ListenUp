@@ -13,6 +13,7 @@ import com.calypsan.listenup.client.domain.model.isAvailable
 import com.calypsan.listenup.client.domain.readingorder.isAboutTheName
 import com.calypsan.listenup.client.domain.readingorder.observeReadingOrderAccess
 import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
+import com.calypsan.listenup.client.domain.repository.AddableBookSearch
 import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.domain.repository.PermissionsRepository
@@ -64,6 +65,7 @@ class ReadingOrderEditorViewModel internal constructor(
     orderId: String,
     private val readingOrderRepository: ReadingOrderRepository,
     bookRepository: BookRepository,
+    addableBooks: AddableBookSearch,
     seriesRepository: SeriesRepository,
     userRepository: UserRepository,
     permissionsRepository: PermissionsRepository,
@@ -95,6 +97,8 @@ class ReadingOrderEditorViewModel internal constructor(
             orders = readingOrderRepository,
             contents = contents,
             books = bookRepository,
+            search = addableBooks,
+            guestsSupport = availabilities.observe(ServerFeature.READING_ORDER_GUESTS),
             errorBus = errorBus,
             write = ::write,
             onBooksAdded = { count ->
