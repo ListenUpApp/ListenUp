@@ -383,4 +383,5 @@ private fun UpNextCard.toTvBook() =
         authors = authorNames,
         coverPath = coverPath,
         coverHash = coverHash,
+        part = part?.run { name },
     )

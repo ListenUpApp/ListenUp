@@ -20,6 +20,7 @@ import com.calypsan.listenup.client.features.devicesignin.RoomTheme
 import com.calypsan.listenup.client.features.home.fourShelves
 import com.calypsan.listenup.client.features.home.homeReady
 import com.calypsan.listenup.client.features.home.readyItem
+import com.calypsan.listenup.client.features.home.upNextCard
 import com.calypsan.listenup.client.presentation.discover.RecentlyAddedUiState
 import com.calypsan.listenup.client.presentation.home.HomeConnectivity
 import com.calypsan.listenup.client.presentation.home.HomeSlot
@@ -245,5 +246,13 @@ class TvHomeScreenTest {
         assertOn("1 hour 39 minutes left")
         press("OK")
         calls shouldContainExactly ["play a"]
+    }
+
+    @Test
+    fun `a story that is up next is spoken by its own name and where it is from`() {
+        val story = upNextCard(title = "Low Water", story = "The Ferryman's Bell")
+        show(tvHomeContent(sources(homeReady(HomeSlot.Absent, [readyItem("a")], upNext = [story]))))
+        press("Down")
+        assertOn("The Ferryman's Bell, from Low Water")
     }
 }

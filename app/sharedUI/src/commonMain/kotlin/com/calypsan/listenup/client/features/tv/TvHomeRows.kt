@@ -213,12 +213,13 @@ private fun BookItem(
     onClick: () -> Unit,
     modifier: Modifier,
 ) {
+    val byline = book.byline()
     RowItem(
-        spoken = listOfNotNull(book.title, book.authors).joinToString(),
+        spoken = listOfNotNull(book.name, byline).joinToString(),
         onClick = onClick,
         modifier = modifier,
         picture = { isFocused -> TvCover(book, size = TvRowCover, isFocused = isFocused) },
-        caption = { isFocused -> if (isFocused) Caption(book.title, book.authors) },
+        caption = { isFocused -> if (isFocused) Caption(book.name, byline) },
     )
 }
 

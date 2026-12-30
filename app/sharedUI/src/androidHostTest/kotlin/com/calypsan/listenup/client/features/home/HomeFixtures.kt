@@ -9,14 +9,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.domain.DayBucket
 import com.calypsan.listenup.client.domain.GenreShare
+import com.calypsan.listenup.client.domain.model.BookPart
 import com.calypsan.listenup.client.domain.model.ContinueListeningBook
 import com.calypsan.listenup.client.domain.model.ContinueListeningItem
+import com.calypsan.listenup.client.domain.model.NextInOrder
 import com.calypsan.listenup.client.domain.model.NextInSeries
+import com.calypsan.listenup.client.domain.model.ScanProgressState
 import com.calypsan.listenup.client.domain.model.Shelf
 import com.calypsan.listenup.client.domain.model.ShelfCover
+import com.calypsan.listenup.client.domain.model.UpNextCard
 import com.calypsan.listenup.client.features.shell.components.AppHeaderSlot
 import com.calypsan.listenup.client.presentation.home.AlsoFinished
 import com.calypsan.listenup.client.presentation.home.FinishedBook
@@ -25,12 +30,8 @@ import com.calypsan.listenup.client.presentation.home.HomeConnectivity
 import com.calypsan.listenup.client.presentation.home.HomeSlot
 import com.calypsan.listenup.client.presentation.home.HomeStatsUiState
 import com.calypsan.listenup.client.presentation.home.HomeUiState
-import com.calypsan.listenup.api.error.AppError
-import com.calypsan.listenup.client.domain.model.ScanProgressState
 import com.calypsan.listenup.client.presentation.home.TimeOfDay
 import com.calypsan.listenup.core.ShelfId
-import com.calypsan.listenup.client.domain.model.NextInOrder
-import com.calypsan.listenup.client.domain.model.UpNextCard
 
 // Covers carry a local path so the host tests never reach Koin for a server URL (BookCoverImage's slow path).
 
@@ -88,6 +89,7 @@ internal fun upNextCard(
     title: String = "The Alloy of Law",
     number: Int = 8,
     isDownloaded: Boolean = true,
+    story: String? = null,
 ) = UpNextCard(
     orderId = orderId,
     orderName = orderName,
@@ -101,6 +103,7 @@ internal fun upNextCard(
     coverPath = "/tmp/cover-$orderId.webp",
     coverHash = null,
     isDownloaded = isDownloaded,
+    part = story?.let { BookPart(entryId = "entry-of-$orderId", name = it) },
 )
 
 /** A week with a live 5-day streak, a 12-day best and three genres. */
