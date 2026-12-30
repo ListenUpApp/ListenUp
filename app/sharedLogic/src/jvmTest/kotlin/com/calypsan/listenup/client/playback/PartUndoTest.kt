@@ -58,6 +58,24 @@ class PartUndoTest :
             }
         }
 
+        test("a story is heard to play when word that it does comes before word of where it is") {
+            partSpec {
+                savePlace(tales, 5 * MIN)
+                val undo = jump.playPart(onRecord(lastStory))
+                settle()
+                player.advancePosition(0L)
+                testScope.runCurrent()
+                val answer = playsFrom(undo)
+                testScope.runCurrent()
+                player.advancePosition(STORY_ENDS)
+                testScope.runCurrent()
+                answer.isCompleted shouldBe false
+
+                heard(500)
+                answer.await() shouldBe true
+            }
+        }
+
         test("a book that couldn't be loaded plays from the place picked since, outside the part it was left in") {
             partSpec {
                 talesFailToLoad()

@@ -91,6 +91,7 @@ import org.robolectric.annotation.GraphicsMode
 private const val MINUTE_MS = 60_000L
 private const val BOOK_MS = 600 * MINUTE_MS
 private const val WAIT_MS = 15_000L
+private const val TICK_MS = 50L
 
 /** Where the listener is in the book of each story: outside the story. */
 private const val PLACE_MS = 5 * MINUTE_MS
@@ -195,7 +196,9 @@ class PlayNextOffersTheWayBackTest {
         condition: () -> Boolean,
     ) = composeRule.waitUntil(what, WAIT_MS) {
         // The player waits on the system's clock, which stands still in a test unless it is moved.
-        shadowOf(Looper.getMainLooper()).idleFor(50, TimeUnit.MILLISECONDS)
+        shadowOf(Looper.getMainLooper()).idleFor(TICK_MS, TimeUnit.MILLISECONDS)
+        // What plays moves on for as long as it does: whoever starts to listen late, on a slow machine, still hears it.
+        engine.tick()
         condition()
     }
 
@@ -206,10 +209,9 @@ class PlayNextOffersTheWayBackTest {
         button.performClick()
     }
 
-    /** The story plays, and what it plays has moved on: only then is the way back offered. */
+    /** The story plays, over the place in its book: only then is the way back offered. */
     private fun hear(bookId: String) {
         waitUntil("$bookId plays") { engine.loadedBookId.value?.value == bookId }
-        composeRule.runOnIdle { engine.seekTo(engine.positionMs.value + 1_000) }
         waitUntil("the place in $bookId is lost") { placeIn(bookId) != PLACE_MS }
     }
 
@@ -344,8 +346,9 @@ class PlayNextOffersTheWayBackTest {
 
 /** Three books in one order: a whole one, then a story of each of the others, whose reader is elsewhere in both. */
 private fun SQLiteConnection.fillLibrary() {
-    // The app may be writing too, as it starts.
-    execSQL("PRAGMA busy_timeout = 5000")
+    // The app writes too, as it starts. Each waits for the other, and this is one short write.
+    execSQL("PRAGMA busy_timeout = $WAIT_MS")
+    execSQL("BEGIN IMMEDIATE")
     val now = System.currentTimeMillis()
     val earlier = now - 90 * MINUTE_MS
     insert("series", "id" to "fen", "name" to "The Fen Books", "revision" to 1, "createdAt" to earlier, "updatedAt" to earlier)
@@ -445,6 +448,7 @@ private fun SQLiteConnection.fillLibrary() {
             "createdAt" to earlier,
         )
     }
+    execSQL("COMMIT")
 }
 
 private fun SQLiteConnection.insert(
@@ -499,6 +503,10 @@ private class PlayingEngine : PlayerEngine {
         phase.value = EnginePhase.PLAYING
         tracker.onPlaybackStarted(bookId, positionMs.value, speed.value, BOOK_MS)
         return AppResult.Success(EngineLoad(ServerConversion.COVERED))
+    }
+
+    fun tick() {
+        if (phase.value == EnginePhase.PLAYING) seekTo(positionMs.value + TICK_MS)
     }
 
     fun end() {

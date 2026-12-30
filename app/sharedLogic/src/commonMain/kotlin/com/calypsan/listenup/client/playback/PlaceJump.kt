@@ -138,7 +138,10 @@ internal class PlaceJump(
                 val isOwnPlace = place.readingOrderEntryId == part.entryId.value
                 if (point.hadLoaded(part) && (isOwnPlace || !point.isOutrun)) null else goesOnAt(part, place)
             },
-        ) { positionMs -> startedAtMs ?: positionMs.also { startedAtMs = it } }
+        ) { positionMs ->
+            // The first position heard of may still be from before the load. Far from it is where the part really starts.
+            startedAtMs?.takeIf { abs(positionMs - it) <= HEARD_TO_SETTLE_MS } ?: positionMs.also { startedAtMs = it }
+        }
     }
 
     /** Play [part], which its book was left in: picked as the book, or to hear it again. That leaves no place behind. */
