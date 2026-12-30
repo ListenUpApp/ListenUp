@@ -192,10 +192,12 @@ class TvStoryStarterTest {
     }
 
     @Test
-    fun `the next story of the same book goes on without a question`() {
+    fun `the next story of the same book starts as every other, and the shared starter knows that nothing is lost`() {
+        losesPlace = false
         showEnd(next = nextStory().copy(bookId = endedCollection().book.id))
         composeRule.press("OK")
-        calls shouldContainExactly ["next in order"]
+        composeRule.onNodeWithText("Cancel").assertDoesNotExist()
+        calls shouldContainExactly ["play alibi"]
     }
 
     @Test

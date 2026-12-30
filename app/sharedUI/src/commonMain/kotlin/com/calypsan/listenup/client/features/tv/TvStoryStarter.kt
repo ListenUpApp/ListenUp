@@ -114,8 +114,7 @@ internal fun rememberTvStoryStarter(
 }
 
 /**
- * These actions, with every story that is next in another book started by [starter]. One in the same book goes on
- * from the story that has just ended there, and there is no place to lose.
+ * These actions, with every story that is next started by [starter], which asks before one would lose a place.
  */
 internal fun TvPlayerActions.startingStoriesWith(
     starter: TvStoryStarter,
@@ -131,7 +130,7 @@ internal fun TvPlayerActions.startingStoriesWith(
         part =
             this.part.copy(
                 playNext = {
-                    val next = part().ending?.next?.takeIf { it.bookId != player()?.run { book.id } }
+                    val next = part().ending?.next
                     val entryId = next?.partEntryId
                     if (entryId == null) {
                         this.part.playNext()
