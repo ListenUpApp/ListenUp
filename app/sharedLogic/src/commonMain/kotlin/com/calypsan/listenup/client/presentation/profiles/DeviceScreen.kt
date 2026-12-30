@@ -177,7 +177,7 @@ enum class PasswordReason {
     FORGOT_PIN,
     TOO_MANY_TRIES,
 
-    /** They have no PIN on this device yet, and someone else is about to share it. */
+    /** They have no PIN on this device yet, and someone else shares it or is about to. */
     NO_PIN_YET,
 }
 

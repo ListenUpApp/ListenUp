@@ -66,7 +66,7 @@ class SharedDeviceTest :
                     app.lock(bensHome).forget()
                     app.device.showList()
 
-                    app.device.open(bensHome, DEVICE_PIN) shouldBe DeviceAnswer.PasswordNeeded
+                    app.device.open(bensHome, DEVICE_PIN) shouldBe DeviceAnswer.PinNeeded(bensHome)
                     app.current shouldBe null
                 }
             }

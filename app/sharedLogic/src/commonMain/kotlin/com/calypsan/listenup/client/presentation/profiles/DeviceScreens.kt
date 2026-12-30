@@ -60,6 +60,9 @@ class DeviceScreens internal constructor(
     /** While someone is removed the list stays up. */
     private var isRemoving = false
 
+    /** Whether the password is asked for only so that someone else can be added, not to let its person in. */
+    private var isPasswordToAdd = false
+
     /** The new PIN as typed the first time. */
     private var firstPin: String? = null
 
@@ -155,12 +158,19 @@ class DeviceScreens internal constructor(
         face: ProfileFace,
         isAlreadyHere: Boolean = false,
     ) {
-        if (device.needsPassword(home)) {
-            askPassword(home, PasswordReason.TOO_MANY_TRIES)
-        } else {
-            screen.value = DeviceScreen.EnterPin(face, isAlreadyHere = isAlreadyHere)
+        when (val reason = whyNoPinHelps(home)) {
+            null -> screen.value = DeviceScreen.EnterPin(face, isAlreadyHere = isAlreadyHere)
+            else -> askPassword(home, reason)
         }
     }
+
+    /** Null while a PIN opens [home]. */
+    private suspend fun whyNoPinHelps(home: ProfileHome): PasswordReason? =
+        when {
+            device.needsPassword(home) -> PasswordReason.TOO_MANY_TRIES
+            device.lacksPin(home) -> PasswordReason.NO_PIN_YET
+            else -> null
+        }
 
     private fun openOnlyPerson(
         home: ProfileHome,
@@ -177,7 +187,7 @@ class DeviceScreens internal constructor(
         act {
             if (screen.value !is DeviceScreen.People) return@act
             when (val answer = startAdding(withNewAccount)) {
-                is DeviceAnswer.PinNeeded -> askPassword(answer.home, PasswordReason.NO_PIN_YET)
+                is DeviceAnswer.PinNeeded -> askPassword(answer.home, PasswordReason.NO_PIN_YET, isToAdd = true)
 
                 DeviceAnswer.CantTell -> screen.value = people(PeopleNotice.CantAddNow)
 
@@ -243,13 +253,16 @@ class DeviceScreens internal constructor(
                     askPassword(home, PasswordReason.TOO_MANY_TRIES)
                 }
 
+                is DeviceAnswer.PinNeeded -> {
+                    askPassword(home, PasswordReason.NO_PIN_YET)
+                }
+
                 DeviceAnswer.WontOpen -> {
                     screen.value = people(PeopleNotice.CouldNotOpen(asked.face.firstName))
                 }
 
                 DeviceAnswer.Done -> {}
 
-                is DeviceAnswer.PinNeeded,
                 is DeviceAnswer.AlreadyHere,
                 DeviceAnswer.UnsentChanges,
                 is DeviceAnswer.Failed,
@@ -269,6 +282,7 @@ class DeviceScreens internal constructor(
     fun forgotPin() {
         val asked = screen.value as? DeviceScreen.EnterPin ?: return
         if (isActing) return
+        isPasswordToAdd = false
         screen.value =
             DeviceScreen.EnterPassword(asked.face, PasswordReason.FORGOT_PIN, isOnline = online.value)
     }
@@ -278,10 +292,7 @@ class DeviceScreens internal constructor(
         val face = shownFace(id) ?: return
         val home = homeOf(id) ?: return
         if (face.needsSignIn || device.opensWithoutPin(home)) return choose(id)
-        act {
-            val isLocked = device.needsPassword(home)
-            askPassword(home, if (isLocked) PasswordReason.TOO_MANY_TRIES else PasswordReason.FORGOT_PIN)
-        }
+        act { askPassword(home, whyNoPinHelps(home) ?: PasswordReason.FORGOT_PIN) }
     }
 
     fun enterPassword(password: String) {
@@ -398,7 +409,7 @@ class DeviceScreens internal constructor(
 
             is DeviceScreen.EnterPassword -> {
                 if (now.face.id != id) return
-                if (now.reason == PasswordReason.NO_PIN_YET) {
+                if (isPasswordToAdd) {
                     screen.value = people()
                     addSomeone()
                 } else {
@@ -648,7 +659,9 @@ class DeviceScreens internal constructor(
     private fun askPassword(
         home: ProfileHome,
         reason: PasswordReason,
+        isToAdd: Boolean = false,
     ) {
+        isPasswordToAdd = isToAdd
         faceOf(home)?.let { screen.value = DeviceScreen.EnterPassword(it, reason, isOnline = online.value) }
     }
 

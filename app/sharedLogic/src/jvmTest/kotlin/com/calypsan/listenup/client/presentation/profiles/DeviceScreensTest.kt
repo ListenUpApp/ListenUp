@@ -377,6 +377,49 @@ class DeviceScreensTest :
                 }
             }
 
+            test("whoever has no PIN is asked for the password, with the right reason, and then for a new PIN") {
+                onList {
+                    app.lock(bensHome).forget()
+                    screens.forgotPinOf("ben")
+                    settle()
+                    password().reason shouldBe PasswordReason.NO_PIN_YET
+                    screens.back() shouldBe true
+
+                    choose("ben")
+                    password().reason shouldBe PasswordReason.NO_PIN_YET
+
+                    screens.enterPassword(DEVICE_PASSWORD)
+                    settle()
+                    screen shouldBe DeviceScreen.ChoosePin("Ben", isNewPerson = false)
+                    screens.choosePin("5555")
+                    screens.choosePin("5555")
+                    settle()
+                    screen shouldBe DeviceScreen.Library
+                }
+            }
+
+            test("a PIN that is gone by the time it is typed leads to the password too") {
+                onList {
+                    choose("ben")
+                    app.lock(bensHome).forget()
+                    screens.enterPin(DEVICE_PIN)
+                    settle()
+                    password().reason shouldBe PasswordReason.NO_PIN_YET
+                }
+            }
+
+            test("a PIN made elsewhere by whoever is let in brings up their keypad") {
+                onList {
+                    app.lock(bensHome).forget()
+                    choose("ben")
+
+                    ben.accountPin = "5555"
+                    wait(6.seconds)
+                    settle()
+                    keypad().isNewPin shouldBe true
+                }
+            }
+
             test("going back to the list leaves nobody's profile open") {
                 onList {
                     choose("ben")

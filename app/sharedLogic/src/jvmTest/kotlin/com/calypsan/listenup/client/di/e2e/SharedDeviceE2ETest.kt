@@ -331,6 +331,15 @@ class SharedDeviceE2ETest :
 
                     current.shelves() shouldNotContain "Ben's"
                     current.state().shouldBeInstanceOf<AuthState.Authenticated>()
+
+                    // The old server's PIN went with its library. His password lets him in, and he chooses another.
+                    device.showList()
+                    device.open(ben, "2222") shouldBe DeviceAnswer.PinNeeded(ben)
+                    device.openWithPassword(ben, PASSWORD) shouldBe DeviceAnswer.Done
+                    device.choosePin("4444") shouldBe DeviceAnswer.Done
+                    device.stage.value shouldBe DeviceStage.Library(ben)
+                    device.showList()
+                    device.open(ben, "4444") shouldBe DeviceAnswer.Done
                 }
             }
         }

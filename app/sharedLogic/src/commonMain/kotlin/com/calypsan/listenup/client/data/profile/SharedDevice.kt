@@ -237,7 +237,10 @@ internal class SharedDevice(
             false
         }
 
-    /** Opens [home] if [pin] is its PIN. */
+    /** Whether this device has no PIN for [home]. False while secure storage can't tell. */
+    suspend fun lacksPin(home: ProfileHome): Boolean = hasPin(home) == false
+
+    /** Opens [home] if [pin] is its PIN. [DeviceAnswer.PinNeeded] when it has none: then only the password does. */
     suspend fun open(
         home: ProfileHome,
         pin: String,
@@ -247,7 +250,8 @@ internal class SharedDevice(
             when (val answer = lockOf(home).tryPin(pin)) {
                 PinAnswer.Right -> openLibrary(home)
                 is PinAnswer.Wrong -> DeviceAnswer.WrongPin(answer.triesLeft)
-                PinAnswer.PasswordNeeded, PinAnswer.NoPin -> DeviceAnswer.PasswordNeeded
+                PinAnswer.PasswordNeeded -> DeviceAnswer.PasswordNeeded
+                PinAnswer.NoPin -> DeviceAnswer.PinNeeded(home)
                 PinAnswer.CantTell -> DeviceAnswer.CantTell
             }
         }
@@ -263,8 +267,8 @@ internal class SharedDevice(
         alone { if (isOnTheList(home) && opensWithoutPin(home)) openLibrary(home) else DeviceAnswer.NotNow }
 
     /**
-     * For a forgotten PIN, or one tried too often: signs [home]'s own person in with their account's [password]. Once
-     * done the device is [DeviceStage.SigningIn] and waits for [choosePin].
+     * For a PIN that is forgotten, was tried too often or isn't there: signs [home]'s own person in with their account's
+     * [password]. Once done the device is [DeviceStage.SigningIn] and waits for [choosePin].
      */
     suspend fun openWithPassword(
         home: ProfileHome,
