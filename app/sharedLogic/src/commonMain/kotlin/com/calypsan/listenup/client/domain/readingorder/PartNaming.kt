@@ -26,8 +26,8 @@ sealed interface EntryNote {
     data object OutsideThisSeries : EntryNote
 }
 
-/** The note for a part called [partName] of the book [bookTitle]. */
-internal fun partNote(
+/** The note for a part called [partName] of the book [bookTitle], wherever it is named: a row, the player, Home. */
+fun partNote(
     partName: String,
     bookTitle: String,
 ): EntryNote =

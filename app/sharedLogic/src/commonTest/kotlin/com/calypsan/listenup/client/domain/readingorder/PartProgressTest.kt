@@ -227,6 +227,28 @@ class PartProgressTest :
             partProgressOf(PART, finishedYesterday, mark.copy(countsFromMs = null)) shouldBe PartProgress.Finished(atMs = 2)
         }
 
+        // ── When it was heard ───────────────────────────────────────────────────
+
+        test("heard over a few days: from its beginning to the last of it, and nothing of the stories beside it") {
+            val book =
+                BookListening(
+                    [heard(0, 50, at = 1), heard(55, 90, at = 2, until = 3), heard(90, 125, at = 4, until = 5), heard(130, 140, at = 9)],
+                )
+            lastHeard(PART, book, PartMark()) shouldBe HeardWhen(startedAtMs = 2, endedAtMs = 5)
+        }
+
+        test("heard again: only the last time counts") {
+            val book = BookListening([heard(60, 120, at = 1), heard(60, 80, at = 5), heard(80, 120, at = 7, until = 8)])
+            lastHeard(PART, book, PartMark()) shouldBe HeardWhen(startedAtMs = 5, endedAtMs = 8)
+        }
+
+        test("begun in the middle: from the first that was heard; discarded or never heard: not known") {
+            val book = BookListening([heard(100, 120, at = 3, until = 4), heard(80, 100, at = 2)])
+            lastHeard(PART, book, PartMark()) shouldBe HeardWhen(startedAtMs = 2, endedAtMs = 4)
+            lastHeard(PART, book.copy(countsFromMs = 9), PartMark()) shouldBe null
+            lastHeard(PART, BookListening(), PartMark()) shouldBe null
+        }
+
         test("a finish stamped by a clock that runs ahead can be taken back, and what is heard next counts") {
             val book = BookListening(finishedAtMs = 9)
             val mark = PartMark().markedNotFinished(PART, book, nowMs = 5)

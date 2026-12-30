@@ -93,8 +93,9 @@ internal data class FollowedPage(
 )
 
 /**
- * One [order] that holds a book, at [number] of [total].
+ * One [order] that holds a book, or parts of it, at [number] of [total].
  *
+ * @property parts the parts it holds, in order, when the whole book isn't an entry. [number] is then the first one's.
  * @property seriesId the page to open for it.
  * @property followedElsewhere the outermost series the reader follows it on, when none of those holds the book.
  */
@@ -104,6 +105,7 @@ internal data class BookInOrder(
     val total: Int,
     val seriesId: SeriesId,
     val followedElsewhere: SeriesId? = null,
+    val parts: List<ReadingOrderEntry.Part> = [],
 )
 
 /**
@@ -223,7 +225,9 @@ internal class ReadingOrderResolver(
             readingOrders.orders
                 .mapNotNull { order ->
                     val places = placesOf(order)
-                    val place = places.firstOrNull { it.bookId == bookId } ?: return@mapNotNull null
+                    val ofBook = places.filter { it.bookId == bookId }
+                    val whole = ofBook.firstOrNull { it.part == null }
+                    val place = whole ?: ofBook.firstOrNull() ?: return@mapNotNull null
                     val following = followed.firstOrNull { it.order.id == order.id }
                     val page = following?.pageHolding(bookId)
                     BookInOrder(
@@ -232,6 +236,7 @@ internal class ReadingOrderResolver(
                         total = places.size,
                         seriesId = page ?: order.seriesId,
                         followedElsewhere = if (page == null) following?.run { pages.first().seriesId } else null,
+                        parts = if (whole == null) ofBook.mapNotNull { it.part } else [],
                     ) to (page != null)
                 }.sortedWith(compareBy(outerSeriesThenName) { [inOrder, _] -> inOrder })
                 .partition { it.second }

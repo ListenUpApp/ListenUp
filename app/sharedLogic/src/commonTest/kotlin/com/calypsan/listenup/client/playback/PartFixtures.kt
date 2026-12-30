@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.playback
 
+import com.calypsan.listenup.client.domain.readingorder.HeardWhen
 import com.calypsan.listenup.client.domain.readingorder.SavedPlace
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
@@ -40,4 +41,6 @@ internal class KnownParts(
         part: PlayingPart,
         saved: SavedPlace?,
     ): Long? = null
+
+    override fun observeLastHeard(part: PlayingPart): Flow<HeardWhen?> = flowOf(null)
 }
