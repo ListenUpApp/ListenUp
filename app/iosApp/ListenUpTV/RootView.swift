@@ -66,7 +66,7 @@ private struct ProfileView: View {
     @ViewBuilder
     private var page: some View {
         switch place {
-        case .opening: OpeningView()
+        case .opening: OpeningView(isLookingForServer: auth.state == .checkingServer)
         case .server: SelectServerView(onBack: onBack)
         case .serverNotSetUp: ServerNotSetUpView(onBack: onBack)
         case .signIn: SignInView(welcome: welcome, isInLibrary: auth.state.isInLibrary, onBack: onBack)
@@ -141,16 +141,35 @@ extension SyncSessionController {
     }
 }
 
-/// Black, like the launch screen before it, and a spinner once the wait is long enough to notice.
+/// Black, like the launch screen before it, a spinner once the wait is long enough to notice, and words once it is
+/// longer than that.
 private struct OpeningView: View {
+    /// Whether the server is being asked, which is what may take long.
+    let isLookingForServer: Bool
+
     @State private var showsProgress = false
+    @State private var isSlow = false
 
     var body: some View {
-        ZStack { if showsProgress { ProgressView() } }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .task {
-                try? await Task.sleep(for: .milliseconds(400))
-                showsProgress = true
-            }
+        VStack(spacing: 40) {
+            if showsProgress { ProgressView().accessibilityHidden(true) }
+            if let words { Text(words) }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Keeps the focus for the button on the page that follows. Lost here, it stays lost, and Back leaves the app.
+        .focusable()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(words ?? String(localized: "tv.loading_books_a11y"))
+        .task {
+            try? await Task.sleep(for: .milliseconds(400))
+            showsProgress = true
+            try? await Task.sleep(for: .seconds(2))
+            if !Task.isCancelled { isSlow = true }
+        }
+        .onChange(of: words) { _, words in if let words { VoiceOverAnnouncement.post(words) } }
+    }
+
+    private var words: String? {
+        isSlow && isLookingForServer ? String(localized: "tv.looking_for_server") : nil
     }
 }
