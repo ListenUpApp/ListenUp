@@ -49,7 +49,7 @@ enum ReadingOrderEditorText {
             : String(format: String(localized: "series.order_add_count_ios"), Int32(count))
     }
 
-    /// The line under a book's title: "In the order · 2", "Book 3.5 · added at the end", "Book 4".
+    /// The line under a book's title: "In the order · 2", "Book 3.5 · added at the end", "Added at the end", "Book 4".
     static func bookToAdd(sequence: String?, numberInOrder: Int?, isSelected: Bool) -> String? {
         if let numberInOrder {
             return String(format: String(localized: "series.order_already_in_short"), Int32(numberInOrder))
@@ -58,7 +58,9 @@ enum ReadingOrderEditorText {
             sequence.map { String(localized: .seriesBookSequence($0)) },
             isSelected ? String(localized: "series.order_will_be_added_ios") : nil
         ].compactMap(\.self)
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        guard !parts.isEmpty else { return nil }
+        let line = parts.joined(separator: " · ")
+        return line.prefix(1).localizedUppercase + line.dropFirst()
     }
 
     /// "Mara Voss · 9 hr, 12 min", for a book from outside the series.

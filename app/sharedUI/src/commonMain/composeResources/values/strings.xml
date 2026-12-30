@@ -3249,7 +3249,7 @@ One beautiful library.</string>
     <string name="series_order_publication_short">Publication</string>
     <string name="series_order_remove_book">Remove from order</string>
     <string name="series_order_remove_book_a11y">Remove %1$s</string>
-    <string name="series_order_remove_book_ios">Remove</string>
+    <string name="series_order_remove_book_ios">Remove from Order</string>
     <string name="series_order_reorder_a11y">Reorder %1$s</string>
     <string name="series_order_reorder_hint_web">drag a handle, or focus it and use Space and the arrow keys</string>
     <string name="series_order_scope_note">Choosing an order here changes %1$s, not the series above it.</string>

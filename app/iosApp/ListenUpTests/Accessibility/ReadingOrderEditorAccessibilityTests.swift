@@ -33,14 +33,14 @@ struct ReadingOrderEditorAccessibilityTests {
         let hosted = await editor()
         defer { hosted.close() }
         let first = try #require(hosted.stop(labelled: "Remove, 1, Elantris, Elantris"), "\(hosted.tree)")
-        #expect(first.customActionNames.sorted() == ["Move Down", "Move to Bottom", "Remove"])
+        #expect(first.customActionNames.sorted() == ["Move Down", "Move to Bottom", "Remove from Order"])
         let middle = try #require(
             hosted.stop(labelled: "Remove, 2, The Final Empire, Mistborn Era 1 · Book 1"), "\(hosted.tree)"
         )
         #expect(middle.customActionNames.sorted()
-            == ["Move Down", "Move Up", "Move to Bottom", "Move to Top", "Remove"])
+            == ["Move Down", "Move Up", "Move to Bottom", "Move to Top", "Remove from Order"])
         let last = try #require(hosted.stop(labelled: "Remove, 4, Warbreaker, Also in Cosmere"), "\(hosted.tree)")
-        #expect(last.customActionNames.sorted() == ["Move Up", "Move to Top", "Remove"])
+        #expect(last.customActionNames.sorted() == ["Move Up", "Move to Top", "Remove from Order"])
     }
 
     @Test func aRowsActionsDoWhatTheySay() async {
@@ -50,7 +50,7 @@ struct ReadingOrderEditorAccessibilityTests {
         )
         defer { hosted.close() }
         let row = "Remove, 2, The Final Empire, Mistborn Era 1 · Book 1"
-        for action in ["Move Up", "Move Down", "Move to Top", "Move to Bottom", "Remove"] {
+        for action in ["Move Up", "Move Down", "Move to Top", "Move to Bottom", "Remove from Order"] {
             #expect(hosted.perform(action, onStopLabelled: row), "\(action)\n\(hosted.tree)")
         }
         #expect(edits.calls == [

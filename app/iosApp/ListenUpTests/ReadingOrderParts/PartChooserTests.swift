@@ -375,7 +375,7 @@ struct ReadingOrderPartsTests {
         #expect(!found.hasNoMatches)
         let book = try #require(found.restOfLibrary?.books.first)
         // Its number is one in another series, which the row doesn't name.
-        #expect(book.detail == "added at the end")
+        #expect(book.detail == "Added at the end")
         #expect(book.asksHowMuch)
         #expect(list(FeatureAvailabilityAvailable.shared, []).hasNoMatches)
         // An older server doesn't take them, and the list says so in their place.
