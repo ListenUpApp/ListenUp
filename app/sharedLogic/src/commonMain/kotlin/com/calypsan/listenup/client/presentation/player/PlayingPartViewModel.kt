@@ -5,12 +5,10 @@ import androidx.lifecycle.viewModelScope
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.chapter.ChapterNumbers
 import com.calypsan.listenup.client.domain.model.BookListItem
-import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.readingorder.HeardWhen
 import com.calypsan.listenup.client.domain.readingorder.UpNext
 import com.calypsan.listenup.client.domain.readingorder.savedPlaceOf
 import com.calypsan.listenup.client.domain.repository.BookRepository
-import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.usecase.readingorder.PartEnding
 import com.calypsan.listenup.client.domain.usecase.readingorder.PartEndingOffer
 import com.calypsan.listenup.client.domain.usecase.readingorder.PartEndingUseCase
@@ -18,14 +16,15 @@ import com.calypsan.listenup.client.playback.HEARD_TO_SETTLE_MS
 import com.calypsan.listenup.client.playback.JumpUndo
 import com.calypsan.listenup.client.playback.PartsOnRecord
 import com.calypsan.listenup.client.playback.PlaceJump
+import com.calypsan.listenup.client.playback.PlayedNext
 import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.playback.PlayerSession
 import com.calypsan.listenup.client.playback.PlayerSessionState
 import com.calypsan.listenup.client.playback.PlayingPart
 import com.calypsan.listenup.client.playback.ProgressTracker
+import com.calypsan.listenup.client.playback.WhatPlays
 import com.calypsan.listenup.client.playback.goesOnAt
 import com.calypsan.listenup.client.playback.isUnderWay
-import com.calypsan.listenup.client.playback.partPlayedBy
 import com.calypsan.listenup.client.playback.playWholeBook
 import com.calypsan.listenup.client.playback.skipTargetMs
 import com.calypsan.listenup.client.presentation.WhileSubscribedForUi
@@ -59,7 +58,7 @@ class PlayingPartViewModel internal constructor(
     private val progressTracker: ProgressTracker,
     private val partEnding: PartEndingUseCase,
     private val partsOnRecord: PartsOnRecord,
-    private val positions: PlaybackPositionRepository,
+    private val whatPlays: WhatPlays,
     private val books: BookRepository,
     private val errorBus: ErrorBus,
 ) : ViewModel() {
@@ -163,33 +162,27 @@ class PlayingPartViewModel internal constructor(
         onPicked: () -> Unit = {},
     ) {
         pick {
-            val place = (positions.get(bookId) as? AppResult.Success)?.data
-            val loaded = session.playingPart.value?.takeIf { it.bookId == bookId }
-            partsOnRecord
-                .partPlayedBy(place, loaded, isHeld = session.loadedNow?.bookId == bookId)
-                .playOr(bookId)
+            whatPlays.of(bookId).part?.let(session.partPlay::play) ?: session.playBook(bookId, startAtMs = null)
             onPicked()
         }
     }
 
     /** The part that [play] goes on with and what is left of it, live; null when it plays the book itself. */
     fun observePicked(bookId: BookId): Flow<PickedPart?> =
-        combine(positions.observe(bookId), session.playingPart, session.state) { place, part, state ->
-            val loaded = part?.takeIf { it.bookId == bookId }
-            val player = state as? PlayerSessionState.Loaded
-            partsOnRecord
-                .partPlayedBy(place, loaded, isHeld = player?.bookId == bookId)
-                ?.let { PickedPart(it.name, leftMs = leftOf(it, place, player)) }
-        }.distinctUntilChanged()
+        whatPlays
+            .observe(bookId)
+            .map { next -> next.part?.let { PickedPart(it.name, leftMs = leftOf(it, next)) } }
+            .distinctUntilChanged()
 
-    /** What is left of [part] from where picking it goes on, or 0 when that starts it over. */
+    /** What is left of [part], which picking its book plays [next], from where that goes on, or 0 when it starts over. */
     private suspend fun leftOf(
         part: PlayingPart,
-        place: PlaybackPosition?,
-        player: PlayerSessionState.Loaded?,
+        next: PlayedNext,
     ): Long {
+        val place = next.place
+        val player = session.loadedNow?.takeIf { it.bookId == part.bookId && it.isEngineBound }
         // The player goes on with what it has. Anything else it loads, from the place that is on record.
-        val isHeld = player?.bookId == part.bookId && player.isEngineBound && player.phase != PlayerPhase.Finished
+        val isHeld = player != null && player.phase != PlayerPhase.Finished && !next.isElsewhere
         val goesOnAt =
             if (isHeld) {
                 place?.positionMs ?: part.startMs
@@ -414,9 +407,6 @@ class PlayingPartViewModel internal constructor(
         picking?.cancel()
         picking = viewModelScope.launch { play() }
     }
-
-    private fun PlayingPart?.playOr(bookId: BookId) =
-        if (this == null) session.playWholeBook(bookId) else session.partPlay.play(this)
 }
 
 /** Whether the reader has finished the book that [part], which has ended, is in. */

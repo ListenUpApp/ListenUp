@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.presentation.player
 
+import com.calypsan.listenup.client.playback.WhatPlays
 import com.calypsan.listenup.client.playback.onRecord
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.ViewModelStore
@@ -719,7 +720,7 @@ private class StoryRig(
                     positions = rig.positions,
                 ),
             partsOnRecord = partsOnRecord,
-            positions = rig.positions,
+            whatPlays = WhatPlays(rig.session.session, rig.positions, partsOnRecord),
             books = realBookRepository(rig.db),
             errorBus = rig.errorBus,
         )

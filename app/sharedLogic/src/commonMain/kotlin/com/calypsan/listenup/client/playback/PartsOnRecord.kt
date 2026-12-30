@@ -1,6 +1,5 @@
 package com.calypsan.listenup.client.playback
 
-import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.readingorder.HeardWhen
 import com.calypsan.listenup.client.domain.readingorder.SavedPlace
 import com.calypsan.listenup.core.ReadingOrderEntryId
@@ -27,22 +26,6 @@ internal interface PartsOnRecord {
     /** When the listener last heard [part], live, or null while nothing they heard of it counts. */
     fun observeLastHeard(part: PlayingPart): Flow<HeardWhen?>
 }
-
-/**
- * The part that a Play of a book goes on with, or null when the book itself plays: [loadedPart], unless the
- * whole book was finished since; else the one [place] was reached in, unless the player has the book as
- * itself ([isHeld]).
- */
-internal suspend fun PartsOnRecord.partPlayedBy(
-    place: PlaybackPosition?,
-    loadedPart: PlayingPart?,
-    isHeld: Boolean,
-): PlayingPart? =
-    when {
-        loadedPart != null -> loadedPart.takeUnless { place?.isFinishedSince(it) == true }
-        isHeld -> null
-        else -> place?.readingOrderEntryId?.let { find(ReadingOrderEntryId(it)) }
-    }
 
 /**
  * Where [part] goes on when the listener picks it, with its book left at [saved], or null when that starts it at its

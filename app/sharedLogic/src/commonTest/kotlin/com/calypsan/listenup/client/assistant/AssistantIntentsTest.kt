@@ -13,6 +13,7 @@ import com.calypsan.listenup.client.domain.WeeklyStats
 import com.calypsan.listenup.client.domain.model.BookPart
 import com.calypsan.listenup.client.domain.model.BookPartInProgress
 import com.calypsan.listenup.client.domain.model.ContinueListeningBook
+import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.model.SearchHit
 import com.calypsan.listenup.client.domain.model.SearchHitType
 import com.calypsan.listenup.client.domain.model.SearchResult
@@ -397,6 +398,8 @@ class AssistantIntentsTest :
                             BookId("b1"),
                             PlaybackUpdate.PeriodicUpdate(150_000, speed = 1f, readingOrderEntryId = story.entryId.value),
                         )
+                    val place = rig.engine.positions.get(BookId("b1")).shouldBeInstanceOf<AppResult.Success<PlaybackPosition>>().data
+                    rig.engine.positions.setPosition(place.copy(lastPlayedAtMs = 1L))
                     val ready = CompletableDeferred<Unit>()
                     rig.engine.engine.loadSuspension = { ready.await() }
                     runCurrent()

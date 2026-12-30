@@ -100,7 +100,8 @@ internal class PlayerSessionRig(
             nowMillis = { nowMs },
         )
 
-    val playedName = PlayedName(session, activePositions, partsOnRecord, books)
+    val whatPlays = WhatPlays(session, activePositions, partsOnRecord)
+    val playedName = PlayedName(whatPlays, books)
 
     /** Put [id] in the local mirror: a live row, its detail and its chapters. The engine prepares the same. */
     fun withBook(

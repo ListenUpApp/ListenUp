@@ -50,6 +50,19 @@ internal class PlayerPart(
             ?.isFinishedSince(part) == true
     }
 
+    /** What Play plays, for whoever asks before it is pressed. */
+    fun choice(
+        heldBook: HeldBookResume,
+        loadedNow: () -> PlayerSessionState.Loaded?,
+        pendingStart: StateFlow<PlaybackStart>,
+    ) = PlayChoice(
+        parts = parts,
+        heldBook = heldBook,
+        loadedNow = loadedNow,
+        stage = stage,
+        pendingStart = pendingStart,
+    )
+
     /** The listener picked the book [bookId] itself. */
     fun chooseBook(bookId: BookId) = parts.chooseBook(bookId, nowMillis())
 

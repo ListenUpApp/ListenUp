@@ -372,6 +372,9 @@ class PlayerSession(
             },
         )
 
+    /** What Play of a book plays, for whoever names it before. */
+    internal val playChoice = part.choice(heldBookResume, ::loadedOrNull, pendingStart)
+
     // ── Load ─────────────────────────────────────────────────────────────────────────────────────────
 
     /**

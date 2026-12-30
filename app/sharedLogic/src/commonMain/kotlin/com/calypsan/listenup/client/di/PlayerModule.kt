@@ -15,6 +15,7 @@ import com.calypsan.listenup.client.playback.PlayerEngine
 import com.calypsan.listenup.client.playback.PlayerSession
 import com.calypsan.listenup.client.playback.ProgressTracker
 import com.calypsan.listenup.client.playback.SleepTimerManager
+import com.calypsan.listenup.client.playback.WhatPlays
 import com.calypsan.listenup.client.presentation.nowlistening.ObserveNowListening
 import com.calypsan.listenup.client.presentation.player.PlayerSheetState
 import com.calypsan.listenup.client.presentation.player.PlayingPartViewModel
@@ -112,16 +113,17 @@ internal val playerModule =
                 inboxRepository = get(),
             )
         }
+        // What Play of a book plays, for everything that names it.
+        single { WhatPlays(session = get(), positions = get(), partsOnRecord = get()) }
         // What the home-screen widgets show.
         single {
             ObserveNowListening(
                 authStates = get<AuthSession>().authState,
                 playerStates = get<PlayerSession>().state,
-                playingPart = get<PlayerSession>().playingPart,
+                whatPlays = get<WhatPlays>()::observe,
                 playhead = get(),
                 homeRepository = get(),
                 bookRepository = get(),
-                positionRepository = get(),
                 inboxRepository = get(),
             )
         }
@@ -174,7 +176,7 @@ internal val playerModule =
                 progressTracker = get(),
                 partEnding = get(),
                 partsOnRecord = get(),
-                positions = get(),
+                whatPlays = get(),
                 books = get(),
                 errorBus = get(),
             )

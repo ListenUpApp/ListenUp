@@ -16,6 +16,7 @@ import com.calypsan.listenup.client.domain.model.ContinueListeningItem
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.readingorder.EntryNote
 import com.calypsan.listenup.client.playback.BookPlayhead
+import com.calypsan.listenup.client.playback.PlayedNext
 import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.playback.PlayingPart
 import com.calypsan.listenup.client.playback.playingPart
@@ -34,6 +35,7 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 
@@ -302,6 +304,8 @@ class ObserveNowListeningTest :
             runTest {
                 val rig = Rig()
                 rig.continueListening([inStory("b"), inStory("c"), testContinueListeningBook("d", title = "Book d")])
+                rig.part.value = story(name = "The Tin Soldier", bookId = "b")
+                rig.positions.setPosition(position("b", 3 * HOUR_MS, entryId = "entry-$HOUR_MS"))
                 val shown = rig.shown()
                 shown.book.shownTitle shouldBe "The Tin Soldier"
                 shown.book.note shouldBe EntryNote.FromBook("Book b")
@@ -322,6 +326,18 @@ class ObserveNowListeningTest :
             }
         }
 
+        test("a place another device reached since is what is shown, not where the player still stands") {
+            runTest {
+                val rig = Rig()
+                rig.isElsewhere = true
+                rig.part.value = story()
+                rig.playhead.playhead.value = BookPlayhead(BookId("a"), 2 * HOUR_MS)
+                rig.positions.setPosition(position("a", 4 * HOUR_MS, entryId = "entry-$HOUR_MS"))
+                rig.load("a", PlayerPhase.Paused)
+                rig.shown().book.progress shouldBe 0.75f
+            }
+        }
+
         test("a story that has ended gives way, as a finished book does") {
             runTest {
                 val rig = Rig()
@@ -330,16 +346,6 @@ class ObserveNowListeningTest :
                 rig.positions.setPosition(position("a", story().stopMs, entryId = "entry-$HOUR_MS"))
                 rig.load("a", PlayerPhase.Finished)
                 rig.shown().book.bookId shouldBe "b"
-            }
-        }
-
-        test("once the whole book was finished after its story, Play starts the book, so the book is what is named") {
-            runTest {
-                val rig = Rig()
-                rig.part.value = story()
-                rig.positions.setPosition(position("a", 2 * HOUR_MS, isFinished = true))
-                rig.load("a", PlayerPhase.Playing)
-                rig.shown().book.shownTitle shouldBe "Book a"
             }
         }
     })
@@ -385,7 +391,7 @@ private fun story(
 /** Book [bookId] on Continue Listening with a story of it three quarters through. */
 private fun inStory(bookId: String): ContinueListeningBook =
     testContinueListeningBook(bookId = bookId)
-        .copy(part = BookPartInProgress(BookPart("entry", "The Tin Soldier"), percent = 75, remainingMs = HOUR_MS))
+        .copy(part = BookPartInProgress(BookPart("entry-$HOUR_MS", "The Tin Soldier"), percent = 75, remainingMs = HOUR_MS))
 
 private suspend fun TurbineTestContext<NowListening>.awaitBook(): NowListening.Listening =
     awaitItem().shouldBeInstanceOf<NowListening.Listening>()
@@ -400,6 +406,9 @@ private class Rig(
     val player = MutableStateFlow(player)
     val part = MutableStateFlow<PlayingPart?>(null)
     val playhead = FakeLoadedBookPlayhead()
+
+    /** Whether Play goes on from the saved place, and not from where the player stands. */
+    var isElsewhere = false
     val home = FakeHomeRepository()
     val books = FakeBookRepository(["a", "b", "c", "d"].map(::book), mapOf("a" to chapters))
     val positions = FakePlaybackPositionRepository()
@@ -409,11 +418,14 @@ private class Rig(
         ObserveNowListening(
             authStates = this.auth,
             playerStates = this.player,
-            playingPart = part,
+            whatPlays = { id ->
+                combine(positions.observe(id), part) { place, part ->
+                    PlayedNext(part?.takeIf { it.bookId == id }, place, isElsewhere)
+                }
+            },
             playhead = playhead,
             homeRepository = home,
             bookRepository = books,
-            positionRepository = positions,
             inboxRepository = inbox,
         )
 

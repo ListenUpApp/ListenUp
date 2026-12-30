@@ -19,7 +19,7 @@ import org.koin.dsl.module
  */
 internal val assistantCoreModule =
     module {
-        single { PlayedName(session = get(), positions = get(), partsOnRecord = get(), books = get()) }
+        single { PlayedName(whatPlays = get(), books = get()) }
         single { AssistantReadiness(signIn = get(), session = get(), books = get(), names = get()) }
         single { AssistantQueries(search = get(), books = get(), home = get(), stats = get(), signIn = get()) }
         single { AssistantShelving(shelves = get(), books = get(), signIn = get()) }
