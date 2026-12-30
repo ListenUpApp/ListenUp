@@ -64,6 +64,8 @@ struct CoverProgress: View {
 struct CoverSquare: View {
     let book: BookRow
     var cornerRadius = Radius.l
+    /// Whether the book's name stands in for its cover. In a small square it would be cut off.
+    var showsName = true
 
     @Environment(\.displayScale) private var displayScale
     @State private var width: CGFloat = 0
@@ -78,7 +80,7 @@ struct CoverSquare: View {
                 LazyImage(request: request) { state in
                     if let image = state.image {
                         image.resizable().scaledToFit()
-                    } else if isReady {
+                    } else if showsName, isReady {
                         name
                     }
                 }
