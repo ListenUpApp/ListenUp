@@ -1,7 +1,9 @@
 package com.calypsan.listenup.web.features.home
 
 import com.calypsan.listenup.client.domain.readingorder.partNote
+import com.calypsan.listenup.web.features.nowplaying.PlayingPartWords
 import com.calypsan.listenup.web.features.readingorder.words
+import com.calypsan.listenup.client.domain.model.NextInSeries
 import com.calypsan.listenup.client.domain.model.UpNextCard
 import com.calypsan.listenup.client.presentation.home.TimeOfDay
 import com.calypsan.listenup.client.presentation.home.groupedCount
@@ -82,8 +84,11 @@ internal object HomeWords {
         return "Up next in ${card.orderName}: $what ${card.number} of ${card.total}"
     }
 
-    /** "Play next book: Words of Radiance" — the button's accessible name. */
-    fun playNextBook(title: String): String = "$PLAY_NEXT_BOOK: $title"
+    /** What the button that plays [next] says: "Play next book", or for a story "Play next". */
+    fun playNext(next: NextInSeries): String = if (next.part == null) PLAY_NEXT_BOOK else PlayingPartWords.PLAY_NEXT
+
+    /** Its accessible name: "Play next book: Spring Tales", or "Play next: The Ferry". */
+    fun playNextLabel(next: NextInSeries): String = "${playNext(next)}: ${next.name}"
 
     /** "Finished today", "Finished yesterday", "Finished 3 days ago". */
     fun finished(daysAgo: Int): String =
@@ -115,12 +120,18 @@ internal object HomeWords {
         }
     }
 
-    /** "Stormlight Archive, Book 2 · 48h 15m", or "Stormlight Archive · 48h 15m" without a number. */
+    /**
+     * "Lantern Coast, Book 2 · 48h 15m", "Lantern Coast · 48h 15m" without a number, or the length alone of a book in no
+     * series. A story has no number: the one there is counts the book it is from.
+     */
     fun seriesLine(
-        series: String,
-        sequence: String?,
+        next: NextInSeries,
         length: String,
-    ): String = if (sequence == null) "$series · $length" else "$series, Book $sequence · $length"
+    ): String {
+        val number = next.sequenceLabel?.takeIf { next.part == null }?.let { "Book $it" }
+        val series = listOfNotNull(next.seriesName, number).joinToString(", ").takeIf { next.seriesName.isNotBlank() }
+        return listOfNotNull(series, length).joinToString(" · ")
+    }
 
     /** "Building your library · 412 of 1,280 books": the strip's title while a scan knows both numbers. */
     fun arrivingTitle(

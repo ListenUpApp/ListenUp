@@ -98,12 +98,12 @@ internal fun HomeFinishedCard(
                 kind = ButtonKind.Primary,
                 size = ButtonSize.Lg,
                 fill = true,
-                label = HomeWords.playNextBook(next.title),
-                onClick = { actions.onPlay(next.bookId) },
+                label = HomeWords.playNextLabel(next),
+                onClick = { actions.playNext(next) },
                 attrs = { classes("home-hero-resume") },
             ) {
                 Icon(WebIcon.Play, size = ICON_SIZE)
-                Text(HomeWords.PLAY_NEXT_BOOK)
+                Text(HomeWords.playNext(next))
             }
         }
         FinishedRating(

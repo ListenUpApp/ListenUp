@@ -191,6 +191,21 @@ internal fun nextBook(
         order = order,
     )
 
+/** The next in a reading order is a story of a collection: "The Ferry", from "Winter Tales", 6h 17m of it. */
+internal fun nextStory(name: String = "The Ferry"): NextInSeries =
+    NextInSeries(
+        bookId = "winter",
+        title = "Winter Tales",
+        coverPath = null,
+        coverHash = null,
+        narratorNames = "Ada Finch",
+        seriesName = "Tales of the Year",
+        sequenceLabel = "1",
+        durationMs = 22_620_000L,
+        order = NextInOrder("Winter, in order", number = 5),
+        part = BookPart("ferry", name),
+    )
+
 /** The just-finished kind: "The Way of Kings", 45h 30m, finished an hour before [BOARD_NOW]. */
 internal fun finishedSlot(
     next: NextInSeries? = nextBook(),
@@ -230,6 +245,7 @@ internal fun welcomeSlot(covers: Int = 4): HomeSlot.NewListener =
 internal fun homeActions(
     onOpenBook: (String) -> Unit = {},
     onPlay: (String) -> Unit = {},
+    onPlayPart: (String) -> Unit = {},
     onOpenLibrary: () -> Unit = {},
     onOpenDiscover: () -> Unit = {},
     onOpenShelf: (String) -> Unit = {},
@@ -249,6 +265,7 @@ internal fun homeActions(
     HomeActions(
         onOpenBook = onOpenBook,
         onPlay = onPlay,
+        onPlayPart = onPlayPart,
         onOpenLibrary = onOpenLibrary,
         onOpenDiscover = onOpenDiscover,
         onOpenShelf = onOpenShelf,

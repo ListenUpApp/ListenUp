@@ -241,7 +241,7 @@ internal fun RouteContent(
         // ⛔ Before Home, for the same reason.
         ListeningHistoryRoute(route, router, bookId = null, graph.openListeningHistory, kept.historyMemory)
     } else if (active == HOME_KEY) {
-        HomeRoute(router, graph.openHome, feeds, playback)
+        HomeRoute(router, graph.openHome, feeds, playback, kept.partStarter)
     } else if (isAccountRoute(route.segments, active)) {
         AccountRouteContent(
             route = route,
