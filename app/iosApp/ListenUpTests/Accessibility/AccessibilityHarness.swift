@@ -130,6 +130,14 @@ final class HostedView {
         return found
     }
 
+    /// The navigation bar on screen, for what its items hide.
+    var navigationBar: UINavigationBar? {
+        func find(_ view: UIView) -> UINavigationBar? {
+            view.isHidden ? nil : view as? UINavigationBar ?? view.subviews.lazy.compactMap(find).first
+        }
+        return find(window)
+    }
+
     /// Where each row of the hosted list is, top to bottom, in window coordinates. Headers and footers aren't rows.
     var listRowFrames: [CGRect] {
         scrollViews

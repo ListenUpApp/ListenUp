@@ -149,7 +149,10 @@ struct PartStoriesAccessibilityTests {
         rig.chooser.apply(Fixture.chapters(first: 4, hasStories: true))
         await hosted.settle()
         rig.chooser.apply(Fixture.chapters(first: 5, hasStories: true))
-        for _ in 0..<20 where hosted.stop(labelled: "Back") == nil { await hosted.settle() }
+        // The system's button is called Back too, so wait until it has gone.
+        for _ in 0..<20 where hosted.navigationBar?.topItem?.hidesBackButton != true { await hosted.settle() }
+        #expect(hosted.navigationBar?.topItem?.hidesBackButton == true)
+        await hosted.settle()
         #expect(hosted.activate(labelled: "Back"), "\(hosted.tree)")
         #expect(!rig.chooser.showsChapters && rig.chooser.isOpen)
     }
