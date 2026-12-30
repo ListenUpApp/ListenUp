@@ -53,6 +53,35 @@ struct PartStoriesTests {
         #expect(rig.asked == [.chapters, .stories, .chapters])
     }
 
+    @Test func otherStoriesTickedOrChaptersChosenWouldBeLost() {
+        chooser.apply(Fixture.stories())
+        #expect(!chooser.hasChanges)
+        chooser.apply(Fixture.stories(chosen: [0]))
+        #expect(chooser.hasChanges)
+        chooser.apply(Fixture.stories())
+        #expect(!chooser.hasChanges)
+        chooser.chooseChapters()
+        chooser.apply(Fixture.chapters(hasStories: true))
+        #expect(!chooser.hasChanges)
+        chooser.apply(Fixture.chapters(first: 4, hasStories: true))
+        chooser.chooseStories()
+        chooser.apply(Fixture.stories())
+        #expect(chooser.hasChanges, "the chapters are still chosen behind the stories")
+    }
+
+    /// The chapters are a new page each time, which must not jump, or take VoiceOver, where the last one did.
+    @Test func backAtTheChaptersNoOldJumpIsMadeAgain() {
+        chooser.apply(Fixture.stories())
+        chooser.chooseChapters()
+        chooser.apply(Fixture.chapters(first: 4, last: 6, marker: PartEnd.Last, hasStories: true))
+        chooser.choose(.last)
+        #expect(chooser.reveal?.chapterId == 6 && chooser.reveal?.takesFocus == true)
+        chooser.chooseStories()
+        chooser.apply(Fixture.stories())
+        chooser.chooseChapters()
+        #expect(chooser.reveal?.chapterId == 4 && chooser.reveal?.takesFocus == false)
+    }
+
     /// Chapters chosen by hand open on the chapters, with the stories still to be had.
     @Test func openedOnTheChaptersTheStoriesTakeTheirPlace() {
         chooser.apply(Fixture.chapters(first: 5, hasStories: true))

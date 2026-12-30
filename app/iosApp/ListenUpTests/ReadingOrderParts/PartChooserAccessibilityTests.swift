@@ -29,7 +29,7 @@ struct PartChooserAccessibilityTests {
         let hosted = await page(Fixture.chapters())
         defer { hosted.close() }
         let chapter = try #require(
-            hosted.stop(labelled: "Low Water. Chapter 4 of 8, 46 minutes."), "\(hosted.tree)"
+            hosted.stop(labelled: "Low Water. Chapter 4 of 6, 46 minutes."), "\(hosted.tree)"
         )
         #expect(chapter.isButton && !chapter.isSelected)
         #expect(chapter.hint == "Makes it the first chapter.")
@@ -47,7 +47,7 @@ struct PartChooserAccessibilityTests {
         let between = try #require(hosted.stops(labelContaining: "The Causeway. Chapter 5").first, "\(hosted.tree)")
         #expect(between.isSelected && between.value.isEmpty)
         #expect(hosted.stops(labelContaining: "Spring Tide. Chapter 6").first?.value == "Last", "\(hosted.tree)")
-        #expect(hosted.activate(labelled: "The Causeway. Chapter 5 of 8, 46 minutes."))
+        #expect(hosted.activate(labelled: "The Causeway. Chapter 5 of 6, 46 minutes."))
         #expect(rig.asked == [.pick(5)])
     }
 
@@ -105,6 +105,26 @@ struct PartChooserAccessibilityTests {
             #expect(hosted.stop(labelled: "Last Chapter")?.value == "Choose One", "\(hosted.tree)")
             #expect(hosted.stop(labelled: "Tap the chapter it ends with") != nil, "\(hosted.tree)")
         }
+    }
+
+    /// Cancel takes Back's place once there is something to lose, and asks before it goes.
+    @Test func leavingWithChaptersChosenAsksFirst() async {
+        let rig = ChooserRig()
+        let hosted = await page(Fixture.chapters(), rig: rig)
+        defer { hosted.close() }
+        #expect(hosted.stop(labelled: "Cancel") == nil, "\(hosted.tree)")
+        rig.chooser.apply(Fixture.chapters(first: 4, marker: PartEnd.Last))
+        await hosted.settle()
+        #expect(hosted.activate(labelled: "Cancel"), "\(hosted.tree)")
+        await hosted.settle()
+        #expect(rig.chooser.isOpen && !rig.asked.contains(.close))
+    }
+
+    @Test func theNameHoldsStillWhileItIsSaved() async {
+        let hosted = await page(Fixture.chapters(first: 4, isSaving: true))
+        defer { hosted.close() }
+        let name = hosted.stops.first { $0.label == "Name" && $0.value == "Low Water" }
+        #expect(name?.traits.contains(.notEnabled) == true, "\(hosted.tree)")
     }
 
     @Test func aNameThatIsTooLongSaysSoAndCannotBeAdded() async {

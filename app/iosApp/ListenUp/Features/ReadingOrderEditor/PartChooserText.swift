@@ -90,7 +90,7 @@ enum PartChooserText {
         String(localized: end == .first ? "part_chooser.first_chapter_ios" : "part_chooser.last_chapter_ios")
     }
 
-    /// "73 · Edgedancer"; without a chapter yet, "Choose One" at the end being chosen and "Not Chosen" at the other.
+    /// "73 · Low Water"; without a chapter yet, "Choose One" at the end being chosen and "Not Chosen" at the other.
     static func value(of end: PartChooserEnd, in page: PartChapters) -> String {
         guard let chapter = page.chapter(at: end) else {
             return String(localized: page.marker == end ? "part_chooser.choose_one_ios" : "part_chooser.not_chosen_ios")
@@ -105,10 +105,14 @@ enum PartChooserText {
         return [count(chosen.count), HistoryText.length(chosen.durationMs)].joined(separator: separator)
     }
 
-    /// "Chapter 62 is also in Lucky Tom. That's fine."
-    static func overlap(_ overlap: PartOverlap) -> String {
-        guard let chapters = overlap.chapters else {
-            return String(localized: .partChooserOverlapSome(overlap.partName))
+    /// "Chapter 62 is also in Lucky Tom. That's fine.", or "Some of these chapters are also in Lucky Tom, High Water
+    /// and 3 more. That's fine."; nil without any.
+    static func overlap(_ overlaps: [PartOverlap]) -> String? {
+        guard let overlap = overlaps.first, let names = BookOrderText.names(of: overlaps.map(\.partName)) else {
+            return nil
+        }
+        guard overlaps.count == 1, let chapters = overlap.chapters else {
+            return String(localized: .partChooserOverlapSome(names))
         }
         if chapters.first == chapters.last {
             return String(
@@ -121,7 +125,7 @@ enum PartChooserText {
         )
     }
 
-    /// What VoiceOver hears after a chapter is chosen: "Edgedancer to Chapter 16. 17 chapters, 6 hours 17 minutes."
+    /// What VoiceOver hears after a chapter is chosen: "Low Water to Chapter 16. 17 chapters, 6 hours 17 minutes."
     static func chosen(_ chosen: ChosenChapters) -> String {
         let (chapters, length) = (count(chosen.count), SpokenHistory.length(chosen.durationMs))
         guard let last = chosen.last, last.id != chosen.first.id else {
@@ -143,7 +147,7 @@ enum PartChooserText {
 
     // MARK: - After it
 
-    /// "Added Edgedancer", "Added 2 parts", or "Added 3 to the order" with whole books among them.
+    /// "Added Low Water", "Added 2 parts", or "Added 3 to the order" with whole books among them.
     static func added(partNames: [String], bookCount: Int) -> String {
         if bookCount > 0 {
             return String(

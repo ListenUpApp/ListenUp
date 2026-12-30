@@ -94,7 +94,7 @@ enum ReadingOrderEditorText {
     /// "Removed Elantris"
     static func removed(_ title: String) -> String { String(localized: .seriesOrderBookRemoved(title)) }
 
-    /// "Undo: added Edgedancer", "Undo: added 2 parts", or "Undo: added 3 to the order" with whole books among them.
+    /// "Undo: added Low Water", "Undo: added 2 parts", or "Undo: added 3 to the order" with whole books among them.
     static func undoAdding(partNames: [String], bookCount: Int) -> String {
         if bookCount > 0 {
             return String(

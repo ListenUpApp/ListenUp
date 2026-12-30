@@ -7,7 +7,9 @@ struct PartChooserView: View {
 
     var body: some View {
         if let stories = chooser.stories {
+            // The chapters over it go back to it, which loses nothing.
             PartStoriesPage(page: stories, chooser: chooser)
+                .guardsUnsavedEdits(hasChanges: chooser.hasChanges)
                 .navigationDestination(isPresented: Binding(
                     get: { chooser.showsChapters },
                     set: { if !$0, chooser.showsChapters { chooser.chooseStories() } }
@@ -16,6 +18,7 @@ struct PartChooserView: View {
                 }
         } else if let chapters = chooser.chapters {
             PartChaptersPage(page: chapters, chooser: chooser)
+                .guardsUnsavedEdits(hasChanges: chooser.hasChanges)
         } else {
             LoadingStateView()
                 .navigationTitle(String(localized: "part_chooser.chapters_title_ios"))
@@ -150,6 +153,7 @@ struct PartChaptersPage: View {
             clearable: true,
             submitLabel: .done
         )
+        .disabled(page.isSaving)
     }
 
     private func choose(_ end: PartChooserEnd) {
@@ -225,9 +229,6 @@ private struct PartEndsPanel: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    /// A whole collection as one part would name every story in it.
-    private static let mostOverlaps = 2
-
     var body: some View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(spacing: Spacing.xs))
@@ -240,8 +241,8 @@ private struct PartEndsPanel: View {
             // Two boxes side by side are as tall as the taller.
             .fixedSize(horizontal: false, vertical: true)
             Text(PartChooserText.summary(page)).font(.subheadline)
-            ForEach(Array(page.overlaps.prefix(Self.mostOverlaps).enumerated()), id: \.offset) { _, overlap in
-                Text(PartChooserText.overlap(overlap))
+            if let overlap = PartChooserText.overlap(page.overlaps) {
+                Text(overlap)
                     .font(.footnote)
                     .foregroundStyle(Color.secondary)
             }

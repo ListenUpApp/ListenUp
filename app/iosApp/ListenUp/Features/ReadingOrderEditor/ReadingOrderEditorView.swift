@@ -69,6 +69,8 @@ struct ReadingOrderEditorContent: View {
             }
             .partChooser(observer.partChooser, isHere: !observer.isAddingBooks)
         }
+        // The chooser's Cancel asks before chosen chapters are lost; swiping the sheet down can't ask, so it waits.
+        .interactiveDismissDisabled(observer.partChooser.hasChanges)
         // The app may not come back from the background, so a name half typed is saved on the way out.
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { observer.commitName() }

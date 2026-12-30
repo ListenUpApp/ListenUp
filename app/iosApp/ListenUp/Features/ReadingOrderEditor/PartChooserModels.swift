@@ -103,6 +103,7 @@ struct PartStories: Equatable {
     let isSaving: Bool
 
     var areAllChosen: Bool { chosenCount == stories.count }
+    var ticked: Set<Int> { Set(stories.filter(\.isChosen).map(\.id)) }
 }
 
 extension PartStories {

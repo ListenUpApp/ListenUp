@@ -17,10 +17,32 @@ final class PartChooserObserver {
     private(set) var showsChapters = false
     private(set) var name = EchoedText()
     private(set) var query = EchoedText()
-    /// How many chapters the whole book has, whatever the search leaves in the list.
+    /// The number of the book's last numbered chapter, whatever the search leaves in the list.
     private(set) var chapterTotal = 0
     /// The chapter to bring into view: an end that was tapped, or one chosen from a search, which closes with that.
     private(set) var reveal: ChapterReveal?
+
+    /// Whether leaving loses something: other chapters or another name than it opened with, or other stories ticked.
+    var hasChanges: Bool {
+        guard isOpen else { return false }
+        if let openedTicked, let stories, stories.ticked != openedTicked { return true }
+        guard let openedChapters, let chapters else { return false }
+        return ChosenEnds(chapters.chosen) != openedChapters.ends || name.text != openedChapters.name
+    }
+
+    /// What was chosen as each page first showed.
+    private var openedTicked: Set<Int>?
+    private var openedChapters: (ends: ChosenEnds, name: String)?
+
+    private struct ChosenEnds: Equatable {
+        let first: Int?
+        let last: Int?
+
+        init(_ chosen: ChosenChapters?) {
+            first = chosen?.first.id
+            last = chosen?.last?.id
+        }
+    }
 
     /// Closed here, and the shared code hasn't said so yet: a state sent before that must not open the page again.
     private var awaitsClosed = false
@@ -85,6 +107,8 @@ final class PartChooserObserver {
     /// Choose Chapters Yourself.
     func chooseChapters() {
         awaitsStories = false
+        // The page is a new one each time: it opens at the chosen chapters, not at the last chapter jumped to.
+        if let first = chapters?.chosen?.first { show(first.id, takesFocus: false) }
         send(PartChooserEventChooseChapters.shared)
     }
 
@@ -147,7 +171,9 @@ final class PartChooserObserver {
         switch state.sealedType() {
         case .closed, .loading: break
         case .stories(let type):
-            stories = PartStories(type.value)
+            let page = PartStories(type.value)
+            if stories == nil { openedTicked = page.ticked }
+            stories = page
             showsChapters = false
             awaitsStories = false
         case .chapters(let type):
@@ -159,6 +185,8 @@ final class PartChooserObserver {
 
     private func startAfresh() {
         stories = nil
+        openedTicked = nil
+        openedChapters = nil
         showsChapters = false
         awaitsStories = false
         chapters = nil
@@ -175,8 +203,9 @@ final class PartChooserObserver {
         let page = PartChapters(state)
         chapters = page
         query.hear(page.query)
-        if page.query.isEmpty { chapterTotal = page.chapters.count }
+        if page.query.isEmpty { chapterTotal = page.chapters.compactMap(\.number).max() ?? 0 }
         name.hear(state.name)
+        if isFirst { openedChapters = (ChosenEnds(page.chosen), state.name) }
         if page.isNameTooLong, !wasTooLong { announce(PartChooserText.nameTooLong) }
         if let beforePick, let chosen = page.chosen, chosen != beforePick.chosen {
             self.beforePick = nil

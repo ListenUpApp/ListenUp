@@ -28,7 +28,7 @@ struct PartChooserTests {
         #expect(chooser.chapters == nil)
         chooser.apply(Fixture.chapters())
         #expect(chooser.chapters?.chapters.map(\.title) == Fixture.titles)
-        #expect(chooser.chapterTotal == 8)
+        #expect(chooser.chapterTotal == 6)
     }
 
     /// A state sent before the close can arrive after it.
@@ -100,7 +100,7 @@ struct PartChooserTests {
         open()
         chooser.search("tide")
         chooser.apply(Fixture.chapters(query: "tide", shown: [6]))
-        #expect(chooser.chapterTotal == 8)
+        #expect(chooser.chapterTotal == 6)
         let found = try #require(chooser.chapters?.chapters.first)
         chooser.pick(found)
         #expect(chooser.query.text.isEmpty)
@@ -126,6 +126,34 @@ struct PartChooserTests {
         chooser.choose(.last)
         #expect(rig.asked == [.marker(.last)])
         #expect(chooser.reveal == nil)
+    }
+
+    // MARK: - What leaving would lose
+
+    @Test func leavingLosesNothingUntilSomethingIsChosen() {
+        open()
+        #expect(!chooser.hasChanges)
+        chooser.choose(.last)
+        chooser.search("tide")
+        #expect(!chooser.hasChanges)
+        chooser.apply(Fixture.chapters(first: 4, marker: PartEnd.Last))
+        #expect(chooser.hasChanges)
+        chooser.apply(PartChooserUiStateClosed.shared)
+        #expect(!chooser.hasChanges)
+        open()
+        #expect(!chooser.hasChanges)
+    }
+
+    /// A part opened to change it has chapters and a name already.
+    @Test func aPartIsChangedByOtherChaptersOrAnotherName() {
+        open(Fixture.chapters(first: 4, last: 6, marker: PartEnd.Last, purpose: PartChooserPurpose.Change))
+        #expect(!chooser.hasChanges)
+        chooser.typeName("Low Tide")
+        #expect(chooser.hasChanges)
+        chooser.typeName("Low Water")
+        #expect(!chooser.hasChanges)
+        chooser.apply(Fixture.chapters(first: 4, last: 5, marker: PartEnd.Last, purpose: PartChooserPurpose.Change))
+        #expect(chooser.hasChanges)
     }
 
     // MARK: - The name
@@ -180,8 +208,8 @@ struct PartChooserTextTests {
         let chapters = page(Fixture.chapters()).chapters
         #expect(PartChooserText.detail(chapters[4]) == "Ch\u{00A0}4 · 46m")
         #expect(PartChooserText.detail(chapters[0]) == "46m")
-        #expect(PartChooserText.spoken(chapters[4], total: 8) == "Low Water. Chapter 4 of 8, 46 minutes.")
-        #expect(PartChooserText.spoken(chapters[0], total: 8) == "Foreword, 46 minutes")
+        #expect(PartChooserText.spoken(chapters[4], total: 6) == "Low Water. Chapter 4 of 6, 46 minutes.")
+        #expect(PartChooserText.spoken(chapters[0], total: 6) == "Foreword, 46 minutes")
     }
 
     @Test func theEndsSayWhatIsChosenAndWhatIsNext() {
@@ -200,14 +228,25 @@ struct PartChooserTextTests {
     }
 
     @Test func sharedChaptersAreSaidAndFine() {
-        func line(_ chapters: ChapterRange?) -> String {
-            PartChooserText.overlap(PartOverlap(partName: "High Water", chapters: chapters))
+        func line(_ chapters: ChapterRange?) -> String? {
+            PartChooserText.overlap([PartOverlap(partName: "High Water", chapters: chapters)])
         }
         #expect(line(ChapterRange(first: 4, last: 4, label: "4"))
             == "Chapter 4 is also in High Water. That’s fine.")
         #expect(line(ChapterRange(first: 4, last: 6, label: "4–6"))
             == "Chapters 4 to 6 are also in High Water. That’s fine.")
         #expect(line(nil) == "Some of these chapters are also in High Water. That’s fine.")
+    }
+
+    @Test func severalOverlapsAreOneLineThatCountsThoseItDoesNotName() {
+        let chapters = ChapterRange(first: 4, last: 4, label: "4")
+        let overlaps = ["High Water", "Neap Tide", "Lucky Tom", "The Weir"]
+            .map { PartOverlap(partName: $0, chapters: chapters) }
+        #expect(PartChooserText.overlap([]) == nil)
+        #expect(PartChooserText.overlap(Array(overlaps.prefix(2)))
+            == "Some of these chapters are also in High Water and Neap Tide. That’s fine.")
+        #expect(PartChooserText.overlap(overlaps)
+            == "Some of these chapters are also in High Water, Neap Tide and 2 more. That’s fine.")
     }
 
     @Test func whatWasAddedIsNamedOrCounted() {
@@ -327,7 +366,9 @@ struct ReadingOrderPartsTests {
         editor.openAddBooks()
         editor.handle(PartsAdded(names: ["Low Water"], bookCount: 1, undo: PartsAddedToken()))
         #expect(!editor.isAddingBooks)
-        #expect(edits.calls == [.clearPicker])
+        // A book that couldn't be added is chosen again, and stays so, also once the list has slid away.
+        editor.closeAddBooks()
+        #expect(edits.calls.isEmpty)
     }
 
     /// Back from the list with the chooser still over it, by a long press on Back.
