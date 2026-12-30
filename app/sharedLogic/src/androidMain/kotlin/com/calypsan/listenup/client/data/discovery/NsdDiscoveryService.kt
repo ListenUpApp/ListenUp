@@ -55,7 +55,7 @@ internal class NsdDiscoveryService(
     }
 
     /** One queued legacy resolve, and the sighting its result belongs to. */
-    private class LegacyResolve(
+    private data class LegacyResolve(
         val serviceInfo: NsdServiceInfo,
         val sighting: DiscoveredServers.Sighting,
     )

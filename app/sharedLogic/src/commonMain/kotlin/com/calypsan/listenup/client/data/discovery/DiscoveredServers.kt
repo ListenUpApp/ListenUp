@@ -19,8 +19,8 @@ import kotlinx.coroutines.flow.updateAndGet
  * atomic update.
  */
 internal class DiscoveredServers {
-    /** One stay of a service on the network, from when it is found until it is lost. */
-    class Sighting(
+    /** One stay of a service on the network, from found to lost. Two stays are told apart by identity, not by name. */
+    data class Sighting(
         val serviceName: String,
     )
 
@@ -39,8 +39,12 @@ internal class DiscoveredServers {
     fun appeared(serviceName: String): Sighting {
         val sighting = Sighting(serviceName)
         val updated =
-            seen.updateAndGet {
-                if (serviceName in it.sightings) it else it.copy(sightings = it.sightings + (serviceName to sighting))
+            seen.updateAndGet { now ->
+                if (serviceName in now.sightings) {
+                    now
+                } else {
+                    now.copy(sightings = now.sightings + (serviceName to sighting))
+                }
             }
         return updated.sightings[serviceName] ?: sighting
     }
@@ -52,12 +56,12 @@ internal class DiscoveredServers {
     ): Boolean {
         val name = sighting.serviceName
         val updated =
-            seen.updateAndGet {
-                if (it.sightings[name] !== sighting) {
-                    it
+            seen.updateAndGet { now ->
+                if (now.sightings[name] !== sighting) {
+                    now
                 } else {
                     // Removed before it is added, so that it moves to the newest end.
-                    it.copy(servers = it.servers - name + (name to server))
+                    now.copy(servers = now.servers - name + (name to server))
                 }
             }
         return updated.sightings[name] === sighting
