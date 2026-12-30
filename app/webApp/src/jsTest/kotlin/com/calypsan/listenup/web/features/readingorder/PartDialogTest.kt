@@ -54,7 +54,7 @@ class PartDialogTest :
                 part.calls shouldContainExactly ["open:e-bell"]
                 dialog().querySelector("h2")?.textContent shouldBe "Part of a book"
                 dialog().querySelector(".part-t")?.textContent shouldBe "The Ferryman’s Bell"
-                dialog().querySelector(".part-m [aria-hidden]")?.textContent shouldBe "from Lanterns at Low Tide · Ch 1–3"
+                dialog().querySelector(".part-m [aria-hidden]")?.textContent shouldBe "from Lanterns at Low Tide · Ch\u00A01–3"
                 dialog().querySelector(".part-m .sr-only")?.textContent shouldBe "from Lanterns at Low Tide, chapters 1 to 3"
                 status() shouldBe "39% · 1h 2m left"
                 buttons() shouldContainExactly ["Continue", "Open Lanterns at Low Tide", "Mark as finished"]

@@ -62,13 +62,13 @@ class SittingDetailTest :
             frame.texts(".hl-book p") shouldContainExactly ["Jess Moore"]
             frame.texts(".hl-sum p") shouldContainExactly ["Tuesday · 9:41–10:38 PM · 47m listened · 1.5×", "On iPad"]
             frame.texts(".hl-tl-k") shouldContainExactly
-                ["Started here", "Paused 6 min", "Skipped to Ch 13 · 0:00", "Stopped here"]
+                ["Started here", "Paused 6 min", "Skipped to Ch\u00A013 · 0:00", "Stopped here"]
             frame.texts(".hl-tl .hl-pos") shouldContainExactly
                 [
-                    "Ch 12 · 4:02 · 9:41 PM",
-                    "Ch 12 · 31:02 · 9:59 PM",
-                    "from Ch 12 · 35:32 · 10:08 PM",
-                    "Ch 14 · 0:31 · 10:38 PM",
+                    "Ch\u00A012 · 4:02 · 9:41 PM",
+                    "Ch\u00A012 · 31:02 · 9:59 PM",
+                    "from Ch\u00A012 · 35:32 · 10:08 PM",
+                    "Ch\u00A014 · 0:31 · 10:38 PM",
                 ]
         }
 
@@ -83,7 +83,7 @@ class SittingDetailTest :
             frame.button("Play from where you started").click()
 
             history.played.map(HistoryWords::place) shouldContainExactly
-                ["Ch 12 · 4:02", "Ch 12 · 31:02", "Ch 13 · 0:00", "Ch 14 · 0:31", "Ch 14 · 0:31", "Ch 12 · 4:02"]
+                ["Ch\u00A012 · 4:02", "Ch\u00A012 · 31:02", "Ch\u00A013 · 0:00", "Ch\u00A014 · 0:31", "Ch\u00A014 · 0:31", "Ch\u00A012 · 4:02"]
             withClue("on a wide screen the column stays open after a play") { frame.findAll(".hl-side").size shouldBe 1 }
         }
 
@@ -193,7 +193,7 @@ class SittingDetailTest :
             frame.button("Play from where you stopped").click()
             awaitUntil("the sheet to close") { frame.findAll("dialog").isEmpty() }
 
-            history.played.map(HistoryWords::place) shouldContainExactly ["Ch 15 · 14:20"]
+            history.played.map(HistoryWords::place) shouldContainExactly ["Ch\u00A015 · 14:20"]
             awaitUntil("focus to return to the row") { frame.focused == row }
         }
 

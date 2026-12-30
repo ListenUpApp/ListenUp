@@ -382,7 +382,7 @@ class PartChooserTest :
                 val stories = { findAll(".pc-stories [role=checkbox]") }
                 find(".pc-stories h3").textContent shouldBe "2 stories in this book"
                 stories().map { it.textContent } shouldContainExactly
-                    ["The Ferryman’s BellCh 1–3 · 1h 41m", "Salt and ThunderCh 4–6 · 2h 46m"]
+                    ["The Ferryman’s BellCh\u00A01–3 · 1h 41m", "Salt and ThunderCh\u00A04–6 · 2h 46m"]
                 button("Add").getAttribute("aria-disabled") shouldBe "true"
 
                 click(stories()[0])

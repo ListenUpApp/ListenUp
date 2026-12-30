@@ -38,8 +38,8 @@ internal fun EntryNote.words(): String =
         EntryNote.OutsideThisSeries -> "Outside this series"
     }
 
-/** "Ch 73–89". */
-internal fun chaptersShort(chapters: ShownChapters): String = "Ch ${chapters.label}"
+/** "Ch 73–89", never broken after "Ch". */
+internal fun chaptersShort(chapters: ShownChapters): String = "Ch\u00A0${chapters.label}"
 
 /** "17. The Ferry, from Winter Tales, chapters 73 to 89. 39 percent. Up next.": a part's row, said aloud. */
 internal fun spokenEntry(

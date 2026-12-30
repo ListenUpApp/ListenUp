@@ -197,7 +197,7 @@ class ListeningHistoryRouteTest :
             val toasts = mounts.mount { Div { ToastHost(queue) } }
             try {
                 jumps.jumpTo("first") { undone += it }
-                queue.messages.map { it.text } shouldContainExactly ["Playing from Ch 13 · 0:00"]
+                queue.messages.map { it.text } shouldContainExactly ["Playing from Ch\u00A013 · 0:00"]
 
                 // The same words again: the queue would keep the first toast, and with it the first jump's Undo.
                 jumps.jumpTo("second") { undone += it }
@@ -258,7 +258,7 @@ class ListeningHistoryRouteTest :
                 jumps.jumpTo("first")
                 jumps.jumpTo("into a finished book", canUndo = false)
 
-                told shouldContainExactly ["Playing from Ch 13 · 0:00"]
+                told shouldContainExactly ["Playing from Ch\u00A013 · 0:00"]
                 // The first jump's Undo goes, as it does for any later jump.
                 queue.messages.shouldBeEmpty()
             } finally {
@@ -311,7 +311,7 @@ class ListeningHistoryRouteTest :
 
                 plays.complete(true)
                 awaitFrame()
-                queue.messages.map { it.text } shouldContainExactly ["Playing from Ch 13 · 0:00"]
+                queue.messages.map { it.text } shouldContainExactly ["Playing from Ch\u00A013 · 0:00"]
             } finally {
                 composition.dispose()
                 router.dispose()
@@ -364,7 +364,7 @@ private suspend fun MutableSharedFlow<UndoableJump>.jumpTo(
     withTimeout(2_000) { while (subscriptionCount.value == 0) delay(10) }
     emit(
         UndoableJump(
-            text = "Playing from Ch 13 · 0:00",
+            text = "Playing from Ch\u00A013 · 0:00",
             awaitPlaying = awaitPlaying,
             canUndo = { canUndo },
             awaitSpent = awaitSpent,

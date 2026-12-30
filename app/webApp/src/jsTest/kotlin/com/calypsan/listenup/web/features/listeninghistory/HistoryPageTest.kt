@@ -47,7 +47,7 @@ class HistoryPageTest :
             row.querySelector(".hl-t")?.textContent shouldBe "The Long Orbit"
             row.querySelector(".hl-dur")?.textContent shouldBe "47m"
             row.querySelector(".hl-l")?.textContent shouldBe "9:41–10:38 PM · 1.5× · on iPad"
-            row.querySelector(".hl-pos")?.textContent shouldBe "Ch 12 · 4:02 → Ch 14 · 0:31"
+            row.querySelector(".hl-pos")?.textContent shouldBe "Ch\u00A012 · 4:02 → Ch\u00A014 · 0:31"
             row.getAttribute("aria-label") shouldBe "The Long Orbit, 9:41–10:38 PM, 47 minutes listened. Open details"
         }
 

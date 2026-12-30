@@ -70,7 +70,7 @@ class PlayerPartTest :
             page.find(".np-title-t").textContent shouldBe "The Ferry"
             page.find(".np-title a").getAttribute("aria-label") shouldBe "The Ferry. Go to book: Winter Tales"
             page.find(".np-title a").getAttribute("href") shouldBe "/book/winter"
-            page.shownText(".np-series [aria-hidden]") shouldBe ["from Winter Tales · Ch 4–6"]
+            page.shownText(".np-series [aria-hidden]") shouldBe ["from Winter Tales · Ch\u00A04–6"]
             page.find(".np-series .sr-only").textContent shouldBe "from Winter Tales, chapters 4 to 6"
             page.shownText(".np-part-note").shouldBeEmpty()
         }
@@ -78,7 +78,7 @@ class PlayerPartTest :
         test("a part with the book's name says it is a part of it") {
             val named = WinterTales.part(name = WinterTales.TITLE)
             page(playingPart = PlayingPartUiState.Playing(named)).shownText(".np-series [aria-hidden]") shouldBe
-                ["Part of the book · Ch 4–6"]
+                ["Part of the book · Ch\u00A04–6"]
         }
 
         test("the card under it counts down the part, not the book") {

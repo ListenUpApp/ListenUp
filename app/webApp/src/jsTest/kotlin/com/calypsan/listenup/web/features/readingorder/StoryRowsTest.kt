@@ -45,7 +45,7 @@ class StoryRowsTest :
             frames.onEditor(storyEditor()) {
                 findAll(".ro-row .ro-t").map { it.textContent } shouldContainExactly
                     ["The Harbour Wall", "The Ferryman’s Bell", "Lanterns at Low Tide", "Breakwater"]
-                findAll(".ro-row .ro-s")[1].textContent shouldBe "from Lanterns at Low Tide · Ch 1–3"
+                findAll(".ro-row .ro-s")[1].textContent shouldBe "from Lanterns at Low Tide · Ch\u00A01–3"
             }
         }
 
@@ -71,8 +71,8 @@ class StoryRowsTest :
         test("the line under an entry says where it is from") {
             val bell = LanternCoast.bell
 
-            entryLine(bell) shouldBe "from Lanterns at Low Tide · Ch 1–3"
-            entryLine(bell.copy(note = EntryNote.PartOfTheBook)) shouldBe "Part of the book · Ch 1–3"
+            entryLine(bell) shouldBe "from Lanterns at Low Tide · Ch\u00A01–3"
+            entryLine(bell.copy(note = EntryNote.PartOfTheBook)) shouldBe "Part of the book · Ch\u00A01–3"
             entryLine(bell.copy(part = bell.part?.copy(chapters = null))) shouldBe "from Lanterns at Low Tide"
             entryLine(bell.copy(part = null, note = EntryNote.OtherSeries("Tidewrack", "4"))) shouldBe "Tidewrack · Book 4"
             entryLine(bell.copy(part = null, note = EntryNote.OtherSeries("Tidewrack", null))) shouldBe "Tidewrack"
@@ -94,7 +94,7 @@ class StoryRowsTest :
             val root = mounts.mount { testSeriesDetailPage(LanternCoast.seriesPage()) }
 
             root.bell().texts(".sd-book-t") shouldBe ["The Ferryman’s Bell"]
-            root.bell().texts(".sd-book-sub") shouldBe ["from Lanterns at Low Tide · Ch 1–3 · 39%"]
+            root.bell().texts(".sd-book-sub") shouldBe ["from Lanterns at Low Tide · Ch\u00A01–3 · 39%"]
             root.texts("ol.sd-books .sd-book-sub")[2] shouldBe "Lantern Coast · Book 2"
             root.all("ol.sd-books [role=progressbar]").size shouldBe 1
         }
@@ -155,7 +155,7 @@ class StoryRowsTest :
                 host.all(".sd-actions button").single().click()
                 starter.calls shouldContainExactly ["play:e-bell"]
 
-                val words = "Playing The Ferryman’s Bell. You were at Ch 5 · 12:40"
+                val words = "Playing The Ferryman’s Bell. You were at Ch\u00A05 · 12:40"
                 val _ =
                     starter.jumps.trySend(
                         UndoableJump(words, { true }, { true }, { awaitCancellation() }, letGo = {}, undo = { undone++ }),

@@ -59,9 +59,9 @@ class HistoryWordsTest :
         }
 
         test("a place is its chapter and position, or its position in a book without chapters") {
-            HistoryWords.place(place(12, "4:02")) shouldBe "Ch 12 · 4:02"
+            HistoryWords.place(place(12, "4:02")) shouldBe "Ch\u00A012 · 4:02"
             HistoryWords.place(place(null, "2:14:05")) shouldBe "2:14:05"
-            HistoryWords.playingFrom(place(13, "0:00")) shouldBe "Playing from Ch 13 · 0:00"
+            HistoryWords.playingFrom(place(13, "0:00")) shouldBe "Playing from Ch\u00A013 · 0:00"
         }
 
         test("a place in a chapter shown as its part's header goes by the part's name") {
@@ -94,8 +94,8 @@ class HistoryWordsTest :
             HistoryWords.point(TimelinePoint.Paused(here, null, 65.minutes.inWholeMilliseconds)) shouldBe "Paused 1h 5m"
             HistoryWords.point(TimelinePoint.Stopped(here, null)) shouldBe "Stopped here"
             val skip = TimelinePoint.Skipped(place(13, "0:00"), null, from = here)
-            HistoryWords.point(skip) shouldBe "Skipped to Ch 13 · 0:00"
-            HistoryWords.pointPlace(skip) shouldBe "from Ch 12 · 31:02"
+            HistoryWords.point(skip) shouldBe "Skipped to Ch\u00A013 · 0:00"
+            HistoryWords.pointPlace(skip) shouldBe "from Ch\u00A012 · 31:02"
         }
 
         test("a row's name carries what the row shows, in words") {
