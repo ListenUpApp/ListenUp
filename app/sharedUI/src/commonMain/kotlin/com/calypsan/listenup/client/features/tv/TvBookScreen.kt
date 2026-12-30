@@ -45,6 +45,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -55,7 +57,9 @@ import com.calypsan.listenup.client.features.devicesignin.RemoteButton
 import com.calypsan.listenup.client.features.nowplaying.shortDuration
 import com.calypsan.listenup.client.presentation.player.PickedPart
 import com.calypsan.listenup.client.presentation.bookdetail.PrimaryAction
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.seconds
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.part_resume_left
 import listenup.composeapp.generated.resources.book_detail_add_to_shelf
@@ -64,15 +68,17 @@ import listenup.composeapp.generated.resources.book_detail_finished
 import listenup.composeapp.generated.resources.book_detail_listen_again
 import listenup.composeapp.generated.resources.book_detail_play
 import listenup.composeapp.generated.resources.book_detail_resume
-import listenup.composeapp.generated.resources.home_needs_connection
+import listenup.composeapp.generated.resources.common_try_again
 import listenup.composeapp.generated.resources.tv_ai_narrated_and_length
 import listenup.composeapp.generated.resources.tv_book_and_series
 import listenup.composeapp.generated.resources.tv_in_series
 import listenup.composeapp.generated.resources.tv_in_series_unnumbered
+import listenup.composeapp.generated.resources.tv_looking_for_server
 import listenup.composeapp.generated.resources.tv_more
 import listenup.composeapp.generated.resources.tv_narrated_and_length
 import listenup.composeapp.generated.resources.tv_resume_left
 import listenup.composeapp.generated.resources.tv_series_and_finished
+import listenup.composeapp.generated.resources.tv_server_unreachable
 import org.jetbrains.compose.resources.stringResource
 
 private const val BUTTONS = "buttons"
@@ -87,6 +93,9 @@ private val BookTop = 42.dp
 
 /** Longer titles than this are set smaller, so that all of one can be read. */
 private const val VERY_LONG_TITLE = 60
+
+/** How long the page says that it looks for the server, before it says again that there is none. */
+private val SaysItLooks = 10.seconds
 
 /** Everything a book's page can ask for. */
 internal data class TvBookActions(
@@ -270,8 +279,18 @@ private fun About(content: TvBookContent) {
 }
 
 @Composable
-private fun Quiet(text: String) {
-    Text(text = text, style = TvText.body, color = quietColor(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun Quiet(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = text,
+        style = TvText.body,
+        color = quietColor(),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier,
+    )
 }
 
 /** "Narrated by Stephen Fry · 12h 4m", "Narrated by AI · 12h 4m", or the length alone when the book names nobody. */
@@ -315,6 +334,13 @@ private fun Buttons(
     val isOffline = content.action == PrimaryAction.UnavailableOffline
     // OK without a connection asks again, and plays the moment it can, unless they have gone on to something else.
     var isWaiting by remember(content.book.id) { mutableStateOf(false) }
+    var isLooking by remember(content.book.id) { mutableStateOf(false) }
+    LaunchedEffect(isLooking) {
+        if (isLooking) {
+            delay(SaysItLooks)
+            isLooking = false
+        }
+    }
     LaunchedEffect(isWaiting, isOffline) {
         if (isWaiting && !isOffline) {
             isWaiting = false
@@ -338,11 +364,12 @@ private fun Buttons(
         modifier = Modifier.padding(start = TvEdge, top = 28.dp).tvRow(places, BUTTONS),
     ) {
         RemoteButton(
-            text = content.playLabel(),
-            icon = if (isOffline) ListenUpIcons.CloudOff else ListenUpIcons.PlayArrowFilled,
+            text = if (isOffline) stringResource(Res.string.common_try_again) else content.playLabel(),
+            icon = if (isOffline) ListenUpIcons.Refresh else ListenUpIcons.PlayArrowFilled,
             onClick = {
                 if (isOffline) {
                     isWaiting = true
+                    isLooking = true
                     actions.tryAgain()
                 } else {
                     actions.play()
@@ -364,7 +391,15 @@ private fun Buttons(
             onClick = { open(BookPanel.Shelves) },
             modifier = Modifier.button(SHELF),
         )
-        if (isOffline) Quiet(stringResource(Res.string.home_needs_connection))
+        if (isOffline) {
+            Quiet(
+                text =
+                    stringResource(
+                        if (isLooking) Res.string.tv_looking_for_server else Res.string.tv_server_unreachable,
+                    ),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
     }
 }
 
