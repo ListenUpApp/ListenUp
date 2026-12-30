@@ -34,6 +34,18 @@ struct ChapterPanelFollowTests {
         #expect(follow.showsBackToCurrent)
     }
 
+    /// With nothing to scroll every row is in view, also one that never said so.
+    @Test func aListThatFitsWholeOffersNoWayBackAndFollows() {
+        var follow = ChapterPanelFollow()
+        _ = follow.onCurrent(0)
+        #expect(follow.showsBackToCurrent)
+        follow.everyRowFits = true
+        #expect(!follow.showsBackToCurrent)
+        #expect(follow.onCurrent(1) == .centre(animated: true))
+        follow.everyRowFits = false
+        #expect(follow.showsBackToCurrent)
+    }
+
     @Test func nothingCurrentYetOffersNoWayBack() {
         #expect(!ChapterPanelFollow().showsBackToCurrent)
     }

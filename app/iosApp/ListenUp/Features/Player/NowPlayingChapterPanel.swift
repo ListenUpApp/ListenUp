@@ -100,12 +100,17 @@ struct NowPlayingChapterPanel: View {
                                 onTap: { observer.selectChapter(index: chapter.index) }
                             )
                             .id(chapter.id)
-                            .onScrollVisibilityChange(threshold: 1.0) { follow.setFullyVisible(chapter.index, $0) }
+                            // Measured, because `onScrollVisibilityChange` can leave out a row that is in view from
+                            // the start.
+                            .onGeometryChange(for: Bool.self) { $0.isWhollyInScrollView } action: {
+                                follow.setFullyVisible(chapter.index, $0)
+                            }
                             // A long jump drops rows from the lazy stack without a visibility change.
                             .onDisappear { follow.setFullyVisible(chapter.index, false) }
                         }
                     }
                     .scrollTargetLayout()
+                    .onGeometryChange(for: Bool.self) { $0.fitsScrollView } action: { follow.everyRowFits = $0 }
                 }
                 // The first layout already rests on the current row (centring before the container has laid out
                 // is what left the web's list at chapter 1).
@@ -160,6 +165,20 @@ struct NowPlayingChapterPanel: View {
             transaction.disablesAnimations = true
             withTransaction(transaction) { proxy.scrollTo(target, anchor: .center) }
         }
+    }
+}
+
+private nonisolated extension GeometryProxy {
+    /// Whether the scroll view around this view shows all of its height, give or take a rounded half point.
+    var isWhollyInScrollView: Bool {
+        guard let shown = bounds(of: .scrollView) else { return false }
+        return shown.minY <= 0.5 && size.height <= shown.maxY + 0.5
+    }
+
+    /// Whether this view, the whole content of a scroll view, is no taller than it.
+    var fitsScrollView: Bool {
+        guard let shown = bounds(of: .scrollView) else { return false }
+        return size.height <= shown.height + 0.5
     }
 }
 
