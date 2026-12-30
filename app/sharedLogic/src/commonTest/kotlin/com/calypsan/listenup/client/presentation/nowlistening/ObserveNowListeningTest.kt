@@ -303,9 +303,9 @@ class ObserveNowListeningTest :
                 shown.book.shownTitle shouldBe "The Tin Soldier"
                 shown.book.note shouldBe EntryNote.FromBook("Book b")
                 shown.book.progress shouldBe 0.75f
-                shown.book.timeLeft shouldBe "1h 0m left"
+                shown.book.timeLeft shouldBe "1 hr 0 min left"
                 shown.upNext.map { it.shownTitle } shouldContainExactly ["The Tin Soldier", "Book d"]
-                shown.upNext.first().timeLeft shouldBe "1h 0m left"
+                shown.upNext.first().timeLeft shouldBe "1 hr 0 min left"
             }
         }
 
