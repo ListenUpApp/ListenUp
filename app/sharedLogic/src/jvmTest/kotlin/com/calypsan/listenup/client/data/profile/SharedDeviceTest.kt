@@ -283,6 +283,21 @@ class SharedDeviceTest :
                 }
             }
 
+            test("the new person starts where the device has moved, though the app stopped before the list heard of it") {
+                runTest {
+                    val moved = homeServer.copy(url = "http://192.168.1.99:8080", instanceId = "i-2")
+                    val app = FakeDevice(this).shared()
+                    app.registry.rememberServer(homeServer)
+                    app.registry.markNobodyOpen()
+                    val restarted = app.restarted()
+                    restarted.deviceServer = moved
+
+                    restarted.device.startAdding() shouldBe DeviceAnswer.Done
+
+                    restarted.account().server() shouldBe moved
+                }
+            }
+
             test("the password they signed in with proves their new PIN, so nobody asks for it twice") {
                 runTest {
                     val app = FakeDevice(this).shared()
@@ -464,6 +479,39 @@ class SharedDeviceTest :
                 runTest {
                     val app = FakeDevice(this, alwaysAsks = true).shared()
                     app.restarted().device.openOnlyPerson(annasHome) shouldBe DeviceAnswer.NotNow
+                }
+            }
+        }
+
+        context("a server that was installed again") {
+            test("whoever was away signs in with their password, though somebody else moved the device") {
+                runTest {
+                    val app = FakeDevice(this, alwaysAsks = true).shared()
+                    app.device.showList()
+                    val ben = app.accounts.getValue("ben")
+                    ben.isFromAnotherServer = true
+                    ben.unsent = true
+
+                    app.device.open(bensHome, DEVICE_PIN) shouldBe DeviceAnswer.Done
+                    testScheduler.runCurrent()
+                    ben.person() shouldBe null
+                    app.device.showList()
+
+                    app.listed(bensHome).person shouldBe benHimself
+                    app.device.open(bensHome, DEVICE_PIN) shouldBe DeviceAnswer.PasswordNeeded
+                    app.device.openWithPassword(bensHome, DEVICE_PASSWORD) shouldBe DeviceAnswer.Done
+                    app.device.choosePin("2222") shouldBe DeviceAnswer.Done
+                }
+            }
+
+            test("nothing from the old server is sent to the new one when somebody is taken off the list") {
+                runTest {
+                    val app = FakeDevice(this).shared()
+                    app.device.showList()
+                    app.accounts.getValue("ben").isFromAnotherServer = true
+                    app.accounts.getValue("ben").unsent = true
+
+                    app.device.remove(bensHome) shouldBe DeviceAnswer.Done
                 }
             }
         }

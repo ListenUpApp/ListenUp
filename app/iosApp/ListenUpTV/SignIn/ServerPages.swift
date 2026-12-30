@@ -230,19 +230,11 @@ struct ServerNotSetUpView: View {
     }
 }
 
-/// Back to choosing a server.
+/// Back to choosing a server. It doesn't ask first: nothing changes until another is chosen, and Back undoes it.
 struct ChangeServerButton: View {
-    @State private var asks = false
-
     var body: some View {
-        Button(String(localized: "auth.change_server").titleStyled) { asks = true }
-            .alert(String(localized: "tv.change_server_question").titleStyled, isPresented: $asks) {
-                Button(String(localized: "common.cancel"), role: .cancel) {}
-                Button(String(localized: "auth.change_server").titleStyled) {
-                    KoinHelper.shared.getServerChoice().begin()
-                }
-            } message: {
-                Text(String(localized: "tv.change_server_text"))
-            }
+        Button(String(localized: "auth.change_server").titleStyled) {
+            KoinHelper.shared.getServerChoice().begin()
+        }
     }
 }

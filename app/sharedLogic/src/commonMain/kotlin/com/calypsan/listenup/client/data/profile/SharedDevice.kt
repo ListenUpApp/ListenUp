@@ -166,8 +166,10 @@ internal class SharedDevice(
         person: ProfilePerson?,
         photo: LibraryPhoto,
     ) {
-        // Without anybody, a device that doesn't always ask goes on listing whoever was there last.
-        if (person != null || alwaysAsks) registry.describe(home, person)
+        // Without anybody, a device that doesn't always ask goes on listing whoever was there last. So does any device
+        // with others on it: the list still has to say whose this is, and signing in again needs their address.
+        val onlyOne = registry.profiles().size == 1
+        if (person != null || (alwaysAsks && onlyOne)) registry.describe(home, person)
         photos.keep(home, photo)
     }
 
@@ -338,7 +340,7 @@ internal class SharedDevice(
                 dropJoining(home)
                 return@alone DeviceAnswer.WontOpen
             }
-            registry.server()?.let { account.startOn(it) }
+            serverFor(account)?.let { account.startOn(it) }
             account.holdTypedPassword()
             show(DeviceStage.SigningIn(home))
             DeviceAnswer.Done
@@ -465,7 +467,7 @@ internal class SharedDevice(
 
     private suspend fun openLibrary(
         home: ProfileHome,
-        startOn: KnownServer? = null,
+        isNew: Boolean = false,
     ): DeviceAnswer {
         stage.value = DeviceStage.Moving
         val account = tryOpen(home)
@@ -473,11 +475,17 @@ internal class SharedDevice(
             showListAround(home)
             return DeviceAnswer.WontOpen
         }
-        startOn?.let { account.startOn(it) }
+        if (isNew) serverFor(account)?.let { account.startOn(it) }
         registry.markOpen(home)
         show(DeviceStage.Library(home))
         return DeviceAnswer.Done
     }
+
+    /**
+     * The server a new profile starts on: the device's own, which every profile sees, and only without one the server
+     * remembered when a library last closed. That one is out of date if the app stopped after a move.
+     */
+    private suspend fun serverFor(account: ProfileAccount): KnownServer? = account.server() ?: registry.server()
 
     /** The graph [home] signed in to becomes the open library. */
     private suspend fun letIn(
@@ -526,7 +534,7 @@ internal class SharedDevice(
         if (last) registry.startAfresh(fresh) else registry.remove(home)
         eraser.erase(home)
         if (last) {
-            val _ = openLibrary(fresh, startOn = registry.server())
+            val _ = openLibrary(fresh, isNew = true)
         } else {
             showTheList()
         }
@@ -551,7 +559,7 @@ internal class SharedDevice(
     @Suppress("SuspendFunSwallowedCancellation") // ensureActive passes on this scope's own; see below
     private suspend fun openGraph(home: ProfileHome): ProfileAccount? =
         try {
-            graphs.open(home)
+            graphs.open(home).also { it.catchUpWithServer() }
         } catch (e: Exception) {
             // A timeout inside the new graph is a cancellation too; only this scope's own ending is passed on.
             currentCoroutineContext().ensureActive()

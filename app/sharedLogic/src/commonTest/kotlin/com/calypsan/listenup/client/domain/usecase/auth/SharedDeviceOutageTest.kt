@@ -168,6 +168,8 @@ private class Device(
                         deleteDeviceFiles = {},
                         hasPin = { false },
                         dropConnections = {},
+                        newServerHere = { null },
+                        serverReplaced = {},
                     )::beforeSignIn,
             )
 

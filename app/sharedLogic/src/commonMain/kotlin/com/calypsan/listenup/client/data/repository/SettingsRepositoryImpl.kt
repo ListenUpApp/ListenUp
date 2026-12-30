@@ -200,7 +200,8 @@ internal class SettingsRepositoryImpl(
         logger.info { "setServerUrl: URL saved (${startMark.elapsedNow()})" }
 
         try {
-            if (authSession.isAuthenticated()) {
+            // Whoever's session lapsed keeps their library too, and signs in from there.
+            if (authSession.isAuthenticated() || authSession.getUserId() != null) {
                 authSession.initializeAuthState()
                 logger.info { "setServerUrl: Derived auth state (${startMark.elapsedNow()})" }
             } else {
@@ -317,6 +318,8 @@ internal class SettingsRepositoryImpl(
     }
 
     override suspend fun forgetServerAddress() {
+        // An account asked for there is waiting for nobody anywhere else.
+        authSession.clearPendingRegistration()
         secureStorage.delete(KEY_SERVER_URL)
         secureStorage.delete(KEY_REMOTE_URL)
         secureStorage.delete(KEY_ACTIVE_URL)

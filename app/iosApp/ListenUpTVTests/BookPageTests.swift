@@ -31,6 +31,30 @@ struct BookPageTests {
         #expect(SeriesOfBook.total(numbers: []) == nil)
     }
 
+    @Test func theBookPlaysOnceWhenTheServerIsFound() {
+        var search = ServerSearch()
+        #expect(!search.found())
+        search.begin()
+        #expect(search.found())
+        #expect(!search.found())
+    }
+
+    @Test func onceThePageSaysThereIsNoServerNothingIsLeftOfTheClick() {
+        var search = ServerSearch()
+        search.begin()
+        search.end()
+        #expect(!search.isLooking)
+        #expect(!search.found())
+    }
+
+    @Test func aBookDoesNotInterruptWhatTheyWentOnTo() {
+        var search = ServerSearch()
+        search.begin()
+        search.moveOn()
+        #expect(search.isLooking)
+        #expect(!search.found())
+    }
+
     private func page(_ action: BookPage.Action) -> BookPage {
         BookPage(
             book: book("a"), durationMs: 1, narrators: nil, narratedByAi: false, series: nil, about: nil, year: nil,

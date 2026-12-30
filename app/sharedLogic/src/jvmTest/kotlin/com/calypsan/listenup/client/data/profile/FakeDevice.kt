@@ -53,6 +53,9 @@ internal class FakeDevice(
         private set
     val accounts = mutableMapOf<String, FakeAccount>()
     val registry = ProfileRegistry(folder)
+
+    /** The address in the device's storage, which every profile sees. */
+    var deviceServer: KnownServer? = null
     val device =
         SharedDevice(
             registry = registry,
@@ -105,7 +108,7 @@ internal class FakeDevice(
         steps += "open ${home.name}"
         onOpen(home)
         if (home is ProfileHome.Own) SystemFileSystem.createDirectories(profileFolder(folder, home))
-        return accounts.getOrPut(home.name) { FakeAccount(lock(home), null) }
+        return accounts.getOrPut(home.name) { FakeAccount(lock(home), null).also { it.onServer = deviceServer } }
     }
 
     override fun account() = accounts.getValue(checkNotNull(current).name)
@@ -138,7 +141,10 @@ internal class FakeAccount(
     signedIn: ProfilePerson?,
 ) : ProfileAccount {
     private val whoever = MutableStateFlow(signedIn)
-    var signedIn by whoever::value
+    var signedIn: ProfilePerson? by whoever::value
+
+    /** Whose account this is, signed in or not. */
+    private val owner = signedIn
     var accountPin: String? = null
     var unsent = false
     var offline = false
@@ -148,6 +154,7 @@ internal class FakeAccount(
     var pinProvenBy: String? = null
     var password = DEVICE_PASSWORD
     var refreshes = 0
+    var isFromAnotherServer = false
 
     override suspend fun person() = signedIn
 
@@ -163,6 +170,14 @@ internal class FakeAccount(
         onServer = server
     }
 
+    override suspend fun catchUpWithServer() {
+        if (!isFromAnotherServer) return
+        isFromAnotherServer = false
+        signedIn = null
+        unsent = false
+        lock.forget()
+    }
+
     override fun holdTypedPassword() = Unit
 
     override fun typedPassword() = typedPassword
@@ -171,7 +186,8 @@ internal class FakeAccount(
         email: String,
         password: String,
     ): AppResult<Unit> =
-        if (!offline && email == signedIn?.email && password == this.password) {
+        if (!offline && email == owner?.email && password == this.password) {
+            signedIn = owner
             AppResult.Success(Unit)
         } else {
             AppResult.Failure(if (offline) TransportError.NetworkUnavailable() else AuthError.InvalidCredentials())
