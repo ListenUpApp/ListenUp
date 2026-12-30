@@ -88,8 +88,8 @@ struct HomeRow: Identifiable, Equatable {
     }
 }
 
-/// Something wrong that trying again may help.
-enum HomeNotice: Equatable { case serverUnreachable, offline, listeningNotLoaded }
+/// Something that keeps new things away. Trying again may help, except where their sign-in has lapsed.
+enum HomeNotice: Equatable { case serverUnreachable, offline, listeningNotLoaded, signedOut }
 
 /// What Home is made from.
 struct HomeSources: Equatable {
@@ -137,8 +137,19 @@ enum HomePage: Equatable {
     case failed(String)
     /// The first books are on their way, and nothing is in progress yet.
     case arriving(HomeSources.Arrived?, soFar: HomeRow?)
+    /// Nothing to go on with, and why: the library can't come until that is put right.
+    case stopped(HomeNotice, soFar: HomeRow?)
     case empty
     case rows([HomeRow], notice: HomeNotice?)
+
+    /// The row at the top, if there are covers at all.
+    var firstRow: HomeRow? {
+        switch self {
+        case .rows(let rows, _): rows.first
+        case .arriving(_, let soFar), .stopped(_, let soFar): soFar
+        case .loading, .failed, .empty: nil
+        }
+    }
 
     var hasRows: Bool { if case .rows = self { true } else { false } }
 
@@ -164,7 +175,12 @@ enum HomePage: Equatable {
         let started = Self.started(listening, loaded: sources.loaded)
         if started.isEmpty, listening.notice != .listeningNotLoaded {
             if listening.isArriving {
-                self = .arriving(listening.arrived, soFar: HomeRow(.soFar, .books(recent)))
+                let soFar = HomeRow(.soFar, .books(recent))
+                if let notice = listening.notice {
+                    self = .stopped(notice, soFar: soFar)
+                } else {
+                    self = .arriving(listening.arrived, soFar: soFar)
+                }
                 return
             }
             if sources.fresh == .loading || sources.recent == .loading {
@@ -182,7 +198,23 @@ enum HomePage: Equatable {
             HomeRow(.shelves, .shelves(listening.shelves)),
             HomeRow(.others, .books(sources.others.value ?? []))
         ].compactMap(\.self)
-        self = rows.isEmpty && listening.notice == nil ? .empty : .rows(rows, notice: listening.notice)
+        self = if !rows.isEmpty {
+            .rows(rows, notice: listening.notice)
+        } else if let notice = listening.notice {
+            .stopped(notice, soFar: nil)
+        } else {
+            .empty
+        }
+    }
+
+    /// The page for somebody whose sign-in may have lapsed: then nothing more can come, and trying again won't help.
+    func seen(isSignedOut: Bool) -> HomePage {
+        guard isSignedOut else { return self }
+        return switch self {
+        case .arriving(_, let soFar), .stopped(_, let soFar): .stopped(.signedOut, soFar: soFar)
+        case .failed, .empty: .stopped(.signedOut, soFar: nil)
+        case .loading, .rows: self
+        }
     }
 
     private static func started(_ listening: HomeSources.Listening, loaded: HomeCard?) -> [HomeCard] {
@@ -198,6 +230,21 @@ enum HomePage: Equatable {
     private static func new(_ listening: HomeSources.Listening, fresh: [HomeCard]) -> [HomeCard] {
         let others = fresh.filter { $0.id != listening.candidate?.id }
         return Array(([listening.candidate].compactMap(\.self) + others).prefix(mostInFirstRow))
+    }
+}
+
+/// When the focus goes to Home's first card by itself: as the first covers come, and again as the whole library
+/// does. Until then nothing here can hold it, and the sidebar takes it. Whoever has moved it since keeps it where they
+/// put it.
+struct HomeLanding: Equatable {
+    private var hasMoved = false
+
+    mutating func personMoved() { hasMoved = true }
+
+    /// `isOnCard` is whether one of the cards on the page before has the focus: those make way for the rows.
+    func isDue(from before: HomePage, to page: HomePage, isOnCard: Bool) -> Bool {
+        guard !hasMoved || isOnCard else { return false }
+        return page.firstRow != nil && (before.firstRow == nil || (page.hasRows && !before.hasRows))
     }
 }
 

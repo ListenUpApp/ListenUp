@@ -120,7 +120,56 @@ struct HomePageTests {
     @Test func listeningThatCouldNotLoadIsSaid() {
         var all = sources(.init(notice: .listeningNotLoaded))
         all.fresh = .ready([card("a")])
-        #expect(HomePage(all) == .rows([], notice: .listeningNotLoaded))
+        #expect(HomePage(all) == .stopped(.listeningNotLoaded, soFar: nil))
+    }
+
+    @Test func aLibraryStopsArrivingWhenTheServerIsGone() {
+        var all = sources(.init(isArriving: true, notice: .serverUnreachable))
+        #expect(HomePage(all) == .stopped(.serverUnreachable, soFar: nil))
+        all.recent = .ready([card("a")])
+        #expect(HomePage(all) == .stopped(.serverUnreachable, soFar: HomeRow(.soFar, .books([card("a")]))))
+    }
+
+    @Test func withoutTheServerNothingIsCalledEmpty() {
+        #expect(HomePage(sources(.init(notice: .offline))) == .stopped(.offline, soFar: nil))
+    }
+
+    @Test func somebodySignedOutIsToldWhereNothingElseHelps() {
+        let soFar = HomeRow(.soFar, .books([card("a")]))
+        #expect(HomePage.empty.seen(isSignedOut: true) == .stopped(.signedOut, soFar: nil))
+        #expect(HomePage.failed("No.").seen(isSignedOut: true) == .stopped(.signedOut, soFar: nil))
+        #expect(HomePage.arriving(nil, soFar: soFar).seen(isSignedOut: true) == .stopped(.signedOut, soFar: soFar))
+        #expect(
+            HomePage.stopped(.serverUnreachable, soFar: soFar).seen(isSignedOut: true)
+                == .stopped(.signedOut, soFar: soFar)
+        )
+        #expect(HomePage.empty.seen(isSignedOut: false) == .empty)
+        let rows = HomePage(sources(.init(inProgress: [card("a")])))
+        #expect(rows.seen(isSignedOut: true) == rows)
+    }
+
+    // MARK: - Where the focus goes
+
+    private var arriving: HomePage { .arriving(nil, soFar: nil) }
+    private var soFar: HomePage { .arriving(nil, soFar: HomeRow(.soFar, .books([card("a")]))) }
+    private var whole: HomePage { HomePage(sources(.init(inProgress: [card("a")]))) }
+
+    @Test func theFocusGoesToTheFirstCardAsCoversComeAndAsTheLibraryDoes() {
+        let landing = HomeLanding()
+        #expect(!landing.isDue(from: .loading, to: arriving, isOnCard: false))
+        #expect(landing.isDue(from: arriving, to: soFar, isOnCard: false))
+        #expect(landing.isDue(from: soFar, to: whole, isOnCard: false))
+        #expect(landing.isDue(from: .loading, to: whole, isOnCard: false))
+        #expect(!landing.isDue(from: soFar, to: soFar, isOnCard: false))
+        #expect(!landing.isDue(from: whole, to: whole, isOnCard: false))
+    }
+
+    @Test func whoeverMovedTheFocusKeepsIt() {
+        var landing = HomeLanding()
+        landing.personMoved()
+        #expect(!landing.isDue(from: arriving, to: whole, isOnCard: false))
+        // The card they were on is gone with the page it was on.
+        #expect(landing.isDue(from: soFar, to: whole, isOnCard: true))
     }
 
     @Test func aFailureSaysWhy() {

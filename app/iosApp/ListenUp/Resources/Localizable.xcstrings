@@ -38116,6 +38116,28 @@
         }
       }
     },
+    "tv.change_server_question": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change server?"
+          }
+        }
+      }
+    },
+    "tv.change_server_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To come back to this one, you'll have to find it again or type its address."
+          }
+        }
+      }
+    },
     "tv.choose_another": {
       "extractionState": "manual",
       "localizations": {
@@ -38354,6 +38376,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Can't reach your server. You can look, but not play."
+          }
+        }
+      }
+    },
+    "tv.looking_for_server": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Looking for your server"
           }
         }
       }

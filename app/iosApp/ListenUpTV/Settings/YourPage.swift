@@ -4,12 +4,15 @@ import SwiftUI
 /// The open person's own page: changing to somebody else, how they listen, and signing out.
 struct YourPage: View {
     let person: ProfileFaceValue
+    /// Whether their sign-in has lapsed.
+    let isSignedOut: Bool
 
     private enum Row: Hashable {
-        case switchProfile, skipBack, skipForward, speed, sleep, rewind, licences, signOut
+        case signIn, switchProfile, skipBack, skipForward, speed, sleep, rewind, licences, signOut
 
         var title: String {
             switch self {
+            case .signIn: String(localized: "auth.sign_in").titleStyled
             case .switchProfile: String(localized: "profiles.menu_switch").titleStyled
             case .skipBack: String(localized: "tv.skip_back").titleStyled
             case .skipForward: String(localized: "settings.skip_forward").titleStyled
@@ -78,6 +81,7 @@ struct YourPage: View {
     private var rows: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
+                if isSignedOut { action(.signIn) { TelevisionPlayer.current.isSigningIn = true } }
                 action(.switchProfile) {
                     if TelevisionPlayer.isListening { asksToSwitch = true } else { switchProfile() }
                 }
@@ -143,6 +147,7 @@ struct YourPage: View {
     /// The words at the left explain the row in focus, so that the rows can stay short.
     private var explanation: String? {
         switch focused {
+        case .signIn: String(localized: "tv.cause_auth_session_expired")
         case .switchProfile: String(localized: "tv.switch_text")
         case .skipBack: String(localized: "tv.skip_back_text")
         case .skipForward: String(localized: "tv.skip_forward_text")

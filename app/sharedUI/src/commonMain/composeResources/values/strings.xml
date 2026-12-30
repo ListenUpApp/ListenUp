@@ -3466,6 +3466,8 @@ One beautiful library.</string>
     <string name="tv_cause_playback_offline_not_downloaded">This TV is offline. Your book will play once it's connected again.</string>
     <string name="tv_cause_playback_server_unreachable">Your server isn't answering. Your place is saved.</string>
     <string name="tv_cause_playback_unsupported_format">This TV can't play the kind of file it is. It will still play on a phone or the web.</string>
+    <string name="tv_change_server_question">Change server?</string>
+    <string name="tv_change_server_text">To come back to this one, you'll have to find it again or type its address.</string>
     <string name="tv_choose_another">Choose another book</string>
     <string name="tv_couldnt_load">Couldn't load this page</string>
     <string name="tv_count_and_finished">%1$s · %2$s</string>
@@ -3488,6 +3490,7 @@ One beautiful library.</string>
     <string name="tv_loading_a11y">Loading Home</string>
     <string name="tv_loading_books_a11y">Loading</string>
     <string name="tv_look_not_play">Can't reach your server. You can look, but not play.</string>
+    <string name="tv_looking_for_server">Looking for your server</string>
     <string name="tv_more">More</string>
     <string name="tv_narrated_and_length">Narrated by %1$s · %2$s</string>
     <string name="tv_new_text">Books you haven't started, first in their series</string>

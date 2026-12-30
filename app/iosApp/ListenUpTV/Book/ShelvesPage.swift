@@ -8,6 +8,8 @@ struct ShelvesPage: View {
     @State private var slot = ObserverSlot<String, BookPageObserver>()
     private var observer: BookPageObserver { slot.resolve(id: book.id) { BookPageObserver(bookId: book.id) } }
 
+    @Environment(\.dismiss) private var dismiss
+
     var body: some View {
         SplitPage(book: book, title: String(localized: "book.detail_add_to_shelf_ios"), wash: wash) {
             Spacer()
@@ -21,9 +23,11 @@ struct ShelvesPage: View {
             if let shelves = observer.shelves {
                 if shelves.isEmpty { noShelves } else { rows(shelves) }
             } else {
-                ProgressView().focusable()
+                ProgressView().accessibilityLabel(String(localized: "tv.loading_books_a11y")).focusable()
             }
         }
+        // The page underneath says what became of the book.
+        .onChange(of: observer.state == .gone, initial: true) { _, isGone in if isGone { dismiss() } }
     }
 
     private var noShelves: some View {

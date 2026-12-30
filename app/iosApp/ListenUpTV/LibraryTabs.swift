@@ -15,7 +15,7 @@ struct LibraryTabs: View {
     var body: some View {
         TabView(selection: $places.place) {
             Tab(value: LibraryPlaces.Place.person) {
-                YourPage(person: person.face)
+                YourPage(person: person.face, isSignedOut: isSignedOut)
             } label: {
                 Label {
                     Text(person.face.firstName.isEmpty ? person.face.shownName : person.face.firstName)
@@ -69,7 +69,7 @@ struct LibraryTabs: View {
                     String(localized: "profile.shelves"), systemImage: "books.vertical.fill",
                     value: LibraryPlaces.Place.shelves
                 ) {
-                    PlaceStack(place: .shelves) { AllShelvesView() }
+                    PlaceStack(place: .shelves) { AllShelvesView(isSignedOut: isSignedOut) }
                 }
             }
         }
@@ -79,6 +79,9 @@ struct LibraryTabs: View {
         .signInAgain(isPresented: $player.isSigningIn, isSignedOut: isSignedOut)
         .environment(places)
         .environment(bookMenu)
+        // Something they asked for and didn't get, a rating that wasn't saved for example, is said over any page.
+        .errorAlertHost(.shared, isFrontWindow: true)
+        .onAppear { GlobalErrorObserver.activate() }
         .onChange(of: places.place) { before, now in
             guard now == .nowPlaying else { return }
             places.place = before
@@ -114,20 +117,35 @@ struct SignInAgain<Extra: View>: View {
     let isSignedOut: Bool
     @ViewBuilder let extra: Extra
 
-    @State private var isSigningIn = false
-
     var body: some View {
         HStack(spacing: 32) {
             Spacer()
             if isSignedOut {
                 Text(String(localized: "shell.session_lapsed_title")).foregroundStyle(.secondary)
-                Button(String(localized: "auth.sign_in").titleStyled) { isSigningIn = true }
+                SignInButton()
             } else {
                 extra
             }
         }
         .focusSection()
-        .signInAgain(isPresented: $isSigningIn, isSignedOut: isSignedOut)
+    }
+}
+
+/// Opens the way back in, over the whole library: the page it is on may change as soon as they are in.
+struct SignInButton: View {
+    var body: some View {
+        Button(String(localized: "auth.sign_in").titleStyled) { TelevisionPlayer.current.isSigningIn = true }
+    }
+}
+
+/// In place of a page that has nothing to show, for somebody whose sign-in has lapsed.
+struct SignedOutPage: View {
+    var body: some View {
+        MessageView(
+            symbol: "person.crop.circle.badge.exclamationmark",
+            title: String(localized: "shell.session_lapsed_title").titleStyled,
+            text: String(localized: "tv.cause_auth_session_expired")
+        ) { SignInButton() }
     }
 }
 
@@ -141,7 +159,8 @@ private struct SigningInAgain: ViewModifier {
     func body(content: Content) -> some View {
         content
             .fullScreenCover(isPresented: $isPresented) {
-                SignInView(welcome: welcome, isInLibrary: !isSignedOut).background(.black)
+                SignInView(welcome: welcome, isInLibrary: !isSignedOut, offersOtherServer: false)
+                    .background(.black)
             }
             .onChange(of: isSignedOut || welcome.isCodeOnScreen) { _, isStillNeeded in
                 if !isStillNeeded { isPresented = false }
