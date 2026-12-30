@@ -14,9 +14,33 @@ sealed interface PartChooserUiState {
     data object Loading : PartChooserUiState
 
     /**
+     * The stories of a collection, to take whole ones as parts. This comes first for a book that looks like one;
+     * [PartChooserEvent.ChooseChapters] goes on to [Chapters].
+     *
+     * @property stories the stories, in the book's order.
+     * @property chosenCount how many are chosen: "Add 9 parts", "Use 2 parts". "Select none" when it is all of them, else
+     *   "Select all".
+     * @property bookLeaves whether the whole book leaves the order as its parts come in, for the switch "Take the whole
+     *   book out". Null when there is none: the parts are not made from a book in the order.
+     * @property canFinish whether [PartChooserEvent.Done] does anything.
+     * @property isSaving true from [PartChooserEvent.Done] until the parts are saved. Then the chooser closes.
+     */
+    data class Stories(
+        val bookId: String,
+        val bookTitle: String,
+        val purpose: PartChooserPurpose,
+        val stories: List<ChooserStoryUi>,
+        val chosenCount: Int,
+        val bookLeaves: Boolean?,
+        val canFinish: Boolean,
+        val isSaving: Boolean,
+    ) : PartChooserUiState
+
+    /**
      * The chapters of the book.
      *
      * @property purpose what [PartChooserEvent.Done] does, for the button's word.
+     * @property hasStories whether [PartChooserEvent.ChooseStories] goes back to a list of [Stories].
      * @property query the search text, on a chapter's name or number.
      * @property chapters the chapters to list: all of them, or those [query] finds. Key them by
      *   [ChooserChapterUi.index]. Empty when nothing matches.
@@ -40,6 +64,7 @@ sealed interface PartChooserUiState {
         val bookId: String,
         val bookTitle: String,
         val purpose: PartChooserPurpose,
+        val hasStories: Boolean,
         val query: String,
         val chapters: List<ChooserChapterUi>,
         val first: ChooserChapterUi?,
@@ -94,6 +119,20 @@ data class ChooserChapterUi(
 )
 
 /**
+ * One story to take as a part.
+ *
+ * @property index its place in the list, by which [PartChooserEvent.ToggleStory] names it.
+ * @property chapters the chapters it runs over, or null when they have no numbers.
+ */
+data class ChooserStoryUi(
+    val index: Int,
+    val name: String,
+    val chapters: ShownChapters?,
+    val durationMs: Long,
+    val isChosen: Boolean,
+)
+
+/**
  * A part of the order that shares chapters with the one being chosen.
  *
  * @property chapters the shared ones, or null when they have no numbers to name them by.
@@ -117,6 +156,27 @@ sealed interface PartChooserEvent {
     data class OpenForBook(
         val bookId: String,
     ) : PartChooserEvent
+
+    /** Choose the story at [index], or take it back. */
+    data class ToggleStory(
+        val index: Int,
+    ) : PartChooserEvent
+
+    /** Choose every story, or with [isChosen] false none. */
+    data class SelectAllStories(
+        val isChosen: Boolean,
+    ) : PartChooserEvent
+
+    /** Say whether the whole book leaves the order as its parts come in. Until then it does when all are chosen. */
+    data class TakeBookOut(
+        val leaves: Boolean,
+    ) : PartChooserEvent
+
+    /** "Choose chapters yourself": from the stories to the chapters. */
+    data object ChooseChapters : PartChooserEvent
+
+    /** From the chapters back to the stories. What was chosen in either is still there. */
+    data object ChooseStories : PartChooserEvent
 
     /** Search the chapters. */
     data class ChangeQuery(
@@ -142,7 +202,7 @@ sealed interface PartChooserEvent {
         val name: String,
     ) : PartChooserEvent
 
-    /** Add, use or save the part. */
+    /** Add or use the chosen parts, or save the changed one. */
     data object Done : PartChooserEvent
 
     /** Close it and forget the choice. */

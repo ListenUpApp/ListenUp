@@ -517,7 +517,27 @@ class ReadingOrderEditorViewModel internal constructor(
 
             is PartChooserEvent.OpenForBook -> {
                 val bookId = BookId(event.bookId)
-                if (takesParts) chooser.openForBook(bookId, additions.picker.partsOf(bookId).singleOrNull())
+                if (takesParts) chooser.openForBook(bookId, additions.picker.partsOf(bookId))
+            }
+
+            is PartChooserEvent.ToggleStory -> {
+                chooser.toggleStory(event.index, partChoice.value)
+            }
+
+            is PartChooserEvent.SelectAllStories -> {
+                chooser.selectAll(event.isChosen, partChoice.value)
+            }
+
+            is PartChooserEvent.TakeBookOut -> {
+                chooser.takeBookOut(event.leaves)
+            }
+
+            is PartChooserEvent.ChooseChapters -> {
+                chooser.show(byStory = false)
+            }
+
+            is PartChooserEvent.ChooseStories -> {
+                chooser.show(byStory = true)
             }
 
             is PartChooserEvent.ChangeQuery -> {

@@ -64,7 +64,7 @@ class ReadingOrderEditorPartsTest :
                     last?.title shouldBe "Chapter 2"
                     chapters.filter { it.isInPart }.map { it.index } shouldContainExactly [1, 2, 3]
                     chapterCount shouldBe 3
-                    durationMs shouldBe 3 * TEN_MINUTES
+                    durationMs shouldBe 3 * MINUTE
                     canFinish shouldBe true
                 }
             }
@@ -78,7 +78,7 @@ class ReadingOrderEditorPartsTest :
 
                 editor.chooser.run {
                     chapterCount shouldBe 1
-                    durationMs shouldBe TEN_MINUTES
+                    durationMs shouldBe MINUTE
                     canFinish shouldBe true
                 }
                 editor.on(PartChooserEvent.Done)
@@ -262,6 +262,119 @@ class ReadingOrderEditorPartsTest :
             }
         }
 
+        // ── Whole stories ───────────────────────────────────────────────────────
+
+        test("a book that looks like a collection offers its stories first, none of them chosen") {
+            runTest {
+                val editor = openWithTales(collection = winterTales)
+                editor.on(PartChooserEvent.OpenForRow("ultimate-1"))
+                editor.stories.run {
+                    stories.map { it.name to it.chapters } shouldContainExactly
+                        ["The Ferry" to ShownChapters(1, 2), "Lucky Tom" to ShownChapters(3, 3), "The Lamp" to ShownChapters(4, 5)]
+                    stories.map { it.durationMs } shouldContainExactly [20 * MINUTE, 40 * MINUTE, 50 * MINUTE]
+                    chosenCount shouldBe 0
+                    bookLeaves shouldBe false
+                    canFinish shouldBe false
+                }
+            }
+        }
+
+        test("some stories go in behind their book, in the book's order") {
+            runTest {
+                val editor = openWithTales(collection = winterTales)
+                editor.on(PartChooserEvent.OpenForRow("ultimate-1"))
+                editor.on(PartChooserEvent.ToggleStory(2))
+                editor.on(PartChooserEvent.ToggleStory(0))
+                editor.stories.bookLeaves shouldBe false
+                editor.on(PartChooserEvent.Done)
+
+                editor.titles shouldContainExactly
+                    ["elantris", "final-empire", "The Ferry", "The Lamp", "secret-history", "alloy"]
+            }
+        }
+
+        test("all of them take the book's place, and one Undo brings the book back where it was") {
+            runTest {
+                val editor = openWithTales(collection = winterTales)
+                editor.viewModel.partsAdded.test {
+                    editor.on(PartChooserEvent.OpenForRow("ultimate-1"))
+                    editor.on(PartChooserEvent.SelectAllStories(true))
+                    editor.stories.bookLeaves shouldBe true
+                    editor.on(PartChooserEvent.Done)
+
+                    val added = awaitItem()
+                    added.names.size shouldBe 3
+                    editor.titles shouldContainExactly
+                        ["elantris", "The Ferry", "Lucky Tom", "The Lamp", "secret-history", "alloy"]
+
+                    editor.viewModel.undoPartsAdded(added.undo)
+                    editor.testScope.advanceUntilIdle()
+                }
+                editor.titles shouldContainExactly ["elantris", "final-empire", "secret-history", "alloy"]
+            }
+        }
+
+        test("the switch decides whether the book leaves, whatever is chosen after it") {
+            runTest {
+                val editor = openWithTales(collection = winterTales)
+                editor.on(PartChooserEvent.OpenForRow("ultimate-1"))
+                editor.on(PartChooserEvent.SelectAllStories(true))
+                editor.on(PartChooserEvent.TakeBookOut(false))
+                editor.on(PartChooserEvent.ToggleStory(0))
+                editor.on(PartChooserEvent.ToggleStory(0))
+                editor.stories.bookLeaves shouldBe false
+
+                editor.on(PartChooserEvent.TakeBookOut(true))
+                editor.on(PartChooserEvent.SelectAllStories(false))
+                editor.on(PartChooserEvent.ToggleStory(1))
+                editor.on(PartChooserEvent.Done)
+                editor.titles shouldContainExactly ["elantris", "Lucky Tom", "secret-history", "alloy"]
+            }
+        }
+
+        test("the chapters are one step away, and the stories are still there on the way back") {
+            runTest {
+                val editor = openWithTales(collection = winterTales)
+                editor.on(PartChooserEvent.OpenForRow("ultimate-1"))
+                editor.on(PartChooserEvent.ToggleStory(1))
+                editor.on(PartChooserEvent.ChooseChapters)
+                editor.chooser.hasStories shouldBe true
+                editor.on(PartChooserEvent.PickChapter(1))
+                editor.on(PartChooserEvent.ChooseStories)
+                editor.stories.chosenCount shouldBe 1
+                editor.on(PartChooserEvent.ChooseChapters)
+                editor.on(PartChooserEvent.Done)
+
+                editor.parts
+                    .single()
+                    .first.number shouldBe 2
+            }
+        }
+
+        test("stories chosen in the list of books are chosen when it is opened again") {
+            runTest {
+                val editor = openWithTales(collection = winterTales)
+                editor.on(PartChooserEvent.OpenForBook("well"))
+                editor.stories.bookLeaves.shouldBeNull()
+                editor.on(PartChooserEvent.ToggleStory(0))
+                editor.on(PartChooserEvent.ToggleStory(2))
+                editor.on(PartChooserEvent.Done)
+                editor.pickable("well").partNames shouldContainExactly ["The Ferry", "The Lamp"]
+                editor.picker.selectedParts shouldBe 2
+
+                editor.on(PartChooserEvent.OpenForBook("well"))
+                editor.stories.stories
+                    .filter { it.isChosen }
+                    .map { it.index } shouldContainExactly [0, 2]
+
+                editor.on(PartChooserEvent.ChooseChapters)
+                editor.on(PartChooserEvent.PickChapter(1))
+                editor.on(PartChooserEvent.Done)
+                editor.on(PartChooserEvent.OpenForBook("well"))
+                editor.chooser.ends shouldBe (1 to 1)
+            }
+        }
+
         // ── Changing and removing ───────────────────────────────────────────────
 
         test("a part opens with its name and chapters, and is changed in its place") {
@@ -374,12 +487,22 @@ class ReadingOrderEditorPartsTest :
         }
     })
 
-private const val TEN_MINUTES = 600_000L
+private const val MINUTE = 60_000L
 
-/** "The Ferry" runs over the second to the fourth chapter, "The Lamp" is the fifth. */
+/** Too short to be taken for stories. "The Ferry" runs over the second to the fourth chapter, "The Lamp" is the fifth. */
 private val tales: List<Chapter> =
     ["Preface", "The Ferry", "Chapter 1", "Chapter 2", "The Lamp"].mapIndexed { index, title ->
-        Chapter(id = title, title = title, duration = TEN_MINUTES, startTime = index * TEN_MINUTES)
+        Chapter(id = title, title = title, duration = MINUTE, startTime = index * MINUTE)
+    }
+
+/** Three stories, long enough not to be a novel's chapters. */
+private val winterTales: List<Chapter> =
+    ["The Ferry" to 10, "Chapter 2" to 10, "Lucky Tom" to 40, "The Lamp" to 40, "Chapter 2" to 10].let { named ->
+        var startMs = 0L
+        named.mapIndexed { index, [title, minutes] ->
+            Chapter(id = "$index", title = title, duration = minutes * MINUTE, startTime = startMs)
+                .also { startMs += it.duration }
+        }
     }
 
 private val ferry =
@@ -387,21 +510,24 @@ private val ferry =
         id = ReadingOrderEntryId("ferry"),
         bookId = BookId("final-empire"),
         name = "The Ferry",
-        first = ReadingOrderPartChapter(number = 2, title = "The Ferry", startMs = TEN_MINUTES),
-        last = ReadingOrderPartChapter(number = 4, title = "Chapter 2", startMs = 3 * TEN_MINUTES),
-        endMs = 4 * TEN_MINUTES,
+        first = ReadingOrderPartChapter(number = 2, title = "The Ferry", startMs = MINUTE),
+        last = ReadingOrderPartChapter(number = 4, title = "Chapter 2", startMs = 3 * MINUTE),
+        endMs = 4 * MINUTE,
     )
 
 /** The editor, with "final-empire", in the order, and "well", which isn't, holding [tales]; [parts] are in the order. */
 @OptIn(ExperimentalCoroutinesApi::class)
-private fun TestScope.openWithTales(vararg parts: ReadingOrderEntry.Part): OpenEditor {
+private fun TestScope.openWithTales(
+    vararg parts: ReadingOrderEntry.Part,
+    collection: List<Chapter> = tales,
+): OpenEditor {
     val order = ultimate.copy(entries = ultimate.entries + parts)
-    val books = library.map { it.copy(duration = 5 * TEN_MINUTES) }
+    val books = library.map { it.copy(duration = collection.sumOf(Chapter::duration)) }
     val editor =
         openEditor(
             readingOrders = ReadingOrders([order]),
             cosmere = books,
-            chapters = mapOf("final-empire" to tales, "well" to tales),
+            chapters = mapOf("final-empire" to collection, "well" to collection),
         )
     editor.orders.dividableBooks.value = setOf(BookId("final-empire"), BookId("well"))
     backgroundScope.launch { editor.viewModel.partChooser.collect { } }
@@ -423,6 +549,8 @@ private fun OpenEditor.addFerry() {
 }
 
 private val OpenEditor.chooser get() = viewModel.partChooser.value.shouldBeInstanceOf<PartChooserUiState.Chapters>()
+
+private val OpenEditor.stories get() = viewModel.partChooser.value.shouldBeInstanceOf<PartChooserUiState.Stories>()
 
 private val PartChooserUiState.Chapters.ends: Pair<Int?, Int?> get() = first?.index to last?.index
 

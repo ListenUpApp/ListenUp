@@ -7,6 +7,7 @@ import com.calypsan.listenup.client.domain.chapter.ChapterNumbering
 import com.calypsan.listenup.client.domain.model.BookListItem
 import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
+import com.calypsan.listenup.client.domain.readingorder.findStories
 import com.calypsan.listenup.client.domain.readingorder.shownChapterNumbers
 import com.calypsan.listenup.client.domain.readingorder.suggestedPartName
 import com.calypsan.listenup.client.domain.repository.BookRepository
@@ -88,20 +89,54 @@ internal class PartChooser(
             }
     }
 
-    /** Open it for [bookId], a book of the list of books to add, with the part [chosen] there before, if any. */
+    /** Open it for [bookId], a book of the list of books to add, with the parts [chosen] there before. */
     fun openForBook(
         bookId: BookId,
-        chosen: ReadingOrderPart?,
+        chosen: List<ReadingOrderPart>,
     ) {
+        val part = chosen.singleOrNull()
         inputs.value =
             ChooserInputs(
                 target = PartTarget.ForList(bookId),
-                first = chosen?.first,
-                last = chosen?.last,
-                marker = if (chosen == null) PartEnd.First else PartEnd.Last,
-                name = chosen?.name,
+                chosenStories = chosen.toSet(),
+                first = part?.first,
+                last = part?.last,
+                marker = if (part == null) PartEnd.First else PartEnd.Last,
+                name = part?.name,
             )
     }
+
+    /** Choose the story at [index] of [choice], or take it back. */
+    fun toggleStory(
+        index: Int,
+        choice: PartChoice,
+    ) {
+        val story = choice.stories.getOrNull(index) ?: return
+        change {
+            it
+                .copy(
+                    chosenStories =
+                        if (story in
+                            it.chosenStories
+                        ) {
+                            it.chosenStories - story
+                        } else {
+                            it.chosenStories + story
+                        },
+                )
+        }
+    }
+
+    /** Choose all the stories of [choice], or with [isChosen] false none. */
+    fun selectAll(
+        isChosen: Boolean,
+        choice: PartChoice,
+    ) = change { it.copy(chosenStories = if (isChosen) choice.stories.toSet() else emptySet()) }
+
+    fun takeBookOut(leaves: Boolean) = change { it.copy(bookLeaves = leaves) }
+
+    /** Show the chapters, or with [byStory] the stories. */
+    fun show(byStory: Boolean) = change { it.copy(byStory = byStory) }
 
     fun changeQuery(query: String) = change { it.copy(query = query) }
 
@@ -184,14 +219,30 @@ internal sealed interface PartTarget {
 /**
  * What the chooser shows, and what it would save.
  *
- * @property part the chosen part, or null while no chapter is chosen.
+ * @property parts the chosen parts, in the book's order; none while nothing is chosen.
+ * @property bookLeaves whether they take the place of their whole book.
+ * @property stories every story there is to choose.
  */
 internal data class PartChoice(
     val state: PartChooserUiState,
     val target: PartTarget? = null,
-    val part: ReadingOrderPart? = null,
+    val parts: List<ReadingOrderPart> = [],
+    val bookLeaves: Boolean = false,
+    val stories: List<ReadingOrderPart> = [],
     private val chapters: List<Chapter> = [],
 ) {
+    /** Whether there is something to save. */
+    val canFinish: Boolean
+        get() =
+            when (state) {
+                is PartChooserUiState.Chapters -> state.canFinish
+                is PartChooserUiState.Stories -> state.canFinish
+                is PartChooserUiState.Closed, is PartChooserUiState.Loading -> false
+            }
+
+    /** The part chosen by its chapters. */
+    val part: ReadingOrderPart? get() = parts.singleOrNull()
+
     /** The chapter at [index] as a part names it, or null when there is none. */
     fun chapterAt(index: Int): ReadingOrderPartChapter? = chapters.getOrNull(index)?.asEnd(index)
 }
@@ -200,10 +251,15 @@ internal data class PartChoice(
  * What the reader has chosen so far. The two ends are kept with their names and starts, so that a rescan while the chooser
  * is open can't turn them into other chapters.
  *
+ * @property byStory whether to choose among the stories, or null to do so when there are any and it fits what is chosen.
+ * @property bookLeaves what the reader said about the whole book leaving the order, or null while they haven't.
  * @property name what was typed, or null while nothing was.
  */
 private data class ChooserInputs(
     val target: PartTarget,
+    val byStory: Boolean? = null,
+    val chosenStories: Set<ReadingOrderPart> = emptySet(),
+    val bookLeaves: Boolean? = null,
     val query: String = "",
     val first: ReadingOrderPartChapter? = null,
     val last: ReadingOrderPartChapter? = null,
@@ -217,10 +273,65 @@ private class ChooserBook(
     private val chapters: List<Chapter>,
 ) {
     private val numbers: ChapterNumbering = ChapterNumbers.of(chapters)
+    private val stories: List<ReadingOrderPart> by lazy {
+        findStories(chapters).map { story ->
+            ReadingOrderPart(
+                bookId = book.id,
+                name = story.name.take(ReadingOrderPartName.MAX_LENGTH).trim(),
+                first = chapters[story.firstChapter - 1].asEnd(story.firstChapter - 1),
+                last = chapters[story.lastChapter - 1].asEnd(story.lastChapter - 1),
+            )
+        }
+    }
 
     fun choiceOf(
         input: ChooserInputs,
         contents: ReadingOrderContents.Open,
+    ): PartChoice {
+        // A part being changed is one run of chapters, and so is one that was chosen by its chapters before.
+        val canShowStories = input.target !is PartTarget.Change && stories.isNotEmpty()
+        val byStory = input.byStory ?: input.chosenStories.all { it in stories }
+        return if (canShowStories && byStory) storyChoice(input) else chapterChoice(input, contents, canShowStories)
+    }
+
+    private fun storyChoice(input: ChooserInputs): PartChoice {
+        val chosen = stories.filter { it in input.chosenStories }
+        val bookLeaves =
+            (input.bookLeaves ?: (chosen.size == stories.size)).takeIf { input.target is PartTarget.Behind }
+        return PartChoice(
+            state =
+                PartChooserUiState.Stories(
+                    bookId = book.id.value,
+                    bookTitle = book.title,
+                    purpose = input.target.purpose,
+                    stories =
+                        stories.mapIndexed { index, story ->
+                            val run = (story.first.number - 1)..<story.last.number
+                            ChooserStoryUi(
+                                index = index,
+                                name = story.name,
+                                chapters = chapters.shownChapterNumbers(run.first, run.last),
+                                durationMs = endOf(run.last) - chapters[run.first].startTime,
+                                isChosen = story in input.chosenStories,
+                            )
+                        },
+                    chosenCount = chosen.size,
+                    bookLeaves = bookLeaves,
+                    canFinish = chosen.isNotEmpty() && !input.isSaving,
+                    isSaving = input.isSaving,
+                ),
+            target = input.target,
+            parts = chosen,
+            bookLeaves = bookLeaves == true,
+            stories = stories,
+            chapters = chapters,
+        )
+    }
+
+    private fun chapterChoice(
+        input: ChooserInputs,
+        contents: ReadingOrderContents.Open,
+        hasStories: Boolean,
     ): PartChoice {
         val first = input.first?.let(::indexOf)
         val last = input.last?.let(::indexOf)?.takeIf { first != null && it >= first }
@@ -235,6 +346,7 @@ private class ChooserBook(
                     bookId = book.id.value,
                     bookTitle = book.title,
                     purpose = input.target.purpose,
+                    hasStories = hasStories,
                     query = input.query,
                     chapters = chapters.indices.filter { isFoundBy(input.query.trim(), it) }.map { chapterUi(it, run) },
                     first = first?.let { chapterUi(it, run) },
@@ -251,15 +363,17 @@ private class ChooserBook(
                     isSaving = input.isSaving,
                 ),
             target = input.target,
-            part =
-                first?.let {
-                    ReadingOrderPart(
-                        bookId = book.id,
-                        name = named.orEmpty(),
-                        first = chapters[run.first].asEnd(run.first),
-                        last = chapters[run.last].asEnd(run.last),
-                    )
-                },
+            parts =
+                listOfNotNull(
+                    first?.let {
+                        ReadingOrderPart(
+                            bookId = book.id,
+                            name = named.orEmpty(),
+                            first = chapters[run.first].asEnd(run.first),
+                            last = chapters[run.last].asEnd(run.last),
+                        )
+                    },
+                ),
             chapters = chapters,
         )
     }

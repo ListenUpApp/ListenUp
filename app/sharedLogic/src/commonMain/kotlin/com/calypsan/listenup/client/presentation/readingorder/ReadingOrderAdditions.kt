@@ -109,33 +109,39 @@ internal class ReadingOrderAdditions(
             }
         }
 
-    /** Does what the chooser was opened for with the part in [choice], and closes it once that is saved. */
+    /** Does what the chooser was opened for with the parts in [choice], and closes it once that is saved. */
     fun finishChoosing(choice: PartChoice) {
-        val part = choice.part ?: return
-        val canFinish = (choice.state as? PartChooserUiState.Chapters)?.canFinish == true
-        if (!canFinish || !chooser.startSaving()) return
+        if (!choice.canFinish || !chooser.startSaving()) return
         when (val target = choice.target) {
             is PartTarget.ForList -> {
-                picker.useParts(target.bookId, [part])
+                picker.useParts(target.bookId, choice.parts)
                 chooser.close()
             }
 
             is PartTarget.Behind -> {
-                write {
-                    closeAfter(orders.splitBook(id, target.entryId, [part], keepsBook = true).asAdded([part]))?.let {
-                        offerUndo(it)
-                    }
-                }
+                write { closeAfter(putPartsBehind(target, choice))?.let { offerUndo(it) } }
             }
 
             is PartTarget.Change -> {
-                write { val _ = closeAfter(orders.changePart(id, target.part.id, part)) }
+                write { val _ = closeAfter(orders.changePart(id, target.part.id, choice.parts.single())) }
             }
 
             null -> {
                 chooser.saveFailed()
             }
         }
+    }
+
+    /** Puts the parts of [choice] behind their whole book, or in its place. */
+    private suspend fun putPartsBehind(
+        book: PartTarget.Behind,
+        choice: PartChoice,
+    ): AppResult<AddedEntries> {
+        val entries = entries()
+        val before = entries.getOrNull(entries.indexOfFirst { it.id == book.entryId } - 1)
+        return orders
+            .splitBook(id, book.entryId, choice.parts, keepsBook = !choice.bookLeaves)
+            .asAdded(choice.parts, instead = ReplacedBook(book.bookId, before?.id).takeIf { choice.bookLeaves })
     }
 
     private suspend fun <T : Any> closeAfter(saved: AppResult<T>): T? =
@@ -159,15 +165,22 @@ internal class ReadingOrderAdditions(
     fun undo(token: PartsAddedToken) {
         val added = undoable.remove(token) ?: return
         write {
-            for (entryId in added.ids) {
-                val result = orders.removeEntry(id, entryId)
-                if (result is AppResult.Failure && result.error !is ReadingOrderError.NotFound) {
-                    errorBus.emit(result.error)
-                    offerUndo(added, token)
-                    break
-                }
+            val failure = takeOut(added)
+            if (failure != null) {
+                errorBus.emit(failure.error)
+                offerUndo(added, token)
             }
         }
+    }
+
+    /** Takes [added] out, and puts the book back that it replaced. Answers what couldn't be saved, or null. */
+    private suspend fun takeOut(added: AddedEntries): AppResult.Failure? {
+        for (entryId in added.ids) {
+            val result = orders.removeEntry(id, entryId)
+            if (result is AppResult.Failure && result.error !is ReadingOrderError.NotFound) return result
+        }
+        val book = added.instead ?: return null
+        return orders.restoreBook(id, book.bookId, after = book.after) as? AppResult.Failure
     }
 
     private fun offerUndo(
@@ -189,17 +202,27 @@ internal class ReadingOrderAdditions(
             .orEmpty()
 }
 
-/** Entries that were added, and the [names] of the parts among them. */
+/** Entries that were added, the [names] of the parts among them, and the whole book they came [instead] of. */
 private data class AddedEntries(
     val ids: List<ReadingOrderEntryId> = [],
     val names: List<String> = [],
+    val instead: ReplacedBook? = null,
 ) {
     operator fun plus(other: AddedEntries) = AddedEntries(ids + other.ids, names + other.names)
 }
 
-private fun AppResult<List<ReadingOrderEntryId>>.asAdded(parts: List<ReadingOrderPart>): AppResult<AddedEntries> =
+/** A whole book that left the order, where it stood right behind the entry [after], or first. */
+private data class ReplacedBook(
+    val bookId: BookId,
+    val after: ReadingOrderEntryId?,
+)
+
+private fun AppResult<List<ReadingOrderEntryId>>.asAdded(
+    parts: List<ReadingOrderPart>,
+    instead: ReplacedBook? = null,
+): AppResult<AddedEntries> =
     when (this) {
-        is AppResult.Success -> AppResult.Success(AddedEntries(data, parts.map { it.name }))
+        is AppResult.Success -> AppResult.Success(AddedEntries(data, parts.map { it.name }, instead))
         is AppResult.Failure -> this
     }
 
