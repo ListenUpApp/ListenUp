@@ -88,7 +88,7 @@ internal object QueryUtils {
     /** Wraps [token] as a double-quoted FTS5 prefix term, doubling any embedded quote. */
     private fun quotePrefixTerm(token: String): String = "${quoted(token)}*"
 
-    private fun quoted(text: String): String = "\"${text.replace("\"", "\"\"")}\""
+    private fun quoted(text: String): String = '"' + text.replace("\"", "\"\"") + '"'
 
     /**
      * Convert to FTS5 query with sanitization in one step.
