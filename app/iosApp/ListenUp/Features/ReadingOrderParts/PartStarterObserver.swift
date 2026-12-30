@@ -80,12 +80,3 @@ struct PartStarterCommands {
     let play: (String, Bool) -> Void
     let startOver: (String) -> Void
 }
-
-/// "Play Low Water?" / "You're at Ch 31 · 12:40 in Winter Tales now."
-struct LostPlaceQuestion: Equatable {
-    let entryId: String
-    let name: String
-    let bookTitle: String?
-    /// The listener's place in the book, which playing the part overwrites.
-    let lost: HistorySpot
-}

@@ -144,7 +144,7 @@ extension HomeCard {
                 id: card.bookId, title: card.title, authors: card.authorNames, coverPath: card.coverPath,
                 coverHash: card.coverHash
             ),
-            line: card.orderName
+            part: card.part?.name, entryId: card.part?.entryId, line: card.orderName
         )
     }
 

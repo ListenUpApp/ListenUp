@@ -419,6 +419,22 @@ struct HomeWrapperTests {
         #expect(!UpNextItem(from: upNextCard(isDownloaded: true), connectivity: offline).needsConnection)
     }
 
+    @Test func anUpNextStorySaysWhichBookItIsFrom() {
+        let story = UpNextItem(from: ElsewhereFixture.upNextStory(), connectivity: HomeConnectivity.Online)
+        #expect(story.title == "The Ferryman's Bell")
+        #expect(story.from == "from Low Water and Other Stories")
+        #expect(story.part == UpNextItem.Part(entryId: "bell", bookTitle: "Low Water and Other Stories"))
+
+        let namesake = UpNextItem(
+            from: ElsewhereFixture.upNextStory("Low Water", from: "Low Water"), connectivity: HomeConnectivity.Online
+        )
+        #expect(namesake.from == "Part of the book")
+
+        let book = UpNextItem(from: upNextCard(), connectivity: HomeConnectivity.Online)
+        #expect(book.title == "The Alloy of Law")
+        #expect(book.from == nil && book.part == nil)
+    }
+
     @Test func aNextBookIsNamedAfterTheOrderItComesFrom() {
         let inOrder = NextBookItem(from: next("words", order: NextInOrder(name: "Ultimate Read Order", number: 7)))
         #expect(UpNextText.nextInSeries(inOrder) == "Next in Ultimate Read Order")

@@ -31,6 +31,7 @@ struct HomeView: View {
     /// One observer shared across Home's book carousels → screen-wide selection (de-dup by id is
     /// automatic via the shared `Set` in the VM).
     @State private var selection: BookSelectionObserver?
+    @State private var partStarter: PartStarterObserver?
     /// The scroll view's width; nil until the first layout pass measures it.
     @State private var measuredWidth: CGFloat?
 
@@ -42,8 +43,9 @@ struct HomeView: View {
 
     var body: some View {
         Group {
-            if let home, let stats {
+            if let home, let stats, let partStarter {
                 content(home: home, stats: stats)
+                    .asksBeforeLosingPlace(partStarter, isHere: true)
             } else {
                 loadingContent
             }
@@ -71,6 +73,9 @@ struct HomeView: View {
         .onAppear {
             if home == nil { home = HomeViewModelWrapper() }
             if stats == nil { stats = HomeStatsObserver() }
+            if partStarter == nil {
+                partStarter = PartStarterObserver(viewModel: deps.createPartStarterViewModel())
+            }
             if selection == nil {
                 selection = BookSelectionObserver(viewModel: deps.createBookMultiSelectViewModel())
             }
@@ -172,7 +177,8 @@ struct HomeView: View {
                     items: ready.continueListening,
                     layout: layout,
                     selection: selection,
-                    onOpenInProgress: openLibraryInProgress
+                    onOpenInProgress: openLibraryInProgress,
+                    onPlayPart: play
                 )
             case .stats:
                 statsCard(stats)
@@ -221,6 +227,11 @@ struct HomeView: View {
         case .absent:
             EmptyView()
         }
+    }
+
+    /// Plays the part that comes next in an order, from where it was left.
+    private func play(_ next: UpNextItem) {
+        if let part = next.part { partStarter?.play(part.entryId, of: part.bookTitle) }
     }
 
     private func statsCard(_ stats: HomeStatsObserver) -> some View {

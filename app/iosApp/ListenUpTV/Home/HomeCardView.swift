@@ -9,11 +9,15 @@ struct HomeCardView: View {
     /// A part in the row says which book it is from. The others leave the same room, so the row keeps its height as it
     /// scrolls.
     let isBesideParts: Bool
+    /// Plays the part that comes next. Nil for any other card, whose menu plays the book.
+    let playPart: (() -> Void)?
     let open: () -> Void
 
     private var player: TelevisionPlayer { .current }
+    /// A part that comes next is not what plays, though its book may be.
     private var isPlaying: Bool {
-        card.listener == nil && player.observer.currentBookId == card.book.id && player.observer.isPlaybackActive
+        card.listener == nil && card.entryId == nil && player.observer.currentBookId == card.book.id
+            && player.observer.isPlaybackActive
     }
 
     /// "Playing · 21 hr, 8 min left" under the book that plays.
@@ -46,7 +50,7 @@ struct HomeCardView: View {
             .opacity(showsWords ? 1 : 0)
         }
         .buttonStyle(.borderless)
-        .bookMenu(card.book)
+        .bookMenu(card.book, playPart: playPart)
         .frame(width: size)
         .accessibilityLabel(shown.spoken)
     }

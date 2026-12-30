@@ -131,6 +131,8 @@ struct BookContextMenuItems: View {
     var primary: BookMenuPrimaryValue = .play
     /// The series page to open for the reading order that offered this book; nil on an ordinary book.
     var orderSeriesId: String?
+    /// Plays the part of the book the card is for; nil plays the book.
+    var onPlay: (() -> Void)?
 
     @Environment(\.dependencies) private var deps
     @Environment(\.openSeries) private var openSeries
@@ -158,7 +160,7 @@ struct BookContextMenuItems: View {
         switch action {
         case .primary:
             Button {
-                deps.playerObserver.play(bookId: bookId)
+                if let onPlay { onPlay() } else { deps.playerObserver.play(bookId: bookId) }
             } label: {
                 Label(primary.label, systemImage: "play.fill")
             }
@@ -214,11 +216,12 @@ extension View {
         selection: BookSelectionObserver?,
         primary: BookMenuPrimaryValue = .play,
         orderSeriesId: String? = nil,
+        onPlay: (() -> Void)? = nil,
         @ViewBuilder preview: () -> Preview
     ) -> some View {
         contextMenu {
             BookContextMenuItems(
-                bookId: bookId, selection: selection, primary: primary, orderSeriesId: orderSeriesId
+                bookId: bookId, selection: selection, primary: primary, orderSeriesId: orderSeriesId, onPlay: onPlay
             )
         } preview: {
             preview()

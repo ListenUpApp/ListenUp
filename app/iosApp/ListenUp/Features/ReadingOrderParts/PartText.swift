@@ -1,7 +1,7 @@
 import Foundation
 
-/// The sentences about one part of a book. Pure over native values, so each is unit-tested.
-enum PartText {
+/// The rest of what a part's own sheet says.
+extension PartText {
     private static let separator = " · "
 
     static func status(
@@ -42,22 +42,5 @@ enum PartText {
     /// "Mark as Finished", or "Mark as Not Finished" once it is.
     static func mark(isFinished: Bool) -> String {
         String(localized: isFinished ? "part.mark_not_finished_ios" : "part.mark_finished_ios")
-    }
-
-    /// "Play Low Water?"
-    static func title(_ question: LostPlaceQuestion) -> String {
-        String(localized: .partPlayTitleIos(question.name))
-    }
-
-    /// "You’re at Ch 31 · 12:40 in Winter Tales now."
-    static func message(_ question: LostPlaceQuestion) -> String {
-        let place = HistoryText.place(question.lost)
-        guard let book = question.bookTitle else { return String(localized: .historyGoBackMessageIos(place)) }
-        return String(localized: .partPlayMessageIos(place, book))
-    }
-
-    /// "Playing Low Water. You were at Ch 31 · 12:40"
-    static func playing(_ name: String, left: HistorySpot) -> String {
-        String(localized: .partPlaying(name, HistoryText.place(left)))
     }
 }

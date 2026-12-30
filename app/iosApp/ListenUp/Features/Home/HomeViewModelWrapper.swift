@@ -331,8 +331,14 @@ struct ContinueItem: Identifiable, Equatable {
 
 // MARK: - Up Next item
 
-/// One Up Next card: the next book in a reading order you follow.
+/// One Up Next card: the next book in a reading order you follow, or the next part of one, say a story of a collection.
 struct UpNextItem: Identifiable, Equatable {
+    /// The part to play, and the book it is from.
+    struct Part: Equatable {
+        let entryId: String
+        let bookTitle: String
+    }
+
     /// The order: each has one card, and it keeps its place when its next book changes.
     let id: String
     let orderName: String
@@ -341,11 +347,17 @@ struct UpNextItem: Identifiable, Equatable {
     /// The series page that shows the order.
     let seriesId: String
     let bookId: String
+    /// A part goes by its own name.
     let title: String
+    /// Nil for a whole book.
+    let part: Part?
     let coverPath: String?
     let coverHash: String?
     /// Out of reach and not downloaded, by the rule a book in progress follows.
     let needsConnection: Bool
+
+    /// "from Low Water and Other Stories": the book a part is from. Nil for a book.
+    var from: String? { part.map { PartLine.from(part: title, book: $0.bookTitle) } }
 
     init(from card: UpNextCard, connectivity: HomeConnectivity) {
         let rules = ExportedKotlinPackages.com.calypsan.listenup.client.presentation.home.self
@@ -355,7 +367,8 @@ struct UpNextItem: Identifiable, Equatable {
         self.total = Int(card.total)
         self.seriesId = card.seriesId
         self.bookId = card.bookId
-        self.title = card.title
+        self.title = card.part?.name ?? card.title
+        self.part = card.part.map { Part(entryId: $0.entryId, bookTitle: card.title) }
         self.coverPath = card.coverPath
         self.coverHash = card.coverHash
         self.needsConnection = rules.needsConnection(card, connectivity: connectivity)

@@ -8,6 +8,7 @@ struct HomeView: View {
     @State private var observer = HomeObserver(
         home: KoinHelper.shared.getHomeViewModel(), discover: KoinHelper.shared.getDiscoverViewModel()
     )
+    @State private var partStarter = PartStarterObserver(viewModel: KoinHelper.shared.getPartStarterViewModel())
     /// The card in focus, by row: one book may be in several.
     @FocusState private var focused: Spot?
     @State private var wash = CoverWash()
@@ -23,6 +24,19 @@ struct HomeView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background { WashView(colour: wash.colour).ignoresSafeArea() }
             .task(id: focused) { await wash.follow(book(at: focused)) }
+            .onChange(of: partStarter.startCount) { TelevisionPlayer.current.isOpen = true }
+            .alert(
+                partStarter.question.map(PartText.title) ?? "",
+                isPresented: Binding(
+                    get: { partStarter.question != nil }, set: { if !$0 { partStarter.dismissQuestion() } }
+                ),
+                presenting: partStarter.question
+            ) { question in
+                Button(String(localized: "common.play")) { partStarter.playAnyway(question) }
+                Button(String(localized: "common.cancel"), role: .cancel) {}
+            } message: { question in
+                Text(PartText.message(question))
+            }
             .onChange(of: loaded, initial: true) { _, card in observer.follow(loaded: card) }
             .onChange(of: observer.page) { before, page in
                 ScreenRest.shared.covers = page.covers
@@ -93,7 +107,10 @@ struct HomeView: View {
                             let spot = Spot(row: row.kind, id: card.id)
                             HomeCardView(
                                 card: card, size: row.kind.coverSize,
-                                showsWords: row.kind.isLarge || focused == spot, isBesideParts: row.hasParts
+                                showsWords: row.kind.isLarge || focused == spot, isBesideParts: row.hasParts,
+                                playPart: card.entryId.map { entryId in
+                                    { partStarter.play(entryId, of: card.book.title) }
+                                }
                             ) { open(card, in: row.kind) }
                             .focused($focused, equals: spot)
                         }

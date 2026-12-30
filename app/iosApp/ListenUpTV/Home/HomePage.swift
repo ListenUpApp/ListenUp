@@ -3,8 +3,10 @@ import Foundation
 /// A cover on Home and the words under it.
 struct HomeCard: Identifiable, Equatable {
     let book: BookRow
-    /// The part of the book they are in, if a reading order plays one: say a story of a collection.
+    /// The part of the book they are in or that comes next, if a reading order plays one: say a story of a collection.
     var part: String?
+    /// The part to start, by its place in the reading order, if that is what comes next.
+    var entryId: String?
     /// The one thing worth knowing about the book here: what is left of it, or who wrote it.
     var line: String?
     /// How far a started book is.
@@ -19,8 +21,8 @@ struct HomeCard: Identifiable, Equatable {
         var firstName: String { name.split(separator: " ").first.map(String.init) ?? name }
     }
 
-    /// Two people may be listening to one book.
-    var id: String { [book.id, listener?.userId].compactMap(\.self).joined(separator: ":") }
+    /// Two people may be listening to one book, and two of its parts may come next.
+    var id: String { [book.id, entryId, listener?.userId].compactMap(\.self).joined(separator: ":") }
 
     /// What it is called: a part goes by its own name.
     var name: String { part ?? book.title }

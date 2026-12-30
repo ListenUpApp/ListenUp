@@ -9,6 +9,7 @@ struct ContinueListeningSection: View {
     let layout: HomeLayout
     let selection: BookSelectionObserver?
     let onOpenInProgress: () -> Void
+    let onPlayPart: (UpNextItem) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -56,7 +57,7 @@ struct ContinueListeningSection: View {
     @ViewBuilder
     private func cards(upNext: ArraySlice<UpNextItem>, items: ArraySlice<ContinueItem>, width: CGFloat?) -> some View {
         ForEach(upNext) { item in
-            UpNextCardView(item: item, width: width, selection: selection)
+            UpNextCardView(item: item, width: width, selection: selection, onPlayPart: onPlayPart)
         }
         ForEach(items) { item in
             ContinueCard(item: item, width: width, showsNarrator: width == nil, selection: selection)

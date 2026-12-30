@@ -42,11 +42,12 @@ enum UpNextText {
     }
 
     /// "Up next in Ultimate Read Order: The Alloy of Law, book 8 of 12", with ", not downloaded, needs a connection"
-    /// at the end when it can't play here.
+    /// at the end when it can't play here. A part says which book it is from after its name.
     static func label(_ item: UpNextItem) -> String {
+        let name = [item.title, item.from].compactMap(\.self).joined(separator: ", ")
         let card = String(
             format: String(localized: "home.up_next_a11y"),
-            item.orderName, item.title, Int32(item.number), Int32(item.total)
+            item.orderName, name, Int32(item.number), Int32(item.total)
         )
         return item.needsConnection ? "\(card), \(String(localized: "home.needs_connection_a11y"))" : card
     }

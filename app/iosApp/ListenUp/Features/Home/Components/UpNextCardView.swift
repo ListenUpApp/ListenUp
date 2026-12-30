@@ -1,19 +1,24 @@
 import SwiftUI
 
 /// The next book in a reading order you follow, in Home's Continue Listening row: "Up Next · 8 of 12", the book and the
-/// order's name. A tap opens the book like every card there; the book's menu also offers Show Reading Order. Out of
-/// reach and not downloaded, it dims and says "Needs a connection", as a book in progress does.
+/// order's name. The next part of a book has its own name and says which book it is from. A tap opens the book like
+/// every card there; the menu plays the book or the part, and also offers Show Reading Order. Out of reach and not
+/// downloaded, it dims and says "Needs a connection", as a book in progress does.
 struct UpNextCardView: View {
     let item: UpNextItem
     /// A rail card's fixed width, or nil to fill a row column.
     let width: CGFloat?
     var selection: BookSelectionObserver?
+    let onPlayPart: (UpNextItem) -> Void
 
     @Environment(\.restrictedBooks) private var restrictedBooks
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        SelectableBookCard(bookId: item.bookId, selection: selection, orderSeriesId: item.seriesId) { content }
+        SelectableBookCard(
+            bookId: item.bookId, selection: selection, orderSeriesId: item.seriesId,
+            onPlay: item.part == nil ? nil : { onPlayPart(item) }
+        ) { content }
             .bookCardStop(
                 RestrictedMarker.label(
                     UpNextText.label(item),
@@ -51,7 +56,7 @@ struct UpNextCardView: View {
                     Text(item.title).font(.subheadline)
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
                     // In full at the largest sizes: the order is why the card is here.
-                    Text(item.orderName).font(.footnote).foregroundStyle(.secondary)
+                    Text(item.from ?? item.orderName).font(.footnote).foregroundStyle(.secondary)
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                 }
                 .opacity(contentOpacity)

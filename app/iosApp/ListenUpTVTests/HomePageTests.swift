@@ -154,6 +154,31 @@ struct HomePageTests {
         ].joined(separator: ", "))
     }
 
+    private func upNext(_ part: BookPart?) -> HomeCard {
+        HomeCard(UpNextCard(
+            orderId: "order", orderName: "Fenwick in Order", number: 2, total: 9, seriesId: "fenwick",
+            bookId: "low-water", title: "Low Water and Other Stories", authorNames: "Odile Fenwick",
+            narratorNames: nil, narratedByAi: false, coverPath: nil, coverHash: nil, isDownloaded: false, part: part
+        ))
+    }
+
+    @Test func aStoryThatComesNextIsItselfAndNotItsBook() {
+        let card = upNext(BookPart(entryId: "alibi", name: "The Heron's Alibi"))
+        #expect(card.name == "The Heron's Alibi")
+        #expect(card.from == "from Low Water and Other Stories")
+        #expect(card.entryId == "alibi")
+        #expect(card.spoken == "The Heron's Alibi, from Low Water and Other Stories, Fenwick in Order")
+        #expect(upNext(nil).name == "Low Water and Other Stories")
+        #expect(upNext(nil).entryId == nil)
+    }
+
+    /// The book they are in one story of may have the next one too.
+    @Test func theNextStoryOfTheBookInProgressIsStillOffered() {
+        let next = upNext(BookPart(entryId: "alibi", name: "The Heron's Alibi"))
+        let listening = HomeSources.Listening(inProgress: [inProgress(bell)], upNext: [next])
+        #expect(rows(HomePage(sources(listening))) == [.continueListening, .upNext])
+    }
+
     @Test func onlyAPartSaysWhichBookItIsFrom() {
         #expect(inProgress(nil).from == nil)
         #expect(HomeRow(.continueListening, .books([inProgress(nil)]))?.hasParts == false)

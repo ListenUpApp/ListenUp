@@ -218,6 +218,25 @@ struct ReadingOrdersElsewhereTests {
         #expect(hosted.stop(labelled: "Continue Listening") != nil)
     }
 
+    @Test func aNextStoryIsItselfAndNotItsBook() async {
+        let hosted = await HostedView(NavigationStack { ElsewhereFixture.row(cards: [ElsewhereFixture.upNextStory()]) })
+        defer { hosted.close() }
+        let label = "Up next in Ultimate Read Order: The Ferryman's Bell, "
+            + "from Low Water and Other Stories, book 8 of 12"
+        #expect(hosted.stop(labelled: label)?.isButton == true, "\(hosted.tree)")
+    }
+
+    /// The menu's own button, outside a menu.
+    @Test func playInAStorysMenuPlaysTheStory() async {
+        var plays = 0
+        let hosted = await HostedView(
+            VStack { BookContextMenuItems(bookId: "low", selection: nil, onPlay: { plays += 1 }) }
+        )
+        defer { hosted.close() }
+        #expect(hosted.activate(labelled: String(localized: "common.play")), "\(hosted.tree)")
+        #expect(plays == 1)
+    }
+
     @Test func aNextBookOutOfReachSaysSo() async {
         let hosted = await host(connectivity: HomeConnectivity.Offline)
         defer { hosted.close() }
@@ -271,7 +290,7 @@ struct ReadingOrdersElsewhereTests {
                 from: ElsewhereFixture.upNextCard(orderName: name), connectivity: HomeConnectivity.Online
             )
             let hosted = await HostedView(
-                UpNextCardView(item: item, width: 170), size: CGSize(width: 170, height: 1600),
+                UpNextCardView(item: item, width: 170, onPlayPart: { _ in }), size: CGSize(width: 170, height: 1600),
                 dynamicTypeSize: .accessibility5
             )
             defer { hosted.close() }

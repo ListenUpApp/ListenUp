@@ -78,11 +78,15 @@ final class BookMenuObserver {
 
 extension View {
     /// Holding the click on a book's cover opens its menu. Everything in it can be reached without it.
-    func bookMenu(_ book: BookRow) -> some View { modifier(BookMenu(book: book)) }
+    /// - Parameter playPart: Plays the part of the book the cover stands for, in place of the book.
+    func bookMenu(_ book: BookRow, playPart: (() -> Void)? = nil) -> some View {
+        modifier(BookMenu(book: book, playPart: playPart))
+    }
 }
 
 private struct BookMenu: ViewModifier {
     let book: BookRow
+    let playPart: (() -> Void)?
 
     @Environment(BookMenuObserver.self) private var observer
     @Environment(LibraryPlaces.self) private var places
@@ -106,7 +110,11 @@ private struct BookMenu: ViewModifier {
     private func row(_ item: BookMenuItem) -> some View {
         switch item {
         case .play(let action):
-            Button(action.words, systemImage: "play.fill") { TelevisionPlayer.current.play(book.id) }
+            if let playPart {
+                Button(BookPage.Action.play.words, systemImage: "play.fill", action: playPart)
+            } else {
+                Button(action.words, systemImage: "play.fill") { TelevisionPlayer.current.play(book.id) }
+            }
         case .goToBook:
             Button(String(localized: "player.np_go_to_book_ios"), systemImage: "book.closed.fill") {
                 places.open(.book(book.id))
