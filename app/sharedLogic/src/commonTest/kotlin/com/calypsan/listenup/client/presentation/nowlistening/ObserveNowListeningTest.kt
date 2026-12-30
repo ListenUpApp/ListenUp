@@ -9,10 +9,16 @@ import com.calypsan.listenup.client.TestData
 import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.model.BookListItem
 import com.calypsan.listenup.client.domain.model.Chapter
+import com.calypsan.listenup.client.domain.model.BookPart
+import com.calypsan.listenup.client.domain.model.BookPartInProgress
+import com.calypsan.listenup.client.domain.model.ContinueListeningBook
 import com.calypsan.listenup.client.domain.model.ContinueListeningItem
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
+import com.calypsan.listenup.client.domain.readingorder.EntryNote
 import com.calypsan.listenup.client.playback.BookPlayhead
 import com.calypsan.listenup.client.playback.PlayerPhase
+import com.calypsan.listenup.client.playback.PlayingPart
+import com.calypsan.listenup.client.playback.playingPart
 import com.calypsan.listenup.client.playback.PlayerSessionState
 import com.calypsan.listenup.client.presentation.player.ChapterName
 import com.calypsan.listenup.client.test.fake.FakeBookRepository
@@ -234,6 +240,105 @@ class ObserveNowListeningTest :
                 shown.book.timeLeft shouldBe "Almost done"
             }
         }
+
+        test("a story that plays is named before its book, with its own progress and time left") {
+            runTest {
+                val rig = Rig()
+                rig.part.value = story()
+                rig.playhead.playhead.value = BookPlayhead(BookId("a"), 2 * HOUR_MS)
+                rig.load("a", PlayerPhase.Playing)
+                val shown = rig.shown().book
+                shown.shownTitle shouldBe "The Snow Queen"
+                shown.note shouldBe EntryNote.FromBook("Book a")
+                shown.title shouldBe "Book a"
+                shown.progress shouldBe 0.25f
+                shown.timeLeft shouldBe "3h 0m left"
+            }
+        }
+
+        test("a story called the same as its book is a part of the book, and a book has no such line") {
+            runTest {
+                val rig = Rig()
+                rig.part.value = story(name = "Book A")
+                rig.load("a", PlayerPhase.Paused)
+                rig.observe().test {
+                    awaitBook().book.note shouldBe EntryNote.PartOfTheBook
+                    rig.part.value = null
+                    val whole = awaitBook().book
+                    whole.shownTitle shouldBe "Book a"
+                    whole.note.shouldBeNull()
+                }
+            }
+        }
+
+        test("the next story of the same book is drawn at once, not left as time passing") {
+            runTest {
+                val rig = Rig()
+                rig.part.value = story()
+                rig.load("a", PlayerPhase.Playing)
+                rig.observe().test {
+                    val first = awaitBook()
+                    rig.part.value = story(name = "The Tin Soldier")
+                    val next = awaitBook()
+                    next.book.shownTitle shouldBe "The Tin Soldier"
+                    first.differsOnlyInTime(next) shouldBe false
+                }
+            }
+        }
+
+        test("a story of another book is never shown for the loaded one") {
+            runTest {
+                val rig = Rig()
+                rig.part.value = story(bookId = "b")
+                rig.load("a", PlayerPhase.Paused)
+                rig.shown().book.partName.shouldBeNull()
+            }
+        }
+
+        test("with nothing loaded, the story Play goes on with is named, and so are those further down") {
+            runTest {
+                val rig = Rig()
+                rig.continueListening([inStory("b"), inStory("c"), testContinueListeningBook("d", title = "Book d")])
+                val shown = rig.shown()
+                shown.book.shownTitle shouldBe "The Tin Soldier"
+                shown.book.note shouldBe EntryNote.FromBook("Book b")
+                shown.book.progress shouldBe 0.75f
+                shown.book.timeLeft shouldBe "1h 0m left"
+                shown.upNext.map { it.shownTitle } shouldContainExactly ["The Tin Soldier", "Book d"]
+                shown.upNext.first().timeLeft shouldBe "1h 0m left"
+            }
+        }
+
+        test("a story under way in a finished book is shown while it is paused") {
+            runTest {
+                val rig = Rig()
+                rig.part.value = story()
+                rig.positions.setPosition(position("a", 2 * HOUR_MS, isFinished = true, entryId = "entry-$HOUR_MS"))
+                rig.load("a", PlayerPhase.Paused)
+                rig.shown().book.shownTitle shouldBe "The Snow Queen"
+            }
+        }
+
+        test("a story that has ended gives way, as a finished book does") {
+            runTest {
+                val rig = Rig()
+                rig.continueListening("b")
+                rig.part.value = story()
+                rig.positions.setPosition(position("a", story().stopMs, entryId = "entry-$HOUR_MS"))
+                rig.load("a", PlayerPhase.Finished)
+                rig.shown().book.bookId shouldBe "b"
+            }
+        }
+
+        test("once the whole book was finished after its story, Play starts the book, so the book is what is named") {
+            runTest {
+                val rig = Rig()
+                rig.part.value = story()
+                rig.positions.setPosition(position("a", 2 * HOUR_MS, isFinished = true))
+                rig.load("a", PlayerPhase.Playing)
+                rig.shown().book.shownTitle shouldBe "Book a"
+            }
+        }
     })
 
 private const val HOUR_MS = 3_600_000L
@@ -252,6 +357,7 @@ private fun position(
     bookId: String,
     positionMs: Long,
     isFinished: Boolean = false,
+    entryId: String? = null,
 ) = PlaybackPosition(
     bookId = bookId,
     positionMs = positionMs,
@@ -264,7 +370,19 @@ private fun position(
     syncedAtMs = null,
     lastPlayedAtMs = 0L,
     isFinished = isFinished,
+    readingOrderEntryId = entryId,
 )
+
+/** A story of Book [bookId], from its second hour up to its sixth. */
+private fun story(
+    name: String = "The Snow Queen",
+    bookId: String = "a",
+) = playingPart(BookId(bookId), startMs = HOUR_MS, endMs = 5 * HOUR_MS, bookDurationMs = BOOK_MS, name = name)
+
+/** Book [bookId] on Continue Listening with a story of it three quarters through. */
+private fun inStory(bookId: String): ContinueListeningBook =
+    testContinueListeningBook(bookId = bookId)
+        .copy(part = BookPartInProgress(BookPart("entry", "The Tin Soldier"), percent = 75, remainingMs = HOUR_MS))
 
 private suspend fun TurbineTestContext<NowListening>.awaitBook(): NowListening.Listening =
     awaitItem().shouldBeInstanceOf<NowListening.Listening>()
@@ -277,6 +395,7 @@ private class Rig(
 ) {
     val auth = MutableStateFlow(auth)
     val player = MutableStateFlow(player)
+    val part = MutableStateFlow<PlayingPart?>(null)
     val playhead = FakeLoadedBookPlayhead()
     val home = FakeHomeRepository()
     val books = FakeBookRepository(["a", "b", "c", "d"].map(::book), mapOf("a" to chapters))
@@ -287,6 +406,7 @@ private class Rig(
         ObserveNowListening(
             authStates = this.auth,
             playerStates = this.player,
+            playingPart = part,
             playhead = playhead,
             homeRepository = home,
             bookRepository = books,
@@ -301,9 +421,10 @@ private class Rig(
         player.value = PlayerSessionState.Loaded(BookId(bookId), phase, isEngineBound = false)
     }
 
-    fun continueListening(vararg ids: String) {
-        home.continueListening.value =
-            ids.map { ContinueListeningItem.Ready(it, testContinueListeningBook(bookId = it)) }
+    fun continueListening(vararg ids: String) = continueListening(ids.map { testContinueListeningBook(bookId = it) })
+
+    fun continueListening(books: List<ContinueListeningBook>) {
+        home.continueListening.value = books.map { ContinueListeningItem.Ready(it.bookId, it) }
     }
 
     suspend fun shown(): NowListening.Listening = observe().first().shouldBeInstanceOf<NowListening.Listening>()

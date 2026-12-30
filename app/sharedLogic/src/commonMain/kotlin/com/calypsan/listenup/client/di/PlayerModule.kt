@@ -117,6 +117,7 @@ internal val playerModule =
             ObserveNowListening(
                 authStates = get<AuthSession>().authState,
                 playerStates = get<PlayerSession>().state,
+                playingPart = get<PlayerSession>().playingPart,
                 playhead = get(),
                 homeRepository = get(),
                 bookRepository = get(),

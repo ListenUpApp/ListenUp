@@ -14,7 +14,6 @@ import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.usecase.readingorder.PartEnding
 import com.calypsan.listenup.client.domain.usecase.readingorder.PartEndingOffer
 import com.calypsan.listenup.client.domain.usecase.readingorder.PartEndingUseCase
-import com.calypsan.listenup.client.playback.playWholeBook
 import com.calypsan.listenup.client.playback.HEARD_TO_SETTLE_MS
 import com.calypsan.listenup.client.playback.JumpUndo
 import com.calypsan.listenup.client.playback.PartsOnRecord
@@ -27,6 +26,8 @@ import com.calypsan.listenup.client.playback.ProgressTracker
 import com.calypsan.listenup.client.playback.goesOnAt
 import com.calypsan.listenup.client.playback.isFinishedSince
 import com.calypsan.listenup.client.playback.isUnderWay
+import com.calypsan.listenup.client.playback.partPlayedBy
+import com.calypsan.listenup.client.playback.playWholeBook
 import com.calypsan.listenup.client.playback.skipTargetMs
 import com.calypsan.listenup.client.presentation.WhileSubscribedForUi
 import com.calypsan.listenup.core.BookId
@@ -165,7 +166,8 @@ class PlayingPartViewModel internal constructor(
         pick {
             val place = (positions.get(bookId) as? AppResult.Success)?.data
             val loaded = session.playingPart.value?.takeIf { it.bookId == bookId }
-            partPlayedBy(bookId = bookId, place = place, loadedPart = loaded, player = session.loadedNow)
+            partsOnRecord
+                .partPlayedBy(place, loaded, isHeld = session.loadedNow?.bookId == bookId)
                 .playOr(bookId)
             onPicked()
         }
@@ -176,7 +178,8 @@ class PlayingPartViewModel internal constructor(
         combine(positions.observe(bookId), session.playingPart, session.state) { place, part, state ->
             val loaded = part?.takeIf { it.bookId == bookId }
             val player = state as? PlayerSessionState.Loaded
-            partPlayedBy(bookId = bookId, place = place, loadedPart = loaded, player = player)
+            partsOnRecord
+                .partPlayedBy(place, loaded, isHeld = player?.bookId == bookId)
                 ?.let { PickedPart(it.name, leftMs = leftOf(it, place, player)) }
         }.distinctUntilChanged()
 
@@ -199,18 +202,6 @@ class PlayingPartViewModel internal constructor(
             }
         return goesOnAt?.let(part::leftMs) ?: 0L
     }
-
-    private suspend fun partPlayedBy(
-        bookId: BookId,
-        place: PlaybackPosition?,
-        loadedPart: PlayingPart?,
-        player: PlayerSessionState.Loaded?,
-    ): PlayingPart? =
-        when {
-            loadedPart != null -> loadedPart.takeUnless { place?.isFinishedSince(it) == true }
-            player?.bookId == bookId -> null
-            else -> place?.readingOrderEntryId?.let { partsOnRecord.find(ReadingOrderEntryId(it)) }
-        }
 
     /**
      * Which end of the part that plays a skip made now is cut short by, or null when it goes as far as it says. Ask

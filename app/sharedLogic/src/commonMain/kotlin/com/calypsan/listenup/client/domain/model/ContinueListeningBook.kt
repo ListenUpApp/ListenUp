@@ -1,6 +1,8 @@
 package com.calypsan.listenup.client.domain.model
 
 import com.calypsan.listenup.client.core.DurationFormatter
+import com.calypsan.listenup.client.domain.readingorder.EntryNote
+import com.calypsan.listenup.client.domain.readingorder.partNote
 import com.calypsan.listenup.domain.BookProgress
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -61,9 +63,13 @@ data class ContinueListeningBook(
     val shownTitle: String
         get() = part?.run { part.name } ?: title
 
+    /** Where the [part] is from, for the line under [shownTitle]; null for a book, which has [authorNames] there. */
+    val note: EntryNote?
+        get() = part?.let { partNote(it.part.name, bookTitle = title) }
+
     /** How far through what [shownTitle] names, `0..1`, for the bar. */
     val shownProgress: Float
-        get() = part?.run { percent / WHOLE } ?: progress
+        get() = part?.fraction ?: progress
 
     /** The percent to print of what [shownTitle] names. */
     val shownPercent: Int
@@ -78,8 +84,6 @@ data class ContinueListeningBook(
         get() = formatDuration(shownRemainingMs)
 
     companion object {
-        private const val WHOLE = 100f
-
         /**
          * Format milliseconds into human-readable duration.
          */
