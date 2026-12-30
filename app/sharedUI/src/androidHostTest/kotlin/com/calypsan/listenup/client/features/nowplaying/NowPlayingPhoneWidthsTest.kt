@@ -64,11 +64,13 @@ class NowPlayingPhoneWidthsTest {
 
     @Config(qualifiers = "w360dp-h800dp-xxhdpi")
     @Test
-    fun `a 360 dp phone, buffering`() = assertWholeTransport(loadedPlayerState(phase = PlayerPhase.Buffering, primary = PrimaryControl.Busy))
+    fun `a 360 dp phone, buffering`() =
+        assertWholeTransport(loadedPlayerState(phase = PlayerPhase.Buffering, primary = PrimaryControl.Busy))
 
     @Config(qualifiers = "w360dp-h800dp-xxhdpi")
     @Test
-    fun `a 360 dp phone, a book without chapters`() = assertWholeTransport(loadedPlayerState(isWholeBook = true, canSkipToNextChapter = false))
+    fun `a 360 dp phone, a book without chapters`() =
+        assertWholeTransport(loadedPlayerState(isWholeBook = true, canSkipToNextChapter = false))
 
     @Config(qualifiers = "w320dp-h640dp-xxhdpi")
     @Test
