@@ -139,6 +139,21 @@ struct PartStoriesAccessibilityTests {
         #expect(rig.asked == [.toggleStory(0), .selectAll(true), .chapters])
     }
 
+    /// With something to lose, the chapters' Back is a plain button: holding the system's lists the pages under the
+    /// stories, which leaves without asking.
+    @Test func backFromChaptersChosenGoesOnlyToTheStories() async {
+        let rig = ChooserRig()
+        let hosted = await page(Fixture.stories(), rig: rig)
+        defer { hosted.close() }
+        rig.chooser.chooseChapters()
+        rig.chooser.apply(Fixture.chapters(first: 4, hasStories: true))
+        await hosted.settle()
+        rig.chooser.apply(Fixture.chapters(first: 5, hasStories: true))
+        for _ in 0..<20 where hosted.stop(labelled: "Back") == nil { await hosted.settle() }
+        #expect(hosted.activate(labelled: "Back"), "\(hosted.tree)")
+        #expect(!rig.chooser.showsChapters && rig.chooser.isOpen)
+    }
+
     @Test func theSwitchIsThereOnlyForABookInTheOrder() async {
         let inOrder = await page(Fixture.stories())
         defer { inOrder.close() }

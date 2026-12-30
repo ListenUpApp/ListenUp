@@ -7,14 +7,27 @@ struct PartChooserView: View {
 
     var body: some View {
         if let stories = chooser.stories {
-            // The chapters over it go back to it, which loses nothing.
+            // The chapters over it go back to it, which loses nothing. Holding their Back would list the pages under it
+            // too, and leave without asking, so with something to lose they have a plain one.
             PartStoriesPage(page: stories, chooser: chooser)
                 .guardsUnsavedEdits(hasChanges: chooser.hasChanges)
                 .navigationDestination(isPresented: Binding(
                     get: { chooser.showsChapters },
                     set: { if !$0, chooser.showsChapters { chooser.chooseStories() } }
                 )) {
-                    if let chapters = chooser.chapters { PartChaptersPage(page: chapters, chooser: chooser) }
+                    if let chapters = chooser.chapters {
+                        PartChaptersPage(page: chapters, chooser: chooser)
+                            .navigationBarBackButtonHidden(chooser.hasChanges)
+                            .toolbar {
+                                if chooser.hasChanges {
+                                    ToolbarItem(placement: .cancellationAction) {
+                                        Button(String(localized: "common.back"), systemImage: "chevron.backward") {
+                                            chooser.chooseStories()
+                                        }
+                                    }
+                                }
+                            }
+                    }
                 }
         } else if let chapters = chooser.chapters {
             PartChaptersPage(page: chapters, chooser: chooser)
