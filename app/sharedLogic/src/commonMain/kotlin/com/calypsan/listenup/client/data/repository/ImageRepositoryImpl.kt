@@ -12,9 +12,6 @@ import com.calypsan.listenup.client.domain.repository.ImageRepository
 import com.calypsan.listenup.client.domain.repository.ImageStagingRepository
 import com.calypsan.listenup.client.domain.repository.ImageStorage
 import io.github.oshai.kotlinlogging.KotlinLogging
-import kotlinx.atomicfu.locks.reentrantLock
-import kotlinx.atomicfu.locks.withLock
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -37,8 +34,9 @@ internal class ImageRepositoryImpl(
     private val serverSupport: ServerSupport,
 ) : ImageRepository,
     ImageStagingRepository {
-    private val seriesCoverLock = reentrantLock()
-    private val seriesCoversInFlight = mutableSetOf<String>()
+    // An image is whole in memory until it is on disk. Going fast through a library whose images aren't there yet asks
+    // for hundreds within seconds, which is more than a television's app may use altogether.
+    private val fetches = NewestFirstQueue(scope = appScope, atOnce = FETCHES_AT_ONCE)
 
     // ========== Book Cover Operations ==========
 
@@ -46,35 +44,19 @@ internal class ImageRepositoryImpl(
 
     override suspend fun downloadBookCover(bookId: BookId): AppResult<Boolean> = imageDownloader.downloadCover(bookId)
 
-    override fun ensureBookCoverCached(bookId: BookId) {
-        // Fire-and-forget cache warm; a failed background fetch is retried on next access.
-        appScope.launch { val _ = downloadBookCover(bookId) }
-    }
+    // Fire-and-forget cache warms: one that fails is asked for again by whatever shows the image next.
 
-    override fun ensureContributorImageCached(contributorId: String) {
-        appScope.launch { val _ = imageDownloader.downloadContributorImage(contributorId) }
-    }
+    override fun ensureBookCoverCached(bookId: BookId) =
+        fetches.ask("book ${bookId.value}") { val _ = imageDownloader.downloadCover(bookId) }
 
-    override fun ensureSeriesCoverCached(seriesId: String) {
-        // One fetch per series at a time. The lock is never held across a suspension point.
-        val isNewFetch = seriesCoverLock.withLock { seriesCoversInFlight.add(seriesId) }
-        if (!isNewFetch) return
-        appScope.launch {
-            try {
-                val _ = imageDownloader.downloadSeriesCover(seriesId)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                logger.warn(e) { "Series cover fetch failed for $seriesId; the next open retries" }
-            } finally {
-                seriesCoverLock.withLock { seriesCoversInFlight.remove(seriesId) }
-            }
-        }
-    }
+    override fun ensureContributorImageCached(contributorId: String) =
+        fetches.ask("contributor $contributorId") { val _ = imageDownloader.downloadContributorImage(contributorId) }
 
-    override fun ensureUserAvatarCached(userId: String) {
-        appScope.launch { val _ = imageDownloader.downloadUserAvatar(userId, forceRefresh = false) }
-    }
+    override fun ensureSeriesCoverCached(seriesId: String) =
+        fetches.ask("series $seriesId") { val _ = imageDownloader.downloadSeriesCover(seriesId) }
+
+    override fun ensureUserAvatarCached(userId: String) =
+        fetches.ask("user $userId") { val _ = imageDownloader.downloadUserAvatar(userId, forceRefresh = false) }
 
     override suspend fun saveBookCoverStaging(
         bookId: BookId,
@@ -221,5 +203,9 @@ internal class ImageRepositoryImpl(
                 is AppResult.Success -> {}
             }
         }
+    }
+
+    private companion object {
+        const val FETCHES_AT_ONCE = 3
     }
 }

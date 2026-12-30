@@ -19,8 +19,10 @@ import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Tests for [ImageRepositoryImpl].
@@ -194,6 +196,66 @@ class ImageRepositoryImplTest :
                 rig.started.sorted() shouldBe ["series-1", "series-2"]
                 rig.gates.forEach { it.complete(Unit) }
                 advanceUntilIdle()
+            }
+        }
+
+        // ---- However many are asked for ----
+
+        test("going fast through a library without images holds a few in memory at a time, and all arrive") {
+            runTest {
+                var held = 0
+                var mostHeld = 0
+                val arrived = mutableListOf<String>()
+
+                suspend fun fetch(id: String): AppResult<Boolean> {
+                    held++
+                    mostHeld = maxOf(mostHeld, held)
+                    delay(1.seconds)
+                    held--
+                    arrived += id
+                    return AppResult.Success(true)
+                }
+                val imageDownloader: ImageDownloaderContract = mock()
+                everySuspend { imageDownloader.downloadCover(any()) } calls { args -> fetch(args.arg<BookId>(0).value) }
+                everySuspend { imageDownloader.downloadContributorImage(any()) } calls { args -> fetch(args.arg(0)) }
+                everySuspend { imageDownloader.downloadSeriesCover(any()) } calls { args -> fetch(args.arg(0)) }
+                everySuspend { imageDownloader.downloadUserAvatar(any(), any()) } calls { args -> fetch(args.arg(0)) }
+                val repo =
+                    ImageRepositoryImpl(
+                        imageDownloader = imageDownloader,
+                        imageStorage = mock(),
+                        imageApi = mock(),
+                        appScope = this,
+                        serverSupport = FakeServerSupport(),
+                    )
+
+                repeat(1_500) { repo.ensureBookCoverCached(BookId("book-$it")) }
+                repeat(50) {
+                    repo.ensureContributorImageCached("person-$it")
+                    repo.ensureSeriesCoverCached("series-$it")
+                    repo.ensureUserAvatarCached("user-$it")
+                }
+                advanceUntilIdle()
+
+                mostHeld shouldBe 3
+                arrived.distinct().size shouldBe 1_650
+                arrived.size shouldBe 1_650
+            }
+        }
+
+        test("what was asked for last comes first, and asking again moves it to the front") {
+            runTest {
+                val rig = SeriesCoverRig(this)
+                ["a", "b", "c"].forEach(rig.repo::ensureSeriesCoverCached)
+                advanceUntilIdle()
+                ["passed", "wanted again", "on the screen", "wanted again"].forEach(rig.repo::ensureSeriesCoverCached)
+
+                repeat(6) {
+                    rig.gates[it].complete(Unit)
+                    advanceUntilIdle()
+                }
+
+                rig.started.drop(3) shouldBe ["wanted again", "on the screen", "passed"]
             }
         }
 
