@@ -349,6 +349,29 @@ class PlayerSession(
         if (wasLoading) engine.abandonLoad()
     }
 
+    /** The part of the loaded book that plays, or null when it is the book itself. */
+    val playingPart: StateFlow<PlayingPart?> get() = parts.loaded
+
+    /** Whether the sleep timer was up as the part that has ended did. */
+    internal val partEndedWithTimer: StateFlow<Boolean> get() = part.endedWithTimer
+
+    /** Plays a part of a book, and goes on past its end. */
+    internal val partPlay =
+        PartPlay(
+            part = part,
+            preparingBookId = preparingBookId,
+            onPlayer = { command -> onPlayer(command) },
+            loadedNow = ::loadedOrNull,
+            takeOver = callerClaim::release,
+            askedAgain = retries::askedAgain,
+            load = ::loadFor,
+            resume = { bookId, startAtMs -> beginPlay(bookId, startAtMs, isListener = true) },
+            goOnFrom = { bookId, positionMs ->
+                retries.asked(bookId, PlaybackStart.At(positionMs))
+                resumeHeldBook(bookId, heldBookResume.plan(bookId, positionMs, durationMs.value))
+            },
+        )
+
     // ── Load ─────────────────────────────────────────────────────────────────────────────────────────
 
     /**
@@ -368,33 +391,9 @@ class PlayerSession(
     fun playBook(
         bookId: BookId,
         startAtMs: Long?,
-    ) = play(bookId, startAtMs, isWholeBook = startAtMs != null || hasFinishedWith(bookId))
-
-    /** [playBook] for the book itself: a part of it that is loaded is left, and the book plays on from there. */
-    internal fun playWholeBook(bookId: BookId) = play(bookId, startAtMs = null, isWholeBook = true)
-
-    /** Whether the whole of [bookId], and not only the part of it that is loaded, is over. */
-    private fun hasFinishedWith(bookId: BookId): Boolean =
-        loadedNow?.let { it.bookId == bookId && it.phase == PlayerPhase.Finished } == true &&
-            readout.savedPosition.value?.isFinishedAsBook == true
-
-    private fun play(
-        bookId: BookId,
-        startAtMs: Long?,
-        isWholeBook: Boolean,
     ) {
-        onPlayer {
-            // The listener's Play, of any book, makes whatever a caller began the listener's: the caller can't call it off.
-            callerClaim.release()
-            val left = if (isWholeBook) part.of(bookId) else null
-            // A plain repeat tap for the book already preparing is swallowed (a double tap).
-            if (left == null && startAtMs == null && preparingBookId.value == bookId) {
-                return@onPlayer retries.askedAgain(bookId)
-            }
-            if (left == null && isWholeBook) part.chooseBook(bookId)
-            val start = left?.let { part.openBook(it, startAtMs, loadedOrNull()) }
-            if (start == null) beginPlay(bookId, startAtMs, isListener = true) else loadFor(bookId, start)
-        }
+        val isWholeBook = startAtMs != null || part.isBookOver(bookId, loadedOrNull())
+        partPlay.playBook(bookId, startAtMs, isWholeBook = isWholeBook)
     }
 
     /**
@@ -411,29 +410,6 @@ class PlayerSession(
             if (!underWay) callerClaim.claim(start)
         }
     }
-
-    /** The part of the loaded book that plays, or null when it is the book itself. */
-    val playingPart: StateFlow<PlayingPart?> get() = parts.loaded
-
-    /** Whether the sleep timer was up as the part that has ended did. */
-    internal val partEndedWithTimer: StateFlow<Boolean> get() = part.endedWithTimer
-
-    /** Plays a part of a book, and goes on past its end. */
-    internal val partPlay =
-        PartPlay(
-            part = part,
-            preparingBookId = preparingBookId,
-            onPlayer = { command -> onPlayer(command) },
-            loadedNow = ::loadedOrNull,
-            takeOver = callerClaim::release,
-            askedAgain = retries::askedAgain,
-            load = ::loadFor,
-            resume = { bookId -> beginPlay(bookId, startAtMs = null, isListener = true) },
-            goOnFrom = { bookId, positionMs ->
-                retries.asked(bookId, PlaybackStart.At(positionMs))
-                resumeHeldBook(bookId, heldBookResume.plan(bookId, positionMs, durationMs.value))
-            },
-        )
 
     /** Load [bookId] at [start] because the listener asked for it there, whatever was loaded or on its way. */
     private fun loadFor(
@@ -922,6 +898,11 @@ internal data class FinishDates(
     val finishedAtMs: Long?,
     val startedAtMs: Long?,
 )
+
+/** [PlayerSession.playBook] for the book itself: a part of it that is loaded is left, and the book plays on from there. */
+internal fun PlayerSession.playWholeBook(bookId: BookId) {
+    partPlay.playBook(bookId, startAtMs = null, isWholeBook = true)
+}
 
 /**
  * What is loaded, as a command must see it. [PlayerSession.state] follows the stage a moment later, so a command given

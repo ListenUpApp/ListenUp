@@ -16,6 +16,7 @@ import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
 import com.calypsan.listenup.client.domain.usecase.readingorder.ObserveFollowedReadingUseCase
 import com.calypsan.listenup.client.domain.usecase.readingorder.PartEndingUseCase
+import com.calypsan.listenup.client.playback.playWholeBook
 import com.calypsan.listenup.client.playback.JumpRig
 import com.calypsan.listenup.client.playback.MIN
 import com.calypsan.listenup.client.playback.PartsOnRecord

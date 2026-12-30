@@ -6,6 +6,7 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.chapter.ChapterNumbers
 import com.calypsan.listenup.client.domain.model.BookListItem
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
+import com.calypsan.listenup.client.domain.readingorder.HeardWhen
 import com.calypsan.listenup.client.domain.readingorder.UpNext
 import com.calypsan.listenup.client.domain.readingorder.savedPlaceOf
 import com.calypsan.listenup.client.domain.repository.BookRepository
@@ -13,6 +14,7 @@ import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.usecase.readingorder.PartEnding
 import com.calypsan.listenup.client.domain.usecase.readingorder.PartEndingOffer
 import com.calypsan.listenup.client.domain.usecase.readingorder.PartEndingUseCase
+import com.calypsan.listenup.client.playback.playWholeBook
 import com.calypsan.listenup.client.playback.HEARD_TO_SETTLE_MS
 import com.calypsan.listenup.client.playback.JumpUndo
 import com.calypsan.listenup.client.playback.PartsOnRecord
@@ -126,11 +128,7 @@ class PlayingPartViewModel internal constructor(
                         completedOrder = ending.completed,
                         book = ending.offerFor(ended, question),
                         isTimerUp = isTimerUp,
-                        // The last of it is stored in a moment. Until then this is a time from before.
-                        listened =
-                            heard
-                                ?.takeIf { it.endedAtMs >= ended.chosenAtMs }
-                                ?.run { PartListened(startedAtMs, endedAtMs) },
+                        listened = heard.since(ended.chosenAtMs),
                     )
                 }
             }
@@ -473,6 +471,10 @@ private fun UpNext.toNext(book: BookListItem) =
         coverPath = book.coverPath,
         coverHash = book.coverHash,
     )
+
+/** The last of a part is stored a moment after it ends. Until then this is a time from before it was chosen: null. */
+private fun HeardWhen?.since(chosenAtMs: Long): PartListened? =
+    if (this == null || endedAtMs < chosenAtMs) null else PartListened(startedAtMs, endedAtMs)
 
 /** What [PlayingPartViewModel] has to show. */
 sealed interface PlayingPartUiState {

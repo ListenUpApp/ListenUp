@@ -58,8 +58,10 @@ internal fun EntryBooks.rowOf(
     books: Map<BookId, BookListItem>,
     places: Map<BookId, BookPlaceUi>,
 ): OrderedBookRow? {
-    val ofSeries = places[entry.bookId]?.let { place -> books[entry.bookId]?.let { it to place } }
-    val [book, place] = ofSeries ?: guests[entry.bookId]?.let { it to it.guestPlace() } ?: return null
+    val listedAt = places[entry.bookId]
+    val ofSeries = books[entry.bookId]?.takeIf { listedAt != null }
+    val book = ofSeries ?: guests[entry.bookId] ?: return null
+    val place = listedAt?.takeIf { ofSeries != null } ?: book.guestPlace()
     val part = entry as? ReadingOrderEntry.Part
     return OrderedBookRow(
         entryId = entry.id.value,

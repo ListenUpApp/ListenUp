@@ -497,12 +497,19 @@ private val tales: List<Chapter> =
 
 /** Three stories, long enough not to be a novel's chapters. */
 private val winterTales: List<Chapter> =
-    ["The Ferry" to 10, "Chapter 2" to 10, "Lucky Tom" to 40, "The Lamp" to 40, "Chapter 2" to 10].let { named ->
-        var startMs = 0L
-        named.mapIndexed { index, [title, minutes] ->
-            Chapter(id = "$index", title = title, duration = minutes * MINUTE, startTime = startMs)
-                .also { startMs += it.duration }
-        }
+    [
+        "The Ferry" to 0..10,
+        "Chapter 2" to 10..20,
+        "Lucky Tom" to 20..60,
+        "The Lamp" to 60..100,
+        "Chapter 2" to 100..110,
+    ].mapIndexed { index, [title, minutes] ->
+        Chapter(
+            id = "$index",
+            title = title,
+            duration = (minutes.last - minutes.first) * MINUTE,
+            startTime = minutes.first * MINUTE,
+        )
     }
 
 private val ferry =
