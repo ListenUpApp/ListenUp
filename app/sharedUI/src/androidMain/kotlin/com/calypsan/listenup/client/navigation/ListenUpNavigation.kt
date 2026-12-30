@@ -573,7 +573,10 @@ private fun LibrarySurface(
     }
 }
 
-/** [screens] with the standing offer over them, but not over the reader or the sign-in form, which need the whole screen. */
+/**
+ * [screens] with the standing offer over them, but not over the sign-in form or the PIN's, which need the whole screen, nor
+ * over the reader, which shows it itself.
+ */
 @Composable
 private fun UnderStandingOffer(
     backStack: NavBackStack<NavKey>,

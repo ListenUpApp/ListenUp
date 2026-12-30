@@ -18,6 +18,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -46,6 +47,8 @@ import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackPrepareRepository
 import com.calypsan.listenup.client.domain.repository.Reachability
 import com.calypsan.listenup.client.domain.repository.ServerReachability
+import com.calypsan.listenup.client.features.documentviewer.DocumentViewerScreen
+import com.calypsan.listenup.client.features.documentviewer.READER_LISTENING_PANE_TAG
 import com.calypsan.listenup.client.features.nowplaying.morph.LocalPlayerMorph
 import com.calypsan.listenup.client.features.nowplaying.morph.rememberPlayerMorph
 import com.calypsan.listenup.client.features.serversupport.savePicture
@@ -107,6 +110,8 @@ class PlayNextOffersTheWayBackTest {
 
     private val messages = SnackbarHostState()
     private val standing = StandingOffer()
+    private val nowhere = PlayerNavigation({}, { _, _, _ -> }, {}, {})
+    private var isReading by mutableStateOf(false)
     private val engine = PlayingEngine()
     private val graph: AppGraph =
         AppGraph(
@@ -164,14 +169,16 @@ class PlayNextOffersTheWayBackTest {
             LocalPlayerPart provides rememberPlayerPart(parts),
         ) {
             Box(Modifier.fillMaxSize()) {
-                StandingOfferArea(isShellUp = false, isAllowed = true) {}
+                StandingOfferArea(isShellUp = false, isAllowed = !isReading) {
+                    if (isReading) DocumentViewerScreen("/no/such.pdf", "The Fen Atlas", onBack = {}, playerNavigation = nowhere)
+                }
                 NowPlayingHost(
                     isShellShowing = false,
-                    isReaderShowing = false,
+                    isReaderShowing = isReading,
                     snackbarHostState = messages,
                     onNavigateToSeries = {},
                     onNavigateToContributor = {},
-                    navigation = PlayerNavigation({}, { _, _, _ -> }, {}, {}),
+                    navigation = nowhere,
                     viewModel = player,
                     parts = parts,
                     onBarFootprintChanged = { bar = it },
@@ -220,30 +227,41 @@ class PlayNextOffersTheWayBackTest {
         System.getenv("LU_SNAPSHOT_DIR")?.ifBlank { null }?.let { composeRule.savePicture(File(it, "$name.png")) }
     }
 
-    private fun wholeBookEnds() {
+    /** The reader takes the player's place, with a player of its own beside the page. */
+    private fun read() {
+        closePlayer()
+        composeRule.runOnIdle { isReading = true }
+        waitUntil("the player is beside the page") { isPaneUp() }
+    }
+
+    private fun isPaneUp() = composeRule.onAllNodesWithTag(READER_LISTENING_PANE_TAG).fetchSemanticsNodes().isNotEmpty()
+
+    private fun wholeBookEnds(isInReader: Boolean = false) {
         listen { player.playBook(BookId("lantern")) }
+        if (isInReader) read()
         composeRule.runOnIdle { engine.end() }
         playNext()
         hear("harbour")
         waitFor("Undo")
     }
 
-    private fun storyEnds() {
+    private fun storyEnds(isInReader: Boolean = false) {
         listen { graph.koin.get<PartStarterViewModel>().play("bell", askFirst = false) }
+        if (isInReader) read()
         composeRule.runOnIdle { engine.seekTo(4 * BOOK_MS / 10) }
         playNext()
         hear("mill")
         waitFor("Undo")
     }
 
-    /** The offer is there once, in the player, and taking it puts the place in [bookId] back. */
+    /** The offer is there once, and taking it puts the place in [bookId] back. */
     private fun undoPutsThePlaceBack(bookId: String) {
-        player.expanded.value shouldBe true
+        val isOpen = player.expanded.value
         composeRule.onAllNodesWithText("Undo").assertCountEquals(1)
         composeRule.onNodeWithText("Undo").assertIsDisplayed().performClick()
         waitUntil("the place in $bookId is back") { placeIn(bookId) == PLACE_MS }
         composeRule.onNodeWithText("Undo").assertDoesNotExist()
-        player.expanded.value shouldBe true
+        player.expanded.value shouldBe isOpen
     }
 
     @Test
@@ -276,6 +294,32 @@ class PlayNextOffersTheWayBackTest {
     }
 
     @Test
+    @Config(qualifiers = Windows.TABLET)
+    fun `from the end of a whole book beside a document`() {
+        wholeBookEnds(isInReader = true)
+        picture("44-undo-in-the-reader-tablet")
+        undoPutsThePlaceBack("harbour")
+        waitFor("Play next")
+    }
+
+    @Test
+    @Config(qualifiers = Windows.TABLET)
+    fun `from the end of a story beside a document`() {
+        storyEnds(isInReader = true)
+        undoPutsThePlaceBack("mill")
+    }
+
+    @Test
+    @Config(qualifiers = Windows.TABLET)
+    fun `leaving the document leaves the offer on the page below, and taking it there works as well`() {
+        wholeBookEnds(isInReader = true)
+        composeRule.runOnIdle { isReading = false }
+        waitUntil("the document has gone") { !isPaneUp() }
+        composeRule.waitForIdle()
+        undoPutsThePlaceBack("harbour")
+    }
+
+    @Test
     fun `closing the player leaves the offer on the page below, and taking it there works as well`() {
         wholeBookEnds()
         closePlayer()
@@ -300,6 +344,8 @@ class PlayNextOffersTheWayBackTest {
 
 /** Three books in one order: a whole one, then a story of each of the others, whose reader is elsewhere in both. */
 private fun SQLiteConnection.fillLibrary() {
+    // The app may be writing too, as it starts.
+    execSQL("PRAGMA busy_timeout = 5000")
     val now = System.currentTimeMillis()
     val earlier = now - 90 * MINUTE_MS
     insert("series", "id" to "fen", "name" to "The Fen Books", "revision" to 1, "createdAt" to earlier, "updatedAt" to earlier)

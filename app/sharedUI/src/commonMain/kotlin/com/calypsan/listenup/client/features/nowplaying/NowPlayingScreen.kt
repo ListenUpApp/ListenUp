@@ -29,7 +29,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Alignment
-import com.calypsan.listenup.client.design.components.StandingOfferInPlayer
+import com.calypsan.listenup.client.design.components.StandingOfferOnCover
 import com.calypsan.listenup.client.design.components.standingOfferClearance
 import com.calypsan.listenup.client.presentation.player.MorphElement
 import com.calypsan.listenup.client.features.nowplaying.morph.morphReveal
@@ -65,7 +65,7 @@ import org.jetbrains.compose.resources.stringResource
  * the body to an adaptive layout ([nowPlayingLayout]): [TabletopNowPlaying]
  * split at the hinge on a foldable half open on a table, [WideNowPlaying] on wide or short windows
  * and in book posture, and [CompactNowPlaying] everywhere else. Under each is room for the offer that stands
- * ([StandingOfferInPlayer]), such as Undo after Play next.
+ * ([StandingOfferOnCover]), such as Undo after Play next.
  *
  * @param onSeekToChapter Play from the chapter at this zero-based index: a row of the wide layout's chapter panel.
  * @param onChapterPanelShown Whether the wide layout's chapter panel is on screen, each time that changes.
@@ -286,7 +286,7 @@ fun NowPlayingScreen(
                     ),
             contentAlignment = if (isUnderCover) Alignment.BottomStart else Alignment.BottomCenter,
         ) {
-            StandingOfferInPlayer(
+            StandingOfferOnCover(
                 Modifier
                     .then(if (isUnderCover) Modifier.fillMaxWidth(0.5f).padding(end = PaneGap / 2) else Modifier)
                     .morphReveal(MorphElement.Settings),
