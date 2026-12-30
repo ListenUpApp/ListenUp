@@ -356,9 +356,9 @@ internal fun AndroidLoginNavigation(
 }
 
 /**
- * Whether the shell-level connection banner is drawn over [top]. Not over Login: its "Sign in"
+ * Whether the shell-level connection banner is drawn over [top]. Not over signing in: its "Sign in"
  * would point at the page already open, and the banner, pinned above the navigation stack, reads
  * as floating loose while Login slides in beneath it. (iOS presents sign-in as a sheet over its
  * banner; web signs in inline — neither shows the banner over a login page.)
  */
-internal fun showsConnectionBannerOver(top: NavKey?): Boolean = top != Login
+internal fun showsConnectionBannerOver(top: NavKey?): Boolean = !top.isSignIn

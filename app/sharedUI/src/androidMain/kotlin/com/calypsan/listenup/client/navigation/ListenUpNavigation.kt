@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.navigation
 
+import com.calypsan.listenup.client.navigation.entries.signInAgainEntries
 import androidx.navigation3.scene.SceneStrategy
 import com.calypsan.listenup.client.features.rest.RestOverPlayingBook
 import org.jetbrains.compose.resources.stringResource
@@ -88,7 +89,6 @@ import com.calypsan.listenup.client.features.nowplaying.MiniBarHeight
 import com.calypsan.listenup.client.features.shell.ShellDestination
 import com.calypsan.listenup.client.features.shell.components.ConnectionHealthBanner
 import com.calypsan.listenup.client.features.shell.shellDestinationSaver
-import com.calypsan.listenup.client.presentation.auth.ForgotPasswordViewModel
 import com.calypsan.listenup.client.presentation.connection.ConnectionHealthViewModel
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.launch
@@ -231,7 +231,7 @@ fun ListenUpNavigation(
     }
 }
 
-private val NavKey?.coversPlayer get() = this is DocumentViewer || this is PinSetup
+private val NavKey?.coversPlayer get() = this is DocumentViewer || this is PinSetup || this is DeviceCode
 
 /** Lets every screen of the library reach the people it shares the device with. */
 @Composable
@@ -379,7 +379,7 @@ private fun AuthenticatedNavigation(
     // (rubric §Navigation rule); the back stack survives when isChecking toggles,
     // preventing navigation position from being lost on app resume.
     val backStack = rememberNavBackStack(Shell)
-    // The PDF reader carries its own player and a PIN needs the room, so the mini-player gives way to both.
+    // The PDF reader carries its own player, and a PIN and a TV's sign-in need the room, so the mini-player gives way to both.
     val isReaderShowing = backStack.lastOrNull().coversPlayer
     val barVisible =
         isMiniPlayerShown(
@@ -388,7 +388,9 @@ private fun AuthenticatedNavigation(
             isReaderShowing = isReaderShowing,
         )
 
-    PopLoginOnceSignedIn(authSession, backStack)
+    // On a TV whoever signs in again with their phone is greeted before the page goes.
+    val welcome = remember { WelcomeHold() }
+    CloseSignInOnceSignedIn(authSession, backStack, welcome)
 
     // Track shell tab state here so it survives navigation to detail screens
     var currentShellDestination by rememberSaveable(stateSaver = shellDestinationSaver) {
@@ -494,7 +496,14 @@ private fun AuthenticatedNavigation(
                                             startupViewModel = startupViewModel,
                                             scope = scope,
                                             syncRepository = syncRepository,
-                                            serverConfig = serverConfig,
+                                            signInAgain = {
+                                                signInAgainEntries(
+                                                    backStack = backStack,
+                                                    authSession = authSession,
+                                                    welcome = welcome,
+                                                    onChangeServer = serverConfig::disconnectFromServer,
+                                                )
+                                            },
                                             profileRefreshKey = profileRefreshKey,
                                             onProfileRefreshed = { profileRefreshKey++ },
                                             homeRepository = homeRepository,
@@ -580,19 +589,18 @@ private fun UnderStandingOffer(
 }
 
 /**
- * Pops the re-auth Login entry the connection banner pushed the moment the session is restored, landing the user back
- * on the shell exactly where they left off.
+ * Closes the sign-in the connection banner or the player opened once the session is restored and [welcome] has let go,
+ * landing the user back exactly where they left off.
  */
 @Composable
-private fun PopLoginOnceSignedIn(
+private fun CloseSignInOnceSignedIn(
     authSession: AuthSession,
     backStack: NavBackStack<NavKey>,
+    welcome: WelcomeHold,
 ) {
     val currentAuthState by authSession.authState.collectAsStateWithLifecycle()
-    LaunchedEffect(currentAuthState) {
-        if (currentAuthState is AuthState.Authenticated && backStack.lastOrNull() == Login) {
-            backStack.popFrom(Login)
-        }
+    LaunchedEffect(currentAuthState, welcome.isCodeOnScreen) {
+        if (currentAuthState is AuthState.Authenticated && !welcome.isCodeOnScreen) backStack.closeSignIn()
     }
 }
 
@@ -623,7 +631,7 @@ private fun authenticatedNavEntries(
     startupViewModel: AppStartupViewModel,
     scope: CoroutineScope,
     syncRepository: SyncRepository,
-    serverConfig: ServerConfig,
+    signInAgain: EntryProviderScope<NavKey>.() -> Unit,
     profileRefreshKey: Int,
     onProfileRefreshed: () -> Unit,
     homeRepository: HomeRepository,
@@ -666,32 +674,7 @@ private fun authenticatedNavEntries(
             backStack.popBackTo(Shell)
         },
     )
-    // Re-auth entry pushed by the shell banner's "Sign in" action while SessionLapsed.
-    // Back returns to the shell — sign-in is never forced (M3). On success, AuthState flips
-    // to Authenticated and AuthenticatedNavigation pops this entry automatically.
-    entry<Login> {
-        com.calypsan.listenup.client.features.auth.LoginScreen(
-            openRegistration = false,
-            onChangeServer = serverConfig::disconnectFromServer,
-            onForgotPassword = {
-                backStack.add(ForgotPassword)
-            },
-            // Re-signing-in to a lapsed session: claiming an invite would mean a different account.
-            onClaimInvite = null,
-        )
-    }
-    // Reachable only from the re-auth Login above. A lapsed session whose password is lost
-    // needs the same admin-approval flow — completion revokes every session server-side, so
-    // the user lands back here and signs in with the new password.
-    entry<ForgotPassword> {
-        val viewModel: ForgotPasswordViewModel = koinViewModel()
-        com.calypsan.listenup.client.features.auth.ForgotPasswordScreen(
-            viewModel = viewModel,
-            onBack = {
-                backStack.popFrom(ForgotPassword)
-            },
-        )
-    }
+    signInAgain()
 }
 
 /**
@@ -778,7 +761,8 @@ private fun BoxScope.AuthenticatedNavOverlays(
     // Pass viewModel explicitly to ensure NowPlayingHost shares the same instance
     // as NowPlayingBar in AppShell - prevents state divergence between screens
     val onNavigateToContributor: (String) -> Unit = { backStack.add(ContributorDetail(it)) }
-    val navigation = remember(backStack) { backStack.playerNavigation() }
+    val isLeanback = LocalDeviceContext.current.isLeanback
+    val navigation = remember(backStack, isLeanback) { backStack.playerNavigation(isLeanback) }
     val tvRoutes = tvRoutes()
     if (tvRoutes != null) {
         TvNowPlayingHost(
@@ -822,10 +806,8 @@ private fun BoxScope.AuthenticatedNavOverlays(
         connectionHealthViewModel.events.collect { event ->
             when (event) {
                 ConnectionHealthViewModel.Event.NavigateToSignIn -> {
-                    if (backStack.lastOrNull() != Login) {
-                        nowPlayingViewModel.collapse()
-                        backStack.add(Login)
-                    }
+                    nowPlayingViewModel.collapse()
+                    backStack.openSignIn(isLeanback)
                 }
             }
         }
