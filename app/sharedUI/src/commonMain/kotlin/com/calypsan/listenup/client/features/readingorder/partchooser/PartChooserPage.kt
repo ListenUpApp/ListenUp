@@ -97,7 +97,7 @@ internal fun ChooserBar(
 internal fun ChooserNote(text: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         Icon(
-            ListenUpIcons.Info,
+            imageVector = ListenUpIcons.Info,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(NOTE_ICON),

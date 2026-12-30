@@ -12,9 +12,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,6 +37,7 @@ import com.calypsan.listenup.client.design.components.ListenUpLoadingIndicator
 import com.calypsan.listenup.client.design.components.ListenUpScaffold
 import com.calypsan.listenup.client.design.components.ListenUpTopAppBar
 import com.calypsan.listenup.client.design.components.LocalSnackbarHostState
+import com.calypsan.listenup.client.design.components.offerUndo
 import com.calypsan.listenup.client.design.components.showInstead
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
@@ -63,12 +61,14 @@ import kotlinx.coroutines.launch
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.book_detail_more_options
 import listenup.composeapp.generated.resources.common_loading
-import listenup.composeapp.generated.resources.match_undo
 import listenup.composeapp.generated.resources.series_order_added
 import listenup.composeapp.generated.resources.series_order_added_mixed
+import listenup.composeapp.generated.resources.series_order_added_mixed_undo_a11y
 import listenup.composeapp.generated.resources.series_order_added_one
 import listenup.composeapp.generated.resources.series_order_added_part
 import listenup.composeapp.generated.resources.series_order_added_parts
+import listenup.composeapp.generated.resources.series_order_added_parts_undo_a11y
+import listenup.composeapp.generated.resources.series_order_added_undo_a11y
 import listenup.composeapp.generated.resources.series_order_book_removed
 import listenup.composeapp.generated.resources.series_order_delete
 import listenup.composeapp.generated.resources.series_order_dropped_a11y
@@ -304,13 +304,13 @@ private fun editorMessages(
     onBooksAdded: () -> Unit,
     onFinished: () -> Unit,
 ): String {
-    val snackbars = LocalSnackbarHostState.current
+    val snackbars by rememberUpdatedState(LocalSnackbarHostState.current)
     val undo by rememberUpdatedState(actions)
     val booksAdded by rememberUpdatedState(onBooksAdded)
     val finished by rememberUpdatedState(onFinished)
     var announcement by remember { mutableStateOf("") }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(events, partsAdded, snackbars, lifecycle) {
+    LaunchedEffect(events, partsAdded, lifecycle) {
         // Only while the screen is in view: what arrives meanwhile waits in the channel, and is said once it is back.
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             // The newest takes the last one's place.
@@ -319,7 +319,13 @@ private fun editorMessages(
                 partsAdded.collect { added ->
                     booksAdded()
                     showing?.cancel()
-                    showing = launch { if (snackbars.offerUndo(added.message())) undo.onUndoPartsAdded(added.undo) }
+                    showing =
+                        launch {
+                            if (snackbars.offerUndo(added.message(), added.spokenUndo())) {
+                                undo
+                                    .onUndoPartsAdded(added.undo)
+                            }
+                        }
                 }
             }
             events.collect { event ->
@@ -364,14 +370,6 @@ private fun editorMessages(
     return announcement
 }
 
-/** Says [message]. True when the reader wants it undone. */
-private suspend fun SnackbarHostState.offerUndo(message: String): Boolean =
-    showInstead(
-        message = message,
-        actionLabel = getString(Res.string.match_undo),
-        duration = SnackbarDuration.Long,
-    ) == SnackbarResult.ActionPerformed
-
 private suspend fun addedMessage(count: Int): String =
     if (count == 1) getString(Res.string.series_order_added_one) else getString(Res.string.series_order_added, count)
 
@@ -381,6 +379,14 @@ private suspend fun PartsAdded.message(): String =
         bookCount > 0 -> getString(Res.string.series_order_added_mixed, names.size + bookCount)
         names.size == 1 -> getString(Res.string.series_order_added_part, names.single())
         else -> getString(Res.string.series_order_added_parts, names.size)
+    }
+
+/** "Undo: added Lucky Tom": [message], on the button that takes it back. */
+private suspend fun PartsAdded.spokenUndo(): String =
+    when {
+        bookCount > 0 -> getString(Res.string.series_order_added_mixed_undo_a11y, names.size + bookCount)
+        names.size == 1 -> getString(Res.string.series_order_added_undo_a11y, names.single())
+        else -> getString(Res.string.series_order_added_parts_undo_a11y, names.size)
     }
 
 /** What a screen reader says of a move; null for events with a message of their own. */

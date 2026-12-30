@@ -131,8 +131,8 @@ private val PartEnd.tapLabel
 /** The block of chosen chapters is round where it begins and ends. */
 private fun blockShape(end: PartEnd?): Shape =
     when (end) {
-        PartEnd.First -> RoundedCornerShape(OUTER, OUTER, INNER, INNER)
-        PartEnd.Last -> RoundedCornerShape(INNER, INNER, OUTER, OUTER)
+        PartEnd.First -> RoundedCornerShape(topStart = OUTER, topEnd = OUTER, bottomEnd = INNER, bottomStart = INNER)
+        PartEnd.Last -> RoundedCornerShape(topStart = INNER, topEnd = INNER, bottomEnd = OUTER, bottomStart = OUTER)
         null -> RoundedCornerShape(INNER)
     }
 

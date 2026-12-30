@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
@@ -52,6 +51,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.api.error.ReadingOrderError
 import com.calypsan.listenup.api.error.TransportError
+import com.calypsan.listenup.client.design.components.AppSnackbarHost
 import com.calypsan.listenup.client.design.components.LocalAskServerAgain
 import com.calypsan.listenup.client.design.components.LocalNowPlayingInsets
 import com.calypsan.listenup.client.design.components.LocalSnackbarHostState
@@ -168,7 +168,7 @@ class ReadingOrderEditorTest {
                                     onGone = { gone += it },
                                 )
                             }
-                            Column { SnackbarHost(snackbars) }
+                            Column { AppSnackbarHost(snackbars) }
                         }
                     }
                 }
@@ -278,7 +278,7 @@ class ReadingOrderEditorTest {
 
         val _ = addedChannel.trySend(PartsAdded(["Salt and Ivory"], bookCount = 0, undo = PartsAddedToken()))
         awaitText("Added Salt and Ivory")
-        composeRule.onNodeWithText("Undo").performClick()
+        composeRule.onNodeWithContentDescription("Undo: added Salt and Ivory").performClick()
         composeRule.waitForIdle()
 
         log.calls shouldBe ["undoParts"]
