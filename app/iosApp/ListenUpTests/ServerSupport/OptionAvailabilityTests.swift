@@ -66,6 +66,17 @@ struct OptionAvailabilityTests {
         #expect(words.paragraphs.last == "Update ListenUp on the server to mark books as narrated by AI.")
     }
 
+    @Test func addingToAnOrderIsSomethingToDoToo() throws {
+        let old = OptionAvailability.needsNewerServer(needed: "0.9.22", running: "0.9.21", isAdmin: true)
+        let part = try #require(ServerSupportExplanation(.addingPartOfBook, old))
+        #expect(part.title == "Adding part of a book needs a newer server")
+        #expect(part.paragraphs.last == "Update ListenUp on the server to add parts of books.")
+        let outside = try #require(ServerSupportExplanation(.addingOutsideBooks, old))
+        #expect(outside.title == "Adding books from outside the series needs a newer server")
+        #expect(outside.paragraphs.last
+            == "Update ListenUp on the server to add books from outside the series.")
+    }
+
     @Test func mergingByHandIsSomethingToDo() throws {
         let old = OptionAvailability.needsNewerServer(needed: nil, running: "0.9.21", isAdmin: true)
         let words = try #require(ServerSupportExplanation(.mergingByHand, old))

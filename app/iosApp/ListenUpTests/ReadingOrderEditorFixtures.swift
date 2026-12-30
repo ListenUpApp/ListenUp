@@ -61,11 +61,12 @@ enum ReadingOrderEditorFixture {
 
     static func addBooks(
         _ groups: [AddBooksGroupUi] = groups, query: String = "", selected: Int32 = 1, selectedParts: Int32 = 0,
-        partsSupport: any FeatureAvailability = FeatureAvailabilityAvailable.shared
+        partsSupport: any FeatureAvailability = FeatureAvailabilityAvailable.shared,
+        restOfLibrary: RestOfLibraryUi? = nil
     ) -> any AddBooksUiState {
         AddBooksUiStateReady(
             seriesName: "Cosmere", query: query, groups: groups, selectedCount: selected,
-            selectedParts: selectedParts, partsSupport: partsSupport
+            selectedParts: selectedParts, partsSupport: partsSupport, restOfLibrary: restOfLibrary
         )
     }
 

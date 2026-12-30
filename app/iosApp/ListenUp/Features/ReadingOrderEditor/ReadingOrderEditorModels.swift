@@ -175,8 +175,18 @@ struct AddBooksList: Equatable {
     var selectedCount = 0
     /// Whether the connected server takes parts of books.
     var partsSupport = OptionAvailability.available
-    /// The search, or the series, has nothing to show.
-    var hasNoMatches: Bool { !isLoading && groups.isEmpty }
+    /// What the search finds outside the series, or without a search what is chosen there; nil for neither.
+    var restOfLibrary: RestOfLibrary?
+    /// The search, or the series, has nothing to show, and the rest of the library neither.
+    var hasNoMatches: Bool { !isLoading && groups.isEmpty && restOfLibrary?.hasSomethingToShow != true }
+}
+
+/// The books from outside the order's series, or why the connected server doesn't take them.
+struct RestOfLibrary: Equatable {
+    let support: OptionAvailability
+    let books: [BookToAdd]
+
+    var hasSomethingToShow: Bool { !support.isAvailable || !books.isEmpty }
 }
 
 struct AddBooksGroup: Identifiable, Hashable {
@@ -217,7 +227,13 @@ extension AddBooksList {
         let ready = readyType.value
         self.init(
             isLoading: false, groups: ready.groups.map(AddBooksGroup.init), selectedCount: Int(ready.selectedCount),
-            partsSupport: OptionAvailability(ready.partsSupport)
+            partsSupport: OptionAvailability(ready.partsSupport),
+            restOfLibrary: ready.restOfLibrary.map { rest in
+                RestOfLibrary(
+                    support: OptionAvailability(rest.support),
+                    books: rest.books.map { BookToAdd($0, isOutsideSeries: true) }
+                )
+            }
         )
     }
 }
@@ -229,20 +245,25 @@ extension AddBooksGroup {
         self.init(
             id: group.key,
             title: path.isEmpty ? nil : title,
-            books: group.books.map(BookToAdd.init)
+            books: group.books.map { BookToAdd($0) }
         )
     }
 }
 
 extension BookToAdd {
-    init(_ book: AddableBookUi) {
+    /// A book from outside the series says who wrote it and how long it is, where one of the series has its number.
+    init(_ book: AddableBookUi, isOutsideSeries: Bool = false) {
         let isSelected = book.isSelected
+        let place = ReadingOrderEditorText.bookToAdd(
+            sequence: isOutsideSeries ? nil : book.sequence, numberInOrder: book.numberInOrder.map(Int.init),
+            isSelected: isSelected
+        )
+        let origin = isOutsideSeries ? ReadingOrderEditorText.origin(of: BookRow(book.book)) : nil
+        let detail = [origin, place].compactMap(\.self)
         self.init(
             id: book.book.id.value,
             title: book.book.title,
-            detail: ReadingOrderEditorText.bookToAdd(
-                sequence: book.sequence, numberInOrder: book.numberInOrder.map(Int.init), isSelected: isSelected
-            ),
+            detail: detail.isEmpty ? nil : detail.joined(separator: " · "),
             isInOrder: !book.isSelectable,
             isSelected: isSelected,
             partNames: Array(book.partNames),

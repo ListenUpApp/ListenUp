@@ -152,6 +152,41 @@ struct PartChooserAccessibilityTests {
         )
     }
 
+    /// The menu leaves out what the server can't do; the list of books grays it and says why.
+    @Test func onAnOlderServerPartsAreOutOfReachAndSayWhy() async throws {
+        let old = FeatureAvailabilityNeedsNewerServer(
+            neededVersion: "0.9.22", serverVersion: "0.9.21", isAdmin: true
+        )
+        let editor = await editor(partsSupport: old)
+        defer { editor.close() }
+        #expect(editor.stops.allSatisfy { !$0.customActionNames.contains("Edit Part…") }, "\(editor.tree)")
+        #expect(
+            editor.stops.allSatisfy { !$0.customActionNames.contains("Add Part of This Book…") }, "\(editor.tree)"
+        )
+        #expect(editor.stops(labelContaining: "2, Low Water").first?.isButton == false, "\(editor.tree)")
+
+        let book = EditorFixture.book("low", Fixture.book, isSelected: true, hasParts: true)
+        let list = await HostedView(NavigationStack {
+            AddBooksToOrderView(
+                list: AddBooksList(EditorFixture.addBooks(
+                    [EditorFixture.group([], [book])], query: "tide", partsSupport: old,
+                    restOfLibrary: RestOfLibraryUi(support: old, books: [])
+                )),
+                seriesName: "Tidewater", onSearch: { _ in }, onToggle: { _ in },
+                onChooseParts: { _ in Issue.record("there are no parts to choose") }, onAdd: {}
+            )
+        }, size: Self.phone)
+        defer { list.close() }
+        let reason = "Needs ListenUp server 0.9.22 or newer"
+        let parts = try #require(list.stop(labelled: "Choose Parts…"), "\(list.tree)")
+        #expect(parts.isButton && parts.value == "\(Fixture.book), \(reason)")
+        #expect(list.stop(labelled: "From the Rest of Your Library")?.isHeader == true, "\(list.tree)")
+        #expect(
+            list.stop(labelled: "Adding books from outside the series")?.value == reason, "\(list.tree)"
+        )
+        #expect(list.activate(labelled: "Choose Parts…"))
+    }
+
     @Test func aChosenBookAsksHowMuchOfItGoesIn() async throws {
         var asked: [String] = []
         func list(_ book: AddableBookUi) async -> HostedView {

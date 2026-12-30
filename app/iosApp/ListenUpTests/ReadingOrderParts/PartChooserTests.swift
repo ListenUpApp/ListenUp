@@ -353,6 +353,38 @@ struct ReadingOrderPartsTests {
         #expect(ReadingOrderEditorText.parts(2) == "2 Parts")
     }
 
+    /// A search looks through the whole library: what it finds outside the series says who wrote it.
+    @Test func theRestOfTheLibraryFollowsTheSeries() throws {
+        func list(_ support: any FeatureAvailability, _ books: [AddableBookUi]) -> AddBooksList {
+            AddBooksList(ReadingOrderEditorFixture.addBooks(
+                [], query: "tide", restOfLibrary: RestOfLibraryUi(support: support, books: books)
+            ))
+        }
+        let found = list(
+            FeatureAvailabilityAvailable.shared,
+            [ReadingOrderEditorFixture.book("low", Fixture.book, sequence: "2", isSelected: true, hasParts: true)]
+        )
+        #expect(!found.hasNoMatches)
+        let book = try #require(found.restOfLibrary?.books.first)
+        // Its number is one in another series, which the row doesn't name.
+        #expect(book.detail == "added at the end")
+        #expect(book.asksHowMuch)
+        #expect(list(FeatureAvailabilityAvailable.shared, []).hasNoMatches)
+        // An older server doesn't take them, and the list says so in their place.
+        #expect(!list(FeatureAvailabilityServerUnknown.shared, []).hasNoMatches)
+    }
+
+    @Test func aBookFromOutsideTheSeriesSaysWhoWroteItAndHowLongItIs() {
+        func origin(_ authors: String, _ duration: Int64) -> String? {
+            ReadingOrderEditorText.origin(of: BookRow(
+                id: "low", title: Fixture.book, authorNames: authors, hasDocuments: false, coverPath: nil, duration: duration
+            ))
+        }
+        #expect(origin("Mara Voss", 9 * 3_600_000)?.hasPrefix("Mara Voss · 9") == true)
+        #expect(origin("Mara Voss", 0) == "Mara Voss")
+        #expect(origin("", 0) == nil)
+    }
+
     @Test func theWholeBookAgain() {
         let edits = RecordedEdits()
         observer(edits: edits).chooseWholeBook("low")

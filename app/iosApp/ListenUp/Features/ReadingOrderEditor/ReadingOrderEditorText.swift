@@ -64,6 +64,15 @@ enum ReadingOrderEditorText {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
+    /// "Mara Voss · 9 hr, 12 min", for a book from outside the series.
+    static func origin(of book: BookRow) -> String? {
+        let facts = [
+            book.authorNames.isEmpty ? nil : book.authorNames,
+            book.duration > 0 ? DurationFormatting.abbreviated(ms: book.duration) : nil
+        ].compactMap(\.self)
+        return facts.isEmpty ? nil : facts.joined(separator: " · ")
+    }
+
     /// "2 Parts", for a book of which parts are chosen.
     static func parts(_ count: Int) -> String {
         count == 1
