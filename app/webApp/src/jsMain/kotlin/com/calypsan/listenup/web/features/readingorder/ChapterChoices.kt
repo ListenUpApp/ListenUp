@@ -8,7 +8,6 @@ import androidx.compose.runtime.setValue
 import com.calypsan.listenup.client.presentation.readingorder.PartChooserEvent
 import com.calypsan.listenup.client.presentation.readingorder.PartChooserUiState
 import com.calypsan.listenup.client.presentation.readingorder.PartEnd
-import com.calypsan.listenup.domain.readingorder.ReadingOrderPartName
 import com.calypsan.listenup.web.design.Button
 import com.calypsan.listenup.web.design.ButtonKind
 import com.calypsan.listenup.web.design.ButtonSize
@@ -85,9 +84,9 @@ private fun PartName(
                 value = state.name,
                 onInput = { onEvent(PartChooserEvent.Rename(it)) },
                 placeholder = state.suggestedName,
-                error = state.isNameTooLong,
                 autocomplete = "off",
-                maxLength = ReadingOrderPartName.MAX_LENGTH,
+                // What was typed stays, to be shortened by hand.
+                errorText = NAME_TOO_LONG.takeIf { state.isNameTooLong },
             )
         }
     }

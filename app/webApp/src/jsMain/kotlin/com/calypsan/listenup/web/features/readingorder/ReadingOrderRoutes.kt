@@ -193,7 +193,7 @@ private fun PartsAddedToasts(
                         text = partsAdded(added),
                         tone = ToastTone.Notice,
                         action =
-                            ToastAction("Undo") {
+                            ToastAction("Undo", spokenLabel = spokenUndo(added)) {
                                 session.actions.onUndoPartsAdded(added.undo)
                                 undone()
                             },

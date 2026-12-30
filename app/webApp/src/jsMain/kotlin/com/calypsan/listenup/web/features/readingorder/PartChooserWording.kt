@@ -7,6 +7,7 @@ import com.calypsan.listenup.client.presentation.readingorder.PartChooserUiState
 import com.calypsan.listenup.client.presentation.readingorder.PartEnd
 import com.calypsan.listenup.client.presentation.readingorder.PartOverlapUi
 import com.calypsan.listenup.client.presentation.readingorder.PartsAdded
+import com.calypsan.listenup.domain.readingorder.ReadingOrderPartName
 import com.calypsan.listenup.web.features.nowplaying.spokenDuration
 import com.calypsan.listenup.web.features.seriesdetail.facts
 import kotlin.time.Duration.Companion.milliseconds
@@ -111,6 +112,12 @@ internal fun partsAdded(added: PartsAdded): String =
         added.names.size == 1 -> "Added ${added.names.single()}"
         else -> "Added ${added.names.size} parts"
     }
+
+/** What the Undo beside [partsAdded] is for, to someone who hears the button on its own. */
+internal fun spokenUndo(added: PartsAdded): String = "Undo: ${partsAdded(added).replaceFirstChar(Char::lowercase)}"
+
+/** Under a name the server would refuse. */
+internal const val NAME_TOO_LONG = "Use ${ReadingOrderPartName.MAX_LENGTH} characters or fewer."
 
 internal fun partCount(count: Int): String = if (count == 1) "1 part" else "$count parts"
 

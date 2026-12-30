@@ -272,12 +272,29 @@ class PartChooserTest :
                 click(chapter(1))
                 enter(find(".pc-name input"), "The Bell")
                 editor.calls.last() shouldBe "chooser:Rename(name=The Bell)"
-                find(".pc-name input").getAttribute("maxlength") shouldBe "200"
 
                 val form = find(".pc-name form")
                 val _ = form.dispatchEvent(Event("submit", EventInit(bubbles = true, cancelable = true)))
                 settle()
                 editor.calls.last() shouldBe "chooser:Done"
+            }
+        }
+
+        test("a name too long stays as typed, says so and can't be added until it is shortened") {
+            choosing {
+                click(chapter(1))
+                val typed = "a".repeat(201)
+                enter(find(".pc-name input"), typed)
+
+                val field = find(".pc-name input") as HTMLInputElement
+                field.value shouldBe typed
+                field.getAttribute("aria-invalid") shouldBe "true"
+                find(".pc-name .f-err").textContent shouldBe "Use 200 characters or fewer."
+                button("Add part").getAttribute("aria-disabled") shouldBe "true"
+
+                enter(find(".pc-name input"), "The Bell")
+                findAll(".pc-name .f-err").shouldBeEmpty()
+                button("Add part").hasAttribute("aria-disabled").shouldBeFalse()
             }
         }
 
@@ -433,11 +450,17 @@ class PartChooserTest :
                 val _ = editor.partsAdded.trySend(PartsAdded(["Salt and Thunder"], 0, PartsAddedToken()))
                 settle()
                 toasts.messages.single().text shouldBe "Added Salt and Thunder"
+                button("Undo").getAttribute("aria-label") shouldBe "Undo: added Salt and Thunder"
 
                 click(button("Undo"))
                 editor.calls shouldContain "undoParts"
                 toasts.messages.shouldBeEmpty()
             }
+        }
+
+        test("Undo says what was added, whatever it was") {
+            spokenUndo(PartsAdded(["Bells", "Salt"], 0, PartsAddedToken())) shouldBe "Undo: added 2 parts"
+            spokenUndo(PartsAdded(["Bells", "Salt"], 1, PartsAddedToken())) shouldBe "Undo: added 3 to the order"
         }
 
         test("a newer addition takes the place of the older one's Undo") {

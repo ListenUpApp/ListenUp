@@ -24,6 +24,7 @@ import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderChoiceU
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderList
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderUi
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesResumeUi
+import com.calypsan.listenup.domain.readingorder.ReadingOrderPartName
 import com.calypsan.listenup.web.features.nowplaying.UndoableJump
 import com.calypsan.listenup.web.features.seriesdetail.readySeries
 import com.calypsan.listenup.web.features.seriesdetail.seriesBook
@@ -273,7 +274,8 @@ internal class FakePartChooser(
             }
 
             is PartChooserEvent.Rename -> {
-                state.copy(name = event.name)
+                val isTooLong = event.name.length > ReadingOrderPartName.MAX_LENGTH
+                state.copy(name = event.name, isNameTooLong = isTooLong, canFinish = !isTooLong)
             }
 
             is PartChooserEvent.PickChapter -> {

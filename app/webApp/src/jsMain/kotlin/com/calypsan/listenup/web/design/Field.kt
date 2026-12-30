@@ -55,7 +55,6 @@ fun Field(
     errorText: String? = null,
     hint: String? = null,
     inputMode: String? = null,
-    maxLength: Int? = null,
 ) {
     val fieldId = rememberFieldId(id)
     FieldFrame(label, fieldId, error = error, enabled = enabled, errorText = errorText, hint = hint) {
@@ -67,8 +66,6 @@ fun Field(
             attr("id", fieldId)
             autocomplete?.let { attr("autocomplete", it) }
             inputMode?.let { attr("inputmode", it) }
-            // The browser refuses the text over the limit, wherever in the value it is typed or pasted.
-            maxLength?.let { attr("maxlength", it.toString()) }
             // A genuinely `disabled` input, not one that merely looks inert: a value the
             // server will refuse to change must be unreachable by keyboard too, and must say
             // so when read aloud. Same rule [SwitchField] follows for an ineligible channel.

@@ -57,10 +57,14 @@ class ToastMessage(
  * The one thing a toast can offer to do — Undo after a one-tap pick, Try again after a sync that did
  * not land. Pressing it runs [onAction] and takes the toast away: the offer has been answered. So does closing the
  * toast by its ✕, which runs [onDismiss].
+ *
+ * [spokenLabel] names the button for a screen reader where [label] alone doesn't say what it does. It starts with [label],
+ * so that saying what is on the button still presses it.
  */
 class ToastAction(
     val label: String,
     val onDismiss: () -> Unit = {},
+    val spokenLabel: String? = null,
     val onAction: () -> Unit,
 )
 
@@ -261,6 +265,7 @@ private fun ToastItem(
             Button(attrs = {
                 classes("t-act")
                 attr("type", "button")
+                action.spokenLabel?.let { attr("aria-label", it) }
                 onClick {
                     queue.dismiss(message.id)
                     action.onAction()
