@@ -211,10 +211,11 @@ data class BookPlaceUi(
     val sequence: String?,
 )
 
-/** The place in a user-made order that Continue resumes — "Ultimate Read Order · Book 8". */
+/** The place in a user-made order that Continue resumes: "Ultimate Read Order · 8 of 28", of the whole order's [total]. */
 data class ResumeOrderUi(
     val name: String,
     val number: Int,
+    val total: Int,
 )
 
 /**

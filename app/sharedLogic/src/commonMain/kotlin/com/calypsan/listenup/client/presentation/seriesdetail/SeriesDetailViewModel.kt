@@ -695,7 +695,7 @@ data class ChildSeriesUi(
  * @property hasStarted true once any book on the page is begun or finished; false on an unstarted series.
  * @property order the book's place in the user-made order the page shows; null in the built-in orders, and for a
  *   book outside the order, which Continue turns to once the order is finished. When set, the line underneath reads
- *   "Ultimate Read Order · Book 8" instead of the series.
+ *   "Ultimate Read Order · 8 of 28" instead of the series.
  * @property part the part of the book to resume, which [title] is then the name of; null for the whole book.
  */
 data class SeriesResumeUi(
