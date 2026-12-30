@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import com.calypsan.listenup.client.features.connect.OnTelevision
@@ -104,9 +105,9 @@ class TvBannerTest {
         val button = text("Sign in").node().boundsInRoot
         text("Library").node().boundsInRoot.top shouldBeGreaterThanOrEqual button.bottom
         val edge = with(composeRule.density) { TvEdge.toPx() }
-        text("Sign in")
+        composeRule
+            .onNode(isRoot())
             .node()
-            .root!!
             .boundsInRoot.right - button.right shouldBeGreaterThanOrEqual edge
         picture("android-tv-signed-out")
     }
