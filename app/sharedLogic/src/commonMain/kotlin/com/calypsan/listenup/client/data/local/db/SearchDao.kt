@@ -18,17 +18,46 @@ internal data class BookSearchResult(
     val isHeld: Boolean,
 )
 
+/** What a live book is called, and whether it is held for review ([HELD_BOOK_IDS_SQL]). */
+internal data class BookNamesRow(
+    val bookId: String,
+    val title: String,
+    val subtitle: String?,
+    val author: String?,
+    val narrator: String?,
+    val seriesName: String?,
+    val genres: String?,
+    val isHeld: Boolean,
+)
+
+/** What a live person is called, [aliases] being all of their other names in one text. */
+internal data class ContributorNamesRow(
+    val contributorId: String,
+    val name: String,
+    val sortName: String?,
+    val aliases: String?,
+)
+
+/** What a live series is called. */
+internal data class SeriesNameRow(
+    val id: String,
+    val name: String,
+)
+
 /**
  * DAO for local full-text search using FTS5.
  *
- * Provides offline search capability as fallback when server is unavailable.
- * Uses FTS5 MATCH queries with bm25() ranking by relevance.
+ * The MATCH queries rank with bm25(), which knows nothing of titles: they fill up what
+ * [com.calypsan.listenup.client.data.repository.LibrarySearch] found by name, and nothing else calls them.
  *
  * The `*_fts` tables are created by [FtsTableCallback], not declared as Room entities, because
  * Room 3.0.0's `@Fts5` does not work on Kotlin/Native (see that class for the mechanism). Room
  * therefore cannot see these virtual tables at compile time, so every query touching one needs
  * `@SkipQueryVerification` to bypass validation. That is a real cost — these queries are checked
  * only at runtime — and it goes away if `@Fts5` becomes usable on native.
+ *
+ * Each table also holds the id its rows are joined by, and the trigram index reads that like any other text: every MATCH
+ * leaves that column out, or "100" would find whatever has it in its id. Its query must not be blank.
  *
  * Tables:
  * - books_fts: bookId, title, subtitle, description, author, narrator, seriesName, genres
@@ -38,6 +67,44 @@ internal data class BookSearchResult(
 @Dao
 internal interface SearchDao {
     // ==================== SEARCH QUERIES ====================
+
+    /** The names of every live book in the index, in one pass over it: the join order is fixed for that. */
+    @SkipQueryVerification
+    @Query(
+        """
+        SELECT fts.bookId AS bookId, b.title AS title, b.subtitle AS subtitle, fts.author AS author,
+          fts.narrator AS narrator, fts.seriesName AS seriesName, fts.genres AS genres,
+          (b.id IN ($HELD_BOOK_IDS_SQL)) AS isHeld
+        FROM books_fts fts
+        CROSS JOIN books b ON fts.bookId = b.id
+        WHERE b.deletedAt IS NULL
+    """,
+    )
+    suspend fun bookNames(): List<BookNamesRow>
+
+    /** The names of every live person in the index. */
+    @SkipQueryVerification
+    @Query(
+        """
+        SELECT fts.contributorId AS contributorId, c.name AS name, c.sortName AS sortName, fts.aliases AS aliases
+        FROM contributors_fts fts
+        CROSS JOIN contributors c ON fts.contributorId = c.id
+        WHERE c.deletedAt IS NULL
+    """,
+    )
+    suspend fun contributorNames(): List<ContributorNamesRow>
+
+    /** The names of every live series. */
+    @Query("SELECT id, name FROM series WHERE deletedAt IS NULL")
+    suspend fun seriesNames(): List<SeriesNameRow>
+
+    /** The live ones of the people [ids]. */
+    @Query("SELECT * FROM contributors WHERE id IN (:ids) AND deletedAt IS NULL")
+    suspend fun getLiveContributorsByIds(ids: List<String>): List<ContributorEntity>
+
+    /** The live ones of the series [ids]. */
+    @Query("SELECT * FROM series WHERE id IN (:ids) AND deletedAt IS NULL")
+    suspend fun getLiveSeriesByIds(ids: List<String>): List<SeriesEntity>
 
     /**
      * Search books using FTS5.
@@ -58,7 +125,7 @@ internal interface SearchDao {
         SELECT b.*, fts.author AS authorName, (b.id IN ($HELD_BOOK_IDS_SQL)) AS isHeld
         FROM books_fts fts
         INNER JOIN books b ON fts.bookId = b.id
-        WHERE books_fts MATCH :query
+        WHERE books_fts MATCH '-bookId : (' || :query || ')'
           AND b.deletedAt IS NULL
         ORDER BY bm25(books_fts)
         LIMIT :limit
@@ -82,7 +149,7 @@ internal interface SearchDao {
         SELECT b.*, fts.author AS authorName, 0 AS isHeld
         FROM books_fts fts
         INNER JOIN books b ON fts.bookId = b.id
-        WHERE books_fts MATCH :query
+        WHERE books_fts MATCH '-bookId : (' || :query || ')'
           AND b.deletedAt IS NULL
           AND b.id NOT IN ($HELD_BOOK_IDS_SQL)
         ORDER BY bm25(books_fts)
@@ -103,7 +170,7 @@ internal interface SearchDao {
         SELECT c.*
         FROM contributors_fts fts
         INNER JOIN contributors c ON fts.contributorId = c.id
-        WHERE contributors_fts MATCH :query
+        WHERE contributors_fts MATCH '-contributorId : (' || :query || ')'
           AND c.deletedAt IS NULL
         ORDER BY bm25(contributors_fts)
         LIMIT :limit
@@ -123,7 +190,7 @@ internal interface SearchDao {
         SELECT s.*
         FROM series_fts fts
         INNER JOIN series s ON fts.seriesId = s.id
-        WHERE series_fts MATCH :query
+        WHERE series_fts MATCH '-seriesId : (' || :query || ')'
           AND s.deletedAt IS NULL
         ORDER BY bm25(series_fts)
         LIMIT :limit
@@ -476,7 +543,7 @@ internal interface SearchDao {
     @Query("DELETE FROM books_fts WHERE bookId IN (:bookIds)")
     suspend fun deleteBookFtsEntries(bookIds: List<String>)
 
-    /** Live (non-tombstoned) books among [ids] — the source rows for a targeted FTS reindex. */
+    /** Live (non-tombstoned) books among [ids]. */
     @Query("SELECT * FROM books WHERE id IN (:ids) AND deletedAt IS NULL")
     suspend fun getLiveBooksByIds(ids: List<String>): List<BookEntity>
 

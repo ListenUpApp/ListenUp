@@ -2,7 +2,6 @@ package com.calypsan.listenup.client.features.tv
 
 import com.calypsan.listenup.client.domain.model.SearchHit
 import com.calypsan.listenup.client.domain.model.SearchHitType
-import com.calypsan.listenup.client.presentation.search.SearchResultCaps
 import com.calypsan.listenup.client.presentation.search.SearchUiState
 
 /** What the page says under the words that are searched for. */
@@ -51,9 +50,9 @@ internal fun SearchUiState.onTelevision(): TvSearchContent =
 
 private fun SearchUiState.Results.found(): TvSearchContent {
     val hits = result.hits.groupBy { it.type }
-    val books = hits[SearchHitType.BOOK].orEmpty().take(SearchResultCaps.BOOK)
-    val series = hits[SearchHitType.SERIES].orEmpty().take(SearchResultCaps.SERIES)
-    val people = hits[SearchHitType.CONTRIBUTOR].orEmpty().take(SearchResultCaps.CONTRIBUTOR)
+    val books = hits[SearchHitType.BOOK].orEmpty()
+    val series = hits[SearchHitType.SERIES].orEmpty()
+    val people = hits[SearchHitType.CONTRIBUTOR].orEmpty()
     if (books.isEmpty() && series.isEmpty() && people.isEmpty()) return TvSearchContent.Nothing(query)
     return TvSearchContent.Found(
         books = books.map { it.toBook() },

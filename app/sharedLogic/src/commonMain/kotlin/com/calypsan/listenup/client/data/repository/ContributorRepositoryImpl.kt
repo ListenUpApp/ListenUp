@@ -226,9 +226,8 @@ internal class ContributorRepositoryImpl(
         withContext(IODispatcher) {
             val [entities, duration] =
                 measureTimedValue {
-                    val ftsQuery = QueryUtils.toFtsQuery(query)
                     try {
-                        searchDao.searchContributors(ftsQuery, limit)
+                        LibrarySearch(searchDao).contributors(query, limit)
                     } catch (e: kotlin.coroutines.cancellation.CancellationException) {
                         throw e
                     } catch (e: Exception) {

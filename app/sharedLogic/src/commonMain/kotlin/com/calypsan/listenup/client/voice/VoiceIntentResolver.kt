@@ -1,6 +1,9 @@
 package com.calypsan.listenup.client.voice
 
 import com.calypsan.listenup.api.result.getOrNull
+import com.calypsan.listenup.client.data.repository.NameMatch
+import com.calypsan.listenup.client.data.repository.SearchNames
+import com.calypsan.listenup.client.data.repository.SearchWords
 import com.calypsan.listenup.client.domain.model.SearchHit
 import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.HomeRepository
@@ -124,27 +127,15 @@ class VoiceIntentResolver(
         query: String,
         hints: VoiceHints,
     ): ResolvedMatch {
-        val normalizedQuery = query.lowercase().trim()
-        val normalizedTitle = hit.name.lowercase()
-
         // Start with search engine score (normalized to 0.0-MAX_BASE_CONFIDENCE range)
         // This leaves room for boosts to push confidence above thresholds
         var confidence = (hit.score * SEARCH_SCORE_WEIGHT).coerceIn(0f, MAX_BASE_CONFIDENCE)
 
-        // Exact title match boost
-        if (normalizedTitle == normalizedQuery) {
-            confidence += EXACT_TITLE_MATCH_BOOST
-        } else if (normalizedTitle.startsWith(normalizedQuery)) {
-            confidence += TITLE_STARTS_WITH_BOOST
-        } else if (normalizedTitle.contains(normalizedQuery)) {
-            confidence += TITLE_CONTAINS_QUERY_BOOST
-        }
+        confidence += titleBoost(hit.name, query)
 
         // Title hint match boost
-        hints.title?.let { titleHint ->
-            if (normalizedTitle.equals(titleHint.lowercase(), ignoreCase = true)) {
-                confidence += TITLE_HINT_MATCH_BOOST
-            }
+        if (hints.title?.let { titleMatch(hit.name, it) } == NameMatch.TitleIs) {
+            confidence += TITLE_HINT_MATCH_BOOST
         }
 
         // Author hint match boost
@@ -161,6 +152,26 @@ class VoiceIntentResolver(
             confidence = confidence.coerceIn(0f, 1f),
         )
     }
+
+    private fun titleBoost(
+        title: String,
+        query: String,
+    ): Float {
+        // Nothing in particular was asked for, so whatever was found will do.
+        if (query.isBlank()) return TITLE_STARTS_WITH_BOOST
+        return when (titleMatch(title, query)) {
+            NameMatch.TitleIs -> EXACT_TITLE_MATCH_BOOST
+            NameMatch.TitleStarts -> TITLE_STARTS_WITH_BOOST
+            NameMatch.TitleHasPhrase -> TITLE_CONTAINS_QUERY_BOOST
+            else -> 0f
+        }
+    }
+
+    /** Compares as the search does, or a title would lose here what it won there: "The", accents and signs are nothing. */
+    private fun titleMatch(
+        title: String,
+        words: String,
+    ): NameMatch? = SearchWords(words).rank(SearchNames(title = title))?.match
 
     private suspend fun resolveSeriesNavigation(navigation: SeriesNavigation): PlaybackIntent? {
         // Get current series context from most recent book

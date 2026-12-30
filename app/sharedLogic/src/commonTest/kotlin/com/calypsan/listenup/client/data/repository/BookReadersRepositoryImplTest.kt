@@ -562,7 +562,7 @@ private class FakeBookReadershipDao : BookReadershipDao {
 
     // No books table in this fake — the book-tombstone sweep is exercised at the sync-domain seam,
     // not here. This repository test never triggers it, so a no-op keeps the interface satisfied.
-    override suspend fun deleteWhereBookNotLive() = Unit
+    override suspend fun deleteForBooks(bookIds: List<String>) = Unit
 
     override suspend fun deleteAll() {
         byBook.keys.forEach { flowFor(it).value = [] }

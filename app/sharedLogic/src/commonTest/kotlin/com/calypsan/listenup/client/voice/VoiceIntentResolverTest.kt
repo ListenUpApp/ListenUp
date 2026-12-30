@@ -114,15 +114,31 @@ class VoiceIntentResolverTest :
             }
         }
 
+        test("the title that was said plays, though it has an article and another begins with the same words") {
+            runTest {
+                setup()
+                searchRepository.setResults(
+                    testSearchHit(id = "asked", name = "The Pale Tide", score = 1.0f),
+                    testSearchHit(id = "longer", name = "Pale Tide Rising", score = 1.0f),
+                )
+
+                for (said in ["pale tide", "the pale tide"]) {
+                    withClue(said) {
+                        resolver.resolve(said).shouldBeInstanceOf<PlaybackIntent.PlayBook>().bookId shouldBe "asked"
+                    }
+                }
+            }
+        }
+
         test("multiple matches returns Ambiguous with bestGuess") {
             runTest {
                 setup()
                 searchRepository.setResults(
-                    testSearchHit(id = "book1", name = "The Hobbit", score = 0.7f),
-                    testSearchHit(id = "book2", name = "The Hobbit: An Unexpected Journey", score = 0.6f),
+                    testSearchHit(id = "book1", name = "Pale Tide Rising", score = 0.7f),
+                    testSearchHit(id = "book2", name = "Pale Tide Falling", score = 0.6f),
                 )
 
-                val result = resolver.resolve("Hobbit")
+                val result = resolver.resolve("Pale Tide")
 
                 val ambiguous = result.shouldBeInstanceOf<PlaybackIntent.Ambiguous>()
                 ambiguous.candidates.size shouldBe 2

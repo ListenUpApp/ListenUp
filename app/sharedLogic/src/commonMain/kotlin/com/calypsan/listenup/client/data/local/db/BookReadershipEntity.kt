@@ -57,13 +57,12 @@ internal interface BookReadershipDao {
     suspend fun deleteForBook(bookId: String)
 
     /**
-     * Sweep cached readership whose book is gone or tombstoned. The mirror is a
-     * server-fetched cache (refilled on the next presence ping), so rows for
-     * dead or revoked books carry reader identities the user should no longer
-     * hold — and nothing else references them.
+     * Drops the cached readers of [bookIds], which were deleted or are out of the user's reach: the user should no
+     * longer hold who reads them. Only those books: during a first sync most books are not here yet, and a sweep of
+     * whatever has no book would take what was cached for them too.
      */
-    @Query("DELETE FROM book_readership WHERE bookId NOT IN (SELECT id FROM books WHERE deletedAt IS NULL)")
-    suspend fun deleteWhereBookNotLive()
+    @Query("DELETE FROM book_readership WHERE bookId IN (:bookIds)")
+    suspend fun deleteForBooks(bookIds: List<String>)
 
     /** Delete every cached readership row. Used by the sign-out / server-switch library reset. */
     @Query("DELETE FROM book_readership")
