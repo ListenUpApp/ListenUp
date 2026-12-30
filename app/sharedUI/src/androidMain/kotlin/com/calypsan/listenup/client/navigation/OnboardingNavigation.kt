@@ -1,6 +1,8 @@
 package com.calypsan.listenup.client.navigation
 
 import androidx.compose.runtime.Composable
+import com.calypsan.listenup.client.design.LocalDeviceContext
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -156,11 +158,28 @@ internal fun AndroidServerSetupNavigation() {
 }
 
 /**
- * Setup navigation - shown when server needs initial root user.
+ * Setup navigation - shown when server needs initial root user. A TV never sets one up, and says where to.
  * After successful setup, AuthState.Authenticated triggers automatic navigation.
+ *
+ * @param onBackToOthers For someone joining a device others already use, the way back to them; null for anyone else.
  */
 @Composable
-internal fun AndroidSetupNavigation() {
+internal fun AndroidSetupNavigation(
+    authSession: AuthSession,
+    onBackToOthers: (() -> Unit)? = null,
+    serverConfig: ServerConfig = koinInject(),
+    device: DeviceContext = koinInject(),
+) {
+    if (device.isLeanback) {
+        CompositionLocalProvider(LocalDeviceContext provides device) {
+            ServerNotSetUpScreen(
+                onTryAgain = { authSession.checkServerStatus() },
+                onChangeServer = serverConfig::disconnectFromServer,
+                onBack = onBackToOthers,
+            )
+        }
+        return
+    }
     val backStack = rememberNavBackStack(Setup)
 
     NavDisplay(
@@ -174,7 +193,10 @@ internal fun AndroidSetupNavigation() {
             entryProvider {
                 entry<Setup> {
                     com.calypsan.listenup.client.features.auth
-                        .SetupScreen()
+                        .SetupScreen(
+                            onChangeServer = serverConfig::disconnectFromServer.takeIf { onBackToOthers == null },
+                            onBack = onBackToOthers,
+                        )
                 }
             },
     )

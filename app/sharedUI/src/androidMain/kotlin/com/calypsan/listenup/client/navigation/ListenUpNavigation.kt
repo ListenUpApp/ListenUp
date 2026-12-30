@@ -215,7 +215,7 @@ fun ListenUpNavigation(
         }
 
         AuthState.NeedsSetup -> {
-            AndroidSetupNavigation()
+            AndroidSetupNavigation(authSession)
         }
 
         is AuthState.PendingApproval -> {

@@ -14,16 +14,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -52,6 +47,7 @@ import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.domain.repository.PasswordResetRepository
 import com.calypsan.listenup.client.features.auth.components.AuthScaffold
+import com.calypsan.listenup.client.features.auth.components.ChangeServerButton
 import com.calypsan.listenup.client.presentation.auth.LoginErrorType
 import com.calypsan.listenup.client.presentation.error.localizedString
 import com.calypsan.listenup.client.presentation.auth.LoginField
@@ -62,7 +58,6 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import listenup.composeapp.generated.resources.Res
-import listenup.composeapp.generated.resources.auth_change_server
 import listenup.composeapp.generated.resources.auth_create_account
 import listenup.composeapp.generated.resources.auth_forgot_password
 import listenup.composeapp.generated.resources.auth_forgot_password_complete
@@ -307,19 +302,7 @@ internal fun LoginFooter(
         }
     }
 
-    if (onChangeServer != null) {
-        FilledTonalButton(
-            onClick = {
-                haptics.press()
-                onChangeServer()
-            },
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) {
-            Icon(ListenUpIcons.Dns, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(Res.string.auth_change_server))
-        }
-    }
+    if (onChangeServer != null) ChangeServerButton(onChangeServer)
 
     // Only while the server reports the LISTENUP_ROOT_RESET hatch armed: the operator who just
     // armed it sees the entry for their 15-minute window; everyone else never sees it at all.

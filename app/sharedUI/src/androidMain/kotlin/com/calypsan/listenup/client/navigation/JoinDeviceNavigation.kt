@@ -76,7 +76,7 @@ internal fun JoinDeviceNavigation(
         }
 
         AuthState.NeedsSetup -> {
-            AndroidSetupNavigation()
+            AndroidSetupNavigation(authSession, onBackToOthers = onBack)
         }
 
         // They can't stay without an account that works, and nobody should wait here in front of someone else's phone.
