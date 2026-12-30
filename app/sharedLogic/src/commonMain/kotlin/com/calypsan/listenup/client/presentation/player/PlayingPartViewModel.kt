@@ -25,7 +25,7 @@ import com.calypsan.listenup.client.playback.PlayerSessionState
 import com.calypsan.listenup.client.playback.PlayingPart
 import com.calypsan.listenup.client.playback.ProgressTracker
 import com.calypsan.listenup.client.playback.goesOnAt
-import com.calypsan.listenup.client.playback.isFinishedAsBook
+import com.calypsan.listenup.client.playback.isFinishedSince
 import com.calypsan.listenup.client.playback.isUnderWay
 import com.calypsan.listenup.client.playback.skipTargetMs
 import com.calypsan.listenup.client.presentation.WhileSubscribedForUi
@@ -203,9 +203,8 @@ class PlayingPartViewModel internal constructor(
         loadedPart: PlayingPart?,
         player: PlayerSessionState.Loaded?,
     ): PlayingPart? {
-        val isBookFinished = place?.isFinishedAsBook == true
         return when {
-            loadedPart != null -> loadedPart.takeUnless { isBookFinished && player?.phase == PlayerPhase.Finished }
+            loadedPart != null -> loadedPart.takeUnless { place?.isFinishedSince(it) == true }
             player?.bookId == bookId -> null
             else -> place?.readingOrderEntryId?.let { partsOnRecord.find(ReadingOrderEntryId(it)) }
         }

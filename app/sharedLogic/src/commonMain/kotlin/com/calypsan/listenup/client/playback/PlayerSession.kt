@@ -392,8 +392,7 @@ class PlayerSession(
         bookId: BookId,
         startAtMs: Long?,
     ) {
-        val isWholeBook = startAtMs != null || part.isBookOver(bookId, loadedOrNull())
-        partPlay.playBook(bookId, startAtMs, isWholeBook = isWholeBook)
+        partPlay.playBook(bookId, startAtMs, isWholeBook = false)
     }
 
     /**

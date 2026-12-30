@@ -156,6 +156,20 @@ class PlayingPartViewModelTest :
                 }
             }
 
+            test("starts the whole book over when that was marked as finished with the story paused midway") {
+                storySpec {
+                    rig.hears(firstStory, to = HALF_WAY)
+                    rig.pause()
+                    rig.positions.markComplete(tales)
+                    settle()
+                    viewModel.observePicked(tales).first().shouldBeNull()
+                    viewModel.play(tales)
+                    settle()
+                    state().part.shouldBeNull()
+                    rig.session.session.positionMs.value shouldBe 0L
+                }
+            }
+
             test("plays the book once that has been marked as finished") {
                 storySpec {
                     rig.hears(firstStory, to = STORY_ENDS)
