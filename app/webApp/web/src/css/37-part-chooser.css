@@ -51,7 +51,10 @@ dialog.dlg.pc-dlg .dlg-body {
   flex: none; display: flex; flex-direction: column; gap: var(--sp-12); padding: 14px var(--sp-16) var(--sp-16);
   border-top: 1px solid var(--line);
 }
-.pc-notes:empty { display: none; }
+/* Empty, it stays a live region, out of sight and out of the column's gaps: one that wasn't there is not read out. */
+.pc-notes:empty {
+  position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%);
+}
 .pc-notes .ro-note + .ro-note { margin-top: var(--sp-4); }
 .pc-ends { display: flex; flex-wrap: wrap; gap: var(--sp-8); }
 .pc-end {

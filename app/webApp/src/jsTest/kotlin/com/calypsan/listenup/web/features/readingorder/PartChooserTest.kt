@@ -255,6 +255,16 @@ class PartChooserTest :
             }
         }
 
+        test("the notes are read out as they come: their live region is there before them, and takes no room") {
+            choosing {
+                val notes = find(".pc-notes")
+                notes.textContent shouldBe ""
+                frame.css(notes, "display") shouldBe "block"
+                frame.css(notes, "position") shouldBe "absolute"
+                frame.rect(notes).height shouldBe 1.0
+            }
+        }
+
         test("overlaps are worded by how many there are") {
             overlapLine([PartOverlapUi("Bells", ShownChapters(1, 3))]) shouldBe
                 "Chapters 1 to 3 are also in Bells. That’s fine."
