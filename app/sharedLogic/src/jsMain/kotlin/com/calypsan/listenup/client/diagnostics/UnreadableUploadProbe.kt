@@ -124,7 +124,7 @@ suspend fun probeUnreadableUpload(
     } catch (e: Exception) {
         UnreadableUploadProbe(false, null, null, null, "probe threw: ${e.message}")
     } finally {
-        app.close()
+        app.endAndClose()
     }
 }
 

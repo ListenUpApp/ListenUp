@@ -171,11 +171,11 @@ class ServerSupportMonitorTest :
             }
         }
 
-        test("disconnecting from the server forgets what it could do, after a restart too") {
+        test("moving to another server forgets what it could do, after a restart too") {
             val storage = InMemorySecureStorage()
             supportTest(storage) {
                 connect()
-                settings.disconnectFromServer()
+                settings.setServerUrl(ServerUrl("http://192.168.1.99:8080"))
                 support.supports(ServerFeature.DELETE_BOOK) shouldBe false
             }
             supportTest(storage) {

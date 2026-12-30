@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.di
 
 import com.calypsan.listenup.client.data.remote.RotatedTokenPresenter
+import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.repository.AuthRepository
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.playback.CachedAudioTokenProvider
@@ -25,4 +26,5 @@ internal fun sharedAudioTokenProvider(
         authSession = authSession,
         authRepository = authRepository,
         onSessionRotated = presenter::present,
+        isLapsed = { authSession.authState.value is AuthState.SessionLapsed },
     )

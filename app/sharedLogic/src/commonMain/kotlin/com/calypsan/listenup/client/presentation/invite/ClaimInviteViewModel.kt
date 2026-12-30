@@ -117,7 +117,11 @@ class ClaimInviteViewModel(
                 is AppResult.Failure -> null
             }
         try {
-            adoptServer(url = reachable, instanceId = instanceId)
+            val chosen = adoptServer.choose(url = reachable, instanceId = instanceId)
+            if (chosen is AppResult.Failure) {
+                state.value = ClaimInviteUiState.Error(chosen.error.message)
+                return
+            }
         } catch (e: SecureStorageUnavailableException) {
             state.value = ClaimInviteUiState.Error(ErrorMapper.map(e).message)
             return

@@ -37,6 +37,8 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.calypsan.listenup.api.dto.image.ImageFrame
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.presentation.profiles.FacePhoto
+import com.calypsan.listenup.client.presentation.profiles.ProfileFace
 import com.calypsan.listenup.client.domain.model.CachedUserProfile
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.util.SharedIdentityPalette
@@ -272,9 +274,10 @@ fun rememberUserAvatarImage(userId: String): UserAvatarImage? =
 private fun LocalImageAvatar(
     localPath: String,
     cacheKey: String,
-    contentDescription: String,
+    contentDescription: String?,
     frame: ImageFrame?,
     modifier: Modifier,
+    onError: () -> Unit = {},
 ) {
     val context = LocalPlatformContext.current
     val [constraints, zoomedSize] = rememberZoomedSizeResolver(frame)
@@ -295,12 +298,21 @@ private fun LocalImageAvatar(
         modifier = modifier.then(constraints),
         contentScale = FramedCrop(frame),
         alignment = FramedAlignment(frame),
+        onError = { onError() },
     )
 }
 
+/** [NamedAvatar] for one of the people on this device, with the photo the device keeps of them. */
+@Composable
+internal fun NamedAvatar(
+    face: ProfileFace,
+    modifier: Modifier = Modifier,
+    size: AvatarSize = AvatarSize.Large,
+) = NamedAvatar(userId = face.userId, name = face.name, modifier = modifier, size = size, photo = face.photo)
+
 /**
- * Someone's face from their name alone, in the colour they have everywhere else. For screens with nobody signed in,
- * where there is no library to look a photo up in; anywhere else, use [UserAvatar].
+ * Someone's face from their name alone, in the colour they have everywhere else, or from a [photo] that is at hand.
+ * For screens with nobody signed in, where there is no library to look one up in; anywhere else, use [UserAvatar].
  */
 @Composable
 internal fun NamedAvatar(
@@ -308,14 +320,29 @@ internal fun NamedAvatar(
     name: String,
     modifier: Modifier = Modifier,
     size: AvatarSize = AvatarSize.Large,
+    photo: FacePhoto? = null,
 ) {
+    // The name stands beside it wherever it is used.
+    val circle = modifier.size(size.dp).clip(CircleShape).clearAndSetSemantics {}
+    var isUnreadable by remember(photo) { mutableStateOf(false) }
+    if (photo != null && !isUnreadable) {
+        LocalImageAvatar(
+            localPath = photo.path,
+            cacheKey = photo.version,
+            contentDescription = null,
+            frame = photo.frame,
+            // Plain until it is read: initials would only flash by.
+            modifier = circle.background(MaterialTheme.colorScheme.surfaceVariant),
+            onError = { isUnreadable = true },
+        )
+        return
+    }
     InitialsAvatar(
         initials = avatarInitials(name),
         color = stableColorForUserId(userId),
         size = size,
         covered = AvatarCover.None,
-        // The name stands beside it wherever it is used.
-        modifier = modifier.size(size.dp).clip(CircleShape).clearAndSetSemantics {},
+        modifier = circle,
     )
 }
 

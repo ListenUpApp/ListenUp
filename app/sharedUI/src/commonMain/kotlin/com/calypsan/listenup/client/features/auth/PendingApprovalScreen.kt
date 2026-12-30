@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.auth
 
+import com.calypsan.listenup.client.features.devicesignin.remoteFocusRing
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -152,6 +153,7 @@ internal fun PendingApprovalContent(
         if (approved) {
             ListenUpButton(
                 text = stringResource(Res.string.auth_sign_in),
+                modifier = Modifier.remoteFocusRing(corner = 28.dp),
                 onClick = onSignIn,
                 leadingIcon = ListenUpIcons.Login,
             )
@@ -173,12 +175,13 @@ internal fun PendingApprovalContent(
             Spacer(Modifier.height(4.dp))
             ListenUpButton(
                 text = stringResource(Res.string.auth_check_status),
+                modifier = Modifier.remoteFocusRing(corner = 28.dp),
                 onClick = onCheckStatus,
                 leadingIcon = ListenUpIcons.Refresh,
             )
             TextButton(
                 onClick = onCancel,
-                modifier = Modifier.align(Alignment.CenterHorizontally),
+                modifier = Modifier.align(Alignment.CenterHorizontally).remoteFocusRing(corner = 20.dp),
             ) {
                 Text(
                     text = stringResource(Res.string.auth_cancel_registration),

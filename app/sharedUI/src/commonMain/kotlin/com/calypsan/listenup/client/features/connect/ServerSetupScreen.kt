@@ -127,8 +127,6 @@ internal fun ServerSetupContent(
                         capitalization = KeyboardCapitalization.None,
                         keyboardType = KeyboardType.Uri,
                         imeAction = ImeAction.Done,
-                        // A television's keyboard hides the page, so it waits for OK on the field.
-                        showKeyboardOnFocus = !isLeanback,
                     ),
                 onKeyboardAction = { onConnect() },
             )

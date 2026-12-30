@@ -27,4 +27,16 @@ struct SyncSessionControllerTests {
 
         #expect(order == ["connect", "resume"])
     }
+
+    @Test func whileSignedOutNothingIsDownloaded() async {
+        var order: [String] = []
+        let controller = SyncSessionController(
+            connectRealtime: { order.append("connect") },
+            resumeDownloads: { order.append("resume") }
+        )
+
+        await controller.connectAndResume(isSignedOut: true)
+
+        #expect(order == ["connect"])
+    }
 }

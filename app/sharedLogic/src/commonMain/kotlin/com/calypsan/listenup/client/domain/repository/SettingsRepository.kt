@@ -122,6 +122,13 @@ interface AuthSession {
     suspend fun checkServerStatus(): AuthState
 
     /**
+     * Asks a server found without an administrator whether it has one by now. The state stays [AuthState.NeedsSetup]
+     * meanwhile, and after an answer that says the same or can't be had, so a form begun on that screen survives. Does
+     * nothing in any other state.
+     */
+    suspend fun askAgainIfNotSetUp()
+
+    /**
      * Refresh the open registration status from the server.
      * Updates the NeedsLogin state with the latest value without showing loading state.
      * Call this when entering the login screen to ensure the "Create Account" link is shown.
@@ -213,9 +220,9 @@ interface ServerConfig {
 
     /**
      * The instance id of the server the LOCAL LIBRARY came from — its provenance, kept apart from
-     * [getConnectedServerId]. Change Server forgets the connection (IP-follow must not relocate a
-     * disconnected app back to the old server) but the library on the device still belongs to that
-     * server; adopting a different one must know to start clean. Null before the first adoption on
+     * [getConnectedServerId]. A move to another server that was cut short may have forgotten the
+     * connection, but the library on the device still belongs to the old server; adopting a different
+     * one must know to start clean. Null before the first adoption on
      * an install that predates this record.
      *
      * @throws com.calypsan.listenup.core.SecureStorageUnavailableException when it is recorded but can't be
@@ -231,14 +238,6 @@ interface ServerConfig {
 
     /** Forgets every address of the current server and nothing else. Only deletes, so an unreadable store can't stop it. */
     suspend fun forgetServerAddress()
-
-    /**
-     * Disconnect from current server (clears URL and auth data).
-     *
-     * @throws com.calypsan.listenup.core.SecureStorageUnavailableException when the server the local library came
-     *   from can't be read or recorded right now. Nothing has been forgotten then.
-     */
-    suspend fun disconnectFromServer()
 }
 
 /**

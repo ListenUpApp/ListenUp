@@ -135,6 +135,8 @@ private class StubAudioAuthSession : AuthSession {
 
     override suspend fun checkServerStatus() = authState.value
 
+    override suspend fun askAgainIfNotSetUp() = Unit
+
     override suspend fun refreshOpenRegistration() = Unit
 
     override suspend fun savePendingRegistration(

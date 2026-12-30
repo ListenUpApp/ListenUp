@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.features.tv
 
+import com.calypsan.listenup.client.presentation.connection.ConnectionHealthUi
+import androidx.compose.runtime.Composable
 import com.calypsan.listenup.client.domain.model.BookDetail
 import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.presentation.bookdetail.BookDetailUiState
@@ -126,3 +128,17 @@ internal val foldedTracks =
     ]
 
 internal fun foldedChapters(currentIndex: Int?): List<TvBookChapter> = televisionChapters(foldedTracks, currentIndex)
+
+/** [page] as it stands for somebody whose session has ended, or as it is when [isSignedOut] is false. */
+@Composable
+internal fun WithSession(
+    isSignedOut: Boolean,
+    onSignIn: () -> Unit,
+    page: @Composable () -> Unit,
+) = UnderTvBanner(
+    state = if (isSignedOut) ConnectionHealthUi.SessionExpired else ConnectionHealthUi.Hidden,
+    isCovered = false,
+    onSignIn = onSignIn,
+    onDismiss = {},
+    page = page,
+)

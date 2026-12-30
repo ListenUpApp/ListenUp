@@ -4,7 +4,7 @@ import Testing
 /// Boot-sequence integration harness (golden-path app startup).
 ///
 /// The app's startup wires auth → realtime-sync activation through `SyncSessionController`
-/// (`ListenUpApp.activateSyncIfAuthenticated`): on authentication it builds the controller with
+/// (`ListenUpApp.activateSync`): on authentication it builds the controller with
 /// `connectRealtime`/`resumeDownloads` closures and calls `activate()`. Without that step the
 /// library never populates (the SSE firehose + initial pull never start). This suite pins that
 /// boot contract at the injectable seam — the controller and its closures — so a refactor of the

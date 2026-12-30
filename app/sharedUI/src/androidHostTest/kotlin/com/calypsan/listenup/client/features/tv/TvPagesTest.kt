@@ -51,6 +51,7 @@ class TvPagesTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val calls = mutableListOf<String>()
+    private var isSignedOut = false
     private var content by mutableStateOf(book())
     private var shelves by mutableStateOf([shelf("a", hasBook = true), shelf("b", hasBook = false)])
     private val playing = TvNowPlaying(tvBook("other"), isPlaying = true, open = { calls += "player" })
@@ -104,7 +105,9 @@ class TvPagesTest {
 
     private fun show(page: @Composable () -> Unit) {
         composeRule.setContent {
-            CompositionLocalProvider(LocalInputModeManager provides RemoteKeys) { RoomTheme { page() } }
+            CompositionLocalProvider(LocalInputModeManager provides RemoteKeys) {
+                RoomTheme { WithSession(isSignedOut, onSignIn = { calls += "sign in" }, page = page) }
+            }
         }
         composeRule.waitForIdle()
     }
@@ -154,6 +157,19 @@ class TvPagesTest {
     }
 
     @Test
+    fun `signed out, a book says so, and Sign in is one step above Play`() {
+        isSignedOut = true
+        showBook()
+        assertOnText("Play")
+        composeRule.onNodeWithText("sign in to sync", substring = true, ignoreCase = true).assertExists()
+        press("Up")
+        assertOnText("Sign in")
+        press("OK", "Down")
+        assertOnText("Play")
+        calls shouldContainExactly ["sign in"]
+    }
+
+    @Test
     fun `a book opens on Play`() {
         showBook()
         assertOnText("Play")
@@ -184,12 +200,52 @@ class TvPagesTest {
     @Test
     fun `without a connection OK asks again, and plays the moment it can`() {
         showBook(book(PrimaryAction.UnavailableOffline))
-        composeRule.onNodeWithText("Needs a connection").assertExists()
+        composeRule.onNodeWithText("Can't reach your server").assertExists()
+        assertOnText("Try again")
         press("OK")
         calls shouldContainExactly ["again"]
         content = book()
         composeRule.waitForIdle()
         calls shouldContainExactly ["again", "play"]
+    }
+
+    @Test
+    fun `asking again says that it looks for the server, and after a while that there is still none`() {
+        showBook(book(PrimaryAction.UnavailableOffline))
+        composeRule.mainClock.autoAdvance = false
+        press("OK")
+        composeRule.mainClock.advanceTimeBy(1_000L)
+        composeRule.onNodeWithText("Looking for your server").assertExists()
+        composeRule.mainClock.advanceTimeBy(15_000L)
+        composeRule.onNodeWithText("Can't reach your server").assertExists()
+    }
+
+    @Test
+    fun `once the page says that there is no server, one that comes back later starts nothing by itself`() {
+        showBook(book(PrimaryAction.UnavailableOffline))
+        composeRule.mainClock.autoAdvance = false
+        press("OK")
+        composeRule.mainClock.advanceTimeBy(16_000L)
+        composeRule.onNodeWithText("Can't reach your server").assertExists()
+        content = book()
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+        assertOnText("Play")
+        calls shouldContainExactly ["again"]
+    }
+
+    @Test
+    fun `asking again starts the time again`() {
+        showBook(book(PrimaryAction.UnavailableOffline))
+        composeRule.mainClock.autoAdvance = false
+        press("OK")
+        composeRule.mainClock.advanceTimeBy(10_000L)
+        press("OK")
+        composeRule.mainClock.advanceTimeBy(10_000L)
+        content = book()
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+        calls shouldContainExactly ["again", "again", "play"]
     }
 
     @Test

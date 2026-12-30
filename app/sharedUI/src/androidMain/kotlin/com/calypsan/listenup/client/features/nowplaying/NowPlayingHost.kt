@@ -328,31 +328,34 @@ internal fun PlayerEventsEffect(
 ) {
     LaunchedEffect(viewModel, navigation) {
         viewModel.events.collect { event ->
-            when (event) {
-                is PlayerEvent.OpenDocumentViewer -> {
-                    // From the expanded player, it steps aside for the reader and comes back when the reader closes.
-                    val opensFromNowPlaying = viewModel.expanded.value
-                    if (opensFromNowPlaying) viewModel.collapse()
-                    // Titled with the playing book's name, as iOS titles the reader it opens from Now Playing.
-                    val title = (viewModel.uiState.value as? PlayerUiState.Loaded)?.run { book.title }.orEmpty()
-                    navigation.onNavigateToDocument(event.localPath, title, opensFromNowPlaying)
-                }
-
-                is PlayerEvent.NavigateToBook -> {
-                    viewModel.collapse()
-                    navigation.onNavigateToBook(event.bookId)
-                }
-
-                PlayerEvent.OpenSignIn -> {
-                    navigation.onOpenSignIn()
-                }
-
-                PlayerEvent.OpenInbox -> {
-                    viewModel.collapse()
-                    navigation.onOpenInbox()
-                }
-            }
+            navigation.follow(
+                event = event,
+                isPlayerOpen = viewModel.expanded.value,
+                // Titled with the playing book's name, as iOS titles the reader it opens from Now Playing.
+                playingTitle = (viewModel.uiState.value as? PlayerUiState.Loaded)?.run { book.title }.orEmpty(),
+                closePlayer = viewModel::collapse,
+            )
         }
+    }
+}
+
+/** Goes where [event] leads. Every page opens under the open player, so that closes first. */
+internal fun PlayerNavigation.follow(
+    event: PlayerEvent,
+    isPlayerOpen: Boolean,
+    playingTitle: String,
+    closePlayer: () -> Unit,
+) {
+    if (isPlayerOpen) closePlayer()
+    when (event) {
+        // The player comes back when a reader it opened closes.
+        is PlayerEvent.OpenDocumentViewer -> onNavigateToDocument(event.localPath, playingTitle, isPlayerOpen)
+
+        is PlayerEvent.NavigateToBook -> onNavigateToBook(event.bookId)
+
+        PlayerEvent.OpenSignIn -> onOpenSignIn()
+
+        PlayerEvent.OpenInbox -> onOpenInbox()
     }
 }
 

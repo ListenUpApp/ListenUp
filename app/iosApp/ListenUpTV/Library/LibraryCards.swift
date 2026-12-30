@@ -84,7 +84,7 @@ struct CoverMosaic: View {
     @ViewBuilder
     private func cover(_ place: Int) -> some View {
         if covers.indices.contains(place) {
-            CoverSquare(book: covers[place], cornerRadius: 0)
+            CoverSquare(book: covers[place], cornerRadius: 0, showsName: false)
         } else {
             Color(white: 0.17).aspectRatio(1, contentMode: .fit)
         }

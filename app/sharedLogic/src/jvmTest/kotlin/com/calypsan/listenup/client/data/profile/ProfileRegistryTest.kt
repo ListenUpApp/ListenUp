@@ -87,6 +87,31 @@ class ProfileRegistryTest :
             registry.atStart() shouldBe null
         }
 
+        test("a list from before photos reads, and so does one whose photos make no sense") {
+            val version = "a".repeat(64)
+            val photos =
+                mapOf(
+                    """""" to null,
+                    ""","photo":null""" to null,
+                    ""","photo":"anna.jpg"""" to null,
+                    ""","photo":{"version":7}""" to null,
+                    ""","photo":{"version":"../../listenup.db"}""" to null,
+                    ""","photo":{"version":"$version","frame":{"focusX":0.5}}""" to null,
+                    ""","photo":{"version":"$version","frame":{"focusX":0.5,"focusY":9.0,"zoom":1.0}}""" to null,
+                    ""","photo":{"version":"$version","shape":"star"}""" to KeptPhoto(version),
+                )
+            for ([photo, expected] in photos) {
+                val dir = folder()
+                dir.holds(
+                    """{"profiles":[{"id":null,"person":{"userId":"u","name":"Anna","email":"a@example.com"}$photo},{"id":"ben"}]}""",
+                )
+                val [anna, other] = ProfileRegistry(dir).profiles()
+                anna.person?.name shouldBe "Anna"
+                anna.photo shouldBe expected
+                other.home shouldBe ben
+            }
+        }
+
         test("one person left behind the list stays there until they have been let in") {
             val registry = ProfileRegistry(folder())
             registry.add(ben)

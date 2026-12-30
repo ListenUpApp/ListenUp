@@ -31,6 +31,62 @@ struct BookPageTests {
         #expect(SeriesOfBook.total(numbers: []) == nil)
     }
 
+    @Test func theBookPlaysOnceWhenTheServerIsFound() {
+        var search = ServerSearch()
+        let beforeTheClick = search.found()
+        search.begin()
+        let once = search.found()
+        let twice = search.found()
+        #expect(!beforeTheClick)
+        #expect(once)
+        #expect(!twice)
+    }
+
+    @Test func anotherClickStartsTheTimeAgain() {
+        var search = ServerSearch()
+        search.begin()
+        let first = search.clicks
+        search.begin()
+        #expect(search.clicks != first)
+        #expect(search.isLooking)
+    }
+
+    @Test func onceThePageSaysThereIsNoServerNothingIsLeftOfTheClick() {
+        var search = ServerSearch()
+        search.begin()
+        search.end()
+        let isFound = search.found()
+        #expect(!search.isLooking)
+        #expect(!isFound)
+    }
+
+    @Test func aBookDoesNotInterruptWhatTheyWentOnTo() {
+        var search = ServerSearch()
+        search.begin()
+        search.moveOn()
+        let isFound = search.found()
+        #expect(search.isLooking)
+        #expect(!isFound)
+    }
+
+    private func page(_ action: BookPage.Action) -> BookPage {
+        BookPage(
+            book: book("a"), durationMs: 1, narrators: nil, narratedByAi: false, series: nil, about: nil, year: nil,
+            progress: nil, leftMs: nil, isFinished: false, action: action, chapters: []
+        )
+    }
+
+    @Test func withoutTheServerTheFirstButtonAsksAgain() {
+        #expect(page(.unavailable).firstStep(isSignedOut: false) == .askAgain)
+        #expect(page(.resume).firstStep(isSignedOut: false) == .play)
+    }
+
+    /// The server may well be running: asking it again would never help.
+    @Test func signedOutTheFirstButtonSignsIn() {
+        #expect(page(.unavailable).firstStep(isSignedOut: true) == .signIn)
+        #expect(page(.play).firstStep(isSignedOut: true) == .signIn)
+    }
+
     @Test func chaptersKeepTheHeadingsThatBeginOverThem() {
         let chapters = (0..<3).map { ChapterStop(id: "\($0)", number: nil, title: "\($0)", startMs: 0, durationMs: 1) }
         let part = BookPartHeader(title: "Part I", chapterId: "1", chapterCount: 1, durationMs: 1)

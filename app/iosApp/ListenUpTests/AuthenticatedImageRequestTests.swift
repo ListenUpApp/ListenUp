@@ -1,6 +1,7 @@
 import Nuke
 import Foundation
 import Testing
+import UIKit
 @testable import ListenUp
 
 /// Pins the pure surface of the shared image-request core that `CoverImageRequest` and
@@ -19,6 +20,16 @@ struct AuthenticatedImageRequestTests {
         #expect(processors.first is ImageProcessors.Resize)
     }
 
+    @Test func aTallCoverInASquareIsKeptNoLargerThanItIsShown() throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let tall = UIGraphicsImageRenderer(size: CGSize(width: 200, height: 400), format: format).image { _ in }
+        let processor = try #require(AuthenticatedImageRequest.processors(fittingSquare: 100).first)
+        let shown = try #require(processor.process(tall)?.cgImage)
+        #expect(shown.width == 50)
+        #expect(shown.height == 100)
+    }
+
     @Test func localFileRequestPointsAtTheFilePath() {
         let request = AuthenticatedImageRequest.localFile("/var/covers/book-1.jpg", processors: [])
         #expect(request.url == URL(fileURLWithPath: "/var/covers/book-1.jpg"))
@@ -34,5 +45,12 @@ struct AuthenticatedImageRequestTests {
     @Test func localFileRequestWithoutCacheKeyLeavesDefault() {
         let request = AuthenticatedImageRequest.localFile("/var/covers/book-1.jpg", processors: [])
         #expect(request.imageID == request.url?.absoluteString)
+    }
+
+    @Test func onlyAPrivateLocalFileStaysOutOfTheDiskCache() {
+        let kept = AuthenticatedImageRequest.localFile("/var/face/a.jpg", processors: [], isPrivate: true)
+        #expect(kept.options.contains(.disableDiskCache))
+        let cover = AuthenticatedImageRequest.localFile("/var/covers/book-1.jpg", processors: [])
+        #expect(!cover.options.contains(.disableDiskCacheWrites))
     }
 }

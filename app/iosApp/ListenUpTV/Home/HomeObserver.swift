@@ -10,7 +10,7 @@ final class HomeObserver {
     @ObservationIgnored private var sources = HomeSources() {
         didSet {
             guard sources != oldValue else { return }
-            let next = HomePage(sources)
+            let next = HomePage(sources, shown: page.coversSoFar)
             if next != page { page = next }
         }
     }

@@ -7,9 +7,12 @@ struct ServerFlowCoordinator: View {
     @State private var localNetworkDenied = false
 
     var body: some View {
-        ServerSelectView(showManualEntry: $showManualEntry, localNetworkDenied: $localNetworkDenied)
-            .sheet(isPresented: $showManualEntry) {
-                ServerManualEntryView(localNetworkDenied: localNetworkDenied, onBack: { showManualEntry = false })
-            }
+        // For the bar that Back stands in.
+        NavigationStack {
+            ServerSelectView(showManualEntry: $showManualEntry, localNetworkDenied: $localNetworkDenied)
+        }
+        .sheet(isPresented: $showManualEntry) {
+            ServerManualEntryView(localNetworkDenied: localNetworkDenied, onBack: { showManualEntry = false })
+        }
     }
 }

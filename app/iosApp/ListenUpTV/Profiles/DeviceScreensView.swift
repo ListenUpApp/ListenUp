@@ -7,6 +7,7 @@ import SwiftUI
 /// nowhere Back would leave the app.
 struct DeviceScreensView: View {
     @State private var observer = DeviceScreensObserver()
+    @State private var isAdding = false
 
     var body: some View {
         ZStack {
@@ -16,7 +17,9 @@ struct DeviceScreensView: View {
             case .opening(let face):
                 OpeningLibraryView(face: face)
             case .people(let people):
-                PeopleView(people: people, actions: observer.people, onForgot: forgot)
+                PeopleView(
+                    people: people, actions: observer.people, onForgot: observer.forgotPin(of:), isAdding: $isAdding
+                )
             case .enterPin(let pin):
                 EnterPinView(
                     pin: pin, onPin: observer.enterPin, onTryAgain: observer.tryPinAgain, onBack: observer.back
@@ -44,20 +47,25 @@ struct DeviceScreensView: View {
             }
         }
     }
-
-    /// The system's page for digits has no room for a button, so a forgotten PIN starts from the faces.
-    private func forgot(_ id: String) {
-        observer.people.choose(id)
-        observer.forgotPin()
-    }
 }
 
-/// Someone's initials on their colour. A photo needs their library, which isn't open.
+/// Someone's photo as this device keeps it, or their initials on their colour.
 struct FaceView: View {
     let face: ProfileFaceValue
     let size: CGFloat
 
     var body: some View {
+        Group {
+            if let photo = face.photo {
+                KeptPhoto(photo: photo, size: size) { initials }
+            } else {
+                initials
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var initials: some View {
         Circle()
             .fill(AvatarPalette.fill(forKey: face.userId))
             .frame(width: size, height: size)
@@ -66,7 +74,6 @@ struct FaceView: View {
                     .font(.system(size: size * 0.38, weight: .semibold)) // decorative fixed size
                     .foregroundStyle(AvatarPalette.initialsInk)
             }
-            .accessibilityHidden(true)
     }
 }
 

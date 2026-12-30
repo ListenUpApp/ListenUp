@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.navigation.entries
 
+import com.calypsan.listenup.client.design.signOutOr
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -13,12 +14,12 @@ import com.calypsan.listenup.client.features.devicesignin.RoomTheme
 import com.calypsan.listenup.client.features.settings.rememberLicenseRows
 import com.calypsan.listenup.client.features.tv.TvLicensePage
 import com.calypsan.listenup.client.features.tv.TvLicensesPage
+import com.calypsan.listenup.client.features.tv.TvPageFrame
 import com.calypsan.listenup.client.features.tv.TvSettings
 import com.calypsan.listenup.client.features.tv.TvSettingsActions
 import com.calypsan.listenup.client.features.tv.TvSettingsScreen
 import com.calypsan.listenup.client.navigation.LicenseDetail
 import com.calypsan.listenup.client.navigation.Licenses
-import com.calypsan.listenup.client.navigation.Settings
 import com.calypsan.listenup.client.navigation.TvRoutes
 import com.calypsan.listenup.client.presentation.settings.SettingsUiState
 import com.calypsan.listenup.client.presentation.settings.SettingsViewModel
@@ -28,7 +29,8 @@ import org.koin.compose.viewmodel.koinViewModel
 /** Settings on a television: the few that matter there. */
 @Composable
 internal fun TvSettingsEntry(
-    routes: TvRoutes,
+    frame: TvPageFrame,
+    openLicenses: () -> Unit,
     settings: SettingsViewModel = koinViewModel(),
     users: UserRepository = koinInject(),
 ) {
@@ -48,11 +50,11 @@ internal fun TvSettingsEntry(
                     speed = settings::setDefaultPlaybackSpeed,
                     sleep = settings::setDefaultSleepTimerMin,
                     rewindOnResume = settings::setAutoRewindEnabled,
-                    openLicenses = { routes.backStack.add(Licenses) },
-                    signOut = settings::signOut,
+                    openLicenses = openLicenses,
+                    signOut = profiles.signOutOr(alone = settings::signOut),
                     switchProfile = profiles?.takeIf { it.isShared }?.switchProfile,
                 ),
-            frame = routes.frame(Settings),
+            frame = frame,
         )
     }
 }

@@ -88,8 +88,8 @@ struct HomeRow: Identifiable, Equatable {
     }
 }
 
-/// Something wrong that trying again may help.
-enum HomeNotice: Equatable { case serverUnreachable, offline, listeningNotLoaded }
+/// Something that keeps new things away. Trying again may help, except where their sign-in has lapsed.
+enum HomeNotice: Equatable { case serverUnreachable, offline, listeningNotLoaded, signedOut }
 
 /// What Home is made from.
 struct HomeSources: Equatable {
@@ -137,8 +137,19 @@ enum HomePage: Equatable {
     case failed(String)
     /// The first books are on their way, and nothing is in progress yet.
     case arriving(HomeSources.Arrived?, soFar: HomeRow?)
+    /// Nothing to go on with, and why: the library can't come until that is put right.
+    case stopped(HomeNotice, soFar: HomeRow?)
     case empty
     case rows([HomeRow], notice: HomeNotice?)
+
+    /// The row at the top, if there are covers at all.
+    var firstRow: HomeRow? {
+        switch self {
+        case .rows(let rows, _): rows.first
+        case .arriving(_, let soFar), .stopped(_, let soFar): soFar
+        case .loading, .failed, .empty: nil
+        }
+    }
 
     var hasRows: Bool { if case .rows = self { true } else { false } }
 
@@ -155,7 +166,25 @@ enum HomePage: Equatable {
     /// The most books the first row holds.
     static let mostInFirstRow = 10
 
-    init(_ sources: HomeSources) {
+    /// The covers that show while the library arrives.
+    var coversSoFar: [HomeCard] {
+        switch self {
+        case .arriving(_, let soFar), .stopped(_, let soFar):
+            if case .books(let books) = soFar?.content { books } else { [] }
+        case .loading, .failed, .empty, .rows: []
+        }
+    }
+
+    /// The covers on screen, as they are now, and after them the new ones. The newest books would push each other out
+    /// about twice a second.
+    private static func kept(_ shown: [HomeCard], with recent: [HomeCard]) -> [HomeCard] {
+        let kept = shown.map { card in recent.first { $0.id == card.id } ?? card }
+        let added = recent.filter { card in !shown.contains { $0.id == card.id } }
+        return Array((kept + added).prefix(mostInFirstRow))
+    }
+
+    /// `shown` is what `coversSoFar` was on the page before this one.
+    init(_ sources: HomeSources, shown: [HomeCard] = []) {
         guard let listening = sources.listening.value else {
             self = if case .failed = sources.listening { .failed(sources.failure ?? "") } else { .loading }
             return
@@ -164,7 +193,12 @@ enum HomePage: Equatable {
         let started = Self.started(listening, loaded: sources.loaded)
         if started.isEmpty, listening.notice != .listeningNotLoaded {
             if listening.isArriving {
-                self = .arriving(listening.arrived, soFar: HomeRow(.soFar, .books(recent)))
+                let soFar = HomeRow(.soFar, .books(Self.kept(shown, with: recent)))
+                if let notice = listening.notice {
+                    self = .stopped(notice, soFar: soFar)
+                } else {
+                    self = .arriving(listening.arrived, soFar: soFar)
+                }
                 return
             }
             if sources.fresh == .loading || sources.recent == .loading {
@@ -182,7 +216,23 @@ enum HomePage: Equatable {
             HomeRow(.shelves, .shelves(listening.shelves)),
             HomeRow(.others, .books(sources.others.value ?? []))
         ].compactMap(\.self)
-        self = rows.isEmpty && listening.notice == nil ? .empty : .rows(rows, notice: listening.notice)
+        self = if !rows.isEmpty {
+            .rows(rows, notice: listening.notice)
+        } else if let notice = listening.notice {
+            .stopped(notice, soFar: nil)
+        } else {
+            .empty
+        }
+    }
+
+    /// The page for somebody whose sign-in may have lapsed: then nothing more can come, and trying again won't help.
+    func seen(isSignedOut: Bool) -> HomePage {
+        guard isSignedOut else { return self }
+        return switch self {
+        case .arriving(_, let soFar), .stopped(_, let soFar): .stopped(.signedOut, soFar: soFar)
+        case .failed, .empty: .stopped(.signedOut, soFar: nil)
+        case .loading, .rows: self
+        }
     }
 
     private static func started(_ listening: HomeSources.Listening, loaded: HomeCard?) -> [HomeCard] {
@@ -198,6 +248,54 @@ enum HomePage: Equatable {
     private static func new(_ listening: HomeSources.Listening, fresh: [HomeCard]) -> [HomeCard] {
         let others = fresh.filter { $0.id != listening.candidate?.id }
         return Array(([listening.candidate].compactMap(\.self) + others).prefix(mostInFirstRow))
+    }
+}
+
+/// When the focus goes to Home's first card by itself: as the first covers come, and again as the whole library
+/// does. Until then nothing here can hold it, and the sidebar takes it. Whoever has moved it since keeps it where they
+/// put it.
+struct HomeLanding: Equatable {
+    private var hasMoved = false
+    private var changedAt: ContinuousClock.Instant?
+
+    /// How soon after another page came the focus may leave because what had it is gone.
+    private static let settling: Duration = .milliseconds(500)
+
+    mutating func personMoved() { hasMoved = true }
+
+    mutating func pageChanged(from before: HomePage, to page: HomePage, at now: ContinuousClock.Instant) {
+        if before.shape != page.shape { changedAt = now }
+    }
+
+    /// The focus went from Home to the sidebar. With the page unchanged only the person can have done that.
+    mutating func focusLeft(at now: ContinuousClock.Instant) {
+        if changedAt.map({ now - $0 > Self.settling }) ?? true { hasMoved = true }
+    }
+
+    /// `isHere` is whether something on the page before has the focus: that makes way for what comes.
+    func isDue(from before: HomePage, to page: HomePage, isHere: Bool) -> Bool {
+        guard !hasMoved || isHere else { return false }
+        return page.firstRow != nil && (before.firstRow == nil || (page.hasRows && !before.hasRows))
+    }
+}
+
+private extension HomePage {
+    /// What there is on the page to hold the focus.
+    enum Shape: Equatable {
+        case loading, failed, empty, rows
+        case arriving(hasCovers: Bool)
+        case stopped(hasCovers: Bool)
+    }
+
+    var shape: Shape {
+        switch self {
+        case .loading: .loading
+        case .failed: .failed
+        case .empty: .empty
+        case .rows: .rows
+        case .arriving(_, let soFar): .arriving(hasCovers: soFar != nil)
+        case .stopped(_, let soFar): .stopped(hasCovers: soFar != nil)
+        }
     }
 }
 

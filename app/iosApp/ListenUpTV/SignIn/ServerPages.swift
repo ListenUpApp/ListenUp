@@ -3,6 +3,9 @@ import SwiftUI
 
 /// Which server to use: those found on the network, or one typed in.
 struct SelectServerView: View {
+    /// The way back to the others who use this television, if there are any.
+    var onBack: (() -> Void)?
+
     @Environment(\.scenePhase) private var scenePhase
     @State private var viewModel = ServerSelectViewModelWrapper(
         viewModel: KoinHelper.shared.getServerSelectViewModel()
@@ -22,11 +25,13 @@ struct SelectServerView: View {
         NavigationStack {
             HStack(alignment: .top, spacing: 100) {
                 introduction.frame(width: 560, alignment: .leading)
-                servers
+                ScrollView { servers }.scrollClipDisabled()
             }
             .frame(maxHeight: .infinity, alignment: .top)
             .padding(.top, 120)
             .defaultFocus($focus, .typed)
+            // On this page, not around all of them: from the address, Back leads here.
+            .leadsBack(viewModel.canTurnBack ? { viewModel.turnBack() } : onBack)
             .navigationDestination(isPresented: $isTyping) { ServerAddressView() }
         }
         .onAppear {
@@ -96,9 +101,7 @@ struct SelectServerView: View {
             .focused($focus, equals: .typed)
             .padding(.top, Spacing.l)
             if offersRescan { rescan }
-            if let error = viewModel.error {
-                Text(error).foregroundStyle(.red)
-            }
+            if let error = viewModel.error { ProblemText(text: error) }
         }
         .frame(maxWidth: .infinity)
         .focusSection()
@@ -193,9 +196,7 @@ private struct ServerAddressView: View {
             .disabled(!viewModel.hasAddress)
             .accessibilityLabel(String(localized: "connect.connect"))
             .accessibilityValue(viewModel.isLoading ? String(localized: "common.accessibility_loading") : "")
-            if let error = viewModel.error {
-                Text(error).foregroundStyle(.red)
-            }
+            if let error = viewModel.error { ProblemText(text: error) }
         }
         .frame(maxWidth: 1080)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -208,6 +209,9 @@ private struct ServerAddressView: View {
 
 /// A server nobody has set up. That takes a keyboard, so it is done elsewhere.
 struct ServerNotSetUpView: View {
+    /// The way back to the others who use this television, if there are any.
+    var onBack: (() -> Void)?
+
     var body: some View {
         MessageView(title: String(localized: "tv.not_set_up"), text: String(localized: "tv.not_set_up_text")) {
             Button(String(localized: "common.try_again").titleStyled) {
@@ -220,25 +224,17 @@ struct ServerNotSetUpView: View {
                 }
             }
             ChangeServerButton()
+            if let onBack { Button(String(localized: "profiles.back_to_list").titleStyled, action: onBack) }
         }
+        .leadsBack(onBack)
     }
 }
 
-/// Back to choosing a server.
+/// Back to choosing a server. It doesn't ask first: nothing changes until another is chosen, and Back undoes it.
 struct ChangeServerButton: View {
-    @State private var hasFailed = false
-
     var body: some View {
         Button(String(localized: "auth.change_server").titleStyled) {
-            Task {
-                do {
-                    try await KoinHelper.shared.getServerConfig().disconnectFromServer()
-                } catch {
-                    Log.error("Could not leave the server", error: error)
-                    hasFailed = true
-                }
-            }
+            KoinHelper.shared.getServerChoice().begin()
         }
-        .alert(String(localized: "auth.change_server_failed"), isPresented: $hasFailed) {}
     }
 }

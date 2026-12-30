@@ -51,6 +51,8 @@ interface ImageRepository {
      * cover the first time it is streamed from the server, so it stays available offline
      * independent of the image loader's evictable cache.
      *
+     * However many images are asked for, only a few are fetched at once, the newest first.
+     *
      * @param bookId Unique identifier for the book
      */
     fun ensureBookCoverCached(bookId: BookId)

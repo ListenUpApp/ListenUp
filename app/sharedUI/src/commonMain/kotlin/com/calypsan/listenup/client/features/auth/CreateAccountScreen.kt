@@ -1,5 +1,8 @@
 package com.calypsan.listenup.client.features.auth
 
+import androidx.compose.ui.focus.focusRequester
+import com.calypsan.listenup.client.features.auth.components.rememberFormSending
+import com.calypsan.listenup.client.features.devicesignin.remoteFocusRing
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.text.input.TextFieldState
@@ -39,6 +42,8 @@ import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.features.auth.components.AuthBadge
 import com.calypsan.listenup.client.features.auth.components.AuthScaffold
+import com.calypsan.listenup.client.features.auth.components.ChangeServerButton
+import com.calypsan.listenup.client.design.util.PlatformBackHandler
 import com.calypsan.listenup.client.presentation.auth.RegisterUiState
 import com.calypsan.listenup.client.presentation.auth.RegisterViewModel
 import com.calypsan.listenup.client.presentation.auth.SetupErrorType
@@ -68,7 +73,7 @@ import listenup.composeapp.generated.resources.common_email
 /**
  * The two faces of "create an account" share one form — name, email, password, confirm — and differ
  * only in framing and destination:
- * - [CreateAccountMode.Setup] creates the server's first admin (no way back; success authenticates).
+ * - [CreateAccountMode.Setup] creates the server's first admin (backs out to another server; success authenticates).
  * - [CreateAccountMode.Register] requests a normal account on a server with open registration
  *   (backs out to sign-in; success lands on pending-approval).
  *
@@ -83,10 +88,23 @@ private enum class CreateAccountMode { Setup, Register }
  * Validation runs client-side in [SetupViewModel], so field-specific [SetupField] errors highlight
  * the right input; network/server failures surface via the snackbar. Success flips `AuthState`,
  * and navigation routes onward without screen-side handling.
+ *
+ * Back leads to [onBack] where there is one, or else to the servers. While the account is being created nothing leads
+ * away.
+ *
+ * @param onChangeServer Shows the servers there are. This one stays until another is chosen. Null where the
+ *   server is given: someone joining a device others already use signs in to theirs.
+ * @param onBack Leads to whatever opened this screen; null when nothing did.
+ * @param backLeavesApp Whether Back is the system's when there is no [onBack]: for whoever has just come from the
+ *   servers, and would go round between the two.
  */
 @Composable
 fun SetupScreen(
+    // No defaults: a host that forgets both leaves the listener nowhere to go but out of the app.
+    onChangeServer: (() -> Unit)?,
+    onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    backLeavesApp: Boolean = false,
     viewModel: SetupViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -111,12 +129,18 @@ fun SetupScreen(
 
     val validationField =
         ((state as? SetupUiState.Error)?.type as? SetupErrorType.ValidationError)?.field
+    val isLoading = state is SetupUiState.Loading
+    PlatformBackHandler(enabled = isLoading || onBack != null || !backLeavesApp) {
+        if (!isLoading) (onBack ?: onChangeServer)?.invoke()
+    }
 
     CreateAccountScreen(
         mode = CreateAccountMode.Setup,
-        isLoading = state is SetupUiState.Loading,
+        isLoading = isLoading,
         validationField = validationField,
         onSubmit = viewModel::onSetupSubmit,
+        onBack = onBack?.let { back -> { if (!isLoading) back() } },
+        onChangeServer = onChangeServer,
         snackbarHostState = snackbarHostState,
         modifier = modifier,
     )
@@ -174,6 +198,7 @@ private fun CreateAccountScreen(
     snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    onChangeServer: (() -> Unit)? = null,
 ) {
     val title =
         when (mode) {
@@ -210,6 +235,7 @@ private fun CreateAccountScreen(
             if (mode == CreateAccountMode.Register && onBack != null) {
                 SignInPrompt(onSignIn = onBack)
             }
+            if (onChangeServer != null) ChangeServerButton(onChangeServer, enabled = !isLoading)
         }
         SnackbarHost(
             hostState = snackbarHostState,
@@ -241,14 +267,15 @@ internal fun CreateAccountFields(
     var confirmVisible by remember { mutableStateOf(false) }
 
     val focusManager = LocalFocusManager.current
+    val sending = rememberFormSending()
     val passwordText = password.text.toString()
     val confirmText = confirm.text.toString()
     val confirmMismatch = confirmText.isNotEmpty() && passwordText != confirmText
-    val canSubmit = !isLoading && (!requirePasswordMatch || (passwordText.isNotEmpty() && passwordText == confirmText))
+    val isComplete = !requirePasswordMatch || (passwordText.isNotEmpty() && passwordText == confirmText)
 
     fun submit() {
-        focusManager.clearFocus()
-        if (canSubmit) {
+        sending.leaveFields()
+        if (isComplete && !isLoading) {
             onSubmit(
                 firstName.text.toString(),
                 lastName.text.toString(),
@@ -274,7 +301,7 @@ internal fun CreateAccountFields(
                     imeAction = ImeAction.Next,
                 ),
             onKeyboardAction = { focusManager.moveFocus(FocusDirection.Next) },
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).remoteFocusRing(corner = 20.dp),
         )
         ListenUpTextField(
             state = lastName,
@@ -287,12 +314,13 @@ internal fun CreateAccountFields(
                     imeAction = ImeAction.Next,
                 ),
             onKeyboardAction = { focusManager.moveFocus(FocusDirection.Next) },
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).remoteFocusRing(corner = 20.dp),
         )
     }
 
     ListenUpTextField(
         state = email,
+        modifier = Modifier.remoteFocusRing(corner = 20.dp),
         label = stringResource(Res.string.common_email),
         enabled = !isLoading,
         isError = validationField == SetupField.EMAIL,
@@ -303,6 +331,7 @@ internal fun CreateAccountFields(
 
     ListenUpTextField(
         state = password,
+        modifier = Modifier.remoteFocusRing(corner = 20.dp),
         label = stringResource(Res.string.auth_password_label),
         enabled = !isLoading,
         isError = validationField == SetupField.PASSWORD,
@@ -317,6 +346,7 @@ internal fun CreateAccountFields(
 
     ListenUpTextField(
         state = confirm,
+        modifier = Modifier.remoteFocusRing(corner = 20.dp),
         label = stringResource(Res.string.auth_confirm_password),
         enabled = !isLoading,
         isError = validationField == SetupField.PASSWORD_CONFIRM || confirmMismatch,
@@ -332,9 +362,10 @@ internal fun CreateAccountFields(
 
     ListenUpButton(
         onClick = { submit() },
+        modifier = Modifier.focusRequester(sending.button).remoteFocusRing(corner = 28.dp),
         text = submitLabel,
         leadingIcon = ListenUpIcons.PersonAdd,
-        enabled = canSubmit,
+        enabled = isComplete,
         isLoading = isLoading,
     )
 }
@@ -357,6 +388,7 @@ private fun SignInPrompt(onSignIn: () -> Unit) {
                 haptics.press()
                 onSignIn()
             },
+            modifier = Modifier.remoteFocusRing(corner = 20.dp),
         ) {
             Text(stringResource(Res.string.auth_sign_in))
         }
