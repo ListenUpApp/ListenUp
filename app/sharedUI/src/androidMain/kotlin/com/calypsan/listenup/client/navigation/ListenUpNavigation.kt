@@ -304,16 +304,27 @@ private fun searchOpener(
 }
 
 @Composable
-private fun OpenLibrarySetupWhenNeeded(
+private fun FollowLibrarySetup(
     readiness: LibraryReadiness,
     backStack: NavBackStack<NavKey>,
 ) {
-    LaunchedEffect(readiness) {
-        if (readiness is LibraryReadiness.NeedsSetup && backStack.lastOrNull() != LibrarySetup) {
-            backStack.clear()
-            backStack.add(LibrarySetup)
+    LaunchedEffect(readiness) { backStack.followLibrarySetup(readiness) }
+}
+
+/** Opens setting up a library for as long as [readiness] asks for one, in place of everything else. */
+internal fun MutableList<NavKey>.followLibrarySetup(readiness: LibraryReadiness) {
+    val next =
+        when (readiness) {
+            LibraryReadiness.NeedsSetup -> LibrarySetup
+
+            // Somebody may have set it up elsewhere.
+            LibraryReadiness.Ready, is LibraryReadiness.Populating -> if (LibrarySetup in this) Shell else return
+
+            LibraryReadiness.Checking, LibraryReadiness.CheckFailed -> return
         }
-    }
+    if (lastOrNull() == next) return
+    clear()
+    add(next)
 }
 
 /**
@@ -397,8 +408,8 @@ private fun AuthenticatedNavigation(
         mutableStateOf<ShellDestination>(ShellDestination.Home)
     }
 
-    // Navigate to LibrarySetup the moment readiness resolves to "needs setup".
-    OpenLibrarySetupWhenNeeded(readiness, backStack)
+    // Navigate to LibrarySetup the moment readiness resolves to "needs setup", and away once it no longer does.
+    FollowLibrarySetup(readiness, backStack)
 
     // Track profile refresh - incremented when profile is updated to trigger refresh
     var profileRefreshKey by rememberSaveable { mutableIntStateOf(0) }
@@ -650,6 +661,7 @@ private fun authenticatedNavEntries(
         startupViewModel = startupViewModel,
         scope = scope,
         syncRepository = syncRepository,
+        onSignOut = shell.onSignOut,
     )
     destinationEntries(
         backStack = backStack,

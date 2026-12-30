@@ -38391,6 +38391,28 @@
         }
       }
     },
+    "tv.no_library": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish setting up on a computer"
+          }
+        }
+      }
+    },
+    "tv.no_library_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This server doesn't have a library yet. Open it in a browser and choose the folders your audiobooks are in. Then come back here."
+          }
+        }
+      }
+    },
     "tv.no_microphone": {
       "extractionState": "manual",
       "localizations": {

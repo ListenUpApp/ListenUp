@@ -3491,6 +3491,8 @@ One beautiful library.</string>
     <string name="tv_more">More</string>
     <string name="tv_narrated_and_length">Narrated by %1$s · %2$s</string>
     <string name="tv_new_text">Books you haven't started, first in their series</string>
+    <string name="tv_no_library">Finish setting up on a computer</string>
+    <string name="tv_no_library_text">This server doesn't have a library yet. Open it in a browser and choose the folders your audiobooks are in. Then come back here.</string>
     <string name="tv_no_microphone">ListenUp can't use the microphone</string>
     <string name="tv_no_microphone_text">You can allow it in the TV's settings, under Apps. Typing always works.</string>
     <string name="tv_none_finished">Books you finish will be here.</string>

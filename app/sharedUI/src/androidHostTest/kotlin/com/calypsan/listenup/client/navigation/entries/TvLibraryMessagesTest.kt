@@ -1,0 +1,64 @@
+package com.calypsan.listenup.client.navigation.entries
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import com.calypsan.listenup.client.features.connect.OnTelevision
+import com.calypsan.listenup.client.features.serversupport.savePicture
+import com.calypsan.listenup.client.features.serversupport.showForPicture
+import com.calypsan.listenup.client.features.tv.Remote
+import io.kotest.matchers.collections.shouldContainExactly
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/** What a television says when there is no library to show, worked with nothing but a remote's keys. */
+@OptIn(ExperimentalTestApi::class)
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w960dp-h540dp-land-television-xhdpi-notouch-dpad")
+class TvLibraryMessagesTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val calls = mutableListOf<String>()
+
+    private fun show(content: @Composable () -> Unit) {
+        composeRule.showForPicture(isDark = false) { OnTelevision(content) }
+        composeRule.waitForIdle()
+    }
+
+    /** The picture's frame has a window root of its own, so the keys go to what is focused. */
+    private fun press(vararg keys: String) {
+        for (key in keys) {
+            composeRule.onNode(isFocused()).performKeyInput { pressKey(Remote.getValue(key)) }
+            composeRule.waitForIdle()
+        }
+    }
+
+    private fun picture(name: String) {
+        System.getenv("LU_SNAPSHOT_DIR")?.ifBlank { null }?.let { composeRule.savePicture(File(it, "$name.png")) }
+    }
+
+    private fun text(text: String) = composeRule.onNodeWithText(text)
+
+    @Test
+    fun `a server without a library sends for a computer, and can be asked again or left`() {
+        show { NoLibraryScreen(onTryAgain = { calls += "again" }, onSignOut = { calls += "out" }) }
+        text("Finish setting up on a computer").assertIsDisplayed()
+        text("Try again").assertIsFocused()
+        picture("android-tv-no-library")
+        press("OK", "Right", "OK")
+        calls shouldContainExactly ["again", "out"]
+    }
+}

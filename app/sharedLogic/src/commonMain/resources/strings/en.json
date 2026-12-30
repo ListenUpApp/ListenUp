@@ -3640,6 +3640,8 @@
     "not_caught": "Didn't catch that",
     "not_caught_text": "Try again, or type it.",
     "type_it": "Type it",
+    "no_library": "Finish setting up on a computer",
+    "no_library_text": "This server doesn't have a library yet. Open it in a browser and choose the folders your audiobooks are in. Then come back here.",
     "no_microphone": "ListenUp can't use the microphone",
     "no_microphone_text": "You can allow it in the TV's settings, under Apps. Typing always works.",
     "open_tv_settings": "Open TV settings",
