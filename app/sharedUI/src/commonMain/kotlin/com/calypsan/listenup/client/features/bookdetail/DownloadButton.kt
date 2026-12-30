@@ -133,7 +133,7 @@ private fun downloadAccessibleName(action: DownloadAction): String =
  * one-row group beside the trash icon that already carries the meaning (Simon, 2026-10-19).
  */
 @Composable
-private fun shortDownloadLabel(kind: DownloadActionKind): String =
+internal fun shortDownloadLabel(kind: DownloadActionKind): String =
     when (kind) {
         DownloadActionKind.Download -> stringResource(Res.string.book_detail_download)
         is DownloadActionKind.Downloading -> stringResource(Res.string.downloads_label_pause)

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -17,7 +16,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -31,13 +29,10 @@ import listenup.composeapp.generated.resources.player_chapters
 import listenup.composeapp.generated.resources.player_playback_speed
 import org.jetbrains.compose.resources.stringResource
 
-/** At this font scale the row wraps instead of overflowing. */
-private const val LARGE_FONT_SCALE = 1.5f
-
 /**
- * This book's settings: Speed (with the rate) · Sleep · Chapters, one standard button group of
- * tonal buttons (m3.material.io/components/button-groups: standard groups for rows of actions). Each opens a sheet.
- * Cast is not here: it sits in the top bar beside More (Simon, 2026-10-27). At large font scale it wraps.
+ * This book's settings: Speed (with the rate) · Sleep · Chapters, one row of tonal
+ * buttons. Each opens a sheet.
+ * Cast is not here: it sits in the top bar beside More (Simon, 2026-10-27). It wraps where the three don't fit side by side.
  * [showsChapters] is false where the chapter list is always visible.
  */
 @Suppress("LongParameterList") // one callback per control the board draws
@@ -91,20 +86,11 @@ fun PlayerSettingsRow(
             chaptersButton.takeIf { showsChapters },
         )
 
-    if (LocalDensity.current.fontScale >= LARGE_FONT_SCALE) {
-        FlowRow(
-            modifier = modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) { controls.forEach { it() } }
-    } else {
-        ButtonGroup(
-            overflowIndicator = {},
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = modifier.fillMaxWidth(),
-        ) {
-            controls.forEach { control -> customItem(buttonGroupContent = { control() }, menuContent = {}) }
-        }
-    }
+    // Not a ButtonGroup: that one crashes when its buttons don't fit in one row.
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) { controls.forEach { it() } }
 }
