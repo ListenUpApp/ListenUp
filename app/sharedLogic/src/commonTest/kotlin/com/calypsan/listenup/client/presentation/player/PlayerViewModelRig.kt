@@ -7,6 +7,8 @@ import com.calypsan.listenup.client.domain.repository.ContributorRepository
 import com.calypsan.listenup.client.domain.repository.SeriesRepository
 import com.calypsan.listenup.client.domain.usecase.readingorder.FollowedReading
 import com.calypsan.listenup.client.domain.usecase.series.ObserveNextInSeriesUseCase
+import com.calypsan.listenup.client.playback.NoPartsOnRecord
+import com.calypsan.listenup.client.playback.PartsOnRecord
 import com.calypsan.listenup.client.playback.PlayerSessionRig
 import com.calypsan.listenup.client.test.fake.FakeBookRatingRepository
 import com.calypsan.listenup.client.test.fake.FakeDocumentRepository
@@ -29,6 +31,9 @@ internal class PlayerViewModelRig(
     isAdmin: Boolean = false,
     /** What comes after a finished book; nothing unless a spec says so. */
     private val observeNextInSeries: ObserveNextInSeriesUseCase? = null,
+    /** The followed orders the finished book is in; none unless a spec says so. */
+    private val followedReading: FollowedReading = FollowedReading(),
+    private val partsOnRecord: PartsOnRecord = NoPartsOnRecord,
 ) {
     val s = PlayerSessionRig(testScope, storedBookId)
     val users = FakeUserRepository(initialIsAdmin = isAdmin)
@@ -75,7 +80,7 @@ internal class PlayerViewModelRig(
             bookRatingRepository = ratings,
             observeNextInSeries =
                 observeNextInSeries
-                    ?: ObserveNextInSeriesUseCase(s.books, series, s.inbox) { flowOf(FollowedReading()) },
+                    ?: ObserveNextInSeriesUseCase(s.books, series, s.inbox) { flowOf(followedReading) },
             userRepository = users,
             userPreferences = userPreferences,
             authSession = s.auth,
@@ -84,6 +89,7 @@ internal class PlayerViewModelRig(
             serverReachability = s.reachability,
             playbackPreferences = s.preferences,
             sheetState = sheet,
+            partsOnRecord = partsOnRecord,
             errorBus = errorBus,
         )
 
