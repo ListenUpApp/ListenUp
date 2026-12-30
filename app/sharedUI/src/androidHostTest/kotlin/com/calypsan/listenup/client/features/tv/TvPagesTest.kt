@@ -51,6 +51,7 @@ class TvPagesTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val calls = mutableListOf<String>()
+    private var isSignedOut = false
     private var content by mutableStateOf(book())
     private var shelves by mutableStateOf([shelf("a", hasBook = true), shelf("b", hasBook = false)])
     private val playing = TvNowPlaying(tvBook("other"), isPlaying = true, open = { calls += "player" })
@@ -104,7 +105,9 @@ class TvPagesTest {
 
     private fun show(page: @Composable () -> Unit) {
         composeRule.setContent {
-            CompositionLocalProvider(LocalInputModeManager provides RemoteKeys) { RoomTheme { page() } }
+            CompositionLocalProvider(LocalInputModeManager provides RemoteKeys) {
+                RoomTheme { WithSession(isSignedOut, onSignIn = { calls += "sign in" }, page = page) }
+            }
         }
         composeRule.waitForIdle()
     }
@@ -151,6 +154,19 @@ class TvPagesTest {
 
     private fun assertOnText(text: String) {
         composeRule.onNode(hasText(text, substring = true) and isFocused()).assertExists()
+    }
+
+    @Test
+    fun `signed out, a book says so, and Sign in is one step above Play`() {
+        isSignedOut = true
+        showBook()
+        assertOnText("Play")
+        composeRule.onNodeWithText("sign in to sync", substring = true, ignoreCase = true).assertExists()
+        press("Up")
+        assertOnText("Sign in")
+        press("OK", "Down")
+        assertOnText("Play")
+        calls shouldContainExactly ["sign in"]
     }
 
     @Test
