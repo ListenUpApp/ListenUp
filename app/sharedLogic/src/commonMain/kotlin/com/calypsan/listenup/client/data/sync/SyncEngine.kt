@@ -23,6 +23,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
@@ -90,12 +91,12 @@ internal class SyncEngine(
     // Fires when the connected server has said what it supports, for the edits that waited to know. No default: an
     // engine that never hears it would keep those edits forever.
     private val serverAnswers: Flow<Unit>,
-    private val retryBackoffMillis: Long = DEFAULT_RETRY_BACKOFF_MILLIS,
     private val lifecycleReconcileMinIntervalMs: Long = LIFECYCLE_RECONCILE_MIN_INTERVAL_MS,
 ) {
     private var frameCollectorJob: Job? = null
     private var connectionUpDrainJob: Job? = null
     private var enqueueDrainJob: Job? = null
+    private var retryDrainJob: Job? = null
     private var queueDepthJob: Job? = null
     private var deadLetterCountJob: Job? = null
     private var reconnectRefreshJob: Job? = null
@@ -392,6 +393,8 @@ internal class SyncEngine(
         connectionUpDrainJob = null
         enqueueDrainJob?.cancel()
         enqueueDrainJob = null
+        retryDrainJob?.cancel()
+        retryDrainJob = null
         queueDepthJob?.cancel()
         queueDepthJob = null
         deadLetterCountJob?.cancel()
@@ -861,6 +864,7 @@ internal class SyncEngine(
             val collector = frameCollectorJob
             val connectionUp = connectionUpDrainJob
             val enqueue = enqueueDrainJob
+            val retry = retryDrainJob
             val depth = queueDepthJob
             val deadLetters = deadLetterCountJob
             val reconnectRefresh = reconnectRefreshJob
@@ -872,6 +876,7 @@ internal class SyncEngine(
             frameCollectorJob = null
             connectionUpDrainJob = null
             enqueueDrainJob = null
+            retryDrainJob = null
             queueDepthJob = null
             deadLetterCountJob = null
             reconnectRefreshJob = null
@@ -880,6 +885,7 @@ internal class SyncEngine(
             collector?.cancelAndJoin()
             connectionUp?.cancelAndJoin()
             enqueue?.cancelAndJoin()
+            retry?.cancelAndJoin()
             depth?.cancelAndJoin()
             deadLetters?.cancelAndJoin()
             reconnectRefresh?.cancelAndJoin()
@@ -917,18 +923,19 @@ internal class SyncEngine(
     }
 
     /**
-     * Wire the three reactive triggers for [PendingOperationQueue.drain]:
+     * Wire the four reactive triggers for [PendingOperationQueue.drain]:
      *
      *  1. Connection state transitions to [ConnectionState.Connected]. The
      *     queue may hold ops that landed while offline (or before sign-in
      *     completed). Draining on connect is what makes "local-first writes
-     *     reach the server" actually work.
+     *     reach the server" actually work. A new connection is also reason to think that
+     *     the server is well again, so ops waiting out a failure are tried now too.
      *  2. New op enqueued. If we're already connected, drain immediately;
      *     otherwise the connection-up trigger will pick it up.
      *  3. The server said what it supports ([serverAnswers]), which lets go the edits held back until it did.
      *
-     * The fourth trigger — backoff after retryable failure — lives inside
-     * [runDrain] itself, scheduled per wave.
+     *  4. An op the server answered with an error is due again
+     *     ([PendingOperationQueue.observeNextRetry]).
      *
      * The enqueue trigger uses [PendingOperationQueue.observeEnqueueSignal]'s
      * monotonic counter and `drop(1)` to ignore the replayed current value at
@@ -961,7 +968,7 @@ internal class SyncEngine(
                             .distinctUntilChanged()
                             .filter { it }
                     val answered = serverAnswers.filter { canReachServer() }
-                    merge(connected.map { }, answered).collect { runDrain() }
+                    merge(connected.map { true }, answered.map { false }).collect { runDrain(ignoringWaits = it) }
                 }
             ready.await()
         }
@@ -987,6 +994,19 @@ internal class SyncEngine(
                         .collect { runDrain() }
                 }
             ready.await()
+        }
+        if (retryDrainJob?.isActive != true) {
+            retryDrainJob =
+                scope.launch {
+                    // Each wave's answer replaces the one before it. The drain gets a coroutine of its own, or the
+                    // answer it ends with would cancel it.
+                    queue.observeNextRetry().collectLatest { wait ->
+                        if (wait != null) {
+                            delay(wait)
+                            scope.launch { runDrain() }
+                        }
+                    }
+                }
         }
     }
 
@@ -1116,21 +1136,22 @@ internal class SyncEngine(
      *
      * Concurrent triggers (connect-up, enqueue, retry) coalesce because
      * [PendingOperationQueue.drain] itself is safe by construction — it serializes internally on
-     * its own mutex, so no wrapping lock is needed here. Retry scheduling is budget-aware:
-     *  - **Server-answered retryable failures** (5xx, [DrainOutcome.hasRetryableFailures]) schedule
-     *    a backoff-delayed re-drain — the server is up but erroring transiently, so a bounded timer
-     *    retry is right.
-     *  - **Parked failures** (unreachable / idempotent lost-response) do NOT schedule the timer. A
-     *    fixed-1s busy-loop against a down server would burn nothing (budget is preserved) but spin
-     *    pointlessly; instead the op parks and the connection-up / reachability edge
-     *    ([ensureDrainScheduling]'s Connected trigger) re-drives drain the instant the server is back.
+     * its own mutex, so no wrapping lock is needed here. What fails waits, each kind its own way:
+     *  - **Server-answered retryable failures** (5xx) wait as [RetrySchedule] says, and the timer in
+     *    [ensureDrainScheduling] drains again when the first of them is due.
+     *  - **Parked failures** (unreachable / idempotent lost-response) start no timer. Trying a server
+     *    that is down over and over would cost the ops nothing but spin pointlessly; instead the
+     *    connection-up edge re-drives drain the instant the server is back.
      *  Non-retryable failures stay flagged past `MAX_RETRYABLE_ATTEMPTS` and are silently skipped.
+     *
+     * @param ignoringWaits try the ops that are waiting out a failure too, once: see [PendingOperationQueue.drain].
      */
-    private suspend fun runDrain() {
+    private suspend fun runDrain(ignoringWaits: Boolean = false) {
+        var isFirstWave = true
         while (true) {
             val outcome =
                 try {
-                    queue.drain()
+                    queue.drain(ignoringWaits = ignoringWaits && isFirstWave)
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -1140,6 +1161,7 @@ internal class SyncEngine(
                     logger.warn(e) { "Drain wave failed unexpectedly; will retry on next trigger" }
                     return
                 }
+            isFirstWave = false
             // Reconcile-on-drain-success: an entity whose optimistic write was INCOMPLETE (e.g. a
             // new-by-name contributor that couldn't be linked offline) stayed stale because the
             // entity-level anti-flicker shield DROPPED the server echo while this op was in flight,
@@ -1150,31 +1172,16 @@ internal class SyncEngine(
             drainReconciler.reconcileSentEntities(outcome.sentEntities)
             // Both this wave's server-answered retries AND its parked ops remain dispatchable (still
             // failureCount <= MAX), so subtract both to decide whether genuinely fresh backlog remains. So do
-            // the ops held back behind one that is still queued: another wave now would only re-fire that one,
-            // spending its attempts without the backoff.
+            // the ops held back behind one that is still queued: another wave now wouldn't get
+            // any further. The ones passed over because they are waiting themselves are no reason either.
             val thisWavesUnsentButDispatchable =
-                outcome.retryableFailures + outcome.parkedFailures + outcome.heldBack
+                outcome.retryableFailures + outcome.parkedFailures + outcome.heldBack + outcome.waiting
             val backlogBeyondThisWavesFailures = outcome.remainingDispatchable > thisWavesUnsentButDispatchable
-            if (outcome.madeProgress && backlogBeyondThisWavesFailures) continue
-            // Only server-answered retryable failures earn the backoff timer. Parked ops wait for the
-            // reachability edge — busy-looping them against an unreachable server is wasted work.
-            if (outcome.hasRetryableFailures) {
-                scope.launch {
-                    delay(retryBackoffMillis)
-                    runDrain()
-                }
-            }
-            return
+            if (!outcome.madeProgress || !backlogBeyondThisWavesFailures) return
         }
     }
 
     private companion object {
-        // Default retry backoff. Production wiring can override via constructor
-        // if the threat model changes; this value pairs with the queue's
-        // MAX_RETRYABLE_ATTEMPTS = 5 to bound total retry time to ~5s on
-        // transient failures without hammering the server.
-        const val DEFAULT_RETRY_BACKOFF_MILLIS = 1_000L
-
         // Debounce floor for [lifecycleReconcile]. Guards against onResume storms: a full pass is
         // ~20 cheap catch-up GETs (empty pages when idle) + ~20 digest GETs — fine on a genuine
         // edge, wasteful at 1 Hz. force = true (reconnect, LibraryDataChanged) bypasses it.

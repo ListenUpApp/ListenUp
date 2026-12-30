@@ -17,6 +17,7 @@ import com.calypsan.listenup.client.data.sync.domains.toHandler
 import com.calypsan.listenup.client.test.db.closeAfterCancelling
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -24,17 +25,22 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
 private const val TAG_ID = "t1"
+private const val OTHER_TAG_ID = "t2"
 private const val BEFORE = "Mystery"
 private const val EDITED = "Detective stories"
 
@@ -57,6 +63,69 @@ class EditsOutlastServerErrorsTest :
                 shown shouldBe setOf(EDITED)
             }
         }
+
+        test("closing and opening the app in the middle of it neither loses the edit nor gives it up sooner") {
+            withDevice { device ->
+                device.server.wellAt = 30.seconds.inWholeMilliseconds
+                device.launchApp()
+                device.rename(TAG_ID, EDITED)
+                val shown = device.namesShownFor(20.seconds).toMutableSet()
+                val failuresBefore = device.failuresOf(TAG_ID)
+
+                device.closeApp()
+                device.launchApp()
+                shown += device.namesShownFor(1.seconds)
+                // Opening the app tried again at once, ahead of the wait, so it cost the edit nothing.
+                device.failuresOf(TAG_ID) shouldBe failuresBefore
+
+                shown += device.namesShownFor(2.minutes)
+                device.server.names[TAG_ID] shouldBe EDITED
+                shown shouldBe setOf(EDITED)
+            }
+        }
+
+        test("a connection that comes and goes during the errors doesn't use up the edit's attempts") {
+            withDevice { device ->
+                device.server.wellAt = 1.minutes.inWholeMilliseconds
+                device.launchApp()
+                device.rename(TAG_ID, EDITED)
+
+                val shown = mutableSetOf<String?>()
+                repeat(20) {
+                    shown += device.namesShownFor(2.seconds)
+                    device.reconnect()
+                }
+                shown += device.namesShownFor(5.minutes)
+
+                device.server.names[TAG_ID] shouldBe EDITED
+                shown shouldBe setOf(EDITED)
+            }
+        }
+
+        test("an edit the server never takes leaves the queue, holds up no other, and can still be sent by hand") {
+            withDevice { device ->
+                device.server.wellAt = Long.MAX_VALUE
+                device.server.takesOnly = OTHER_TAG_ID
+                device.launchApp()
+
+                device.rename(TAG_ID, EDITED)
+                device.rename(OTHER_TAG_ID, "Sea stories")
+                val _ = device.namesShownFor(1.seconds)
+                device.server.names[OTHER_TAG_ID] shouldBe "Sea stories"
+
+                device.namesShownFor(30.minutes) shouldBe setOf(EDITED)
+                val _ = device.namesShownFor(10.minutes)
+                // Given up: the server's name is back, and the edit is in the list the person is shown.
+                device.namesShownFor(1.seconds) shouldBe setOf(BEFORE)
+                val failed = device.queue.observeFailedOperations().first()
+                failed.map { it.entityId } shouldContainExactly [TAG_ID]
+
+                device.server.wellAt = 0
+                device.queue.retryOp(failed.single().clientOpId)
+                val _ = device.namesShownFor(1.seconds)
+                device.server.names[TAG_ID] shouldBe EDITED
+            }
+        }
     })
 
 /** A server that answers every write with an error until [wellAt], while its reads work all along. */
@@ -64,10 +133,13 @@ private class TroubledServer(
     private val nowMillis: () -> Long,
 ) : CatchUp {
     var wellAt = 0L
+
+    /** The one tag whose writes it takes even before [wellAt]. */
+    var takesOnly: String? = null
     val names = mutableMapOf(TAG_ID to BEFORE)
 
     fun answer(op: PendingOperation): AppResult<Unit> {
-        if (nowMillis() < wellAt) return AppResult.Failure(TransportError.Server5xx(statusCode = 503))
+        if (nowMillis() < wellAt && op.entityId != takesOnly) return AppResult.Failure(TransportError.Server5xx(statusCode = 503))
         when (val mutation = contractJson.decodeFromString(TagMutation.serializer(), op.payload)) {
             is TagMutation.Rename -> names[op.entityId] = mutation.newName
             TagMutation.Delete -> names -= op.entityId
@@ -107,12 +179,16 @@ private class TroubledServer(
 @OptIn(ExperimentalCoroutinesApi::class)
 private class Device(
     private val test: TestScope,
-    val db: ListenUpDatabase,
-    val scope: CoroutineScope,
+    private val db: ListenUpDatabase,
 ) {
     val server = TroubledServer { test.currentTime }
     lateinit var queue: PendingOperationQueue
         private set
+    private lateinit var engine: SyncEngine
+    private lateinit var state: SyncEngineState
+    private var scope = newScope()
+
+    private fun newScope() = CoroutineScope(SupervisorJob() + StandardTestDispatcher(test.testScheduler))
 
     suspend fun launchApp() {
         queue =
@@ -130,21 +206,48 @@ private class Device(
                 inFlightOutbox = OutboxInFlightQuery(queue::hasQueuedOpFor),
             )
         val store = SyncCursorStore(db.syncCursorDao())
-        val state = SyncEngineState()
-        SyncEngine(
-            serverAnswers = emptyFlow(),
-            registry = registry,
-            queue = queue,
-            state = state,
-            store = store,
-            catchUp = server,
-            syncStreamClient = SteadyStream(state),
-            reconciler = noopSyncReconciler(registry, store, server),
-            dispatcher = SyncEventDispatcher(registry = registry, state = state, cursorAdvance = liveFrameCursorAdvance(store)),
-            presenceRefreshSignal = PresenceRefreshSignal(),
-            scope = scope,
-        ).start(currentUserId = "u1")
+        state = SyncEngineState()
+        engine =
+            SyncEngine(
+                serverAnswers = emptyFlow(),
+                registry = registry,
+                queue = queue,
+                state = state,
+                store = store,
+                catchUp = server,
+                syncStreamClient = SteadyStream(state),
+                reconciler = noopSyncReconciler(registry, store, server),
+                dispatcher = SyncEventDispatcher(registry = registry, state = state, cursorAdvance = liveFrameCursorAdvance(store)),
+                presenceRefreshSignal = PresenceRefreshSignal(),
+                scope = scope,
+            )
+        engine.start(currentUserId = "u1")
     }
+
+    /** Ends the app as the system does: whatever it was doing stops, and only the database is left. */
+    suspend fun closeApp() {
+        scope.coroutineContext.job.cancelAndJoin()
+        scope = newScope()
+    }
+
+    /** Ends the app for good, database and all. */
+    suspend fun shutDown() = db.closeAfterCancelling(scope)
+
+    /** Drops the connection and makes a new one, giving the app time to notice both. */
+    fun reconnect() {
+        state.setConnection(ConnectionState.Disconnected(reason = "test"))
+        test.runCurrent()
+        state.setConnection(ConnectionState.Connected(lastEventId = null))
+        test.runCurrent()
+    }
+
+    suspend fun failuresOf(entityId: String): Int? =
+        db
+            .pendingOperationV2Dao()
+            .observePending()
+            .first()
+            .firstOrNull { it.entityId == entityId }
+            ?.failureCount
 
     /** Renames a tag as the app does: on this device at once, and queued for the server. */
     suspend fun rename(
@@ -172,12 +275,12 @@ private fun withDevice(block: suspend (Device) -> Unit) =
     runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val db = createInMemoryTestDatabase(dispatcher)
-        val scope = CoroutineScope(SupervisorJob() + dispatcher)
+        val device = Device(this, db)
         try {
             db.tagDao().upsert(TagEntity(id = TAG_ID, name = BEFORE, slug = TAG_ID, revision = 1, updatedAt = 1))
-            block(Device(this, db, scope))
+            block(device)
         } finally {
-            db.closeAfterCancelling(scope)
+            device.shutDown()
         }
     }
 

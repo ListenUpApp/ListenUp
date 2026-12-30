@@ -346,6 +346,7 @@ internal class OrderRig(
             },
             nowMillis = { now++ },
             transactionRunner = RoomTransactionRunner(db),
+            retrySchedule = noWaits,
         )
     private val registry = ClientSyncDomainRegistry()
     val reconciler = DrainReconciler(queue, registry, server, Mutex())
