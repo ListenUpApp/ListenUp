@@ -1,8 +1,10 @@
 package com.calypsan.listenup.client.presentation.readingorder
 
+import com.calypsan.listenup.client.playback.NEWEST
 import androidx.lifecycle.viewModelScope
 import app.cash.turbine.test
 import com.calypsan.listenup.api.dto.auth.DeviceInfo
+import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.client.data.repository.ListeningHistoryRepositoryImpl
 import com.calypsan.listenup.client.domain.repository.ImageStorage
 import com.calypsan.listenup.client.playback.JumpRig
@@ -21,6 +23,7 @@ import dev.mokkery.every
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -129,20 +132,26 @@ class PartStarterViewModelTest :
             }
         }
 
-        test("a part that is in no order any more starts nothing") {
+        test("a part that is in no order any more, or out of reach, starts nothing and says so") {
             starterSpec { starter ->
-                starter.events.test {
+                errorBus.errors.test {
                     starter.play("gone", askFirst = false)
                     testScope.runCurrent()
-                    expectNoEvents()
+                    awaitItem().shouldBeInstanceOf<PlaybackError.CouldNotStart>()
+                    starter.startOver("gone")
+                    testScope.runCurrent()
+                    awaitItem().shouldBeInstanceOf<PlaybackError.CouldNotStart>()
                 }
+                player.calls.shouldBeEmpty()
             }
         }
     })
 
 @OptIn(ExperimentalCoroutinesApi::class)
-private fun starterSpec(block: suspend JumpRig.(PartStarterViewModel) -> Unit) =
-    partSpec {
+private fun starterSpec(
+    serviceSaves: Boolean = false,
+    block: suspend JumpRig.(PartStarterViewModel) -> Unit,
+) = partSpec(serviceSaves = serviceSaves) {
         Dispatchers.setMain(StandardTestDispatcher(testScope.testScheduler))
         val starter =
             PartStarterViewModel(
@@ -157,6 +166,7 @@ private fun starterSpec(block: suspend JumpRig.(PartStarterViewModel) -> Unit) =
                         deviceInfo = { DeviceInfo(deviceName = "Test phone") },
                         statsZone = flowOf { TimeZone.UTC },
                     ),
+                errorBus = errorBus,
             )
         try {
             testScope.runCurrent()
