@@ -14,7 +14,8 @@ internal interface PartsOnRecord {
 
     /**
      * Where [part] starts when the listener picks it, with its book left at [saved]: the last place they reached in it.
-     * Null when it starts at its beginning, because they haven't started it or are done with it.
+     * Null when it starts at its beginning, because they haven't started it, or are done with it and haven't started it
+     * again.
      */
     suspend fun lastPlaceIn(
         part: PlayingPart,
