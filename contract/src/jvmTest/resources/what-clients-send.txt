@@ -227,11 +227,11 @@ ReadingOrderService.addBookToReadingOrder(id: String, bookId: String, entryId: S
 ReadingOrderService.removeReadingOrderEntry(id: String, entryId: String)
 ReadingOrderService.reorderReadingOrder(id: String, orderedEntryIds: List<String>)
 
-[UNDO_RELISTEN] new #307e4e9f397e
+[UNDO_RELISTEN] #307e4e9f397e
 RecordPositionRequest.deviceLabel: String?
 RecordPositionRequest.undoesRelisten: Boolean
 
-[READING_ORDER_PARTS] new #baa217ac82c8
+[READING_ORDER_PARTS] #baa217ac82c8
 ReadingOrderPart.bookId: String
 ReadingOrderPart.first: ReadingOrderPartChapter
 ReadingOrderPart.last: ReadingOrderPartChapter
@@ -249,9 +249,9 @@ RecordPositionRequest.partsQuestionAt: Long?
 RecordPositionRequest.readingOrderEntryId: String?
 
 # A guest is added with ReadingOrderService.addBookToReadingOrder, which an older server has but refuses for one.
-[READING_ORDER_GUESTS] new #27a5f58e97a7
+[READING_ORDER_GUESTS] #27a5f58e97a7
 
-[PROFILE_PIN] new #25a086147f54
+[PROFILE_PIN] #25a086147f54
 PinProof.AccountPassword.password: String
 PinProof.CurrentPin.key: String
 PinProof:PinProof.AccountPassword
@@ -264,18 +264,18 @@ ProfileService.setMyPin(request: SetPinRequest)
 SetPinRequest.pin: PinRecord
 SetPinRequest.proof: PinProof
 
-[DEVICE_SIGN_IN] new #8fdf2774b692
+[DEVICE_SIGN_IN] #8fdf2774b692
 AuthServiceAuthed.decideDeviceSignIn(userCode: String, approve: Boolean)
 AuthServiceAuthed.findDeviceSignIn(userCode: String)
 AuthServicePublic.collectDeviceSignIn(deviceSecret: String)
 AuthServicePublic.observeDeviceSignIn(deviceSecret: String)
 AuthServicePublic.requestDeviceSignIn(device: DeviceInfo, hasOthers: Boolean)
 
-[NARRATED_BY_AI] new #0ca0ed28db96
+[NARRATED_BY_AI] #0ca0ed28db96
 BookUpdate.narratedByAi: Boolean?
 ContributorService.markVirtualVoiceBooks(id: String)
 
-[PART_OPENING] new #90237adad2a8
+[PART_OPENING] #90237adad2a8
 ChapterInput.partOpening: PartOpening?
 PartOpening.AUTOMATIC
 PartOpening.MERGED
