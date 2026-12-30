@@ -108,3 +108,15 @@ dialog.dlg.pc-dlg .dlg-body {
 .luw .ro-radio { flex: none; box-sizing: border-box; width: 18px; height: 18px; border: 1.5px solid var(--outline); border-radius: 50%; }
 .luw .ro-book[aria-checked=true] .ro-radio { border: 5.5px solid var(--coral-fill); }
 .luw .ro-change { flex: none; font-size: var(--fs-small); font-weight: 700; color: var(--coral-text); }
+
+/* ---- a part whose chapters changed ---- */
+.luw .ro-again {
+  align-self: flex-start; position: relative; padding: 2px 0; border: 0; border-radius: var(--r-sm); background: none;
+  font: inherit; font-size: var(--fs-small); font-weight: 500; text-align: start; color: var(--ink-2); cursor: pointer;
+}
+.luw .ro-again b { font-weight: 700; color: var(--coral-text); }
+.luw .ro-again:focus { outline: none; }
+.luw .ro-again:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
+@media (hover: hover) { .luw .ro-again:hover b { text-decoration: underline; } }
+.luw .ro-again:active b { text-decoration: underline; }
+@media (pointer: coarse) { .luw .ro-again { min-height: 44px; } }

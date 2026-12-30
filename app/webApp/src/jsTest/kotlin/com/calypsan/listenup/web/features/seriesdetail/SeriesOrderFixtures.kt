@@ -87,7 +87,7 @@ internal object CosmereOrders {
                             ),
                     ),
             )
-        }
+        }.withEntryProgress()
 
     /** Cosmere showing Jess's In-world chronology to a reader who follows [followed] there. */
     fun justLooking(
@@ -158,7 +158,7 @@ internal object CosmereOrders {
                     ),
                 resumeBook = page.resumeBook?.copy(order = ResumeOrderUi(ULTIMATE, 4)),
             )
-        }
+        }.withEntryProgress()
 
     /** Eleven orders to pick from, the built-in two included, one with a name nobody would fit on a button. */
     fun manyOrders(): SeriesDetailUiState.Ready =
@@ -178,6 +178,7 @@ internal object CosmereOrders {
             .withNumbered {
                 copy(rows = rows + OrderedBookRow("entry-again", 9, era1Books[2], eraOneBook("3")), total = 9)
             }.let { it.copy(resumeBook = it.resumeBook?.copy(order = ResumeOrderUi(ULTIMATE, 9))) }
+            .withEntryProgress()
 
     /** Cosmere once its order is finished: Continue has moved on to The Well of Ascension, outside it. */
     fun pastTheOrder(): SeriesDetailUiState.Ready =
@@ -193,11 +194,22 @@ internal object CosmereOrders {
                     sequence = "2",
                     hasStarted = true,
                 ),
-        )
+        ).withEntryProgress()
 
     /** The same page before The Hero of Ages is begun: nothing under way, and it is next. */
     fun SeriesDetailUiState.Ready.beforeStarting(): SeriesDetailUiState.Ready =
-        copy(bookProgress = emptyMap(), resumeTarget = BookId("ha"))
+        copy(bookProgress = emptyMap(), resumeTarget = BookId("ha")).withEntryProgress()
+
+    /** Each whole book in the order is as far along as the book is, as the ViewModel says. */
+    private fun SeriesDetailUiState.Ready.withEntryProgress(): SeriesDetailUiState.Ready =
+        copy(
+            entryProgress =
+                (order.list as? SeriesOrderList.Numbered)
+                    ?.rows
+                    .orEmpty()
+                    .mapNotNull { row -> progressOf(row.book)?.let { row.entryId to it } }
+                    .toMap(),
+        )
 
     /** The same order with its first book at [place] and the rest after it, as a page far into a long order shows it. */
     fun SeriesDetailUiState.Ready.startingAt(place: Int): SeriesDetailUiState.Ready =

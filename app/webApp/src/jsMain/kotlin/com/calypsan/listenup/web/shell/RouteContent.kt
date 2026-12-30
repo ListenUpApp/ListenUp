@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.shell
 
+import androidx.compose.runtime.remember
 import com.calypsan.listenup.core.BookId
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -14,14 +15,15 @@ import com.calypsan.listenup.web.features.bulkedit.OpenBulkEdit
 import com.calypsan.listenup.web.features.contributordetail.ContributorRouteContent
 import com.calypsan.listenup.web.features.discover.DiscoverRouteContent
 import com.calypsan.listenup.web.features.home.HomeRoute
+import com.calypsan.listenup.web.features.listeninghistory.HistoryMemory
 import com.calypsan.listenup.web.features.listeninghistory.ListeningHistoryRoute
-import com.calypsan.listenup.web.features.listeninghistory.rememberHistoryMemory
 import com.calypsan.listenup.web.features.library.FeedSelection
 import com.calypsan.listenup.web.features.library.LibraryRouteContent
 import com.calypsan.listenup.web.features.library.LibrarySession
 import com.calypsan.listenup.web.features.library.SeriesListRoute
 import com.calypsan.listenup.web.features.notifications.NotificationsRoute
 import com.calypsan.listenup.web.features.nowplaying.PlaybackSession
+import com.calypsan.listenup.web.features.nowplaying.rememberJumpToast
 import com.calypsan.listenup.web.features.profile.ProfileRouteContent
 import com.calypsan.listenup.web.features.search.SearchRouteContent
 import com.calypsan.listenup.web.features.seriesdetail.SeriesRouteContent
@@ -50,6 +52,7 @@ import com.calypsan.listenup.web.nav.bulkEditIds
 import com.calypsan.listenup.web.nav.idUnder
 import com.calypsan.listenup.web.nav.isHeldBulkEdit
 import com.calypsan.listenup.web.nav.isServed
+import com.calypsan.listenup.web.nav.rememberSession
 
 /**
  * The bulk editor over [bookIds]; or, when `/books/edit?held=…` names a selection the tab lost (a bookmark, a new tab,
@@ -95,7 +98,10 @@ internal fun RouteContent(
     onHeroBookIdChange: (String) -> Unit,
 ) {
     // Held here, above every page: Undo outlives the page that jumped, and Back finds a long list as it was laid out.
-    val historyMemory = rememberHistoryMemory(onActionToast, onToast)
+    val jumpToast = rememberJumpToast(onActionToast, onToast)
+    val historyMemory = remember { HistoryMemory(jumpToast) }
+    val partStarter = rememberSession { graph.openPartStarter() }
+    LaunchedEffect(partStarter) { partStarter.jumps.collect(jumpToast::offerUndo) }
     val shelfRoute = shelfRouteOf(route.segments)
     val bulkEditIds = route.bulkEditIds()
     val feeds = FeedSelection(graph.openMultiSelect, onHeroBookIdChange, onToast)
@@ -188,6 +194,7 @@ internal fun RouteContent(
             router = router,
             graph = graph,
             playback = playback,
+            partStarter = partStarter,
             onToast = onToast,
             onActionToast = onActionToast,
         )

@@ -1,6 +1,7 @@
 package com.calypsan.listenup.web.features.readingorder
 
 import com.calypsan.listenup.client.domain.model.BookContributor
+import com.calypsan.listenup.client.domain.model.BookPart
 import com.calypsan.listenup.client.domain.readingorder.EntryNote
 import com.calypsan.listenup.client.domain.readingorder.ShownChapters
 import com.calypsan.listenup.client.presentation.readingorder.AddBooksGroupUi
@@ -14,9 +15,20 @@ import com.calypsan.listenup.client.presentation.readingorder.PartChooserUiState
 import com.calypsan.listenup.client.presentation.readingorder.PartEnd
 import com.calypsan.listenup.client.presentation.readingorder.PartOverlapUi
 import com.calypsan.listenup.client.presentation.seriesdetail.BookPlaceUi
+import com.calypsan.listenup.client.presentation.seriesdetail.EntryProgressUi
 import com.calypsan.listenup.client.presentation.seriesdetail.OrderedBookRow
 import com.calypsan.listenup.client.presentation.seriesdetail.OrderedPartUi
+import com.calypsan.listenup.client.presentation.seriesdetail.ResumeOrderUi
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderChoiceUi
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderList
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderUi
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesResumeUi
+import com.calypsan.listenup.web.features.nowplaying.UndoableJump
+import com.calypsan.listenup.web.features.seriesdetail.readySeries
 import com.calypsan.listenup.web.features.seriesdetail.seriesBook
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
 
 /** A collection of stories in an invented series, and an order that takes one of its stories on its own. */
 internal object LanternCoast {
@@ -104,6 +116,45 @@ internal object LanternCoast {
         selectedCount = if (isChosen) maxOf(1, partNames.size) else 0,
         selectedParts = partNames.size,
     )
+
+    /** The series' page in the order of [rows]: the ferryman's story is partway through, and Continue resumes it. */
+    fun seriesPage(
+        progress: EntryProgressUi? = EntryProgressUi.InProgress(39, 0.39f, 62 * MINUTE),
+        rows: List<OrderedBookRow> = rows(),
+    ): SeriesDetailUiState.Ready =
+        readySeries(
+            seriesId = "s-lantern",
+            seriesName = SERIES,
+            books = [harbour, collection, breakwater],
+            finishedBookIds = setOf(harbour.id),
+        ).copy(
+            entryProgress =
+                mapOf("e-wall" to EntryProgressUi.Finished) + listOfNotNull(progress?.let { bell.entryId to it }),
+            resumeTarget = collection.id,
+            resumeBook =
+                SeriesResumeUi(
+                    bookId = collection.id.value,
+                    title = bell.title,
+                    seriesName = SERIES,
+                    sequence = null,
+                    hasStarted = true,
+                    order = ResumeOrderUi("Slowly, by lamplight", bell.number),
+                    part = BookPart(bell.entryId, bell.title),
+                ),
+            order =
+                SeriesOrderUi(
+                    selected = SeriesOrderChoiceUi.UserMade("lamplight"),
+                    list =
+                        SeriesOrderList.Numbered(
+                            name = "Slowly, by lamplight",
+                            rows = rows,
+                            total = rows.size,
+                            fullOrderOn = null,
+                            notInOrder = [],
+                            isNotInOrderCollapsed = true,
+                        ),
+                ),
+        )
 
     fun stories(isChosen: Boolean): List<ChooserStoryUi> =
         [
@@ -237,4 +288,19 @@ internal fun storyEditor(
     val editor = FakeOrderEditor(LanternCoast.editor(), books)
     editor.onChooserEvent = FakePartChooser(editor, opensWith, overlaps)::answer
     return editor
+}
+
+/** Starts parts as the shell's session does, remembering in [calls] what it was asked for. */
+internal class FakePartStarter {
+    val calls = mutableListOf<String>()
+    val jumps = Channel<UndoableJump>(Channel.UNLIMITED)
+
+    val open: OpenPartStarter = {
+        PartStarterSession(
+            jumps = jumps.receiveAsFlow(),
+            onPlay = { calls += "play:$it" },
+            onStartOver = { calls += "startOver:$it" },
+            close = {},
+        )
+    }
 }

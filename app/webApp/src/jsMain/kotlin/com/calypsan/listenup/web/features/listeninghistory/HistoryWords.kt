@@ -29,7 +29,6 @@ internal object HistoryWords {
     const val ALL_FOR_THIS_BOOK = "All listening for this book"
     const val HELD = "This book is waiting for an admin's review, so it can't be played."
     const val REMOVED_BOOK = "A book no longer in your library"
-    const val UNDO = "Undo"
     private const val IMPORTED = "Imported"
 
     /** "47m", "1h 16m", "2h", or "14s" under a minute. */

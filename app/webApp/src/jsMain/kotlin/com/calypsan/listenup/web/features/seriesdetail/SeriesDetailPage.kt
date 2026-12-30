@@ -57,6 +57,7 @@ fun SeriesDetailPage(
     onOpenLibrary: () -> Unit,
     onOpenBook: (String) -> Unit,
     onPlayBook: (String) -> Unit,
+    onPlayPart: (entryId: String) -> Unit,
     onEdit: () -> Unit,
     onOpenSeries: (String) -> Unit,
     onToggleSection: (String) -> Unit,
@@ -91,6 +92,7 @@ fun SeriesDetailPage(
                     SeriesPageActions(
                         onOpenBook,
                         onPlayBook,
+                        onPlayPart,
                         onEdit,
                         onOpenSeries,
                         onToggleSection,
@@ -150,6 +152,7 @@ private fun WayBack(
 internal class SeriesPageActions(
     val onOpenBook: (String) -> Unit,
     val onPlayBook: (String) -> Unit,
+    val onPlayPart: (entryId: String) -> Unit,
     val onEdit: () -> Unit,
     val onOpenSeries: (String) -> Unit,
     val onToggleSection: (String) -> Unit,
@@ -220,8 +223,7 @@ private fun SectionedBooks(
                 SeriesBookRow(
                     book = book,
                     seriesId = state.seriesId,
-                    progress = state.bookProgress[book.id],
-                    isFinished = book.id in state.finishedBookIds,
+                    progress = state.progressOf(book),
                     onOpen = { actions.onOpenBook(book.id.value) },
                 )
             }
@@ -268,7 +270,7 @@ private fun Hero(
                 }
             }
 
-            ResumeAction(state, actions.onPlayBook)
+            ResumeAction(state, actions)
         }
 
         // Icon-only, so the accessible name is the attribute rather than the content — the same
@@ -302,12 +304,12 @@ private fun Hero(
  * sit beside that order's own numbers: over "Ultimate Read Order · Book 8", or the book's place in its series once
  * Continue has moved on to the books outside the order. Start or Continue is the ViewModel's word on every page —
  * [com.calypsan.listenup.client.presentation.seriesdetail.SeriesResumeUi.hasStarted] — so a series
- * with Book 1 finished continues Book 2, the same as Android and iOS.
+ * with Book 1 finished continues Book 2, the same as Android and iOS. A part of a book is named and played as itself.
  */
 @Composable
 private fun ResumeAction(
     state: SeriesDetailUiState.Ready,
-    onPlayBook: (String) -> Unit,
+    actions: SeriesPageActions,
 ) {
     val target = state.resumeTarget ?: return
     val verb = if (state.resumeBook?.hasStarted == true) "Continue" else "Start"
@@ -321,25 +323,35 @@ private fun ResumeAction(
             "$verb Book $position"
         }
     Div(attrs = { classes("sd-actions") }) {
-        Button(kind = ButtonKind.Primary, onClick = { onPlayBook(target.value) }) {
+        val part = state.resumeBook?.part
+        Button(
+            kind = ButtonKind.Primary,
+            onClick = { if (part != null) actions.onPlayPart(part.entryId) else actions.onPlayBook(target.value) },
+        ) {
             Icon(WebIcon.Play, size = PLAY_ICON_SIZE)
             Text(label)
         }
         if (named != null) {
             Span(attrs = { classes("sd-resume-where") }) {
-                Text(resumePlace(named))
+                Text(resumePlace(named, state.order.list))
             }
         }
     }
 }
 
-/** Where the resumed book sits: its place in the order the page follows, else in its series. */
-private fun resumePlace(resume: SeriesResumeUi): String {
+/**
+ * Where the resumed book sits: its place in the order the page follows, else in its series. A part's is "Ultimate Read
+ * Order · 17 of 28", since it is not the 17th book of anything.
+ */
+private fun resumePlace(
+    resume: SeriesResumeUi,
+    list: SeriesOrderList,
+): String {
     val order = resume.order
-    return if (order != null) {
-        bookOfSeries(order.name, order.number.toString())
-    } else {
-        resume.sequence?.let { bookOfSeries(resume.seriesName, it) } ?: resume.seriesName
+    return when {
+        order == null -> resume.sequence?.let { bookOfSeries(resume.seriesName, it) } ?: resume.seriesName
+        resume.part != null && list is SeriesOrderList.Numbered -> "${order.name} · ${order.number} of ${list.total}"
+        else -> bookOfSeries(order.name, order.number.toString())
     }
 }
 

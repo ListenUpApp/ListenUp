@@ -12,6 +12,7 @@ import com.calypsan.listenup.web.features.bookdetail.readyBook
 import com.calypsan.listenup.web.features.home.fixedHome
 import com.calypsan.listenup.web.features.home.readyHome
 import com.calypsan.listenup.web.features.home.weekStats
+import com.calypsan.listenup.web.features.nowplaying.UndoableJump
 import com.calypsan.listenup.web.features.profile.fixedProfile
 import com.calypsan.listenup.web.features.profile.readyProfile
 import com.calypsan.listenup.web.mountAt
@@ -188,7 +189,7 @@ class ListeningHistoryRouteTest :
         }
 
         test("a jump says where it went, and its Undo still works after the page has gone") {
-            val jumps = MutableSharedFlow<HistoryJump>()
+            val jumps = MutableSharedFlow<UndoableJump>()
             val undone = mutableListOf<String>()
             val queue = ToastQueue()
             val [_, router, composition] =
@@ -216,7 +217,7 @@ class ListeningHistoryRouteTest :
         }
 
         test("closing the toast lets the jump go, which a newer jump or a spent Undo does not") {
-            val jumps = MutableSharedFlow<HistoryJump>()
+            val jumps = MutableSharedFlow<UndoableJump>()
             val letGo = mutableListOf<String>()
             val spent = CompletableDeferred<Unit>()
             val queue = ToastQueue()
@@ -243,7 +244,7 @@ class ListeningHistoryRouteTest :
         }
 
         test("a jump that can't be undone says where it went, and no more") {
-            val jumps = MutableSharedFlow<HistoryJump>()
+            val jumps = MutableSharedFlow<UndoableJump>()
             val told = mutableListOf<String>()
             val queue = ToastQueue()
             val [_, router, composition] =
@@ -267,7 +268,7 @@ class ListeningHistoryRouteTest :
         }
 
         test("a jump's Undo goes once it can do nothing, and with the shell that signing out takes down") {
-            val jumps = MutableSharedFlow<HistoryJump>()
+            val jumps = MutableSharedFlow<UndoableJump>()
             val spent = CompletableDeferred<Unit>()
             val queue = ToastQueue()
             val [_, router, composition] =
@@ -294,7 +295,7 @@ class ListeningHistoryRouteTest :
         }
 
         test("a jump says nothing until it plays, even after the page has gone, nor when it never does") {
-            val jumps = MutableSharedFlow<HistoryJump>()
+            val jumps = MutableSharedFlow<UndoableJump>()
             val plays = CompletableDeferred<Boolean>()
             val queue = ToastQueue()
             val [_, router, composition] =
@@ -352,7 +353,7 @@ class ListeningHistoryRouteTest :
         }
     })
 
-private suspend fun MutableSharedFlow<HistoryJump>.jumpTo(
+private suspend fun MutableSharedFlow<UndoableJump>.jumpTo(
     name: String,
     awaitPlaying: suspend () -> Boolean = { true },
     canUndo: Boolean = true,
@@ -362,8 +363,8 @@ private suspend fun MutableSharedFlow<HistoryJump>.jumpTo(
 ) {
     withTimeout(2_000) { while (subscriptionCount.value == 0) delay(10) }
     emit(
-        HistoryJump(
-            place = place(13, "0:00"),
+        UndoableJump(
+            text = "Playing from Ch 13 · 0:00",
             awaitPlaying = awaitPlaying,
             canUndo = { canUndo },
             awaitSpent = awaitSpent,

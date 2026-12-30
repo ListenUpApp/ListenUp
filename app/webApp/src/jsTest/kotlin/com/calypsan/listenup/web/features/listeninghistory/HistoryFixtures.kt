@@ -12,6 +12,7 @@ import com.calypsan.listenup.client.domain.history.HistorySitting
 import com.calypsan.listenup.client.domain.history.ListeningTotals
 import com.calypsan.listenup.client.domain.history.TimelinePoint
 import com.calypsan.listenup.client.presentation.history.ListeningHistoryUiState
+import com.calypsan.listenup.web.features.nowplaying.UndoableJump
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -178,7 +179,7 @@ internal fun readyHistory(
 /** A session over a state that opens and closes sittings as the ViewModel does. */
 internal class FakeHistory(
     initial: ListeningHistoryUiState = readyHistory(),
-    private val jumps: Flow<HistoryJump> = emptyFlow(),
+    private val jumps: Flow<UndoableJump> = emptyFlow(),
 ) {
     val state = MutableStateFlow(initial)
     val played = mutableListOf<HistoryPlace>()

@@ -15,6 +15,7 @@ import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.web.WebGraph
 import com.calypsan.listenup.web.design.ShowActionToast
 import com.calypsan.listenup.web.features.nowplaying.PlaybackSession
+import com.calypsan.listenup.web.features.readingorder.PartStarterSession
 import com.calypsan.listenup.web.features.readingorder.ReadingOrderEditorRoute
 import com.calypsan.listenup.web.features.seriesedit.OpenSeriesEdit
 import com.calypsan.listenup.web.features.seriesedit.SeriesEditPage
@@ -46,6 +47,7 @@ internal fun SeriesRouteContent(
     router: Router,
     graph: WebGraph,
     playback: PlaybackSession,
+    partStarter: PartStarterSession,
     onToast: (String) -> Unit,
     onActionToast: ShowActionToast,
 ) {
@@ -98,6 +100,7 @@ internal fun SeriesRouteContent(
         onOpenLibrary = { router.navigate(Routes.library) },
         onOpenBook = { id -> router.navigate(Routes.Book.detail(id)) },
         onPlayBook = { id -> playback.onPlayBook(BookId(id), null) },
+        onPlayPart = partStarter.onPlay,
         // Pushed, not popped to: Back from the ancestor still returns to this series.
         onOpenSeries = { id -> router.navigate(Routes.series(id)) },
         onOpenContributor = { id -> router.navigate(Routes.Contributor.detail(id)) },

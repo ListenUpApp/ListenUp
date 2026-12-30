@@ -8,6 +8,7 @@ import com.calypsan.listenup.web.ViewportFrames
 import com.calypsan.listenup.web.awaitFrame
 import com.calypsan.listenup.web.design.ToastHost
 import com.calypsan.listenup.web.design.ToastQueue
+import com.calypsan.listenup.web.features.readingorder.FakePartStarter
 import org.jetbrains.compose.web.renderComposable
 import com.calypsan.listenup.web.design.ToastTone
 import com.calypsan.listenup.web.features.seriesdetail.CosmereOrders
@@ -125,6 +126,7 @@ internal suspend fun ViewportFrames.onEditor(
             path,
             openSeriesDetail = openSeriesDetail,
             openReadingOrderEditor = editor.open,
+            openPartStarter = FakePartStarter().open,
             onToast = { toasts.show(it, ToastTone.Notice) },
             onActionToast = toasts::showAction,
             into = frame,

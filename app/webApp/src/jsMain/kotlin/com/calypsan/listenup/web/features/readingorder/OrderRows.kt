@@ -17,7 +17,7 @@ import com.calypsan.listenup.web.design.WebIcon
 import com.calypsan.listenup.web.design.buttonClasses
 import com.calypsan.listenup.web.features.seriesdetail.EMPTY_ORDER
 import com.calypsan.listenup.web.features.seriesdetail.facts
-import com.calypsan.listenup.web.features.seriesdetail.placeLine
+import org.jetbrains.compose.web.dom.B
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.Li
 import org.jetbrains.compose.web.dom.Ol
@@ -86,8 +86,9 @@ private fun OrderRow(
         Div(attrs = { classes("ro-text") }) {
             Div(attrs = { classes("ro-t") }) { Text(title) }
             Div(attrs = { classes("ro-s") }) {
-                Text(facts(placeLine(row.place), LIFTED_HINT.takeIf { isLifted && reorder.isByKeyboard }))
+                Text(facts(entryLine(row), LIFTED_HINT.takeIf { isLifted && reorder.isByKeyboard }))
             }
+            if (row.part?.hasLostChapters == true) ChooseAgain(row, actions)
         }
         // Hidden where the row is too narrow for them: the menu beside them says everything they do.
         Div(attrs = { classes("ro-acts") }) {
@@ -105,6 +106,24 @@ private fun OrderRow(
             icon = WebIcon.More,
             triggerClasses = buttonClasses(ButtonKind.Icon, ButtonSize.Md),
         )
+    }
+}
+
+/** The book's chapters changed, so a part of it no longer says which ones it is. It still plays as it did. */
+@Composable
+private fun ChooseAgain(
+    row: OrderedBookRow,
+    actions: ReadingOrderEditorActions,
+) {
+    DomButton(attrs = {
+        classes("ro-again")
+        attr("type", "button")
+        // Several parts of one book can say this at once.
+        attr("aria-description", row.title)
+        onClick { actions.onPartChooser(PartChooserEvent.OpenForRow(row.entryId)) }
+    }) {
+        Text("Chapters changed. ")
+        B { Text("Choose again") }
     }
 }
 
