@@ -41,7 +41,8 @@ internal class OneAddress : AutoCloseable {
             } catch (_: IOException) {
                 return caller.close()
             }
-        calls += [caller, server]
+        calls += caller
+        calls += server
         pass(caller, server)
         pass(server, caller)
     }
