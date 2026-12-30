@@ -36,10 +36,23 @@ class PlaybackPreparerPartsTest :
                 }
             }
 
-            test("at its beginning when it is finished, even with a place inside it") {
+            test("at its beginning when it is finished, even with a place inside it from before") {
                 partSpec {
-                    heardBefore(60 * MIN, 120 * MIN)
-                    savePlace(tales, 70 * MIN, entryId = lastStory)
+                    heardBefore(60 * MIN, 120 * MIN, at = 2_000L)
+                    savePlace(tales, 70 * MIN, entryId = lastStory, lastPlayedAt = 1_000L)
+                    picks(lastStory) shouldBe STORY_ENDS
+                }
+            }
+
+            test("where it was left when it was finished and then started again, but not in its ending") {
+                partSpec {
+                    heardBefore(60 * MIN, 120 * MIN, at = 1_000L)
+                    savePlace(tales, 70 * MIN, entryId = lastStory, lastPlayedAt = 2_000L)
+                    picks(lastStory) shouldBe 70 * MIN
+                }
+                partSpec {
+                    heardBefore(60 * MIN, 120 * MIN, at = 1_000L)
+                    savePlace(tales, 119 * MIN, entryId = lastStory, lastPlayedAt = 2_000L)
                     picks(lastStory) shouldBe STORY_ENDS
                 }
             }

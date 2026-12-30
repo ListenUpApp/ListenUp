@@ -29,7 +29,7 @@ class HeldAudioTest :
                     heldSpec {
                         hears(lastStory, to = IN_CREDITS)
                         heard(20_000)
-                        loadEndsEarly(isCalledOff) { session.session.playBook(tales, null) }
+                        loadEndsEarly(isCalledOff) { session.session.playWholeBook(tales) }
 
                         headsetPlays()
                         player.positionMs.value shouldBe STORY_ENDS
@@ -78,7 +78,7 @@ class HeldAudioTest :
                         finishTales()
                         hears(firstStory, to = 50 * MIN)
                         pause()
-                        loadEndsEarly(isCalledOff) { session.session.playBook(tales, null) }
+                        loadEndsEarly(isCalledOff) { session.session.playWholeBook(tales) }
 
                         headsetPlays()
                         heard(5 * MIN)
@@ -126,7 +126,7 @@ class HeldAudioTest :
                 pause()
                 repeat(2) { round ->
                     playerIsReached = CompletableDeferred()
-                    if (round == 0) session.session.playBook(tales, null) else session.session.playPause()
+                    if (round == 0) session.session.playWholeBook(tales) else session.session.playPause()
                     testScope.runCurrent()
                     session.session.pause()
                     testScope.runCurrent()
@@ -145,7 +145,7 @@ class HeldAudioTest :
                 hears(lastStory, to = IN_CREDITS)
                 pause()
                 playerIsReached = CompletableDeferred()
-                session.session.playBook(tales, null)
+                session.session.playWholeBook(tales)
                 testScope.runCurrent()
 
                 headsetPlays()
@@ -184,7 +184,7 @@ class HeldAudioTest :
                 finishTales()
                 hears(lastStory, to = IN_CREDITS)
                 pause()
-                loadEndsEarly(isCalledOff = false) { session.session.playBook(tales, null) }
+                loadEndsEarly(isCalledOff = false) { session.session.playWholeBook(tales) }
                 session.session.seekTo(10 * MIN)
                 testScope.runCurrent()
 

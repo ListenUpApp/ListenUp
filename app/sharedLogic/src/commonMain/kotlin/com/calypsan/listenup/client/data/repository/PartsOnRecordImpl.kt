@@ -52,6 +52,7 @@ internal class PartsOnRecordImpl(
             part = BookStretch(part.startMs, part.endMs),
             book = listening.copy(place = saved),
             mark = markDao.liveForEntry(part.entryId.value).toMark(),
+            entryId = part.entryId,
         )
     }
 }

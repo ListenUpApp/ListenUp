@@ -81,7 +81,8 @@ private fun BookListItem.guestPlace(): BookPlaceUi {
     return BookPlaceUi(seriesName = first?.seriesName.orEmpty(), isAlsoIn = false, sequence = first?.sequenceLabel)
 }
 
-private fun ReadingOrderEntry.Part.toUi(chapters: List<Chapter>) =
+/** This part as a row shows it, in a book with these [chapters]. */
+internal fun ReadingOrderEntry.Part.toUi(chapters: List<Chapter>) =
     OrderedPartUi(
         name = name,
         chapters = chapters.shownChapterNumbers(first = first.number - 1, last = last.number - 1),
