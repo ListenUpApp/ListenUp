@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
+import com.calypsan.listenup.client.design.components.ExplainedName
 import com.calypsan.listenup.client.design.components.ExplainedOption
 import com.calypsan.listenup.client.design.components.ListenUpScaffold
 import com.calypsan.listenup.client.design.components.ListenUpTopAppBar
@@ -83,7 +84,6 @@ import listenup.composeapp.generated.resources.series_order_add_books
 import listenup.composeapp.generated.resources.series_order_books_heading
 import listenup.composeapp.generated.resources.series_order_edit_title
 import listenup.composeapp.generated.resources.series_order_empty
-import listenup.composeapp.generated.resources.series_order_new_note
 import listenup.composeapp.generated.resources.series_order_new_note_flat
 import listenup.composeapp.generated.resources.series_order_offline_body
 import listenup.composeapp.generated.resources.series_order_series_label
@@ -95,6 +95,8 @@ import org.jetbrains.compose.resources.stringResource
  * the books have the window's whole height.
  *
  * @param announcement what a screen reader hears about the last move.
+ * @param onChooseChapters choose which chapters of a row's book are a part of the order: a new one, or the row itself.
+ * @param returnTo the row to put a screen reader back on, once its chapters were chosen; [onReturned] when it is there.
  * @param isGone the order has gone, and this is its last look while the screen slides away.
  * @param isCountingFollowers Delete was asked for, and the dialog waits to say who follows the order.
  */
@@ -104,6 +106,9 @@ internal fun ReadingOrderEditorContent(
     announcement: String,
     actions: ReadingOrderEditorActions,
     onAddBooks: () -> Unit,
+    onChooseChapters: (entryId: String) -> Unit,
+    returnTo: String?,
+    onReturned: () -> Unit,
     isGone: Boolean,
     isCountingFollowers: Boolean,
 ) {
@@ -117,6 +122,14 @@ internal fun ReadingOrderEditorContent(
     // One list for both layouts, so that turning the device keeps the reader's place in it.
     val list = rememberLazyListState()
     KeepPlaceAcrossLayouts(list = list, isWide = isWide)
+    val focus = remember { EditorFocus() }
+    LaunchedEffect(returnTo) {
+        val entryId = returnTo ?: return@LaunchedEffect
+        withFrameNanos {}
+        // A row that isn't on screen has nothing to put the focus on.
+        if (list.layoutInfo.visibleItemsInfo.any { it.key == entryId }) focus.moveTo(entryId)
+        onReturned()
+    }
     ListenUpScaffold(
         topBar = {
             ListenUpTopAppBar(
@@ -142,6 +155,8 @@ internal fun ReadingOrderEditorContent(
                         list = list,
                         actions = actions,
                         onAddBooks = onAddBooks,
+                        onChooseChapters = onChooseChapters,
+                        focus = focus,
                         modifier = Modifier.weight(1f - DETAILS_SHARE).fillMaxHeight(),
                     )
                 }
@@ -151,6 +166,8 @@ internal fun ReadingOrderEditorContent(
                     list = list,
                     actions = actions,
                     onAddBooks = onAddBooks,
+                    onChooseChapters = onChooseChapters,
+                    focus = focus,
                     modifier = Modifier.fillMaxSize().padding(horizontal = Spacing.lg),
                     above = { OrderDetails(state = state, name = name) },
                 )
@@ -187,15 +204,7 @@ private fun OrderDetails(
                 }
             }
             Text(
-                text =
-                    stringResource(
-                        if (state.hasSubSeries) {
-                            Res.string.series_order_new_note
-                        } else {
-                            Res.string.series_order_new_note_flat
-                        },
-                        state.seriesName,
-                    ),
+                text = stringResource(Res.string.series_order_new_note_flat, state.seriesName),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = Spacing.lg),
@@ -224,6 +233,8 @@ private fun OrderBooks(
     list: LazyListState,
     actions: ReadingOrderEditorActions,
     onAddBooks: () -> Unit,
+    onChooseChapters: (entryId: String) -> Unit,
+    focus: EditorFocus,
     modifier: Modifier = Modifier,
     above: (@Composable () -> Unit)? = null,
 ) {
@@ -231,7 +242,6 @@ private fun OrderBooks(
     val rows = state.rows
     val ids = rows.map { it.entryId }
     val currentIds by rememberUpdatedState(ids)
-    val focus = remember { EditorFocus() }
     var afterChange by remember { mutableStateOf<AfterChange?>(null) }
     val drag =
         rememberOrderRowDrag(
@@ -255,62 +265,133 @@ private fun OrderBooks(
                 ),
         )
 
-    LaunchedEffect(afterChange) {
-        val change = afterChange ?: return@LaunchedEffect
-        // An action that does anything changes the rows at once. One that did nothing leaves nothing to follow, and
-        // a later change from elsewhere mustn't be taken for it.
-        val changed =
-            withTimeoutOrNull(ACTION_SETTLES_WITHIN) { snapshotFlow { currentIds }.first { it != change.before } }
-        if (changed != null) {
-            val index = list.indexToShow(change.entryId, changed, headers = if (above != null) 2 else 1)
-            if (index != null) list.animateScrollToItem(index)
-            focus.moveTo(change.entryId)
+    afterChange?.let { change ->
+        FollowChange(
+            change = change,
+            currentIds = { currentIds },
+            list = list,
+            focus = focus,
+            headers = if (above != null) 2 else 1,
+        ) {
+            afterChange = null
         }
-        afterChange = null
     }
 
     // Hosted here, not in each row: a row scrolled away would take its explanation with it.
     ExplainedOption(stringResource(Res.string.server_support_option_order_editing), state.editing) { explain ->
-        LazyColumn(
-            state = list,
-            modifier = modifier,
-            contentPadding = PaddingValues(bottom = Spacing.xl),
-            verticalArrangement = Arrangement.spacedBy(SegmentGap),
-        ) {
-            if (above != null) item(key = DETAILS_KEY, contentType = DETAILS_KEY) { above() }
-            item(key = HEADING_KEY, contentType = HEADING_KEY) {
-                BooksHeading(
-                    count = rows.size,
-                    headingFocus = focus.heading,
-                    editing = state.editing,
-                    onAddBooks = onAddBooks,
-                )
-            }
-            if (rows.isEmpty()) {
-                item(key = "empty", contentType = "empty") { NoBooks() }
-            }
-            entryRows(
-                rows = rows,
-                drag = drag,
-                focus = focus,
-                pinnedId = afterChange?.entryId,
-                editing = RowEditing(state.editing, onExplain = { explain?.invoke() }),
-            ) { id, action ->
-                val index = ids.indexOf(id)
-                val goesTo =
-                    if (action == OrderEntryAction.Remove) ids.getOrNull(index + 1) ?: ids.getOrNull(index - 1) else id
-                afterChange = AfterChange(entryId = goesTo, before = ids)
-                when (action) {
-                    OrderEntryAction.MoveUp -> actions.onMoveUp(id)
-                    OrderEntryAction.MoveDown -> actions.onMoveDown(id)
-                    OrderEntryAction.MoveToTop -> actions.onMoveToTop(id)
-                    OrderEntryAction.MoveToBottom -> actions.onMoveToBottom(id)
-                    OrderEntryAction.Remove -> actions.onRemove(id)
+        ExplainedOption(ExplainedName.AddingBookParts, state.partsSupport) { explainParts ->
+            LazyColumn(
+                state = list,
+                modifier = modifier,
+                contentPadding = PaddingValues(bottom = Spacing.xl),
+                verticalArrangement = Arrangement.spacedBy(SegmentGap),
+            ) {
+                if (above != null) item(key = DETAILS_KEY, contentType = DETAILS_KEY) { above() }
+                item(key = HEADING_KEY, contentType = HEADING_KEY) {
+                    BooksHeading(
+                        count = rows.size,
+                        headingFocus = focus.heading,
+                        editing = state.editing,
+                        onAddBooks = onAddBooks,
+                    )
+                }
+                if (rows.isEmpty()) {
+                    item(key = "empty", contentType = "empty") { NoBooks() }
+                }
+                entryRows(
+                    rows = rows,
+                    drag = drag,
+                    focus = focus,
+                    pinnedId = afterChange?.entryId,
+                    editing =
+                        RowEditing(
+                            availability = state.editing,
+                            onExplain = { explain?.invoke() },
+                            parts = state.partsSupport,
+                            onExplainParts = { explainParts?.invoke() },
+                        ),
+                    partAction = state::partAction,
+                ) { id, action ->
+                    if (action.isAboutParts) {
+                        onChooseChapters(id)
+                        return@entryRows
+                    }
+                    val goesTo = if (action == OrderEntryAction.Remove) ids.nextTo(id) else id
+                    afterChange = AfterChange(entryId = goesTo, before = ids)
+                    actions.run(action, id)
                 }
             }
         }
     }
 }
+
+/** Brings the row that [change] was made to into view, and focus with it, once the rows have changed. */
+@Composable
+private fun FollowChange(
+    change: AfterChange,
+    currentIds: () -> List<String>,
+    list: LazyListState,
+    focus: EditorFocus,
+    headers: Int,
+    onFollowed: () -> Unit,
+) {
+    LaunchedEffect(change) {
+        // An action that does anything changes the rows at once. One that did nothing leaves nothing to follow, and
+        // a later change from elsewhere mustn't be taken for it.
+        val changed =
+            withTimeoutOrNull(ACTION_SETTLES_WITHIN) { snapshotFlow { currentIds() }.first { it != change.before } }
+        if (changed != null) {
+            val index = list.indexToShow(change.entryId, changed, headers)
+            if (index != null) list.animateScrollToItem(index)
+            focus.moveTo(change.entryId)
+        }
+        onFollowed()
+    }
+}
+
+/** The entry after [id], or else the one before it. */
+private fun List<String>.nextTo(id: String): String? {
+    val index = indexOf(id)
+    return getOrNull(index + 1) ?: getOrNull(index - 1)
+}
+
+/** Does what a row's menu says to the entry [id]. The two about parts open a page instead. */
+private fun ReadingOrderEditorActions.run(
+    action: OrderEntryAction,
+    id: String,
+) {
+    when (action) {
+        OrderEntryAction.MoveUp -> {
+            onMoveUp(id)
+        }
+
+        OrderEntryAction.MoveDown -> {
+            onMoveDown(id)
+        }
+
+        OrderEntryAction.MoveToTop -> {
+            onMoveToTop(id)
+        }
+
+        OrderEntryAction.MoveToBottom -> {
+            onMoveToBottom(id)
+        }
+
+        OrderEntryAction.Remove -> {
+            onRemove(id)
+        }
+
+        OrderEntryAction.AddPart, OrderEntryAction.EditPart -> {}
+    }
+}
+
+/** What [row]'s menu says about parts of its book: add one to a whole book, or change the one it is. */
+private fun ReadingOrderEditorUiState.Ready.partAction(row: OrderedBookRow): OrderEntryAction? =
+    when {
+        row.part != null -> OrderEntryAction.EditPart
+        offersPartOf(row) -> OrderEntryAction.AddPart
+        else -> null
+    }
 
 private fun LazyListScope.entryRows(
     rows: List<OrderedBookRow>,
@@ -318,6 +399,7 @@ private fun LazyListScope.entryRows(
     focus: EditorFocus,
     pinnedId: String?,
     editing: RowEditing,
+    partAction: (OrderedBookRow) -> OrderEntryAction?,
     onAction: (entryId: String, OrderEntryAction) -> Unit,
 ) {
     itemsIndexed(items = rows, key = { _, row -> row.entryId }, contentType = { _, _ -> "entry" }) { index, row ->
@@ -327,6 +409,7 @@ private fun LazyListScope.entryRows(
             row = row,
             index = index,
             count = rows.size,
+            partAction = partAction(row),
             drag = drag,
             focus = focus.rowOf(row.entryId),
             editing = editing,
@@ -484,7 +567,7 @@ private fun NoBooks() {
  * spoken it is taken away, so that a screen reader moving through the screen later doesn't land on old news.
  */
 @Composable
-private fun Announcement(text: String) {
+internal fun Announcement(text: String) {
     var spoken by remember { mutableStateOf("") }
     LaunchedEffect(text) {
         spoken = text

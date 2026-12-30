@@ -23,7 +23,6 @@ import listenup.composeapp.generated.resources.common_cancel
 import listenup.composeapp.generated.resources.common_create
 import listenup.composeapp.generated.resources.series_order_name_label
 import listenup.composeapp.generated.resources.series_order_new
-import listenup.composeapp.generated.resources.series_order_new_note
 import listenup.composeapp.generated.resources.series_order_new_note_flat
 import org.jetbrains.compose.resources.stringResource
 
@@ -35,7 +34,6 @@ import org.jetbrains.compose.resources.stringResource
 internal fun NewReadingOrderDialog(
     state: NewOrderUi,
     seriesName: String,
-    hasSubSeries: Boolean,
     onCreate: (name: String) -> Unit,
     onNameEdited: () -> Unit,
     onDismiss: () -> Unit,
@@ -68,11 +66,7 @@ internal fun NewReadingOrderDialog(
                 modifier = Modifier.fillMaxWidth(),
             )
             Text(
-                text =
-                    stringResource(
-                        if (hasSubSeries) Res.string.series_order_new_note else Res.string.series_order_new_note_flat,
-                        seriesName,
-                    ),
+                text = stringResource(Res.string.series_order_new_note_flat, seriesName),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -133,7 +133,6 @@ class OpenPickerErrorsTest {
         composeRule.setContentWithAppMessages(errors) {
             if (isOpen) {
                 AddBooksSheet(
-                    seriesName = "Cosmere",
                     state = EditorFixtures.addBooks,
                     actions = ActionLog().actions.copy(onAddSelectedBooks = { errors.emit(offline) }),
                     onDismiss = {},

@@ -237,7 +237,7 @@ private fun PhoneBarContent(
             }
             MiniPrimaryButton(
                 primary = state.primary,
-                bookTitle = state.book.title,
+                bookTitle = state.shownTitle(),
                 onClick = onPrimary,
                 size = MiniPhonePlaySize,
                 playLabel = miniPlayLabel(line),
@@ -313,7 +313,7 @@ internal fun RowScope.MiniBody(
         }
         Column(Modifier.weight(1f)) {
             Text(
-                text = state.book.title,
+                text = state.shownTitle(),
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

@@ -222,7 +222,7 @@ private fun RowScope.ToolbarContent(
     }
     MiniPrimaryButton(
         primary = state.primary,
-        bookTitle = state.book.title,
+        bookTitle = state.shownTitle(),
         onClick = actions.onPrimary,
         size = IconButtonDefaults.mediumContainerSize(IconButtonDefaults.IconButtonWidthOption.Wide),
         playLabel = miniPlayLabel(line),

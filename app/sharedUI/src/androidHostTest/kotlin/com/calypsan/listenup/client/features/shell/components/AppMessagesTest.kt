@@ -6,18 +6,21 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.api.error.TransportError
+import com.calypsan.listenup.client.design.components.LocalNowPlayingInsets
 import com.calypsan.listenup.client.design.components.LocalSnackbarHostState
 import com.calypsan.listenup.client.design.theme.ListenUpTheme
-import com.calypsan.listenup.client.design.components.LocalNowPlayingInsets
 import com.calypsan.listenup.client.features.readingorder.ActionLog
 import com.calypsan.listenup.client.features.readingorder.EditorFixtures
 import com.calypsan.listenup.client.features.readingorder.ReadingOrderEditor
+import com.calypsan.listenup.client.presentation.readingorder.PartChooserUiState
 import com.calypsan.listenup.client.presentation.readingorder.ReadingOrderEditorEvent
 import com.calypsan.listenup.client.presentation.readingorder.RemovedBookToken
 import com.calypsan.listenup.core.error.ErrorBus
@@ -26,6 +29,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import org.junit.Rule
 import org.junit.Test
@@ -63,7 +67,9 @@ class AppMessagesTest {
                         ReadingOrderEditor(
                             state = EditorFixtures.ready(),
                             addBooks = MutableStateFlow(EditorFixtures.addBooks),
+                            chooser = PartChooserUiState.Closed,
                             events = events.receiveAsFlow(),
+                            partsAdded = emptyFlow(),
                             actions = ActionLog().actions,
                             onBack = {},
                             onGone = {},
@@ -98,12 +104,12 @@ class AppMessagesTest {
     fun `an error while the list of books is open is said in the list, and not again once it closes`() {
         showEditorOnTop()
         composeRule.onNodeWithText("Add books").performClick()
-        composeRule.onNodeWithText("Add books from Cosmere").assertExists()
+        composeRule.onNode(isHeading() and hasText("Add books")).assertExists()
 
         errors.emit(offline)
         awaitText(offlineMessage)
         snackbars.currentSnackbarData.shouldBeNull()
-        composeRule.onNodeWithText("Add books from Cosmere").assertExists()
+        composeRule.onNode(isHeading() and hasText("Add books")).assertExists()
         composeRule.mainClock.advanceTimeBy(2_000) // Time to read it.
 
         composeRule.onNodeWithText("Cancel").performClick()

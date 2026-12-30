@@ -22,19 +22,20 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
+import com.calypsan.listenup.client.features.nowplaying.components.PlayerCardOrTransport
 import com.calypsan.listenup.client.features.nowplaying.components.PlayerCover
-import com.calypsan.listenup.client.features.nowplaying.components.PlayerStateCard
-import com.calypsan.listenup.client.features.nowplaying.components.PlayerTitleBlock
 import com.calypsan.listenup.client.features.nowplaying.components.PlayerScrubber
 import com.calypsan.listenup.client.features.nowplaying.components.PlayerSettingsRow
+import com.calypsan.listenup.client.features.nowplaying.components.PlayerTitleBlock
 import com.calypsan.listenup.client.features.nowplaying.components.PlayerTopBar
 import com.calypsan.listenup.client.features.nowplaying.components.PlayerTransport
-import com.calypsan.listenup.client.presentation.player.SleepCountdowns
 import com.calypsan.listenup.client.presentation.player.PlayerCardAction
 import com.calypsan.listenup.client.presentation.player.PlayerCards
 import com.calypsan.listenup.client.presentation.player.PlayerMenuItem
 import com.calypsan.listenup.client.presentation.player.PlayerProgress
 import com.calypsan.listenup.client.presentation.player.PlayerUiState
+import com.calypsan.listenup.client.presentation.player.PlayingPartUiState
+import com.calypsan.listenup.client.presentation.player.SleepCountdowns
 
 /** Test tag on the player's cover, for layout tests that place it against the hinge. */
 internal const val NOW_PLAYING_COVER_TAG = "now_playing_cover"
@@ -89,7 +90,6 @@ internal fun TabletopNowPlaying(
     onRate: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val card = PlayerCards.of(state)
     val [upperHalfHeight, hingeThickness] =
         with(LocalDensity.current) {
             hingeBounds.top.coerceAtLeast(0).toDp() to hingeBounds.height.coerceAtLeast(0).toDp()
@@ -158,14 +158,18 @@ internal fun TabletopNowPlaying(
             val controlsWidth = Modifier.widthIn(max = CONTROLS_MAX_WIDTH).fillMaxWidth()
             PlayerScrubber(
                 progress = progress,
+                part = (state.partState() as? PlayingPartUiState.Playing)?.part,
                 isPlaying = state.isAudible,
                 isBusy = state.isBusy || !PlayerCards.allowsSeeking(state),
                 onSeek = onSeek,
                 modifier = controlsWidth,
             )
-            if (card != null) {
-                PlayerStateCard(card = card, onAction = onCardAction, onRate = onRate, modifier = controlsWidth)
-            } else {
+            PlayerCardOrTransport(
+                state = state,
+                onAction = onCardAction,
+                onRate = onRate,
+                modifier = controlsWidth,
+            ) {
                 PlayerTransport(
                     state = state,
                     onPrimary = onPrimary,

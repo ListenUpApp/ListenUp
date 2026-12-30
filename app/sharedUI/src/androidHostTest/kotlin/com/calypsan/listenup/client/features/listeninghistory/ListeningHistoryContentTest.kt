@@ -122,7 +122,7 @@ class ListeningHistoryContentTest {
     fun `an ordinary row draws its facts on two lines`() {
         show(ready())
         composeRule.onNodeWithText("9:41–10:38$PM · 1.5× · on iPad", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithText("Ch 12 · 4:02 → Ch 14 · 0:31".noBreaks(), useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("Ch\u00A012 · 4:02 → Ch\u00A014 · 0:31".noBreaks(), useUnmergedTree = true).assertExists()
     }
 
     @Test
@@ -239,7 +239,7 @@ class ListeningHistoryContentTest {
             .assertExists()
         composeRule.onNodeWithText("Paused 6 min", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithText("Skipped to Ch\u00A013\u00A0·\u00A00:00", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithText("from Ch 12 · 35:32 · 10:08$PM", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("from Ch\u00A012 · 35:32 · 10:08$PM", useUnmergedTree = true).assertExists()
     }
 
     @Test

@@ -8713,6 +8713,39 @@
         }
       }
     },
+    "book.order_parts_in": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ in %2$@"
+          }
+        }
+      }
+    },
+    "book.order_parts_more": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@ and %3$d more"
+          }
+        }
+      }
+    },
+    "book.order_parts_two": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ and %2$@"
+          }
+        }
+      }
+    },
     "book.order_place": {
       "extractionState": "manual",
       "localizations": {
@@ -8720,6 +8753,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Book %1$d of %2$d in %3$@"
+          }
+        }
+      }
+    },
+    "book.order_row_parts_by": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · by %2$@"
           }
         }
       }
@@ -19136,7 +19180,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ch %1$d · %2$@"
+            "value": "Ch %1$d · %2$@"
           }
         }
       }
@@ -27809,6 +27853,17 @@
         }
       }
     },
+    "part.book_marked_finished_named": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ is marked as finished."
+          }
+        }
+      }
+    },
     "part.chapter_a11y": {
       "extractionState": "manual",
       "localizations": {
@@ -27837,7 +27892,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ch %1$@"
+            "value": "Ch %1$@"
           }
         }
       }
@@ -27930,6 +27985,17 @@
         }
       }
     },
+    "part.heard_every_named": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You've heard every part of %1$@."
+          }
+        }
+      }
+    },
     "part.keep_playing": {
       "extractionState": "manual",
       "localizations": {
@@ -27937,6 +28003,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keep playing the book"
+          }
+        }
+      }
+    },
+    "part.keep_playing_named": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep playing %1$@"
+          }
+        }
+      }
+    },
+    "part.keep_playing_named_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep Playing %1$@"
           }
         }
       }
@@ -28150,6 +28238,28 @@
         }
       }
     },
+    "part.show_all_chapters": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show all chapters"
+          }
+        }
+      }
+    },
+    "part.show_its_chapters": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show only this part"
+          }
+        }
+      }
+    },
     "part.start": {
       "extractionState": "manual",
       "localizations": {
@@ -28168,6 +28278,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Start of %1$@"
+          }
+        }
+      }
+    },
+    "part.start_over": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start over"
+          }
+        }
+      }
+    },
+    "part.start_over_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start Over"
           }
         }
       }
@@ -28421,6 +28553,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Makes it the last chapter."
+          }
+        }
+      }
+    },
+    "part_chooser.name_too_long": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use %1$d characters or fewer."
           }
         }
       }
@@ -34255,6 +34398,17 @@
         }
       }
     },
+    "series.order_added_mixed_undo_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo: added %1$d to the order"
+          }
+        }
+      }
+    },
     "series.order_added_one": {
       "extractionState": "manual",
       "localizations": {
@@ -34284,6 +34438,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Added %1$d parts"
+          }
+        }
+      }
+    },
+    "series.order_added_parts_undo_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo: added %1$d parts"
+          }
+        }
+      }
+    },
+    "series.order_added_undo_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo: added %1$@"
           }
         }
       }

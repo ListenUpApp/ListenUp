@@ -15,21 +15,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import com.calypsan.listenup.client.features.nowplaying.isAudible
-import com.calypsan.listenup.client.features.nowplaying.isBusy
 import com.calypsan.listenup.client.features.nowplaying.components.PLAYER_COVER_TAG
+import com.calypsan.listenup.client.features.nowplaying.components.PlayerCardOrTransport
 import com.calypsan.listenup.client.features.nowplaying.components.PlayerCover
 import com.calypsan.listenup.client.features.nowplaying.components.PlayerScrubber
 import com.calypsan.listenup.client.features.nowplaying.components.PlayerSettingsRow
-import com.calypsan.listenup.client.features.nowplaying.components.PlayerStateCard
 import com.calypsan.listenup.client.features.nowplaying.components.PlayerTitleBlock
 import com.calypsan.listenup.client.features.nowplaying.components.PlayerTransport
+import com.calypsan.listenup.client.features.nowplaying.isAudible
+import com.calypsan.listenup.client.features.nowplaying.isBusy
+import com.calypsan.listenup.client.features.nowplaying.partState
 import com.calypsan.listenup.client.presentation.player.PlayerCard
 import com.calypsan.listenup.client.presentation.player.PlayerCardAction
 import com.calypsan.listenup.client.presentation.player.PlayerCards
 import com.calypsan.listenup.client.presentation.player.PlayerProgress
 import com.calypsan.listenup.client.presentation.player.PlayerUiState
 import com.calypsan.listenup.client.presentation.player.PlayerViewModel
+import com.calypsan.listenup.client.presentation.player.PlayingPartUiState
 import com.calypsan.listenup.client.presentation.player.SleepCountdowns
 
 /** Test tag on the reader's listening pane. */
@@ -127,19 +129,18 @@ internal fun ReaderListeningPane(
             )
             PlayerScrubber(
                 progress = progress,
+                part = (state.partState() as? PlayingPartUiState.Playing)?.part,
                 isPlaying = state.isAudible,
                 isBusy = state.isBusy || card is PlayerCard.Problem,
                 onSeek = actions.onSeek,
                 modifier = Modifier.fillMaxWidth(),
             )
-            if (card != null) {
-                PlayerStateCard(
-                    card = card,
-                    onAction = actions.onCardAction,
-                    onRate = actions.onRate,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            } else {
+            PlayerCardOrTransport(
+                state = state,
+                onAction = actions.onCardAction,
+                onRate = actions.onRate,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     PlayerTransport(
                         state = state,
