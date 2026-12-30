@@ -3,7 +3,6 @@ package com.calypsan.listenup.client.navigation
 import android.content.Context
 import android.os.Looper
 import androidx.activity.ComponentActivity
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -163,9 +162,15 @@ class SharedTelevisionTest {
                 }
             }
             single {
-                mock<ServerConfig>(MockMode.autoUnit).also { everySuspend { it.getServerUrl() } returns null }
+                mock<ServerConfig>(MockMode.autoUnit).also { config ->
+                    everySuspend { config.getServerUrl() } returns null
+                }
             }
-            single { mock<LogoutUseCase>().also { everySuspend { it.invoke() } calls { calls += "session ended" } } }
+            single {
+                mock<LogoutUseCase>().also { logout ->
+                    everySuspend { logout.invoke() } calls { calls += "session ended" }
+                }
+            }
             viewModel { settings(serverConfig = get(), logout = get(), errorBus = get()) }
         }
 
@@ -184,35 +189,41 @@ class SharedTelevisionTest {
             )
         return SettingsViewModel(
             libraryPreferences =
-                mock<LibraryPreferences>().also {
-                    everySuspend { it.getIgnoreTitleArticles() } returns true
-                    everySuspend { it.getHideSingleBookSeries() } returns true
+                mock<LibraryPreferences>().also { library ->
+                    everySuspend { library.getIgnoreTitleArticles() } returns true
+                    everySuspend { library.getHideSingleBookSeries() } returns true
                 },
             localPreferences =
-                mock<LocalPreferences>().also {
-                    every { it.themeMode } returns MutableStateFlow(ThemeMode.SYSTEM)
-                    every { it.dynamicColorsEnabled } returns MutableStateFlow(true)
-                    every { it.autoRewindEnabled } returns MutableStateFlow(true)
-                    every { it.wifiOnlyDownloads } returns MutableStateFlow(true)
-                    every { it.hapticFeedbackEnabled } returns MutableStateFlow(true)
+                mock<LocalPreferences>().also { local ->
+                    every { local.themeMode } returns MutableStateFlow(ThemeMode.SYSTEM)
+                    every { local.dynamicColorsEnabled } returns MutableStateFlow(true)
+                    every { local.autoRewindEnabled } returns MutableStateFlow(true)
+                    every { local.wifiOnlyDownloads } returns MutableStateFlow(true)
+                    every { local.hapticFeedbackEnabled } returns MutableStateFlow(true)
                 },
             userPreferencesRepository =
-                mock<UserPreferencesRepository>().also {
-                    every { it.observePreferences() } returns flowOf(synced)
-                    everySuspend { it.getPreferences() } returns AppResult.Success(synced)
+                mock<UserPreferencesRepository>().also { preferences ->
+                    every { preferences.observePreferences() } returns flowOf(synced)
+                    everySuspend { preferences.getPreferences() } returns AppResult.Success(synced)
                 },
             instanceRepository =
-                mock<InstanceRepository>().also {
-                    everySuspend { it.getServerInfo(any()) } returns Failure(Exception("Not configured"))
+                mock<InstanceRepository>().also { instance ->
+                    everySuspend { instance.getServerInfo(any()) } returns Failure(Exception("Not configured"))
                 },
             serverConfig = serverConfig,
             logoutUseCase = logout,
             hardcoverRepository =
-                mock<HardcoverRepository>().also { every { it.observeConnection() } returns emptyFlow() },
+                mock<HardcoverRepository>().also { hardcover ->
+                    every { hardcover.observeConnection() } returns emptyFlow()
+                },
             permissionsRepository =
-                mock<PermissionsRepository>().also { every { it.observeCan(any()) } returns flowOf(false) },
+                mock<PermissionsRepository>().also { permissions ->
+                    every { permissions.observeCan(any()) } returns flowOf(false)
+                },
             assistantAccess =
-                mock<AssistantAccessPreference>().also { every { it.assistantAccessEnabled } returns flowOf(false) },
+                mock<AssistantAccessPreference>().also { assistants ->
+                    every { assistants.assistantAccessEnabled } returns flowOf(false)
+                },
             appVersion = "0.12.0",
             errorBus = errorBus,
             appScope = processScope,
@@ -294,7 +305,7 @@ class SharedTelevisionTest {
         button(THEO).choose()
         composeRule.waitUntil(timeoutMillis = 10_000) {
             shadowOf(Looper.getMainLooper()).idle()
-            (profiles.screens.screen.value as? DeviceScreen.EnterPin)?.face?.name == THEO
+            (profiles.screens.screen.value as? DeviceScreen.EnterPin)?.run { face.name } == THEO
         }
     }
 

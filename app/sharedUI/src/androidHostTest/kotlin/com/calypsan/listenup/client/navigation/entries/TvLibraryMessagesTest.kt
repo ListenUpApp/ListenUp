@@ -49,6 +49,7 @@ class TvLibraryMessagesTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val calls = mutableListOf<String>()
+    private var readiness by mutableStateOf<LibraryReadiness>(LibraryReadiness.Ready)
 
     private fun show(content: @Composable () -> Unit) {
         composeRule.showForPicture(isDark = false) { OnTelevision(content) }
@@ -128,8 +129,6 @@ class TvLibraryMessagesTest {
         showNoLibrary(isShared = false)
         composeRule.activity.onBackPressedDispatcher.hasEnabledCallbacks() shouldBe false
     }
-
-    private var readiness by mutableStateOf<LibraryReadiness>(LibraryReadiness.Ready)
 
     private fun showGate() =
         show {
