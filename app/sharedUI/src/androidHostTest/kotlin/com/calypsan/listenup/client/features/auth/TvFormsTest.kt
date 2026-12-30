@@ -1,5 +1,8 @@
 package com.calypsan.listenup.client.features.auth
 
+import io.kotest.matchers.floats.shouldBeGreaterThanOrEqual
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.onNodeWithContentDescription
 import com.calypsan.listenup.client.presentation.auth.LoginErrorType
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performImeAction
@@ -96,6 +99,17 @@ class TvFormsTest {
         picture("android-tv-password-form-end")
         composeRule.press("OK")
         calls shouldContainExactly ["sign in", "change server"]
+    }
+
+    @Test
+    fun `an icon in a field stands in from its edge, as on a phone`() {
+        show { SignIn() }
+        val field = composeRule.onNodeWithText("Password").fetchSemanticsNode().boundsInRoot
+        val label = composeRule.onNodeWithText("Password", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val room = with(composeRule.density) { 48.dp.toPx() }
+        label.left - field.left shouldBeGreaterThanOrEqual room
+        val eye = composeRule.onNodeWithContentDescription("Show password").fetchSemanticsNode().boundsInRoot
+        (field.right - eye.center.x).roundToInt() shouldBe (room / 2).roundToInt()
     }
 
     @Test
