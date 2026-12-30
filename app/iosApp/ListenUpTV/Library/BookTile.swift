@@ -60,7 +60,7 @@ struct CoverProgress: View {
     }
 }
 
-/// A cover whole on a square, however tall it is, or a plain tile with the book's name where there is none.
+/// A cover whole on a square, however tall it is, or a plain tile with the book's name until it is there.
 struct CoverSquare: View {
     let book: BookRow
     var cornerRadius = Radius.l
@@ -78,7 +78,7 @@ struct CoverSquare: View {
                 LazyImage(request: request) { state in
                     if let image = state.image {
                         image.resizable().scaledToFit()
-                    } else if state.error != nil || hasNoCover {
+                    } else if isReady {
                         name
                     }
                 }
@@ -89,8 +89,8 @@ struct CoverSquare: View {
             .onDisappear { isOnScreen = false }
     }
 
-    /// Whether there is nowhere to load a cover from, once the tile is ready to show one.
-    private var hasNoCover: Bool { width > 0 && isOnScreen && request == nil }
+    /// Whether the tile can ask for its cover. One that is still in memory shows at once, without the name before it.
+    private var isReady: Bool { width > 0 && isOnScreen }
 
     private var name: some View {
         VStack(alignment: .leading) {
@@ -107,12 +107,13 @@ struct CoverSquare: View {
     /// Nil until the tile has a size, so that covers are only ever kept as small as they are shown, and nil again once
     /// it has scrolled away.
     private var request: ImageRequest? {
-        guard width > 0, isOnScreen else { return nil }
+        guard isReady else { return nil }
         return CoverImageRequest.book(
             bookId: book.id,
             coverPath: book.coverPath,
             coverHash: book.coverHash,
             targetPixels: (width * displayScale).rounded(),
+            isShownWhole: true,
             serverBase: ImageServerBase.shared.url
         )
     }

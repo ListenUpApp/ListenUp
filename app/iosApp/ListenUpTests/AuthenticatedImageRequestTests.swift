@@ -1,6 +1,7 @@
 import Nuke
 import Foundation
 import Testing
+import UIKit
 @testable import ListenUp
 
 /// Pins the pure surface of the shared image-request core that `CoverImageRequest` and
@@ -17,6 +18,16 @@ struct AuthenticatedImageRequestTests {
         let processors = AuthenticatedImageRequest.processors(targetPixels: 240)
         #expect(processors.count == 1)
         #expect(processors.first is ImageProcessors.Resize)
+    }
+
+    @Test func aTallCoverInASquareIsKeptNoLargerThanItIsShown() throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let tall = UIGraphicsImageRenderer(size: CGSize(width: 200, height: 400), format: format).image { _ in }
+        let processor = try #require(AuthenticatedImageRequest.processors(fittingSquare: 100).first)
+        let shown = try #require(processor.process(tall)?.cgImage)
+        #expect(shown.width == 50)
+        #expect(shown.height == 100)
     }
 
     @Test func localFileRequestPointsAtTheFilePath() {
