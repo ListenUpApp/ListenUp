@@ -102,7 +102,9 @@ internal class ReconnectionSupervisor(
                         reportProbe(true)
                         val connectedId = serverConfig.getConnectedServerId()
                         val serverId = probe.data.serverInfo.instanceId
-                        if (connectedId != null && serverId != connectedId) {
+                        // Somebody may have chosen another server while this one was being asked.
+                        val isStillActive = serverConfig.getActiveUrl() == active
+                        if (isStillActive && connectedId != null && serverId != connectedId) {
                             logger.info { "Server instance changed ($connectedId -> $serverId); re-auth required" }
                             // Adopt it the way any connect path does: a local sign-out (clean library,
                             // downloads kept) and the new identity recorded. Clearing only the tokens
