@@ -140,6 +140,14 @@
 .tport-pill.quiet { background:transparent; color:inherit; border:1px solid var(--outline); }
 @media (hover: hover) { .tport-pill.quiet:hover { background:var(--surface-2); } }
 
+/* A desktop's bar is one row. The three groups grow in the same 1:2:1 from smaller bases, so they are as wide as ever
+   where there is room, and where there is not the longest speed and an armed timer still leave Open beside them. */
+@media (min-width: 1024px) {
+  .tport-body { flex-basis:180px; }
+  .tport-mid { flex-basis:260px; }
+  .tport-settings { flex-basis:160px; }
+}
+
 /* The rail form. ONE mechanism, two triggers: the manual .clpsd class (>=1280 preference)
    and the narrow-viewport media query below, which forces it. Keep the two blocks identical. */
 .sidebar.clpsd { width:76px; padding:var(--sp-16) 14px; align-items:center; }
