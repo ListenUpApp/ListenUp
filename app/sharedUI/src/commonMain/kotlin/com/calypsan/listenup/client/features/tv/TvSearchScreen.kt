@@ -1,12 +1,15 @@
 package com.calypsan.listenup.client.features.tv
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +17,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
@@ -25,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -43,6 +50,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -511,7 +519,7 @@ private fun Found(
             cover = CoverWhileTyping,
             places = places,
             actions = actions,
-            right = null,
+            others = null,
             modifier = Modifier.padding(top = 31.dp),
         )
         return
@@ -535,7 +543,7 @@ private fun Found(
         }
     }
     // The first of the lists, whichever stands nearest.
-    val right =
+    val firstOther =
         when {
             content.series.isNotEmpty() -> places.requester(SERIES)
             content.people.isNotEmpty() -> places.requester(PEOPLE)
@@ -557,7 +565,7 @@ private fun Found(
                     cover = CoverForLargeText,
                     places = places,
                     actions = actions,
-                    right = null,
+                    others = null,
                 )
             }
             others(Modifier.padding(horizontal = TvEdge))
@@ -570,7 +578,7 @@ private fun Found(
                     cover = CoverBesideOthers,
                     places = places,
                     actions = actions,
-                    right = right,
+                    others = firstOther,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -579,7 +587,8 @@ private fun Found(
                     Modifier.padding(start = TvEdge).width(OthersWidth * 2)
                 } else {
                     Modifier.padding(end = 30.dp).width(OthersWidth)
-                },
+                }.verticalScroll(rememberScrollState())
+                    .padding(bottom = 27.dp),
             )
         }
     }
@@ -591,50 +600,65 @@ private fun FoundBooks(
     cover: Dp,
     places: TvPlaces,
     actions: TvSearchActions,
-    right: FocusRequester?,
+    others: FocusRequester?,
     modifier: Modifier = Modifier,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = modifier) {
         TvHeading(stringResource(Res.string.library_books), Modifier.padding(start = TvEdge))
-        BookRow(books = books, cover = cover, places = places, actions = actions, right = right)
+        BookRow(books = books, cover = cover, places = places, actions = actions, others = others)
     }
 }
 
+/**
+ * Every book that was found, side by side.
+ *
+ * @param others The first of the other kinds, where they stand beside the books: right of the last book, and down from
+ *   any, so that a long row need not be gone through to reach them.
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun BookRow(
     books: List<TvBook>,
     cover: Dp,
     places: TvPlaces,
     actions: TvSearchActions,
-    right: FocusRequester?,
+    others: FocusRequester?,
     modifier: Modifier = Modifier,
 ) {
     val keys = books.map { it.id }
     val place = places.itemOf(BOOKS, keys)
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(TvGap),
-        modifier = modifier.padding(horizontal = TvEdge).tvRow(places, BOOKS),
-    ) {
-        books.forEachIndexed { index, book ->
-            BookCell(
-                cell = TvCell(book, under = book.authors?.let(TvUnder::Words)),
-                size = cover,
-                onClick = { actions.openBook(book.id) },
-                modifier =
-                    Modifier
-                        .tvItem(
-                            places = places,
-                            row = BOOKS,
-                            item = book.id,
-                            isPlace = book.id == place,
-                            ends =
-                                RowEnds(
-                                    isFirst = index == 0,
-                                    isLast = index == books.lastIndex && right == null,
-                                ),
-                        ).focusProperties { if (index == books.lastIndex && right != null) this.right = right }
-                        .heightIn(min = cellHeight(cover)),
-            )
+    // Other words find other books, and those are looked at from the best one on.
+    val scroll = rememberSaveable(keys, saver = LazyListState.Saver) { LazyListState() }
+    val margin = with(LocalDensity.current) { TvEdge.toPx() }
+    CompositionLocalProvider(LocalBringIntoViewSpec provides remember(margin) { ClearOfEdges(margin) }) {
+        LazyRow(
+            state = scroll,
+            contentPadding = PaddingValues(horizontal = TvEdge),
+            horizontalArrangement = Arrangement.spacedBy(TvGap),
+            modifier = modifier.fillMaxWidth().tvRow(places, BOOKS),
+        ) {
+            itemsIndexed(books, key = { _, book -> book.id }) { index, book ->
+                val isLast = index == books.lastIndex
+                BookCell(
+                    cell = TvCell(book, under = book.authors?.let(TvUnder::Words)),
+                    size = cover,
+                    onClick = { actions.openBook(book.id) },
+                    modifier =
+                        Modifier
+                            .tvItem(
+                                places = places,
+                                row = BOOKS,
+                                item = book.id,
+                                isPlace = book.id == place,
+                                ends = RowEnds(isFirst = index == 0, isLast = isLast && others == null),
+                            ).focusProperties {
+                                if (others != null) {
+                                    down = others
+                                    if (isLast) right = others
+                                }
+                            }.heightIn(min = cellHeight(cover)),
+                )
+            }
         }
     }
 }
