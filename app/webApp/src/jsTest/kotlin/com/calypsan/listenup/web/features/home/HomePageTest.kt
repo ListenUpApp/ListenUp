@@ -224,6 +224,28 @@ class HomePageTest :
             babel.getAttribute("aria-label").orEmpty() shouldStartWith "Babel"
         }
 
+        test("a story that is up next goes by its own name, and says the book it is from") {
+            fun card(name: String): HTMLElement {
+                val next =
+                    upNextCard(
+                        title = "Winter Tales",
+                        orderName = "By lamplight",
+                        number = 1,
+                        part = BookPart("ferry", name),
+                    )
+                return homePage(readyHome(upNext = [next])).querySelector(".home-card") as HTMLElement
+            }
+            val ferry = card("The Ferry")
+            ferry.getAttribute("aria-label") shouldBe "Up next in By lamplight: The Ferry, from Winter Tales, 1 of 12"
+            ferry.querySelector(".home-up-next")?.textContent shouldBe "Up next · 1 of 12"
+            ferry.querySelector(".home-card-t")?.textContent shouldBe "The Ferry"
+            ferry.querySelector(".home-card-a")?.textContent shouldBe "from Winter Tales"
+
+            val namesake = card("winter tales")
+            namesake.querySelector(".home-card-a")?.textContent shouldBe "Part of the book"
+            namesake.getAttribute("aria-label") shouldBe "Up next in By lamplight: winter tales, Part of the book, 1 of 12"
+        }
+
         test("Up next alone still draws Continue listening") {
             val host = homePage(readyHome(upNext = [upNextCard()]))
 

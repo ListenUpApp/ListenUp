@@ -3,6 +3,7 @@ package com.calypsan.listenup.web.features.home
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.client.domain.DayBucket
 import com.calypsan.listenup.client.domain.GenreShare
+import com.calypsan.listenup.client.domain.model.BookPart
 import com.calypsan.listenup.client.domain.model.BookPartInProgress
 import com.calypsan.listenup.client.domain.model.ContinueListeningBook
 import com.calypsan.listenup.client.domain.model.ContinueListeningItem
@@ -88,6 +89,7 @@ internal fun upNextCard(
     orderName: String = "Ultimate Read Order",
     number: Int = 8,
     total: Int = 12,
+    part: BookPart? = null,
 ): UpNextCard =
     UpNextCard(
         orderId = "order-$bookId",
@@ -102,6 +104,7 @@ internal fun upNextCard(
         coverPath = null,
         coverHash = null,
         isDownloaded = false,
+        part = part,
     )
 
 /** A shelf with enough shape for Home to render a card for it. */

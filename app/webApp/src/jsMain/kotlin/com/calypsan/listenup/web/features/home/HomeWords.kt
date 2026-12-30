@@ -1,5 +1,7 @@
 package com.calypsan.listenup.web.features.home
 
+import com.calypsan.listenup.client.domain.readingorder.partNote
+import com.calypsan.listenup.web.features.readingorder.words
 import com.calypsan.listenup.client.domain.model.UpNextCard
 import com.calypsan.listenup.client.presentation.home.TimeOfDay
 import com.calypsan.listenup.client.presentation.home.groupedCount
@@ -62,7 +64,7 @@ internal object HomeWords {
     fun from(
         part: String,
         book: String,
-    ): String = if (part == book) "Part of the book" else "from $book"
+    ): String = partNote(part, book).words()
 
     /** "Up next · 8 of 12": an Up next card's place in its reading order. */
     fun upNextPlace(
@@ -70,9 +72,15 @@ internal object HomeWords {
         total: Int,
     ): String = "Up next · $number of $total"
 
-    /** "Up next in Ultimate Read Order: The Alloy of Law, book 8 of 12": an Up next card's accessible name. */
-    fun upNextLabel(card: UpNextCard): String =
-        "Up next in ${card.orderName}: ${card.title}, book ${card.number} of ${card.total}"
+    /**
+     * An Up next card's accessible name: "Up next in By lamplight: Spring Tales, book 8 of 12", or for a story
+     * "Up next in By lamplight: The Ferry, from Winter Tales, 1 of 12".
+     */
+    fun upNextLabel(card: UpNextCard): String {
+        val what =
+            card.part?.let { "${it.name}, ${from(part = it.name, book = card.title)}," } ?: "${card.title}, book"
+        return "Up next in ${card.orderName}: $what ${card.number} of ${card.total}"
+    }
 
     /** "Play next book: Words of Radiance" — the button's accessible name. */
     fun playNextBook(title: String): String = "$PLAY_NEXT_BOOK: $title"
