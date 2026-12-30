@@ -41,6 +41,8 @@ internal sealed interface LibraryPhoto {
 internal class ProfilePhotos(
     private val deviceDir: Path,
     private val registry: ProfileRegistry,
+    /** Keeps a folder the server can fill again out of backups, on platforms that need telling. Called before a write. */
+    private val markServerRecoverable: (Path) -> Unit = {},
 ) {
     /** Brings [home]'s copy up to date with [photo]. A copy that can't be made leaves the one before it. */
     suspend fun keep(
@@ -87,7 +89,9 @@ internal class ProfilePhotos(
             val version = photoVersionOf(bytes)
             val file = fileOf(home, version)
             if (!SystemFileSystem.exists(file)) {
-                SystemFileSystem.createDirectories(folderOf(home))
+                val folder = folderOf(home)
+                SystemFileSystem.createDirectories(folder)
+                markServerRecoverable(folder)
                 val next = Path("$file.next")
                 SystemFileSystem.sink(next).buffered().use { it.write(bytes) }
                 SystemFileSystem.atomicMove(next, file)

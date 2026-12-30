@@ -10,6 +10,7 @@ import com.calypsan.listenup.client.data.profile.ProfileUi
 import com.calypsan.listenup.client.data.profile.SharedDevice
 import com.calypsan.listenup.client.data.profile.keptProfileList
 import com.calypsan.listenup.client.data.repository.AppleNetworkMonitor
+import com.calypsan.listenup.client.download.excludeFromBackup
 import com.calypsan.listenup.client.presentation.profiles.DeviceScreens
 import com.calypsan.listenup.core.AppleSecureStorage
 import com.calypsan.listenup.core.appCoroutineExceptionHandler
@@ -69,7 +70,12 @@ object IosProfiles {
                 },
             storage = storage,
             eraser = ProfileEraser(deviceDir, storage, Path(originalDatabasePath())),
-            photos = ProfilePhotos(deviceDir, registry),
+            photos =
+                ProfilePhotos(
+                    deviceDir = deviceDir,
+                    registry = registry,
+                    markServerRecoverable = { folder -> val _ = excludeFromBackup(folder.toString()) },
+                ),
             scope = scope,
             openAtStart = registry.atStart(alwaysAsksWhoIsListening),
             alwaysAsks = alwaysAsksWhoIsListening,
