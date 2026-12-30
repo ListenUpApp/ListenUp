@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.tv
 
+import io.kotest.assertions.withClue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -90,6 +91,15 @@ class TvBannerTest {
 
     private fun press(vararg keys: String) = composeRule.press(*keys)
 
+    private fun assertOn(text: String) {
+        val here =
+            composeRule
+                .onAllNodes(isFocused())
+                .fetchSemanticsNodes()
+                .map { it.boundsInRoot to it.config }
+        withClue("the focus is on $here") { text(text).assertIsFocused() }
+    }
+
     private fun text(text: String) = composeRule.onNodeWithText(text)
 
     private fun picture(name: String) {
@@ -115,8 +125,10 @@ class TvBannerTest {
     @Test
     fun `Up from the menu row reaches it, OK works it and Down leaves it`() {
         show(ConnectionHealthUi.SessionExpired)
-        press("Up", "Up")
-        text("Sign in").assertIsFocused()
+        press("Up")
+        assertOn("Library")
+        press("Up")
+        assertOn("Sign in")
         picture("android-tv-signed-out-focused")
         press("OK", "Down")
         text("Sign in").assertIsNotFocused()
@@ -128,7 +140,7 @@ class TvBannerTest {
     fun `dismissed, it gives the focus back to the page`() {
         show(outdated)
         press("Up", "Up")
-        text("Dismiss").assertIsFocused()
+        assertOn("Dismiss")
         picture("android-tv-update-available")
         press("OK")
         text("Dismiss").assertDoesNotExist()

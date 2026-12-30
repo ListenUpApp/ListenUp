@@ -85,7 +85,7 @@ class JoinNavigationTest {
     @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi-notouch-dpad")
     fun `the remote's Back drops the invite, and stays in the app`() {
         showInvite()
-        composeRule.onNodeWithText("books.example.com", substring = true).assertIsDisplayed()
+        composeRule.onNode(hasText("books.example.com")).assertIsDisplayed()
 
         composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
         composeRule.waitForIdle()
