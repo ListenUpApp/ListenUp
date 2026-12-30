@@ -43,7 +43,6 @@ app/sharedLogic/src/androidMain/kotlin/com/calypsan/listenup/client/download/Dow
 app/sharedLogic/src/appleMain/kotlin/com/calypsan/listenup/client/di/Koin.apple.kt 1
 app/sharedLogic/src/appleMain/kotlin/com/calypsan/listenup/client/download/AppleDownloadService.kt 1
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/core/error/ErrorMapper.kt 1
-app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/data/auth/AuthFailureObserver.kt 1
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/data/local/db/Daos.kt 1
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/data/local/db/PlaybackPositionDao.kt 5
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/data/remote/ApiClientFactory.kt 4

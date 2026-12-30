@@ -336,12 +336,12 @@ class SharedDeviceE2ETest :
         }
 
         test("somebody alone keeps everything too, until they sign in to the other server") {
-            onSharedDevice(url = null) {
-                current.adopt(server.url)
-                current.signIn("anna")
-                current.makeShelf("Anna's")
-                ProfileServer().use { newServer ->
-                    newServer.hasAnnaAndBen()
+            ProfileServer().use { newServer ->
+                newServer.hasAnnaAndBen()
+                onSharedDevice(url = null) {
+                    current.adopt(server.url)
+                    current.signIn("anna")
+                    current.makeShelf("Anna's")
                     current.answersAt(newServer.url)
                     current.isRefused()
 
@@ -534,6 +534,7 @@ class SharedDeviceE2ETest :
         }
     })
 
+/** Not while somebody's library is open: this opens another graph, and closing it ends that library's jobs too. */
 private suspend fun ProfileServer.hasAnnaAndBen() =
     ProfileDevice().use { device ->
         device.use(ProfileHome.Original, url) {
