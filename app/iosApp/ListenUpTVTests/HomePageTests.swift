@@ -156,20 +156,37 @@ struct HomePageTests {
 
     @Test func theFocusGoesToTheFirstCardAsCoversComeAndAsTheLibraryDoes() {
         let landing = HomeLanding()
-        #expect(!landing.isDue(from: .loading, to: arriving, isOnCard: false))
-        #expect(landing.isDue(from: arriving, to: soFar, isOnCard: false))
-        #expect(landing.isDue(from: soFar, to: whole, isOnCard: false))
-        #expect(landing.isDue(from: .loading, to: whole, isOnCard: false))
-        #expect(!landing.isDue(from: soFar, to: soFar, isOnCard: false))
-        #expect(!landing.isDue(from: whole, to: whole, isOnCard: false))
+        #expect(!landing.isDue(from: .loading, to: arriving, isHere: false))
+        #expect(landing.isDue(from: arriving, to: soFar, isHere: false))
+        #expect(landing.isDue(from: soFar, to: whole, isHere: false))
+        #expect(landing.isDue(from: .loading, to: whole, isHere: false))
+        #expect(!landing.isDue(from: soFar, to: soFar, isHere: false))
+        #expect(!landing.isDue(from: whole, to: whole, isHere: false))
     }
 
     @Test func whoeverMovedTheFocusKeepsIt() {
         var landing = HomeLanding()
         landing.personMoved()
-        #expect(!landing.isDue(from: arriving, to: whole, isOnCard: false))
+        #expect(!landing.isDue(from: arriving, to: whole, isHere: false))
         // The card they were on is gone with the page it was on.
-        #expect(landing.isDue(from: soFar, to: whole, isOnCard: true))
+        #expect(landing.isDue(from: soFar, to: whole, isHere: true))
+    }
+
+    @Test func openingTheSidebarIsMoving() {
+        let start = ContinuousClock.now
+        var landing = HomeLanding()
+        landing.pageChanged(from: .loading, to: arriving, at: start)
+        landing.pageChanged(from: arriving, to: arriving, at: start + .seconds(3))
+        landing.focusLeft(at: start + .seconds(3))
+        #expect(!landing.isDue(from: arriving, to: whole, isHere: false))
+    }
+
+    @Test func losingTheFocusToAnotherPageIsNotMoving() {
+        let start = ContinuousClock.now
+        var landing = HomeLanding()
+        landing.pageChanged(from: arriving, to: soFar, at: start)
+        landing.focusLeft(at: start + .milliseconds(50))
+        #expect(landing.isDue(from: soFar, to: whole, isHere: false))
     }
 
     @Test func aFailureSaysWhy() {

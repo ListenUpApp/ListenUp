@@ -238,13 +238,46 @@ enum HomePage: Equatable {
 /// put it.
 struct HomeLanding: Equatable {
     private var hasMoved = false
+    private var changedAt: ContinuousClock.Instant?
+
+    /// How soon after another page came the focus may leave because what had it is gone.
+    private static let settling: Duration = .milliseconds(500)
 
     mutating func personMoved() { hasMoved = true }
 
-    /// `isOnCard` is whether one of the cards on the page before has the focus: those make way for the rows.
-    func isDue(from before: HomePage, to page: HomePage, isOnCard: Bool) -> Bool {
-        guard !hasMoved || isOnCard else { return false }
+    mutating func pageChanged(from before: HomePage, to page: HomePage, at now: ContinuousClock.Instant) {
+        if before.shape != page.shape { changedAt = now }
+    }
+
+    /// The focus went from Home to the sidebar. With the page unchanged only the person can have done that.
+    mutating func focusLeft(at now: ContinuousClock.Instant) {
+        if changedAt.map({ now - $0 > Self.settling }) ?? true { hasMoved = true }
+    }
+
+    /// `isHere` is whether something on the page before has the focus: that makes way for what comes.
+    func isDue(from before: HomePage, to page: HomePage, isHere: Bool) -> Bool {
+        guard !hasMoved || isHere else { return false }
         return page.firstRow != nil && (before.firstRow == nil || (page.hasRows && !before.hasRows))
+    }
+}
+
+private extension HomePage {
+    /// What there is on the page to hold the focus.
+    enum Shape: Equatable {
+        case loading, failed, empty, rows
+        case arriving(hasCovers: Bool)
+        case stopped(hasCovers: Bool)
+    }
+
+    var shape: Shape {
+        switch self {
+        case .loading: .loading
+        case .failed: .failed
+        case .empty: .empty
+        case .rows: .rows
+        case .arriving(_, let soFar): .arriving(hasCovers: soFar != nil)
+        case .stopped(_, let soFar): .stopped(hasCovers: soFar != nil)
+        }
     }
 }
 
