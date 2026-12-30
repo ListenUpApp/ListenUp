@@ -52,10 +52,16 @@ import com.calypsan.listenup.client.design.components.LocalNowPlayingInsets
 import com.calypsan.listenup.client.design.components.LocalSnackbarHostState
 import com.calypsan.listenup.client.design.theme.ListenUpTheme
 import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import com.calypsan.listenup.client.features.seriesdetail.Cosmere
 import com.calypsan.listenup.client.features.shell.components.GlobalErrorSnackbar
 import com.calypsan.listenup.client.presentation.readingorder.AddBooksUiState
 import com.calypsan.listenup.client.presentation.readingorder.OrderDeletionUi
 import com.calypsan.listenup.client.presentation.readingorder.OrderFollowersUi
+import com.calypsan.listenup.client.presentation.readingorder.PartChooserEvent
+import com.calypsan.listenup.client.presentation.readingorder.PartChooserPurpose
+import com.calypsan.listenup.client.presentation.readingorder.PartChooserUiState
+import com.calypsan.listenup.client.presentation.readingorder.PartsAdded
+import com.calypsan.listenup.client.presentation.readingorder.PartsAddedToken
 import com.calypsan.listenup.client.presentation.readingorder.ReadingOrderEditorEvent
 import com.calypsan.listenup.client.presentation.readingorder.ReadingOrderEditorUiState
 import com.calypsan.listenup.client.presentation.readingorder.RemovedBookToken
@@ -100,6 +106,9 @@ class ReadingOrderEditorTest {
     private val events = Channel<ReadingOrderEditorEvent>(Channel.BUFFERED)
     private val eventFlow = events.receiveAsFlow()
     private val addBooks = MutableStateFlow<AddBooksUiState>(EditorFixtures.addBooks)
+    private var chooser by mutableStateOf<PartChooserUiState>(PartChooserUiState.Closed)
+    private val addedChannel = Channel<PartsAdded>(Channel.BUFFERED)
+    private val partsAdded = addedChannel.receiveAsFlow()
     private val snackbars = SnackbarHostState()
     private var state by mutableStateOf<ReadingOrderEditorUiState>(EditorFixtures.ready())
     private var isOpen by mutableStateOf(true)
@@ -144,7 +153,9 @@ class ReadingOrderEditorTest {
                                 ReadingOrderEditor(
                                     state = state,
                                     addBooks = addBooks,
+                                    chooser = chooser,
                                     events = eventFlow,
+                                    partsAdded = partsAdded,
                                     actions = actions,
                                     onBack = { backs++ },
                                     onGone = { gone += it },
@@ -189,6 +200,92 @@ class ReadingOrderEditorTest {
     }
 
     private fun openMenu(title: String) = composeRule.onNodeWithContentDescription("Options for $title").performClick()
+
+    // ── Parts of books ──────────────────────────────────────────────────────────
+
+    private fun openChooser(entryId: String) = "chooser:${PartChooserEvent.OpenForRow(entryId)}"
+
+    private val dividable get() = EditorFixtures.ready().copy(dividableBooks = [Cosmere.finalEmpire.id])
+
+    @Test
+    fun `a book with chapters offers a part of it, in its menu and to a screen reader`() {
+        render(dividable)
+
+        openMenu("The Final Empire")
+        composeRule.onNodeWithText("Add part of this book…").performClick()
+        composeRule.waitForIdle()
+        log.calls shouldBe [openChooser("fe")]
+        actionLabels("The Final Empire") shouldContain "Add part of this book…"
+        actionLabels("Elantris").contains("Add part of this book…") shouldBe false
+    }
+
+    @Test
+    fun `the chooser takes the editor's place, and gives it back with the row the reader came from`() {
+        render(dividable)
+        runAction("The Final Empire", "Add part of this book…")
+
+        chooser = ChooserFixtures.chapters(first = 1)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Choose chapters").assertIsDisplayed()
+        composeRule.onNodeWithText("Edit reading order").assertDoesNotExist()
+
+        chooser = PartChooserUiState.Closed
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Edit reading order").assertIsDisplayed()
+        row("The Final Empire").assertIsFocused()
+    }
+
+    @Test
+    fun `the system's Back leaves the chooser, not the editor`() {
+        render()
+        chooser = ChooserFixtures.chapters()
+        composeRule.waitForIdle()
+
+        composeRule.runOnIdle { backDispatcher.onBackPressed() }
+
+        log.calls.filter { it.startsWith("chooser") } shouldBe ["chooser:${PartChooserEvent.Close}"]
+        log.calls.filter { it.startsWith("finish") }.shouldBeEmpty()
+    }
+
+    @Test
+    fun `the list of books waits under the chooser it opened`() {
+        render()
+        composeRule.onNodeWithText("Add books").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Add books from Cosmere").assertExists()
+
+        chooser = ChooserFixtures.stories(purpose = PartChooserPurpose.Use, bookLeaves = null)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Add books from Cosmere").assertDoesNotExist()
+        composeRule.onNodeWithText("Use 4 parts").assertIsDisplayed()
+
+        chooser = PartChooserUiState.Closed
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Add books from Cosmere").assertExists()
+        log.calls.contains("clearPicker") shouldBe false
+    }
+
+    @Test
+    fun `an added part is named, and Undo takes it out again`() {
+        render()
+
+        val _ = addedChannel.trySend(PartsAdded(["Salt and Ivory"], bookCount = 0, undo = PartsAddedToken()))
+        awaitText("Added Salt and Ivory")
+        composeRule.onNodeWithText("Undo").performClick()
+        composeRule.waitForIdle()
+
+        log.calls shouldBe ["undoParts"]
+    }
+
+    @Test
+    fun `several added parts are counted, with the books that came with them`() {
+        render()
+
+        val _ = addedChannel.trySend(PartsAdded(["One", "Two"], bookCount = 0, undo = PartsAddedToken()))
+        awaitText("Added 2 parts")
+        val _ = addedChannel.trySend(PartsAdded(["One", "Two"], bookCount = 1, undo = PartsAddedToken()))
+        awaitText("Added 3 to the order")
+    }
 
     // ── What it shows ───────────────────────────────────────────────────────────
 

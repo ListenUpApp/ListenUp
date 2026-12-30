@@ -56,6 +56,8 @@ import com.calypsan.listenup.client.features.seriesdetail.components.placeLabel
 import com.calypsan.listenup.client.presentation.seriesdetail.OrderedBookRow
 import kotlin.math.roundToInt
 import listenup.composeapp.generated.resources.Res
+import listenup.composeapp.generated.resources.series_order_add_part_of
+import listenup.composeapp.generated.resources.series_order_edit_part
 import listenup.composeapp.generated.resources.series_order_move_down
 import listenup.composeapp.generated.resources.series_order_move_to_bottom
 import listenup.composeapp.generated.resources.series_order_move_to_top
@@ -73,18 +75,29 @@ internal enum class OrderEntryAction(
     MoveDown(Res.string.series_order_move_down),
     MoveToTop(Res.string.series_order_move_to_top),
     MoveToBottom(Res.string.series_order_move_to_bottom),
+    AddPart(Res.string.series_order_add_part_of),
+    EditPart(Res.string.series_order_edit_part),
     Remove(Res.string.series_order_remove_book),
+    ;
+
+    /** The moves stand together in the menu, and what changes the order's contents under them. */
+    val changesContents: Boolean get() = this >= AddPart
 }
 
-/** What the row at [index] of [count] can do: a move that would leave it where it is isn't offered. */
+/**
+ * What the row at [index] of [count] can do: a move that would leave it where it is isn't offered. [partAction] is what
+ * can be done about parts of its book, if anything.
+ */
 internal fun entryActions(
     index: Int,
     count: Int,
+    partAction: OrderEntryAction?,
 ): List<OrderEntryAction> =
     OrderEntryAction.entries.filter { action ->
         when (action) {
             OrderEntryAction.MoveUp, OrderEntryAction.MoveToTop -> index > 0
             OrderEntryAction.MoveDown, OrderEntryAction.MoveToBottom -> index < count - 1
+            OrderEntryAction.AddPart, OrderEntryAction.EditPart -> action == partAction
             OrderEntryAction.Remove -> true
         }
     }
@@ -104,6 +117,7 @@ internal data class RowEditing(
  * a long press on the book itself; the menu and the screen reader's actions do the same without dragging.
  *
  * @param index the row's place among [count], from 0.
+ * @param partAction adds a part of this book, or changes the part it is; null when neither can be done.
  * @param focus moves focus to the row, a screen reader's with it.
  * @param editing where the server can't change the order's books, the handle fades and nothing drags the row. Its menu
  *   says why.
@@ -113,6 +127,7 @@ internal fun OrderEntryRow(
     row: OrderedBookRow,
     index: Int,
     count: Int,
+    partAction: OrderEntryAction?,
     drag: OrderRowDrag,
     focus: FocusRequester,
     editing: RowEditing,
@@ -122,7 +137,7 @@ internal fun OrderEntryRow(
     val colors = MaterialTheme.colorScheme
     val isLifted = drag.liftedId == row.entryId
     val shape = if (isLifted) MaterialTheme.shapes.medium else segmentShape(index, count)
-    val offered = entryActions(index, count)
+    val offered = entryActions(index, count, partAction)
     val canEdit = editing.availability.isAvailable
     val spokenActions =
         offered.filter { canEdit }.map { action ->
@@ -232,8 +247,8 @@ private fun EntryMenu(
             Icon(ListenUpIcons.MoreVert, stringResource(Res.string.series_order_options_a11y, title))
         }
         DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
-            actions.forEach { action ->
-                if (action == OrderEntryAction.Remove && actions.size > 1) HorizontalDivider()
+            actions.forEachIndexed { index, action ->
+                if (index > 0 && action.changesContents != actions[index - 1].changesContents) HorizontalDivider()
                 DropdownMenuItem(
                     text = { Text(stringResource(action.label)) },
                     enabled = editing.availability.isAvailable,

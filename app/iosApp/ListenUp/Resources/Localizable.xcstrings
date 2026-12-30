@@ -28172,6 +28172,28 @@
         }
       }
     },
+    "part.start_over": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start over"
+          }
+        }
+      }
+    },
+    "part.start_over_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start Over"
+          }
+        }
+      }
+    },
     "part.timer_stopped": {
       "extractionState": "manual",
       "localizations": {
@@ -28421,6 +28443,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Makes it the last chapter."
+          }
+        }
+      }
+    },
+    "part_chooser.name_too_long": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use %1$d characters or fewer."
           }
         }
       }
@@ -34255,6 +34288,17 @@
         }
       }
     },
+    "series.order_added_mixed_undo_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo: added %1$d to the order"
+          }
+        }
+      }
+    },
     "series.order_added_one": {
       "extractionState": "manual",
       "localizations": {
@@ -34284,6 +34328,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Added %1$d parts"
+          }
+        }
+      }
+    },
+    "series.order_added_parts_undo_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo: added %1$d parts"
+          }
+        }
+      }
+    },
+    "series.order_added_undo_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo: added %1$@"
           }
         }
       }

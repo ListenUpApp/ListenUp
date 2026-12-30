@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.client.design.components.LocalNowPlayingInsets
@@ -34,6 +35,7 @@ import com.calypsan.listenup.client.features.seriesdetail.SeriesDetailContent
 import com.calypsan.listenup.client.features.shell.components.AppMessages
 import com.calypsan.listenup.client.features.shell.components.SyncDetailsDropdown
 import com.calypsan.listenup.client.presentation.readingorder.AddBooksUiState
+import com.calypsan.listenup.client.presentation.readingorder.PartChooserUiState
 import com.calypsan.listenup.client.presentation.readingorder.ReadingOrderEditorUiState
 import com.calypsan.listenup.client.presentation.seriesdetail.BookPlaceUi
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesBookSection
@@ -43,6 +45,7 @@ import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderUi
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesSectionKind
 import com.calypsan.listenup.client.presentation.sync.PendingOperationUi
 import com.calypsan.listenup.client.presentation.sync.SyncIndicatorUiState
+import com.calypsan.listenup.client.testing.AtFontScale
 import com.calypsan.listenup.core.error.ErrorBus
 import java.io.File
 import kotlin.time.Duration.Companion.hours
@@ -58,8 +61,6 @@ import org.koin.core.context.stopKoin
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import com.calypsan.listenup.client.testing.AtFontScale
-import androidx.compose.ui.test.performScrollTo
 
 private const val REASON = "Needs ListenUp server 0.9.21 or newer"
 private const val NEW_ORDER = "New reading order"
@@ -209,7 +210,9 @@ class ReadingOrderSupportExportTest(
                 ReadingOrderEditor(
                     state = ozOrder.copy(editing = editing),
                     addBooks = MutableStateFlow<AddBooksUiState>(EditorFixtures.addBooks),
+                    chooser = PartChooserUiState.Closed,
                     events = emptyFlow(),
+                    partsAdded = emptyFlow(),
                     actions = ActionLog().actions,
                     onBack = {},
                     onGone = {},

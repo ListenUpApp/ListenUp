@@ -9,15 +9,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
+import com.calypsan.listenup.client.design.components.LocalNowPlayingInsets
 import com.calypsan.listenup.client.design.components.LocalSnackbarHostState
 import com.calypsan.listenup.client.design.theme.ListenUpTheme
-import com.calypsan.listenup.client.design.components.LocalNowPlayingInsets
+import com.calypsan.listenup.client.presentation.readingorder.PartChooserUiState
 import io.kotest.matchers.collections.shouldBeEmpty
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -28,10 +33,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextReplacement
 
 /** Rotation recreates the activity. The editor comes back where the reader was, the name they were typing unsaved. */
 @RunWith(RobolectricTestRunner::class)
@@ -53,7 +54,9 @@ class ReadingOrderEditorRotationTest {
                     ReadingOrderEditor(
                         state = EditorFixtures.ready(EditorFixtures.manyRows(40)),
                         addBooks = MutableStateFlow(EditorFixtures.addBooks),
+                        chooser = PartChooserUiState.Closed,
                         events = emptyFlow(),
+                        partsAdded = emptyFlow(),
                         actions = log.actions,
                         onBack = {},
                         onGone = {},

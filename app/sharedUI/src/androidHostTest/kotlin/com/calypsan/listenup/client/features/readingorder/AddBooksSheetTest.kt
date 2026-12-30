@@ -1,14 +1,17 @@
 package com.calypsan.listenup.client.features.readingorder
 
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -16,6 +19,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -25,6 +29,7 @@ import androidx.compose.ui.unit.height
 import com.calypsan.listenup.client.design.theme.ListenUpTheme
 import com.calypsan.listenup.client.features.readingorder.components.AddBooksSheet
 import com.calypsan.listenup.client.presentation.readingorder.AddBooksUiState
+import com.calypsan.listenup.client.presentation.readingorder.PartChooserEvent
 import com.calypsan.listenup.client.testing.LARGEST_FONT_SCALE
 import com.calypsan.listenup.client.testing.assertNotClipped
 import io.kotest.matchers.comparables.shouldBeGreaterThan
@@ -111,6 +116,64 @@ class AddBooksSheetTest {
         composeRule.onNodeWithText("Add 3 books").assertIsEnabled().performClick()
 
         log.calls shouldBe ["add"]
+    }
+
+    /** The sheet with Secret History ticked, in [partNames] or whole. */
+    private fun withParts(
+        partNames: List<String> = [],
+        numberInOrder: Int? = null,
+    ): AddBooksUiState.Ready {
+        val group = EditorFixtures.addBooks.groups.first()
+        val book =
+            group.books.last().copy(
+                partNames = partNames,
+                hasParts = true,
+                numberInOrder = numberInOrder,
+                isSelected = numberInOrder == null || partNames.isNotEmpty(),
+            )
+        return EditorFixtures.addBooks.copy(groups = [group.copy(books = [book])], selectedParts = partNames.size)
+    }
+
+    private fun option(label: String) =
+        composeRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton) and hasText(label))
+
+    @Test
+    fun `a ticked book goes in whole, or in parts to choose`() {
+        render(withParts())
+
+        composeRule.onNodeWithContentDescription("How much of it").assertExists()
+        option("Whole book").assertIsSelected()
+        option("Choose parts…").assertIsNotSelected().performClick()
+
+        log.calls shouldBe ["chooser:${PartChooserEvent.OpenForBook("sh")}"]
+    }
+
+    @Test
+    fun `the chosen parts are named, and can be changed or given up for the whole book`() {
+        render(withParts(["Salt and Ivory", "The Quiet Lighthouse"]).copy(selectedCount = 2))
+
+        val parts = option("2 parts").assertIsSelected().assert(hasText("Salt and Ivory, The Quiet Lighthouse"))
+        parts.fetchSemanticsNode().config[SemanticsActions.OnClick].label shouldBe "Change"
+        parts.performClick()
+        option("Whole book").assertIsNotSelected().performClick()
+        composeRule.onNodeWithText("Add 2 parts").assertIsEnabled()
+
+        log.calls shouldBe ["chooser:${PartChooserEvent.OpenForBook("sh")}", "whole:sh"]
+    }
+
+    @Test
+    fun `a book in the order already can still go in again in parts`() {
+        render(withParts(numberInOrder = 4))
+
+        option("Whole book").assertDoesNotExist()
+        option("Choose parts…").assertExists()
+    }
+
+    @Test
+    fun `books and parts together are counted as one`() {
+        render(EditorFixtures.addBooks.copy(selectedCount = 3, selectedParts = 2))
+
+        composeRule.onNodeWithText("Add 3 to the order").assertIsEnabled()
     }
 
     @Test
