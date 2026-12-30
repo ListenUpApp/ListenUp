@@ -405,6 +405,8 @@ class PlayerSession(
             if (preparingBookId.value == start.bookId) return@onPlayer
             val underWay = loadedOrNull()?.let { it.bookId == start.bookId && it.phase.isUnderWay } == true
             if (!underWay) retries.takenBack()
+            // As in [playBook]: once the whole book is finished, it is the book that plays, and not the part before.
+            if (part.isBookOver(start.bookId)) part.leaveForBook(start.bookId)
             beginPlay(start.bookId, startAtMs = null, isListener = false)
             if (!underWay) callerClaim.claim(start)
         }
