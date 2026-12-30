@@ -1,7 +1,10 @@
 package com.calypsan.listenup.web.features.readingorder
 
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.presentation.readingorder.AddBooksUiState
+import com.calypsan.listenup.client.presentation.readingorder.AddableBookUi
 import com.calypsan.listenup.client.presentation.readingorder.ReadingOrderEditorEvent
+import com.calypsan.listenup.client.presentation.readingorder.RestOfLibraryUi
 import com.calypsan.listenup.web.ViewportFrames
 import com.calypsan.listenup.web.nav.Routes
 import io.kotest.core.spec.style.FunSpec
@@ -16,7 +19,7 @@ import org.w3c.dom.HTMLInputElement
 import org.w3c.dom.events.Event
 import org.w3c.dom.EventInit
 
-/** "Add from Cosmere": finding books, choosing them, and adding them at the end. */
+/** "Add books": finding books, choosing them, and adding them at the end. */
 class AddBooksPanelTest :
     FunSpec({
         val frames = ViewportFrames()
@@ -35,15 +38,15 @@ class AddBooksPanelTest :
                         "The Stormlight Archive",
                         "Also in Cosmere",
                     ]
-                findAll("h2").map { it.textContent } shouldContain "Add from Cosmere"
+                findAll("h2").map { it.textContent } shouldContain "Add books"
             }
         }
 
-        test("a series with no sub-series has no heading over its books") {
+        test("a series with no sub-series heads its books with its own name") {
             val flat = cosmereBooks().let { it.copy(groups = [it.groups.first().copy(path = [])]) }
             frames.onEditor(FakeOrderEditor(books = flat)) {
-                findAll(".ro-add-h").shouldBeEmpty()
-                findAll(".ro-add [role=group]").single().hasAttribute("aria-label") shouldBe false
+                findAll(".ro-add-h").single().textContent shouldBe "From Cosmere"
+                findAll(".ro-add [role=group]").single().getAttribute("aria-label") shouldBe "From Cosmere"
             }
         }
 
@@ -107,8 +110,8 @@ class AddBooksPanelTest :
 
         test("the search is sent as typed, and says when nothing matches") {
             frames.onEditor {
-                val search = find("[aria-label='Search books in Cosmere']") as HTMLInputElement
-                search.placeholder shouldBe "Search books in Cosmere"
+                val search = find("[aria-label='Search your library']") as HTMLInputElement
+                search.placeholder shouldBe "Search your library"
                 find(".ro-add").textContent.orEmpty() shouldNotContain "No books match that search."
                 search.value = "dune"
                 val _ = search.dispatchEvent(Event("input", EventInit(bubbles = true)))
@@ -118,14 +121,33 @@ class AddBooksPanelTest :
                 settle()
                 find(".ro-add").textContent.orEmpty() shouldContain "No books match that search."
                 // The same field: typing is never interrupted by what it finds.
-                find("[aria-label='Search books in Cosmere']") shouldBe search
+                find("[aria-label='Search your library']") shouldBe search
+            }
+        }
+
+        test("a search finds books outside the series too, and says who wrote them") {
+            val found = AddableBookUi(LanternCoast.harbour, null, null, isSelected = false)
+            frames.onEditor {
+                editor.addBooks.value =
+                    cosmereBooks().copy(
+                        query = "wall",
+                        groups = [],
+                        restOfLibrary = RestOfLibraryUi(FeatureAvailability.Available, [found]),
+                    )
+                settle()
+                findAll(".ro-add [role=group]").map { it.getAttribute("aria-label") } shouldContainExactly
+                    ["From the rest of your library"]
+                find(".ro-add").textContent.orEmpty() shouldNotContain "No books match that search."
+                book("The Harbour Wall").textContent shouldBe "The Harbour WallMara Quill · 45h 0m"
+                click(book("The Harbour Wall"))
+                editor.calls shouldContainExactly ["toggle:lc1"]
             }
         }
 
         test("until the books are known there is nothing to choose") {
             frames.onEditor(FakeOrderEditor(books = AddBooksUiState.Loading)) {
                 findAll(".ro-book").shouldBeEmpty()
-                findAll("h2").map { it.textContent } shouldContain "Add from Cosmere"
+                findAll("h2").map { it.textContent } shouldContain "Add books"
             }
         }
 

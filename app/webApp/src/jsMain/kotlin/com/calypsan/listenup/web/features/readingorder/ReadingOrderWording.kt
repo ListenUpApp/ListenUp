@@ -5,7 +5,9 @@ import com.calypsan.listenup.client.presentation.readingorder.AddBooksUiState
 import com.calypsan.listenup.client.presentation.readingorder.AddableBookUi
 import com.calypsan.listenup.client.presentation.readingorder.OrderFollowersUi
 import com.calypsan.listenup.client.presentation.readingorder.ReadingOrderEditorEvent
+import com.calypsan.listenup.web.features.seriesdetail.authorAndLength
 import com.calypsan.listenup.web.features.seriesdetail.facts
+import com.calypsan.listenup.web.features.seriesdetail.fromSeries
 
 // What the reading-order editor says: en.json's `series.order_*`, word for word.
 
@@ -49,10 +51,10 @@ internal fun addLabel(state: AddBooksUiState.Ready): String {
     }
 }
 
-/** "Mistborn › Mistborn Era 1", "Also in Cosmere", or null when the one group there is needs no heading. */
-internal fun AddBooksGroupUi.heading(): String? =
+/** "Mistborn › Mistborn Era 1", "Also in Cosmere", or "From Cosmere" for the one group of a series without sub-series. */
+internal fun AddBooksGroupUi.heading(seriesName: String): String =
     when {
-        path.isEmpty() -> null
+        path.isEmpty() -> fromSeries(seriesName)
         isAlsoIn -> "Also in ${path.last()}"
         else -> path.joinToString(" › ")
     }
@@ -63,9 +65,13 @@ internal fun AddableBookUi.detail(): String {
     return if (place != null) {
         "In the order · $place"
     } else {
-        facts(sequence?.let { "Book $it" }, "will be added at the end".takeIf { isSelected })
+        facts(sequence?.let { "Book $it" }, AT_THE_END.takeIf { isSelected })
     }
 }
+
+/** "Mara Quill · 6h 2m", and whether it goes in: a book from another series is told apart by who wrote it. */
+internal fun AddableBookUi.detailFromElsewhere(): String =
+    facts(authorAndLength(book), numberInOrder?.let { "In the order · $it" } ?: AT_THE_END.takeIf { isSelected })
 
 /** What deleting does to the people who follow the order: one whole sentence for each case. */
 internal fun deletionBody(followers: OrderFollowersUi): String =
@@ -105,6 +111,8 @@ internal fun whoCanChoose(
     val everyone = "Everyone who can see $seriesName can choose this order."
     return if (hasSubSeries) "Books can come from $seriesName and its sub-series. $everyone" else everyone
 }
+
+private const val AT_THE_END = "will be added at the end"
 
 private const val THEIR_BOOKS = "Their books and listening progress stay as they are."
 

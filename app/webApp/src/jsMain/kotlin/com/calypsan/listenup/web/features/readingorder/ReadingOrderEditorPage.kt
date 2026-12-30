@@ -96,7 +96,7 @@ fun ReadingOrderEditorPage(
             if (!ready.isOnline) OfflineNote()
             Div(attrs = { classes("ro-cols") }) {
                 OrderPanel(ready, actions, undoRequest, typed, onLeaveName)
-                AddBooksPanel(ready.seriesName, addBooks, actions)
+                AddBooksPanel(addBooks, actions)
             }
             ready.deletion?.takeIf { !counting }?.let { DeleteOrderDialog(ready, it, actions) }
             PartChooserDialog(partChooser, actions.onPartChooser)

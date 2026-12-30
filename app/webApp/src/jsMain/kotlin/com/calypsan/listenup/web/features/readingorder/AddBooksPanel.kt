@@ -5,7 +5,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberUpdatedState
-import com.calypsan.listenup.client.presentation.readingorder.AddBooksGroupUi
 import com.calypsan.listenup.client.presentation.readingorder.AddBooksUiState
 import com.calypsan.listenup.client.presentation.readingorder.AddableBookUi
 import com.calypsan.listenup.client.presentation.readingorder.PartChooserEvent
@@ -27,12 +26,12 @@ import org.jetbrains.compose.web.dom.Text
 import org.jetbrains.compose.web.dom.Button as DomButton
 
 /**
- * "Add from Cosmere": the books of the series and everything under it, to find, choose and add at the end. Always
- * there beside the order, so what was searched for and chosen is forgotten only when the editor closes.
+ * "Add books": the books of the series and everything under it, and once something is searched for, those of the rest
+ * of the library, to choose and add at the end. Always there beside the order, so what was searched for and chosen is
+ * forgotten only when the editor closes.
  */
 @Composable
 internal fun AddBooksPanel(
-    seriesName: String,
     state: AddBooksUiState,
     actions: ReadingOrderEditorActions,
 ) {
@@ -40,7 +39,7 @@ internal fun AddBooksPanel(
     DisposableEffect(Unit) { onDispose { clear() } }
 
     Div(attrs = { classes("ro-add") }) {
-        Panel(title = "Add from $seriesName") {
+        Panel(title = "Add books") {
             when (state) {
                 AddBooksUiState.Loading -> LoadingState()
                 is AddBooksUiState.Ready -> BookChoices(state, actions)
@@ -56,7 +55,15 @@ private fun BookChoices(
 ) {
     Div(attrs = { classes("ro-add-body") }) {
         BookSearch(state, actions.onBookQuery)
-        state.groups.forEach { group -> key(group.key) { BookGroup(group, actions) } }
+        state.groups.forEach { group ->
+            key(group.key) {
+                BookGroup(group.heading(state.seriesName), group.books, AddableBookUi::detail, actions)
+            }
+        }
+        // Whether the server takes these is no question here: it is the server this page came from.
+        state.restOfLibrary?.books?.takeIf { it.isNotEmpty() }?.let { books ->
+            BookGroup("From the rest of your library", books, AddableBookUi::detailFromElsewhere, actions)
+        }
         Button(
             kind = ButtonKind.Primary,
             onClick = actions.onAddBooks,
@@ -72,7 +79,8 @@ private fun BookSearch(
     state: AddBooksUiState.Ready,
     onQuery: (String) -> Unit,
 ) {
-    val prompt = "Search books in ${state.seriesName}"
+    val prompt = "Search your library"
+    val foundNothing = state.groups.isEmpty() && state.restOfLibrary?.books.isNullOrEmpty()
     Div(attrs = { classes("f-box") }) {
         Icon(WebIcon.Search, size = SEARCH_ICON_SIZE, attrs = { classes("f-ico") })
         Input(type = InputType.Search) {
@@ -87,7 +95,7 @@ private fun BookSearch(
     }
     // Here before there is anything to say, so a screen reader hears it when there is.
     Div(attrs = { attr("role", "status") }) {
-        if (state.groups.isEmpty() && state.query.isNotBlank()) {
+        if (foundNothing && state.query.isNotBlank()) {
             P(attrs = { classes("ro-note") }) { Text("No books match that search.") }
         }
     }
@@ -95,25 +103,24 @@ private fun BookSearch(
 
 @Composable
 private fun BookGroup(
-    group: AddBooksGroupUi,
+    heading: String,
+    books: List<AddableBookUi>,
+    detailOf: (AddableBookUi) -> String,
     actions: ReadingOrderEditorActions,
 ) {
-    val heading = group.heading()
     Div(attrs = {
         classes("ro-add-group")
         attr("role", "group")
-        heading?.let { attr("aria-label", it) }
+        attr("aria-label", heading)
     }) {
-        heading?.let {
-            // The group's name already says it; this is for the eye.
-            Span(attrs = {
-                classes("ro-add-h")
-                attr("aria-hidden", "true")
-            }) { Text(it) }
-        }
-        group.books.forEach { book ->
+        // The group's name already says it; this is for the eye.
+        Span(attrs = {
+            classes("ro-add-h")
+            attr("aria-hidden", "true")
+        }) { Text(heading) }
+        books.forEach { book ->
             key(book.book.id.value) {
-                BookChoice(book, actions.onToggleBook)
+                BookChoice(book, detailOf(book), actions.onToggleBook)
                 if (book.isSelected && book.hasParts) HowMuch(book, actions)
             }
         }
@@ -123,6 +130,7 @@ private fun BookGroup(
 @Composable
 private fun BookChoice(
     book: AddableBookUi,
+    detail: String,
     onToggle: (String) -> Unit,
 ) {
     val isChecked = book.isSelected || !book.isSelectable
@@ -142,7 +150,6 @@ private fun BookChoice(
         }
         Span(attrs = { classes("ro-text") }) {
             Span(attrs = { classes("ro-t") }) { Text(book.book.title) }
-            val detail = book.detail()
             if (detail.isNotEmpty()) Span(attrs = { classes("ro-s") }) { Text(detail) }
         }
     }
