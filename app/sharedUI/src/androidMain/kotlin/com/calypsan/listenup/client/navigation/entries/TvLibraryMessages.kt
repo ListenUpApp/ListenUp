@@ -110,7 +110,7 @@ private fun NoWayInScreen(
     onSignOut: () -> Unit,
 ) {
     val profiles = LocalDeviceProfiles.current
-    PlatformBackHandler(enabled = profiles?.isShared == true) { profiles?.switchProfile?.invoke() }
+    PlatformBackHandler(enabled = profiles?.isShared == true) { profiles?.run { switchProfile() } }
     RoomMessage(title = title, texts = [text]) {
         MainButton(stringResource(Res.string.common_try_again), onClick = onTryAgain)
         QuietButton(stringResource(Res.string.common_sign_out), onClick = profiles.signOutOr(alone = onSignOut))

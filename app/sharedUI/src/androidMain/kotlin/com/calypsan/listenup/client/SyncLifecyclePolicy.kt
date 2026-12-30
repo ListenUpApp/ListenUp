@@ -53,9 +53,23 @@ internal class SyncLifecyclePolicy(
     /** For a lapsed session nothing is sent, but it goes on when its own server is back at this address. */
     private fun sessionOf(state: AuthState): Session? =
         when (state) {
-            is AuthState.Authenticated -> Session.LIVE
-            is AuthState.SessionLapsed -> Session.LAPSED
-            else -> null
+            is AuthState.Authenticated -> {
+                Session.LIVE
+            }
+
+            is AuthState.SessionLapsed -> {
+                Session.LAPSED
+            }
+
+            AuthState.Initializing,
+            AuthState.NeedsServerUrl,
+            AuthState.CheckingServer,
+            AuthState.NeedsSetup,
+            is AuthState.NeedsLogin,
+            is AuthState.PendingApproval,
+            -> {
+                null
+            }
         }
 
     private enum class Session { LIVE, LAPSED }

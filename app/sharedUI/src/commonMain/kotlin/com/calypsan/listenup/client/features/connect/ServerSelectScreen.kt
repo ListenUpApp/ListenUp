@@ -123,8 +123,8 @@ fun ServerSelectScreen(
         }
     }
 
-    val back: (() -> Unit)? =
-        if (viewModel.canTurnBack) ({ viewModel.onEvent(ServerSelectUiEvent.BackClicked) }) else onBack
+    val turnBack = { viewModel.onEvent(ServerSelectUiEvent.BackClicked) }
+    val back: (() -> Unit)? = if (viewModel.canTurnBack) turnBack else onBack
     PlatformBackHandler(enabled = back != null) { back?.invoke() }
 
     Box(modifier = modifier.fillMaxSize()) {
