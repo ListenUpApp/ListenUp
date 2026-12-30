@@ -69,7 +69,7 @@ internal class ImageRepositoryImpl(
             withTimeoutOrNull(FETCH_LIMIT) { download() }
                 ?: AppResult.Failure(TransportError.Timeout(debugInfo = "Not there after $FETCH_LIMIT"))
         if (result is AppResult.Failure) {
-            logger.warn { "Fetching $image failed: [${result.error.code}] ${result.error.debugInfo}" }
+            logger.warn { "Fetching $image failed: [${result.error.code}] ${result.error.debugInfo.orEmpty()}" }
         }
     }
 

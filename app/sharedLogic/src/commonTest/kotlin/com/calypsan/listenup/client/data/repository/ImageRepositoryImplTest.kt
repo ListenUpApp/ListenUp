@@ -103,6 +103,7 @@ class ImageRepositoryImplTest :
 
         // ---- ensureSeriesCoverCached: one fetch per series at a time ----
 
+        // Held fetches: advance with runCurrent(), as advanceUntilIdle() goes past the limit that ends them.
         class SeriesCoverRig(
             scope: CoroutineScope,
         ) {
@@ -135,11 +136,11 @@ class ImageRepositoryImplTest :
                 val rig = SeriesCoverRig(this)
 
                 rig.repo.ensureSeriesCoverCached("series-1")
-                advanceUntilIdle()
+                runCurrent()
 
                 rig.started shouldBe ["series-1"]
                 rig.gates.single().complete(Unit)
-                advanceUntilIdle()
+                runCurrent()
             }
         }
 
@@ -148,13 +149,13 @@ class ImageRepositoryImplTest :
                 val rig = SeriesCoverRig(this)
 
                 rig.repo.ensureSeriesCoverCached("series-1")
-                advanceUntilIdle()
+                runCurrent()
                 rig.repo.ensureSeriesCoverCached("series-1")
-                advanceUntilIdle()
+                runCurrent()
 
                 rig.started shouldBe ["series-1"]
                 rig.gates.forEach { it.complete(Unit) }
-                advanceUntilIdle()
+                runCurrent()
             }
         }
 
@@ -163,15 +164,15 @@ class ImageRepositoryImplTest :
                 val rig = SeriesCoverRig(this)
 
                 rig.repo.ensureSeriesCoverCached("series-1")
-                advanceUntilIdle()
+                runCurrent()
                 rig.gates.single().complete(Unit)
-                advanceUntilIdle()
+                runCurrent()
                 rig.repo.ensureSeriesCoverCached("series-1")
-                advanceUntilIdle()
+                runCurrent()
 
                 rig.started shouldBe ["series-1", "series-1"]
                 rig.gates.last().complete(Unit)
-                advanceUntilIdle()
+                runCurrent()
             }
         }
 
@@ -180,15 +181,15 @@ class ImageRepositoryImplTest :
                 val rig = SeriesCoverRig(this)
 
                 rig.repo.ensureSeriesCoverCached("series-1")
-                advanceUntilIdle()
+                runCurrent()
                 rig.gates.single().completeExceptionally(IllegalStateException("network down"))
-                advanceUntilIdle()
+                runCurrent()
                 rig.repo.ensureSeriesCoverCached("series-1")
-                advanceUntilIdle()
+                runCurrent()
 
                 rig.started shouldBe ["series-1", "series-1"]
                 rig.gates.last().complete(Unit)
-                advanceUntilIdle()
+                runCurrent()
             }
         }
 
@@ -198,11 +199,11 @@ class ImageRepositoryImplTest :
 
                 rig.repo.ensureSeriesCoverCached("series-1")
                 rig.repo.ensureSeriesCoverCached("series-2")
-                advanceUntilIdle()
+                runCurrent()
 
                 rig.started.sorted() shouldBe ["series-1", "series-2"]
                 rig.gates.forEach { it.complete(Unit) }
-                advanceUntilIdle()
+                runCurrent()
             }
         }
 
@@ -254,12 +255,12 @@ class ImageRepositoryImplTest :
             runTest {
                 val rig = SeriesCoverRig(this)
                 ["a", "b", "c"].forEach(rig.repo::ensureSeriesCoverCached)
-                advanceUntilIdle()
+                runCurrent()
                 ["passed", "wanted again", "on the screen", "wanted again"].forEach(rig.repo::ensureSeriesCoverCached)
 
                 repeat(6) { place ->
                     rig.gates[place].complete(Unit)
-                    advanceUntilIdle()
+                    runCurrent()
                 }
 
                 rig.started.drop(3) shouldBe ["wanted again", "on the screen", "passed"]
