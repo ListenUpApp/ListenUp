@@ -1,0 +1,206 @@
+package com.calypsan.listenup.client.data.sync
+
+import com.calypsan.listenup.api.contractJson
+import com.calypsan.listenup.api.dto.TagMutation
+import com.calypsan.listenup.api.error.TransportError
+import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.api.sync.SyncFrame
+import com.calypsan.listenup.api.sync.Tag
+import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
+import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
+import com.calypsan.listenup.client.data.local.db.TagEntity
+import com.calypsan.listenup.client.data.sync.domains.OpKind
+import com.calypsan.listenup.client.data.sync.domains.OutboxChannels
+import com.calypsan.listenup.client.data.sync.domains.OutboxInFlightQuery
+import com.calypsan.listenup.client.data.sync.domains.tagsDomain
+import com.calypsan.listenup.client.data.sync.domains.toHandler
+import com.calypsan.listenup.client.test.db.closeAfterCancelling
+import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.shouldBe
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runTest
+
+private const val TAG_ID = "t1"
+private const val BEFORE = "Mystery"
+private const val EDITED = "Detective stories"
+
+/**
+ * An edit the person made stays theirs while the server is in trouble: the app keeps showing it, and sends it once
+ * the server is well again. Everything runs on the test's own clock, the database included, so minutes of waiting
+ * cost nothing and nothing races.
+ */
+class EditsOutlastServerErrorsTest :
+    FunSpec({
+        test("an edit made during thirty seconds of server errors stays on screen and reaches the server afterwards") {
+            withDevice { device ->
+                device.server.wellAt = 30.seconds.inWholeMilliseconds
+                device.launchApp()
+
+                device.rename(TAG_ID, EDITED)
+                val shown = device.namesShownFor(2.minutes)
+
+                device.server.names[TAG_ID] shouldBe EDITED
+                shown shouldBe setOf(EDITED)
+            }
+        }
+    })
+
+/** A server that answers every write with an error until [wellAt], while its reads work all along. */
+private class TroubledServer(
+    private val nowMillis: () -> Long,
+) : CatchUp {
+    var wellAt = 0L
+    val names = mutableMapOf(TAG_ID to BEFORE)
+
+    fun answer(op: PendingOperation): AppResult<Unit> {
+        if (nowMillis() < wellAt) return AppResult.Failure(TransportError.Server5xx(statusCode = 503))
+        when (val mutation = contractJson.decodeFromString(TagMutation.serializer(), op.payload)) {
+            is TagMutation.Rename -> names[op.entityId] = mutation.newName
+            TagMutation.Delete -> names -= op.entityId
+        }
+        return AppResult.Success(Unit)
+    }
+
+    override suspend fun <T : Any> fetchTransient(
+        handler: SyncDomainHandler<T>,
+        fetch: TargetedFetch,
+    ): AppResult<Set<String>> {
+        val found = names.filterKeys { it in (fetch as TargetedFetch.ByIds).ids }
+        for ([id, name] in found) {
+            @Suppress("UNCHECKED_CAST")
+            val _ = handler.onCatchUpItem(tag(id, name) as T, isTombstone = false)
+        }
+        return AppResult.Success(found.keys)
+    }
+
+    override suspend fun catchUpAll(registry: ClientSyncDomainRegistry): AppResult<Unit> = AppResult.Success(Unit)
+
+    override suspend fun <T : Any> catchUp(handler: SyncDomainHandler<T>): AppResult<Unit> = AppResult.Success(Unit)
+
+    override suspend fun <T : Any> catchUpFromZero(handler: SyncDomainHandler<T>): AppResult<Unit> = AppResult.Success(Unit)
+
+    override suspend fun <T : Any> catchUpTransient(handler: SyncDomainHandler<T>): AppResult<Set<String>> = AppResult.Success(emptySet())
+
+    override suspend fun domains(): AppResult<List<String>> = AppResult.Success([])
+
+    private fun tag(
+        id: String,
+        name: String,
+    ) = Tag(id = id, name = name, slug = id, revision = 1, updatedAt = 1)
+}
+
+/** One device on [test]'s clock: its database, and the app running over it since [launchApp]. */
+@OptIn(ExperimentalCoroutinesApi::class)
+private class Device(
+    private val test: TestScope,
+    val db: ListenUpDatabase,
+    val scope: CoroutineScope,
+) {
+    val server = TroubledServer { test.currentTime }
+    lateinit var queue: PendingOperationQueue
+        private set
+
+    suspend fun launchApp() {
+        queue =
+            PendingOperationQueue(
+                dao = db.pendingOperationV2Dao(),
+                sender = { op -> server.answer(op) },
+                nowMillis = { test.currentTime },
+                transactionRunner = RoomTransactionRunner(db),
+            )
+        val registry = ClientSyncDomainRegistry()
+        val _ =
+            tagsDomain(db).toHandler(
+                transactionRunner = RoomTransactionRunner(db),
+                registry = registry,
+                inFlightOutbox = OutboxInFlightQuery(queue::hasQueuedOpFor),
+            )
+        val store = SyncCursorStore(db.syncCursorDao())
+        val state = SyncEngineState()
+        SyncEngine(
+            serverAnswers = emptyFlow(),
+            registry = registry,
+            queue = queue,
+            state = state,
+            store = store,
+            catchUp = server,
+            syncStreamClient = SteadyStream(state),
+            reconciler = noopSyncReconciler(registry, store, server),
+            dispatcher = SyncEventDispatcher(registry = registry, state = state, cursorAdvance = liveFrameCursorAdvance(store)),
+            presenceRefreshSignal = PresenceRefreshSignal(),
+            scope = scope,
+        ).start(currentUserId = "u1")
+    }
+
+    /** Renames a tag as the app does: on this device at once, and queued for the server. */
+    suspend fun rename(
+        id: String,
+        name: String,
+    ) {
+        db.tagDao().upsert(TagEntity(id = id, name = name, slug = id, revision = 1, updatedAt = 1))
+        val payload = contractJson.encodeToString(TagMutation.serializer(), TagMutation.Rename(name))
+        val _ = queue.enqueue(OutboxChannels.Tags, id, OpKind.Update, payload, ownerUserId = "u1")
+    }
+
+    /** Every name the tag [TAG_ID] had on this device, looked at once a second for [duration]. */
+    suspend fun namesShownFor(duration: Duration): Set<String?> {
+        val shown = mutableSetOf<String?>()
+        repeat(duration.inWholeSeconds.toInt()) {
+            test.advanceTimeBy(1.seconds)
+            shown += db.tagDao().getById(TAG_ID)?.name
+        }
+        return shown
+    }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+private fun withDevice(block: suspend (Device) -> Unit) =
+    runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val db = createInMemoryTestDatabase(dispatcher)
+        val scope = CoroutineScope(SupervisorJob() + dispatcher)
+        try {
+            db.tagDao().upsert(TagEntity(id = TAG_ID, name = BEFORE, slug = TAG_ID, revision = 1, updatedAt = 1))
+            block(Device(this, db, scope))
+        } finally {
+            db.closeAfterCancelling(scope)
+        }
+    }
+
+/** A live-updates stream that is connected from the start and says nothing. */
+private class SteadyStream(
+    private val state: SyncEngineState,
+) : SyncStreamClient {
+    private val flow = MutableSharedFlow<SyncFrame>()
+    override val frames: SharedFlow<SyncFrame> = flow.asSharedFlow()
+
+    override fun seedLastEventId(initial: Long?) = Unit
+
+    override fun connect() {
+        state.setConnection(ConnectionState.Connected(lastEventId = null))
+    }
+
+    override fun disconnect() {
+        state.setConnection(ConnectionState.Disconnected(reason = "test"))
+    }
+
+    override fun currentLastEventId(): Long? = null
+
+    override suspend fun reseed(newLastEventId: Long?) = Unit
+
+    override fun reconnectNow() = Unit
+}
