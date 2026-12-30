@@ -61,7 +61,10 @@ private struct ProfileView: View {
     private func showPeople() { IosProfiles.shared.screens.switchProfile() }
 
     /// Back from a page that keeps this person out of their library leads to the others, where there are any.
-    private var onBack: (() -> Void)? { isShared ? showPeople : nil }
+    private var onBack: (() -> Void)? {
+        guard isShared else { return nil }
+        return { showPeople() }
+    }
 
     @ViewBuilder
     private var page: some View {
