@@ -1,5 +1,8 @@
 package com.calypsan.listenup.client.features.tv
 
+import com.calypsan.listenup.client.domain.history.HistoryPlace
+import com.calypsan.listenup.client.features.nowplaying.PartActions
+import com.calypsan.listenup.client.presentation.readingorder.PartStarterEvent
 import com.calypsan.listenup.client.features.nowplaying.NO_COVER
 import com.calypsan.listenup.client.features.nowplaying.chapteredState
 import com.calypsan.listenup.client.playback.PlayerPhase
@@ -120,3 +123,54 @@ internal fun storyEnded(
     isTimerUp: Boolean = false,
     name: String = "The Ferryman's Bell",
 ) = PartEnded(part = story(name), next = next, completedOrder = completedOrder, book = book, isTimerUp = isTimerUp)
+
+/** Playing the story [entryId] would lose their place, twelve minutes into chapter 31. */
+internal fun lostPlace(
+    entryId: String,
+    name: String = "The Ferryman's Bell",
+) = PartStarterEvent.WouldLosePlace(
+    entryId = entryId,
+    name = name,
+    lost =
+        HistoryPlace(
+            bookId = "next",
+            chapterNumber = 31,
+            chapterTitle = "The Lamp Room",
+            inChapterMs = 760_000,
+            bookMs = 37_000_000,
+        ),
+)
+
+/** A player whose every button does nothing. */
+internal val noTvActions =
+    TvPlayerActions(
+        playPause = {},
+        skipBack = {},
+        skipForward = {},
+        seekTo = {},
+        previousChapter = {},
+        nextChapter = {},
+        chapter = {},
+        returnToPlaceLeft = {},
+        part =
+            PartActions(
+                goToChapter = {},
+                returnToIt = {},
+                playNext = {},
+                keepPlayingTheBook = {},
+                listenAgain = {},
+                markBookFinished = {},
+                undoMarkBookFinished = {},
+            ),
+        speed = {},
+        stepSpeed = {},
+        sleep = SleepActions(set = {}, extend = {}, cancel = {}),
+        open = {},
+        closePanel = {},
+        book = {},
+        retry = {},
+        card = {},
+        rate = {},
+        close = {},
+        home = {},
+    )

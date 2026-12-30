@@ -163,6 +163,7 @@ internal data class TvPlayerActions(
  * The player, seen from a sofa and worked in the dark.
  *
  * @param part The part of the book that plays, if it is not the book itself.
+ * @param isCovered Whether a question stands over it, which has the focus until it is answered.
  */
 @Composable
 internal fun TvPlayerScreen(
@@ -172,11 +173,12 @@ internal fun TvPlayerScreen(
     placeLeftMs: Long?,
     overlay: PlayerOverlay,
     actions: TvPlayerActions,
+    isCovered: Boolean = false,
 ) {
-    val isPanelOpen = overlay != PlayerOverlay.None
+    val isPanelOpen = overlay != PlayerOverlay.None || isCovered
     // Closing a panel leads back to the button that opened it.
     var opener by remember { mutableStateOf<PlayerOverlay>(PlayerOverlay.None) }
-    if (isPanelOpen) SideEffect { opener = overlay }
+    if (overlay != PlayerOverlay.None) SideEffect { opener = overlay }
     PlatformBackHandler(enabled = !isPanelOpen, onBack = actions.close)
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         Box(if (isPanelOpen) Modifier.clearAndSetSemantics {} else Modifier) {

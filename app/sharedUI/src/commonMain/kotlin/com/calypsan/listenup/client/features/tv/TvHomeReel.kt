@@ -70,7 +70,7 @@ private const val FROM_LINES = 2
 internal data class ReelActions(
     val play: (bookId: String) -> Unit,
     /** Plays a part of a book, by its entry in a reading order. */
-    val playPart: (entryId: String) -> Unit,
+    val playPart: (entryId: String, bookTitle: String) -> Unit,
     val open: (bookId: String) -> Unit,
 )
 
@@ -150,7 +150,7 @@ private fun ReelItem(
     )
     val waiting by animateFloatAsState(if (isOpen) 1f else WAITING_ALPHA)
     val id = book.book.id
-    val play = { book.book.entryId?.let(actions.playPart) ?: actions.play(id) }
+    val play = { book.book.entryId?.let { actions.playPart(it, book.book.title) } ?: actions.play(id) }
     val spoken = book.spoken()
     Row(
         horizontalArrangement = Arrangement.spacedBy(WordsGap),

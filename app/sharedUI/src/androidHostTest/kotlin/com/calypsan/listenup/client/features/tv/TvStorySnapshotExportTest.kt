@@ -199,6 +199,26 @@ class TvStorySnapshotExportTest(
     }
 
     @Test
+    fun placeThatWouldBeLost() =
+        picture("30-place-that-would-be-lost") {
+            Player(PlayingPartUiState.Ended(storyEnded()), endedCollection(), PlayerOverlay.None, isCovered = true)
+            TvLostPlacePanel(askingAbout("The Heron's Alibi"))
+        }
+
+    @Test
+    fun placeThatWouldBeLostLongName() =
+        picture("31-place-that-would-be-lost-long-name") {
+            Player(PlayingPartUiState.Ended(storyEnded()), endedCollection(), PlayerOverlay.None, isCovered = true)
+            TvLostPlacePanel(askingAbout(LONG_STORY))
+        }
+
+    private fun askingAbout(story: String) =
+        TvStoryStarter { _, _ -> }.apply {
+            start("alibi", bookTitle = "Low Water and Other Stories")
+            ask(lostPlace("alibi", story))
+        }
+
+    @Test
     fun bookPage() =
         picture("23-book-page", then = ::waitForTheDescription) {
             TvBookScreen(
@@ -338,8 +358,9 @@ private fun Player(
     part: PlayingPartUiState,
     state: PlayerUiState.Loaded,
     overlay: PlayerOverlay,
+    isCovered: Boolean = false,
 ) {
-    TvPlayerScreen(state, part, { state.twelveMinutesIn() }, null, overlay, noActions)
+    TvPlayerScreen(state, part, { state.twelveMinutesIn() }, null, overlay, noTvActions, isCovered)
 }
 
 @Composable
@@ -372,7 +393,7 @@ private fun HomePage(home: HomeUiState.Ready) {
                 tryAgain = {},
                 switchProfile = {},
                 leave = {},
-                reel = ReelActions(play = {}, playPart = {}, open = {}),
+                reel = ReelActions(play = {}, playPart = { _, _ -> }, open = {}),
                 rows =
                     RowActions(
                         openBook = {},
@@ -384,36 +405,3 @@ private fun HomePage(home: HomeUiState.Ready) {
             ),
     )
 }
-
-private val noActions =
-    TvPlayerActions(
-        playPause = {},
-        skipBack = {},
-        skipForward = {},
-        seekTo = {},
-        previousChapter = {},
-        nextChapter = {},
-        chapter = {},
-        returnToPlaceLeft = {},
-        part =
-            PartActions(
-                goToChapter = {},
-                returnToIt = {},
-                playNext = {},
-                keepPlayingTheBook = {},
-                listenAgain = {},
-                markBookFinished = {},
-                undoMarkBookFinished = {},
-            ),
-        speed = {},
-        stepSpeed = {},
-        sleep = SleepActions(set = {}, extend = {}, cancel = {}),
-        open = {},
-        closePanel = {},
-        book = {},
-        retry = {},
-        card = {},
-        rate = {},
-        close = {},
-        home = {},
-    )

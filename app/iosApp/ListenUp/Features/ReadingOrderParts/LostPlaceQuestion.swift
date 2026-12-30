@@ -13,14 +13,14 @@ struct LostPlaceQuestion: Equatable {
 enum PartText {
     /// "Play Low Water?"
     static func title(_ question: LostPlaceQuestion) -> String {
-        String(localized: .partPlayTitleIos(question.name))
+        String(localized: .partPlayTitle(question.name))
     }
 
     /// "You’re at Ch 31 · 12:40 in Winter Tales now."
     static func message(_ question: LostPlaceQuestion) -> String {
         let place = HistoryText.place(question.lost)
         guard let book = question.bookTitle else { return String(localized: .historyGoBackMessageIos(place)) }
-        return String(localized: .partPlayMessageIos(place, book))
+        return String(localized: .partPlayMessage(place, book))
     }
 
     /// "Playing Low Water. You were at Ch 31 · 12:40"
