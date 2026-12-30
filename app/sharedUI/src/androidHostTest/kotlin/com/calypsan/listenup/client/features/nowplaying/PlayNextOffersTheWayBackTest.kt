@@ -451,6 +451,7 @@ private class PlayingEngine(
     fun end() {
         seekTo(BOOK_MS)
         phase.value = EnginePhase.ENDED
+        val _ = tracker().onBookFinished(checkNotNull(loadedBookId.value), BOOK_MS, BOOK_MS)
     }
 
     override fun abandonLoad() = Unit
@@ -460,7 +461,10 @@ private class PlayingEngine(
     }
 
     override fun pause() {
-        if (phase.value == EnginePhase.PLAYING) phase.value = EnginePhase.PAUSED
+        val bookId = loadedBookId.value
+        if (phase.value != EnginePhase.PLAYING || bookId == null) return
+        phase.value = EnginePhase.PAUSED
+        tracker().onPlaybackPaused(bookId, positionMs.value, speed.value, BOOK_MS)
     }
 
     override fun seekTo(positionMs: Long) {
