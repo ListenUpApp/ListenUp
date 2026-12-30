@@ -6,11 +6,8 @@ import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
 import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.BookSeries
-import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
 import com.calypsan.listenup.client.domain.model.ReadingOrders
-import com.calypsan.listenup.client.domain.model.partEntry
 import com.calypsan.listenup.core.BookId
-import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.SeriesId
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -581,8 +578,6 @@ private val orders = [ultimate, order("novellas", "mistborn", "With novellas", "
 /** The next confirmation's Undo. */
 private suspend fun ReceiveTurbine<SeriesDetailEvent>.awaitUndo(): OrderUndoToken =
     awaitItem().shouldBeInstanceOf<SeriesDetailEvent.OrderFollowed>().undo
-
-private fun wholeBook(id: String) = ReadingOrderEntry(ReadingOrderEntryId("whole-$id"), BookId(id))
 
 private fun following(
     seriesId: String,
