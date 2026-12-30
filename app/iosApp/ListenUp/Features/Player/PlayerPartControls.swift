@@ -92,7 +92,10 @@ struct PartEndedCard: View {
             Text(Self.finishedLine(ended, now: .now))
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.secondary)
-            ForEach(ended.notes, id: \.self) { Text($0).font(.subheadline) }
+            ForEach(ended.notes(bookTitle: bookTitle), id: \.self) { note in
+                // A long title wraps rather than being cut.
+                Text(note).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+            }
             if let next = ended.next { AfterPartRow(next: next) }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Spacing.s) { buttons }

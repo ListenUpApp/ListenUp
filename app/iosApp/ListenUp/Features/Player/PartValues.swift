@@ -63,11 +63,16 @@ struct PartEndedValue: Equatable {
     }
 
     /// What else there is to know: that the order is over, that every part was heard, that the timer was up.
-    var notes: [String] {
-        [
+    /// With `bookTitle` they name the book.
+    func notes(bookTitle: String? = nil) -> [String] {
+        let heardEvery = bookTitle.map { String(localized: .partHeardEveryNamed($0)) }
+            ?? String(localized: "part.heard_every")
+        let markedFinished = bookTitle.map { String(localized: .partBookMarkedFinishedNamed($0)) }
+            ?? String(localized: "part.book_marked_finished")
+        return [
             next == nil ? completedOrder.map { String(localized: .partLastInOrder($0)) } : nil,
-            book == .markFinished ? String(localized: "part.heard_every") : nil,
-            book == .markedFinished ? String(localized: "part.book_marked_finished") : nil,
+            book == .markFinished ? heardEvery : nil,
+            book == .markedFinished ? markedFinished : nil,
             isTimerUp ? String(localized: "part.timer_stopped") : nil
         ].compactMap(\.self)
     }

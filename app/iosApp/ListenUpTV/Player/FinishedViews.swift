@@ -55,7 +55,7 @@ struct PartFinishedView: View {
     var body: some View {
         EndingPage(book: player.observer.loadedBook, name: ended.part.name) {
             Text(PartLine.from(part: ended.part.name, book: player.observer.bookTitle)).foregroundStyle(.secondary)
-            ForEach(ended.notes, id: \.self) { Text($0) }
+            ForEach(ended.notes(), id: \.self) { Text($0) }
         } next: {
             if let next = ended.next {
                 NextUp(

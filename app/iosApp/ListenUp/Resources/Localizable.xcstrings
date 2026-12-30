@@ -27853,6 +27853,17 @@
         }
       }
     },
+    "part.book_marked_finished_named": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ is marked as finished."
+          }
+        }
+      }
+    },
     "part.chapter_a11y": {
       "extractionState": "manual",
       "localizations": {
@@ -27974,6 +27985,17 @@
         }
       }
     },
+    "part.heard_every_named": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You've heard every part of %1$@."
+          }
+        }
+      }
+    },
     "part.keep_playing": {
       "extractionState": "manual",
       "localizations": {
@@ -27981,6 +28003,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keep playing the book"
+          }
+        }
+      }
+    },
+    "part.keep_playing_named": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep playing %1$@"
           }
         }
       }

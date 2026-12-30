@@ -129,15 +129,19 @@ struct PartEndedTests {
     @Test func markingTheBookCanBeTakenBackInPlace() {
         #expect(ended(next: next(), book: .markFinished).actions == [.playNext, .markBookFinished])
         #expect(ended(next: next(), book: .markedFinished).actions == [.playNext, .undoBookFinished])
-        #expect(ended(book: .markFinished).notes == ["You've heard every part of this book."])
-        #expect(ended(book: .markedFinished).notes == ["The book is marked as finished."])
+        #expect(ended(book: .markFinished).notes() == ["You've heard every part of this book."])
+        #expect(ended(book: .markedFinished).notes() == ["The book is marked as finished."])
+        #expect(ended(book: .markFinished).notes(bookTitle: bookTitle)
+            == ["You've heard every part of Low Water and Other Stories."])
+        #expect(ended(book: .markedFinished).notes(bookTitle: bookTitle)
+            == ["Low Water and Other Stories is marked as finished."])
         #expect(PartEndedAction.markBookFinished.title == "Mark the Book as Finished")
     }
 
     @Test func theLastOfAnOrderAndTheSleepTimerAreSaid() {
-        #expect(ended(completed: "Tidewater, in order", isTimerUp: true).notes
+        #expect(ended(completed: "Tidewater, in order", isTimerUp: true).notes()
             == ["That was the last one in Tidewater, in order.", "Your sleep timer stopped here."])
-        #expect(ended(next: next(), completed: "Tidewater, in order").notes.isEmpty)
+        #expect(ended(next: next(), completed: "Tidewater, in order").notes().isEmpty)
     }
 
     @Test func goingOnNamesTheBookUnlessThePartIsCalledTheSame() {
