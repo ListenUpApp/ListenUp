@@ -7,6 +7,7 @@ import SwiftUI
 /// nowhere Back would leave the app.
 struct DeviceScreensView: View {
     @State private var observer = DeviceScreensObserver()
+    @State private var isAdding = false
 
     var body: some View {
         ZStack {
@@ -16,7 +17,7 @@ struct DeviceScreensView: View {
             case .opening(let face):
                 OpeningLibraryView(face: face)
             case .people(let people):
-                PeopleView(people: people, actions: observer.people, onForgot: forgot)
+                PeopleView(people: people, actions: observer.people, onForgot: forgot, isAdding: $isAdding)
             case .enterPin(let pin):
                 EnterPinView(
                     pin: pin, onPin: observer.enterPin, onTryAgain: observer.tryPinAgain, onBack: observer.back
