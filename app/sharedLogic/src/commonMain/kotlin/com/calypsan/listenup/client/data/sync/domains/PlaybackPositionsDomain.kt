@@ -40,6 +40,7 @@ internal fun playbackPositionsDomain(database: ListenUpDatabase): MirroredDomain
                         finishedCardDismissedAt = payload.finishedCardDismissedAt,
                         listeningCountsFrom = payload.listeningCountsFrom,
                         partsQuestionAt = payload.partsQuestionAt,
+                        revision = payload.revision,
                     )
                 },
             ),

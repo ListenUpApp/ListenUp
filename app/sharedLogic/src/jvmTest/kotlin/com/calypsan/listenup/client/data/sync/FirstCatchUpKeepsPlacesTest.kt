@@ -93,6 +93,51 @@ class FirstCatchUpKeepsPlacesTest :
             }
         }
 
+        test("what the server can't know of hides no lost place: a speed for a book never played, or a place not sent yet") {
+            withDevice { server ->
+                server.holdsStartedBooksBehindDeletedOnes()
+                catchUpAll()
+                lose("b1", "b2")
+                playedHere("speed only", positionMs = 0L, lastPlayedAt = null)
+                playedHere("not sent yet", positionMs = 5_000L, lastPlayedAt = 9_000L)
+
+                reconcile()
+
+                places() shouldContainExactlyInAnyOrder STARTED + "not sent yet"
+            }
+        }
+
+        test("a place from this device counts as soon as the server is seen to have it") {
+            withDevice { server ->
+                server.holdsStartedBooksBehindDeletedOnes()
+                catchUpAll()
+                playedHere("b5", positionMs = 5_000L, lastPlayedAt = 9_000L)
+                server.place("b5", revision = 30L)
+                catchUpAll()
+                server.pulls.clear()
+
+                reconcile()
+
+                server.pulls.count { it == POSITIONS } shouldBe 0
+            }
+        }
+
+        test("a shortfall that passed excuses no later one") {
+            withDevice { server ->
+                server.holdsStartedBooksBehindDeletedOnes()
+                catchUpAll()
+                server.countsExtra = 1
+                reconcile()
+                server.countsExtra = 0
+                reconcile()
+                lose("b1")
+
+                reconcile()
+
+                places() shouldContainExactlyInAnyOrder STARTED
+            }
+        }
+
         test("a re-read that is cut off halfway finishes at the next reconcile") {
             withDevice { server ->
                 server.holdsStartedBooksBehindDeletedOnes()
@@ -233,13 +278,13 @@ private class SyncingDevice(
     suspend fun playedHere(
         bookId: String,
         positionMs: Long,
-        lastPlayedAt: Long,
+        lastPlayedAt: Long?,
     ) = db.playbackPositionDao().save(
         PlaybackPositionEntity(
             bookId = BookId(bookId),
             positionMs = positionMs,
             playbackSpeed = 1f,
-            updatedAt = lastPlayedAt,
+            updatedAt = lastPlayedAt ?: 9_000L,
             lastPlayedAt = lastPlayedAt,
         ),
     )

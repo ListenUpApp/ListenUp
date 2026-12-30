@@ -101,7 +101,12 @@ internal class SyncReconciler(
         for (handler in handlers) {
             val here = handler.localLiveCount() ?: continue
             val onServer = fetchDigest(handler.domainName, max)?.count ?: continue
-            if (onServer - here <= (outOfReach[handler.domainName] ?: 0)) continue
+            val missing = (onServer - here).coerceAtLeast(0)
+            if (missing <= (outOfReach[handler.domainName] ?: 0)) {
+                // What has come after all excuses no later loss.
+                outOfReach[handler.domainName] = missing
+                continue
+            }
             logger.info { "${handler.domainName}: $here rows here, $onServer on the server; re-reading from 0" }
             if (repullFromZero(handler)) {
                 outOfReach[handler.domainName] = (onServer - (handler.localLiveCount() ?: 0)).coerceAtLeast(0)

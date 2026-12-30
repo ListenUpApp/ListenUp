@@ -208,8 +208,12 @@ internal interface PlaybackPositionDao {
         revision: Long,
     )
 
-    /** How many places this device holds, tombstones left out: what the server's count is compared with. */
-    @Query("SELECT COUNT(*) FROM playback_positions WHERE deletedAt IS NULL")
+    /**
+     * How many of the server's places this device holds, tombstones left out: what the server's count is compared with.
+     * A row without a revision was never seen on the server: a place that is still to be sent, or a speed or volume
+     * chosen for a book that was never played.
+     */
+    @Query("SELECT COUNT(*) FROM playback_positions WHERE deletedAt IS NULL AND revision > 0")
     suspend fun countLive(): Int
 
     /**
@@ -263,6 +267,7 @@ internal interface PlaybackPositionDao {
     /**
      * Records what a row says apart from its place: each time only ever rises, and null says nothing. Used when an
      * inbound row is otherwise stale, because none of these is listening, so they travel without a newer lastPlayedAt.
+     * So does [revision], which says that the server has a place for this book ([countLive]).
      */
     @Query(
         "UPDATE playback_positions SET " +
@@ -271,7 +276,8 @@ internal interface PlaybackPositionDao {
             "listeningCountsFrom = MAX(COALESCE(listeningCountsFrom, :listeningCountsFrom), " +
             "COALESCE(:listeningCountsFrom, listeningCountsFrom)), " +
             "partsQuestionAt = MAX(COALESCE(partsQuestionAt, :partsQuestionAt), " +
-            "COALESCE(:partsQuestionAt, partsQuestionAt)) " +
+            "COALESCE(:partsQuestionAt, partsQuestionAt)), " +
+            "revision = MAX(revision, :revision) " +
             "WHERE bookId = :bookId",
     )
     suspend fun raiseTimes(
@@ -279,6 +285,7 @@ internal interface PlaybackPositionDao {
         finishedCardDismissedAt: Long?,
         listeningCountsFrom: Long?,
         partsQuestionAt: Long?,
+        revision: Long,
     )
 
     /** Dates a finish by when it was [marked], where the row still shows the [picked] day its server can't keep. */
