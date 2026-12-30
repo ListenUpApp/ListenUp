@@ -8713,6 +8713,39 @@
         }
       }
     },
+    "book.order_parts_in": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ in %2$@"
+          }
+        }
+      }
+    },
+    "book.order_parts_more": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@ and %3$d more"
+          }
+        }
+      }
+    },
+    "book.order_parts_two": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ and %2$@"
+          }
+        }
+      }
+    },
     "book.order_place": {
       "extractionState": "manual",
       "localizations": {
@@ -8720,6 +8753,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Book %1$d of %2$d in %3$@"
+          }
+        }
+      }
+    },
+    "book.order_row_parts_by": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · by %2$@"
           }
         }
       }
@@ -27809,6 +27853,17 @@
         }
       }
     },
+    "part.book_marked_finished_named": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ is marked as finished."
+          }
+        }
+      }
+    },
     "part.chapter_a11y": {
       "extractionState": "manual",
       "localizations": {
@@ -27930,6 +27985,17 @@
         }
       }
     },
+    "part.heard_every_named": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You've heard every part of %1$@."
+          }
+        }
+      }
+    },
     "part.keep_playing": {
       "extractionState": "manual",
       "localizations": {
@@ -27937,6 +28003,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keep playing the book"
+          }
+        }
+      }
+    },
+    "part.keep_playing_named": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep playing %1$@"
+          }
+        }
+      }
+    },
+    "part.keep_playing_named_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep Playing %1$@"
           }
         }
       }
@@ -28146,6 +28234,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Resume · %1$@ left in this part"
+          }
+        }
+      }
+    },
+    "part.show_all_chapters": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show all chapters"
+          }
+        }
+      }
+    },
+    "part.show_its_chapters": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show only this part"
           }
         }
       }

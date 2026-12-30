@@ -793,7 +793,11 @@ One beautiful library.</string>
     <string name="book_order_in">In %1$d reading orders</string>
     <string name="book_order_in_one">In 1 reading order</string>
     <string name="book_order_list_title_ios">Reading Orders</string>
+    <string name="book_order_parts_in">%1$s in %2$s</string>
+    <string name="book_order_parts_more">%1$s, %2$s and %3$d more</string>
+    <string name="book_order_parts_two">%1$s and %2$s</string>
     <string name="book_order_place">Book %1$d of %2$d in %3$s</string>
+    <string name="book_order_row_parts_by">%1$s · by %2$s</string>
     <string name="book_order_row_place">Book %1$d of %2$d</string>
     <string name="book_order_row_place_by">Book %1$d of %2$d · by %3$s</string>
     <string name="book_reader_scrubber_a11y">Page</string>
@@ -2529,6 +2533,7 @@ One beautiful library.</string>
     <string name="part_back_to_chapter_a11y">Back to %1$s, chapter %2$d.</string>
     <string name="part_before">Before this part</string>
     <string name="part_book_marked_finished">The book is marked as finished.</string>
+    <string name="part_book_marked_finished_named">%1$s is marked as finished.</string>
     <string name="part_chapter_a11y">%1$s, chapter %2$d</string>
     <string name="part_chapters_a11y">%1$s, chapters %2$d to %3$d</string>
     <string name="part_chapters_short">Ch %1$s</string>
@@ -2540,7 +2545,10 @@ One beautiful library.</string>
     <string name="part_finished_with">Finished with %1$s</string>
     <string name="part_from">from %1$s</string>
     <string name="part_heard_every">You've heard every part of this book.</string>
+    <string name="part_heard_every_named">You've heard every part of %1$s.</string>
     <string name="part_keep_playing">Keep playing the book</string>
+    <string name="part_keep_playing_named">Keep playing %1$s</string>
+    <string name="part_keep_playing_named_ios">Keep Playing %1$s</string>
     <string name="part_last_in_order">That was the last one in %1$s.</string>
     <string name="part_leaves">This leaves %1$s. You can go back to it from the player.</string>
     <string name="part_leaves_a11y">%1$s. Leaves %2$s.</string>
@@ -2560,6 +2568,8 @@ One beautiful library.</string>
     <string name="part_play_title_ios">Play %1$s?</string>
     <string name="part_playing">Playing %1$s. You were at %2$s</string>
     <string name="part_resume_left">Resume · %1$s left in this part</string>
+    <string name="part_show_all_chapters">Show all chapters</string>
+    <string name="part_show_its_chapters">Show only this part</string>
     <string name="part_start">Start of this part</string>
     <string name="part_start_of">Start of %1$s</string>
     <string name="part_start_over">Start over</string>
