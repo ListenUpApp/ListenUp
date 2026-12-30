@@ -48,7 +48,7 @@ final class ReadingOrderEditorObserver {
     var undoLabel: String? {
         switch undoable.last {
         case .removal(let title, _): ReadingOrderEditorText.undoRemoving(title)
-        case .addition(let words, _): ReadingOrderEditorText.undoAdding(words)
+        case .addition(let undoWords, _): undoWords
         case nil: nil
         }
     }
@@ -71,7 +71,7 @@ final class ReadingOrderEditorObserver {
 
     private enum Change {
         case removal(title: String, token: RemovedBookToken)
-        case addition(words: String, token: PartsAddedToken)
+        case addition(undoWords: String, token: PartsAddedToken)
     }
 
     /// The chooser of a part's chapters, over the order or the list of books to add.
@@ -303,9 +303,11 @@ final class ReadingOrderEditorObserver {
     /// Parts are in the order, from the chooser or the list of books; or an Undo of them couldn't be saved.
     func handle(_ added: PartsAdded) {
         closeAddBooks()
-        let words = PartChooserText.added(partNames: Array(added.names), bookCount: Int(added.bookCount))
-        undoable.append(.addition(words: words, token: added.undo))
-        announce(words)
+        let (names, bookCount) = (Array(added.names), Int(added.bookCount))
+        undoable.append(.addition(
+            undoWords: ReadingOrderEditorText.undoAdding(partNames: names, bookCount: bookCount), token: added.undo
+        ))
+        announce(PartChooserText.added(partNames: names, bookCount: bookCount))
     }
 
     func handle(_ event: any ReadingOrderEditorEvent) {

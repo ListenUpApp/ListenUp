@@ -1,6 +1,8 @@
 import Foundation
+import ListenupContract
+import Shared
 
-/// Every sentence of the chapter chooser. Pure over native values, so each is unit-tested.
+/// Every sentence of the chapter chooser. Pure, so each is unit-tested.
 enum PartChooserText {
     private static let separator = " · "
 
@@ -132,6 +134,11 @@ enum PartChooserText {
         chapters == 1
             ? String(localized: "book.detail_chapter_count_one")
             : String(format: String(localized: "book.detail_chapter_count"), Int32(chapters))
+    }
+
+    /// "Use 200 characters or fewer."
+    static var nameTooLong: String {
+        String(format: String(localized: "part_chooser.name_too_long"), ReadingOrderPartName.shared.MAX_LENGTH)
     }
 
     // MARK: - After it

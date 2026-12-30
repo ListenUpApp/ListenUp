@@ -30,8 +30,6 @@ final class PartChooserObserver {
     private var revealAfterSearch: Int?
     /// What was chosen before the last tap on a chapter, until the shared code has answered it.
     private var beforePick: Pick?
-    /// The last name that wasn't too long, which a longer one falls back to.
-    private var fittingName: String?
 
     private struct Pick {
         let chosen: ChosenChapters?
@@ -169,16 +167,17 @@ final class PartChooserObserver {
         reveal = nil
         revealAfterSearch = nil
         beforePick = nil
-        fittingName = nil
     }
 
     private func show(_ state: PartChooserUiStateChapters) {
         let isFirst = chapters == nil
+        let wasTooLong = chapters?.isNameTooLong == true
         let page = PartChapters(state)
         chapters = page
         query.hear(page.query)
         if page.query.isEmpty { chapterTotal = page.chapters.count }
-        hearName(state.name, isTooLong: state.isNameTooLong)
+        name.hear(state.name)
+        if page.isNameTooLong, !wasTooLong { announce(PartChooserText.nameTooLong) }
         if let beforePick, let chosen = page.chosen, chosen != beforePick.chosen {
             self.beforePick = nil
             announce(PartChooserText.chosen(chosen))
@@ -188,16 +187,6 @@ final class PartChooserObserver {
             show(id, takesFocus: true)
         } else if isFirst, let chosen = page.chosen {
             show(chosen.first.id, takesFocus: false)
-        }
-    }
-
-    /// A name can only be so long: the field stops there, and keeps the last one that fits.
-    private func hearName(_ known: String, isTooLong: Bool) {
-        name.hear(known)
-        if !isTooLong {
-            fittingName = known
-        } else if name.text == known, let fittingName {
-            typeName(fittingName)
         }
     }
 

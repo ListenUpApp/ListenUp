@@ -28,6 +28,7 @@ import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.ReadingOrderId
 import com.calypsan.listenup.core.error.ErrorBus
 import com.calypsan.listenup.domain.readingorder.ReadingOrderArrangement
+import com.calypsan.listenup.domain.readingorder.ReadingOrderPartName
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -73,6 +74,12 @@ class ReadingOrderEditorViewModel internal constructor(
     availabilities: FeatureAvailabilities,
     private val errorBus: ErrorBus,
 ) : ViewModel() {
+    /**
+     * The rule for a part's name, and how long one may be. Exposed because Swift Export reaches only what a public
+     * signature names.
+     */
+    val partNameRule: ReadingOrderPartName = ReadingOrderPartName
+
     private val id = ReadingOrderId(orderId)
 
     private val inputs = MutableStateFlow(EditorInputs())

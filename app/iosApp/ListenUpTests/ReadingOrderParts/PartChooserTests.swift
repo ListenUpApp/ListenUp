@@ -150,13 +150,16 @@ struct PartChooserTests {
         #expect(rig.asked.isEmpty)
     }
 
-    @Test func aNameThatIsTooLongGoesBackToTheLastThatFits() {
+    @Test func aNameThatIsTooLongStaysAndSaysSoOnce() {
         let long = String(repeating: "a", count: 201)
         open(Fixture.chapters(first: 4))
         chooser.typeName(long)
         chooser.apply(Fixture.chapters(first: 4, name: long, isNameTooLong: true))
-        #expect(chooser.name.text == "Low Water")
-        #expect(rig.asked == [.rename(long), .rename("Low Water")])
+        chooser.apply(Fixture.chapters(first: 4, last: 6, name: long, isNameTooLong: true))
+        #expect(chooser.name.text == long)
+        #expect(chooser.chapters?.isNameTooLong == true && chooser.chapters?.canFinish == false)
+        #expect(rig.asked == [.rename(long)])
+        #expect(rig.spoken == ["Use 200 characters or fewer."])
     }
 }
 
@@ -289,13 +292,18 @@ struct ReadingOrderPartsTests {
         let token = PartsAddedToken()
         editor.handle(PartsAdded(names: ["Low Water"], bookCount: 0, undo: token))
         #expect(spoken == ["Added Low Water"])
-        #expect(editor.undoLabel == "Undo, Added Low Water")
+        #expect(editor.undoLabel == "Undo: added Low Water")
         editor.undo()
         #expect(!editor.canUndo)
         #expect(edits.calls == [.undoParts(ObjectIdentifier(token))])
         // It couldn't be saved: the same parts come again, to be taken back again.
         editor.handle(PartsAdded(names: ["Low Water"], bookCount: 0, undo: token))
         #expect(editor.canUndo)
+    }
+
+    @Test func undoSaysWhatItTakesBack() {
+        #expect(ReadingOrderEditorText.undoAdding(partNames: ["A", "B"], bookCount: 0) == "Undo: added 2 parts")
+        #expect(ReadingOrderEditorText.undoAdding(partNames: ["A"], bookCount: 2) == "Undo: added 3 to the order")
     }
 
     /// Whatever was done last is taken back first.

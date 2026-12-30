@@ -34,7 +34,7 @@ enum PartText {
     static func play(_ offer: PartOffer) -> String {
         switch offer {
         case .play: String(localized: "common.play")
-        case .continue, .continueOrRestart: String(localized: "series.continue")
+        case .continue, .continueOrStartOver: String(localized: "series.continue")
         case .listenAgain: String(localized: "book.detail_listen_again_ios")
         }
     }

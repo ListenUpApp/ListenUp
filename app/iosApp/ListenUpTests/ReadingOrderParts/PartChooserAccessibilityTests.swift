@@ -75,6 +75,14 @@ struct PartChooserAccessibilityTests {
         #expect(hosted.stop(labelled: "Add")?.traits.contains(.notEnabled) == false, "\(hosted.tree)")
     }
 
+    @Test func aNameThatIsTooLongSaysSoAndCannotBeAdded() async {
+        let long = String(repeating: "a", count: 201)
+        let hosted = await page(Fixture.chapters(first: 4, name: long, isNameTooLong: true))
+        defer { hosted.close() }
+        #expect(!hosted.stops(labelContaining: "Use 200 characters or fewer.").isEmpty, "\(hosted.tree)")
+        #expect(hosted.stop(labelled: "Add")?.traits.contains(.notEnabled) == true, "\(hosted.tree)")
+    }
+
     @Test func aSearchThatFindsNothingSaysSo() async {
         let hosted = await page(Fixture.chapters(query: "zzz", shown: []))
         defer { hosted.close() }
@@ -172,7 +180,7 @@ struct PartChooserAccessibilityTests {
                     [EditorFixture.group([], [book])], query: "tide", partsSupport: old,
                     restOfLibrary: RestOfLibraryUi(support: old, books: [])
                 )),
-                seriesName: "Tidewater", onSearch: { _ in }, onToggle: { _ in },
+                onSearch: { _ in }, onToggle: { _ in },
                 onChooseParts: { _ in Issue.record("there are no parts to choose") }, onAdd: {}
             )
         }, size: Self.phone)
@@ -193,7 +201,7 @@ struct PartChooserAccessibilityTests {
             await HostedView(NavigationStack {
                 AddBooksToOrderView(
                     list: AddBooksList(EditorFixture.addBooks([EditorFixture.group([], [book])])),
-                    seriesName: "Tidewater", onSearch: { _ in }, onToggle: { _ in },
+                    onSearch: { _ in }, onToggle: { _ in },
                     onChooseWhole: { asked.append("whole \($0)") }, onChooseParts: { asked.append("parts \($0)") },
                     onAdd: {}
                 )

@@ -6,7 +6,6 @@ import SwiftUI
 /// with chapters can go in part by part, the one in the order already included.
 struct AddBooksToOrderView: View {
     let list: AddBooksList
-    let seriesName: String
     let onSearch: (String) -> Void
     let onToggle: (String) -> Void
     var onChooseWhole: (String) -> Void = { _ in }
@@ -47,7 +46,7 @@ struct AddBooksToOrderView: View {
         .searchable(
             text: $query,
             placement: .navigationBarDrawer(displayMode: .always),
-            prompt: Text(ReadingOrderEditorText.search(seriesName))
+            prompt: Text(String(localized: "search.search_your_library"))
         )
         .onChange(of: query) { _, words in onSearch(words) }
         .navigationTitle(String(localized: "series.order_add_books_ios"))

@@ -59,7 +59,6 @@ struct ReadingOrderEditorContent: View {
             ) {
                 AddBooksToOrderView(
                     list: observer.booksToAdd,
-                    seriesName: observer.seriesName,
                     onSearch: observer.searchBooks,
                     onToggle: observer.toggleBook,
                     onChooseWhole: observer.chooseWholeBook,

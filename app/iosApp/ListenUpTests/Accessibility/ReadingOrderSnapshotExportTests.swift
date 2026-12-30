@@ -199,7 +199,7 @@ struct ReadingOrderSnapshotExportTests {
     private func addBooksScreen(_ state: any AddBooksUiState) -> some View {
         NavigationStack {
             AddBooksToOrderView(
-                list: AddBooksList(state), seriesName: "Cosmere", onSearch: { _ in }, onToggle: { _ in }, onAdd: {}
+                list: AddBooksList(state), onSearch: { _ in }, onToggle: { _ in }, onAdd: {}
             )
         }
     }

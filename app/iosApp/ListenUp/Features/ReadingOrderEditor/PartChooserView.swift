@@ -100,6 +100,7 @@ struct PartChaptersPage: View {
                         placeholder: String(localized: "common.name"),
                         text: Binding(get: { chooser.name.text }, set: { chooser.typeName($0) }),
                         entry: .words,
+                        error: page.isNameTooLong ? PartChooserText.nameTooLong : nil,
                         clearable: true,
                         submitLabel: .done
                     )

@@ -24,7 +24,7 @@ struct PartSheetContent: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openActivitySubject) private var openSubject
-    @State private var isAskingToRestart = false
+    @State private var isAskingToStartOver = false
 
     var body: some View {
         NavigationStack {
@@ -66,9 +66,9 @@ struct PartSheetContent: View {
             .padding(.bottom, Spacing.l)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .alert(String(localized: "book.detail_restart_title"), isPresented: $isAskingToRestart) {
+        .alert(String(localized: "book.detail_restart_title"), isPresented: $isAskingToStartOver) {
             Button(String(localized: "common.cancel"), role: .cancel) {}
-            Button(String(localized: "book.detail_restart")) { starter.startOver(entryId) }
+            Button(String(localized: "part.start_over_ios")) { starter.startOver(entryId) }
         }
     }
 
@@ -100,9 +100,9 @@ struct PartSheetContent: View {
         }
         .prominentAction()
         .buttonBorderShape(.capsule)
-        if part.offer == .continueOrRestart {
-            Button { isAskingToRestart = true } label: {
-                ActionLabel(title: String(localized: "book.detail_restart"))
+        if part.offer == .continueOrStartOver {
+            Button { isAskingToStartOver = true } label: {
+                ActionLabel(title: String(localized: "part.start_over_ios"))
             }
             .buttonStyle(.bordered)
             .controlSize(.large)

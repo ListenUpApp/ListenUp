@@ -42,9 +42,6 @@ enum ReadingOrderEditorText {
 
     // MARK: - Books to add
 
-    /// "Search Cosmere"
-    static func search(_ seriesName: String) -> String { String(localized: .seriesOrderAddSearchIos(seriesName)) }
-
     /// "Add (2)", or "Add" while nothing is chosen.
     static func addButton(_ count: Int) -> String {
         count == 0
@@ -95,8 +92,18 @@ enum ReadingOrderEditorText {
     /// "Removed Elantris"
     static func removed(_ title: String) -> String { String(localized: .seriesOrderBookRemoved(title)) }
 
-    /// "Undo, Added Edgedancer"
-    static func undoAdding(_ added: String) -> String { "\(String(localized: "match.undo")), \(added)" }
+    /// "Undo: added Edgedancer", "Undo: added 2 parts", or "Undo: added 3 to the order" with whole books among them.
+    static func undoAdding(partNames: [String], bookCount: Int) -> String {
+        if bookCount > 0 {
+            return String(
+                format: String(localized: "series.order_added_mixed_undo_a11y"), Int32(partNames.count + bookCount)
+            )
+        }
+        if partNames.count == 1, let name = partNames.first {
+            return String(localized: .seriesOrderAddedUndoA11Y(name))
+        }
+        return String(format: String(localized: "series.order_added_parts_undo_a11y"), Int32(partNames.count))
+    }
 
     /// "Undo removing Elantris"
     static func undoRemoving(_ title: String) -> String { String(localized: .seriesOrderUndoRemoveA11YIos(title)) }

@@ -137,6 +137,7 @@ struct PartChapters: Equatable {
     let overlaps: [PartOverlap]
     /// A rescan took the chapters of the part being changed.
     let hasLostChapters: Bool
+    let isNameTooLong: Bool
     let canFinish: Bool
     let isSaving: Bool
 
@@ -171,6 +172,7 @@ extension PartChapters {
                 PartOverlap(partName: overlap.partName, chapters: overlap.chapters.map { ChapterRange($0) })
             },
             hasLostChapters: state.hasLostChapters,
+            isNameTooLong: state.isNameTooLong,
             canFinish: state.canFinish,
             isSaving: state.isSaving
         )

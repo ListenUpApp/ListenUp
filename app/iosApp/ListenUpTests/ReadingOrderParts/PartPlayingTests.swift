@@ -230,13 +230,13 @@ struct PartAccessibilityTests {
         #expect(starts.calls == [.play("entry-2", asksFirst: true)])
     }
 
-    @Test func aFinishedPartUnderWayAgainCanBeContinuedOrRestarted() async {
+    @Test func aFinishedPartUnderWayAgainCanBeContinuedOrStartedOver() async {
         let hosted = await sheet(SheetFixture.ready(
             progress: EntryProgressUiFinished.shared, finishedAtMs: 1, play: PartPlayOffer.ContinueOrStartOver
         ))
         defer { hosted.close() }
         #expect(hosted.stop(labelled: "Continue") != nil, "\(hosted.tree)")
-        #expect(hosted.stop(labelled: "Restart") != nil, "\(hosted.tree)")
+        #expect(hosted.stop(labelled: "Start Over") != nil, "\(hosted.tree)")
         #expect(hosted.stop(labelled: "Mark as Not Finished") != nil, "\(hosted.tree)")
     }
 

@@ -29,14 +29,14 @@ enum PartOffer: Equatable {
     case `continue`
     case listenAgain
     /// It is finished, was started again and left partway.
-    case continueOrRestart
+    case continueOrStartOver
 
     init(_ offer: PartPlayOffer) {
         self = switch offer {
         case .Play: .play
         case .Continue: .continue
         case .ListenAgain: .listenAgain
-        case .ContinueOrStartOver: .continueOrRestart
+        case .ContinueOrStartOver: .continueOrStartOver
         }
     }
 }

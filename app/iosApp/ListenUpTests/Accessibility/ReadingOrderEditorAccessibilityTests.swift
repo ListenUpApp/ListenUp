@@ -227,7 +227,7 @@ struct ReadingOrderEditorAccessibilityTests {
         await HostedView(
             NavigationStack {
                 AddBooksToOrderView(
-                    list: AddBooksList(state), seriesName: "Cosmere", onSearch: { _ in },
+                    list: AddBooksList(state), onSearch: { _ in },
                     onToggle: onToggle, onAdd: onAdd
                 )
             },
