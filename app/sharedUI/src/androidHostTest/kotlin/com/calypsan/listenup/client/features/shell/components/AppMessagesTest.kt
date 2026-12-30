@@ -12,12 +12,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.api.error.TransportError
+import com.calypsan.listenup.client.design.components.LocalNowPlayingInsets
 import com.calypsan.listenup.client.design.components.LocalSnackbarHostState
 import com.calypsan.listenup.client.design.theme.ListenUpTheme
-import com.calypsan.listenup.client.design.components.LocalNowPlayingInsets
 import com.calypsan.listenup.client.features.readingorder.ActionLog
 import com.calypsan.listenup.client.features.readingorder.EditorFixtures
 import com.calypsan.listenup.client.features.readingorder.ReadingOrderEditor
+import com.calypsan.listenup.client.presentation.readingorder.PartChooserUiState
 import com.calypsan.listenup.client.presentation.readingorder.ReadingOrderEditorEvent
 import com.calypsan.listenup.client.presentation.readingorder.RemovedBookToken
 import com.calypsan.listenup.core.error.ErrorBus
@@ -26,6 +27,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import org.junit.Rule
 import org.junit.Test
@@ -63,7 +65,9 @@ class AppMessagesTest {
                         ReadingOrderEditor(
                             state = EditorFixtures.ready(),
                             addBooks = MutableStateFlow(EditorFixtures.addBooks),
+                            chooser = PartChooserUiState.Closed,
                             events = events.receiveAsFlow(),
+                            partsAdded = emptyFlow(),
                             actions = ActionLog().actions,
                             onBack = {},
                             onGone = {},

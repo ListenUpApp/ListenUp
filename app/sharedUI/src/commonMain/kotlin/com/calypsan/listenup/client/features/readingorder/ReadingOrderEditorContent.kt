@@ -95,6 +95,8 @@ import org.jetbrains.compose.resources.stringResource
  * the books have the window's whole height.
  *
  * @param announcement what a screen reader hears about the last move.
+ * @param onChooseChapters choose which chapters of a row's book are a part of the order: a new one, or the row itself.
+ * @param returnTo the row to put a screen reader back on, once its chapters were chosen; [onReturned] when it is there.
  * @param isGone the order has gone, and this is its last look while the screen slides away.
  * @param isCountingFollowers Delete was asked for, and the dialog waits to say who follows the order.
  */
@@ -104,6 +106,9 @@ internal fun ReadingOrderEditorContent(
     announcement: String,
     actions: ReadingOrderEditorActions,
     onAddBooks: () -> Unit,
+    onChooseChapters: (entryId: String) -> Unit,
+    returnTo: String?,
+    onReturned: () -> Unit,
     isGone: Boolean,
     isCountingFollowers: Boolean,
 ) {
@@ -117,6 +122,14 @@ internal fun ReadingOrderEditorContent(
     // One list for both layouts, so that turning the device keeps the reader's place in it.
     val list = rememberLazyListState()
     KeepPlaceAcrossLayouts(list = list, isWide = isWide)
+    val focus = remember { EditorFocus() }
+    LaunchedEffect(returnTo) {
+        val entryId = returnTo ?: return@LaunchedEffect
+        withFrameNanos {}
+        // A row that isn't on screen has nothing to put the focus on.
+        if (list.layoutInfo.visibleItemsInfo.any { it.key == entryId }) focus.moveTo(entryId)
+        onReturned()
+    }
     ListenUpScaffold(
         topBar = {
             ListenUpTopAppBar(
@@ -142,6 +155,8 @@ internal fun ReadingOrderEditorContent(
                         list = list,
                         actions = actions,
                         onAddBooks = onAddBooks,
+                        onChooseChapters = onChooseChapters,
+                        focus = focus,
                         modifier = Modifier.weight(1f - DETAILS_SHARE).fillMaxHeight(),
                     )
                 }
@@ -151,6 +166,8 @@ internal fun ReadingOrderEditorContent(
                     list = list,
                     actions = actions,
                     onAddBooks = onAddBooks,
+                    onChooseChapters = onChooseChapters,
+                    focus = focus,
                     modifier = Modifier.fillMaxSize().padding(horizontal = Spacing.lg),
                     above = { OrderDetails(state = state, name = name) },
                 )
@@ -224,6 +241,8 @@ private fun OrderBooks(
     list: LazyListState,
     actions: ReadingOrderEditorActions,
     onAddBooks: () -> Unit,
+    onChooseChapters: (entryId: String) -> Unit,
+    focus: EditorFocus,
     modifier: Modifier = Modifier,
     above: (@Composable () -> Unit)? = null,
 ) {
@@ -231,7 +250,6 @@ private fun OrderBooks(
     val rows = state.rows
     val ids = rows.map { it.entryId }
     val currentIds by rememberUpdatedState(ids)
-    val focus = remember { EditorFocus() }
     var afterChange by remember { mutableStateOf<AfterChange?>(null) }
     val drag =
         rememberOrderRowDrag(
@@ -295,22 +313,52 @@ private fun OrderBooks(
                 focus = focus,
                 pinnedId = afterChange?.entryId,
                 editing = RowEditing(state.editing, onExplain = { explain?.invoke() }),
+                partAction = state::partAction,
             ) { id, action ->
+                if (action == OrderEntryAction.AddPart || action == OrderEntryAction.EditPart) {
+                    onChooseChapters(id)
+                    return@entryRows
+                }
                 val index = ids.indexOf(id)
                 val goesTo =
                     if (action == OrderEntryAction.Remove) ids.getOrNull(index + 1) ?: ids.getOrNull(index - 1) else id
                 afterChange = AfterChange(entryId = goesTo, before = ids)
                 when (action) {
-                    OrderEntryAction.MoveUp -> actions.onMoveUp(id)
-                    OrderEntryAction.MoveDown -> actions.onMoveDown(id)
-                    OrderEntryAction.MoveToTop -> actions.onMoveToTop(id)
-                    OrderEntryAction.MoveToBottom -> actions.onMoveToBottom(id)
-                    OrderEntryAction.Remove -> actions.onRemove(id)
+                    OrderEntryAction.MoveUp -> {
+                        actions.onMoveUp(id)
+                    }
+
+                    OrderEntryAction.MoveDown -> {
+                        actions.onMoveDown(id)
+                    }
+
+                    OrderEntryAction.MoveToTop -> {
+                        actions.onMoveToTop(id)
+                    }
+
+                    OrderEntryAction.MoveToBottom -> {
+                        actions.onMoveToBottom(id)
+                    }
+
+                    OrderEntryAction.Remove -> {
+                        actions.onRemove(id)
+                    }
+
+                    OrderEntryAction.AddPart, OrderEntryAction.EditPart -> {}
                 }
             }
         }
     }
 }
+
+/** What [row]'s menu says about parts of its book: add one to a whole book, or change the one it is. */
+private fun ReadingOrderEditorUiState.Ready.partAction(row: OrderedBookRow): OrderEntryAction? =
+    when {
+        !partsSupport.isAvailable -> null
+        row.part != null -> OrderEntryAction.EditPart
+        offersPartOf(row) -> OrderEntryAction.AddPart
+        else -> null
+    }
 
 private fun LazyListScope.entryRows(
     rows: List<OrderedBookRow>,
@@ -318,6 +366,7 @@ private fun LazyListScope.entryRows(
     focus: EditorFocus,
     pinnedId: String?,
     editing: RowEditing,
+    partAction: (OrderedBookRow) -> OrderEntryAction?,
     onAction: (entryId: String, OrderEntryAction) -> Unit,
 ) {
     itemsIndexed(items = rows, key = { _, row -> row.entryId }, contentType = { _, _ -> "entry" }) { index, row ->
@@ -327,6 +376,7 @@ private fun LazyListScope.entryRows(
             row = row,
             index = index,
             count = rows.size,
+            partAction = partAction(row),
             drag = drag,
             focus = focus.rowOf(row.entryId),
             editing = editing,
@@ -484,7 +534,7 @@ private fun NoBooks() {
  * spoken it is taken away, so that a screen reader moving through the screen later doesn't land on old news.
  */
 @Composable
-private fun Announcement(text: String) {
+internal fun Announcement(text: String) {
     var spoken by remember { mutableStateOf("") }
     LaunchedEffect(text) {
         spoken = text

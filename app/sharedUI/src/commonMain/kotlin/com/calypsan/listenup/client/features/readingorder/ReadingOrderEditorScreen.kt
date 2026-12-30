@@ -1,5 +1,9 @@
 package com.calypsan.listenup.client.features.readingorder
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -20,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,8 +45,13 @@ import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.features.readingorder.components.AddBooksSheet
 import com.calypsan.listenup.client.features.readingorder.components.DeleteOrderDialog
+import com.calypsan.listenup.client.features.readingorder.partchooser.PartChooserPage
 import com.calypsan.listenup.client.presentation.readingorder.AddBooksUiState
 import com.calypsan.listenup.client.presentation.readingorder.OrderFollowersUi
+import com.calypsan.listenup.client.presentation.readingorder.PartChooserEvent
+import com.calypsan.listenup.client.presentation.readingorder.PartChooserUiState
+import com.calypsan.listenup.client.presentation.readingorder.PartsAdded
+import com.calypsan.listenup.client.presentation.readingorder.PartsAddedToken
 import com.calypsan.listenup.client.presentation.readingorder.ReadingOrderEditorEvent
 import com.calypsan.listenup.client.presentation.readingorder.ReadingOrderEditorUiState
 import com.calypsan.listenup.client.presentation.readingorder.ReadingOrderEditorViewModel
@@ -55,7 +65,10 @@ import listenup.composeapp.generated.resources.book_detail_more_options
 import listenup.composeapp.generated.resources.common_loading
 import listenup.composeapp.generated.resources.match_undo
 import listenup.composeapp.generated.resources.series_order_added
+import listenup.composeapp.generated.resources.series_order_added_mixed
 import listenup.composeapp.generated.resources.series_order_added_one
+import listenup.composeapp.generated.resources.series_order_added_part
+import listenup.composeapp.generated.resources.series_order_added_parts
 import listenup.composeapp.generated.resources.series_order_book_removed
 import listenup.composeapp.generated.resources.series_order_delete
 import listenup.composeapp.generated.resources.series_order_dropped_a11y
@@ -88,6 +101,9 @@ internal data class ReadingOrderEditorActions(
     val onToggleBook: (bookId: String) -> Unit,
     val onAddSelectedBooks: () -> Unit,
     val onClearBookPicker: () -> Unit,
+    val onChooseWholeBook: (bookId: String) -> Unit,
+    val onPartChooser: (PartChooserEvent) -> Unit,
+    val onUndoPartsAdded: (PartsAddedToken) -> Unit,
     val onOpenDelete: () -> Unit,
     val onDismissDelete: () -> Unit,
     val onConfirmDelete: () -> Unit,
@@ -113,6 +129,9 @@ private fun ReadingOrderEditorViewModel.editorActions() =
         onToggleBook = ::toggleBook,
         onAddSelectedBooks = ::addSelectedBooks,
         onClearBookPicker = ::clearBookPicker,
+        onChooseWholeBook = ::chooseWholeBook,
+        onPartChooser = ::onPartChooserEvent,
+        onUndoPartsAdded = ::undoPartsAdded,
         onOpenDelete = ::openDelete,
         onDismissDelete = ::dismissDelete,
         onConfirmDelete = ::confirmDelete,
@@ -134,10 +153,13 @@ fun ReadingOrderEditorScreen(
     viewModel: ReadingOrderEditorViewModel = koinViewModel { parametersOf(orderId) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val chooser by viewModel.partChooser.collectAsStateWithLifecycle()
     ReadingOrderEditor(
         state = state,
         addBooks = viewModel.addBooks,
+        chooser = chooser,
         events = viewModel.events,
+        partsAdded = viewModel.partsAdded,
         actions = remember(viewModel) { viewModel.editorActions() },
         onBack = onBack,
         onGone = onGone,
@@ -149,7 +171,9 @@ fun ReadingOrderEditorScreen(
 internal fun ReadingOrderEditor(
     state: ReadingOrderEditorUiState,
     addBooks: StateFlow<AddBooksUiState>,
+    chooser: PartChooserUiState,
     events: Flow<ReadingOrderEditorEvent>,
+    partsAdded: Flow<PartsAdded>,
     actions: ReadingOrderEditorActions,
     onBack: () -> Unit,
     onGone: (deletedOrder: String?) -> Unit,
@@ -159,7 +183,8 @@ internal fun ReadingOrderEditor(
     val announcement =
         editorMessages(
             events = events,
-            onUndoRemove = actions.onUndoRemove,
+            partsAdded = partsAdded,
+            actions = actions,
             onBooksAdded = { isAddingBooks = false },
             onFinished = onBack,
         )
@@ -188,16 +213,48 @@ internal fun ReadingOrderEditor(
     // reader. The ⋮ says it is waiting meanwhile.
     val isCounting = ready.deletion?.followers is OrderFollowersUi.Counting
 
-    ReadingOrderEditorContent(
-        state = ready,
-        announcement = announcement,
-        actions = actions,
-        onAddBooks = { isAddingBooks = true },
-        isGone = isGone,
-        isCountingFollowers = isCounting,
-    )
+    // The row the chooser is opened from, and once it is open, the one for a screen reader to come back to.
+    var chosenFrom by rememberSaveable { mutableStateOf<String?>(null) }
+    var returnTo by rememberSaveable { mutableStateOf<String?>(null) }
+    val isChoosing = chooser !is PartChooserUiState.Closed && !isGone
+    LaunchedEffect(isChoosing) {
+        if (isChoosing && chosenFrom != null) {
+            returnTo = chosenFrom
+            chosenFrom = null
+        }
+    }
+    val saved = rememberSaveableStateHolder()
+    // The chooser takes the editor's place, and gives it back as it was: its scroll, and a name half typed.
+    AnimatedContent(
+        targetState = chooser,
+        contentKey = { it !is PartChooserUiState.Closed && !isGone },
+        transitionSpec = { fadeIn() togetherWith fadeOut() },
+        label = "PartChooser",
+    ) { shown ->
+        if (shown !is PartChooserUiState.Closed && !isGone) {
+            PartChooserPage(state = shown, onEvent = actions.onPartChooser)
+        } else {
+            saved.SaveableStateProvider("editor") {
+                ReadingOrderEditorContent(
+                    state = ready,
+                    announcement = announcement,
+                    actions = actions,
+                    onAddBooks = { isAddingBooks = true },
+                    onChooseChapters = { entryId ->
+                        chosenFrom = entryId
+                        actions.onPartChooser(PartChooserEvent.OpenForRow(entryId))
+                    },
+                    returnTo = returnTo?.takeUnless { isChoosing },
+                    onReturned = { returnTo = null },
+                    isGone = isGone,
+                    isCountingFollowers = isCounting,
+                )
+            }
+        }
+    }
 
-    if (isAddingBooks && !isGone) {
+    // The sheet waits under the chooser when that was opened from it: what is ticked and searched is still there.
+    if (isAddingBooks && !isGone && !isChoosing) {
         // Collected only while the sheet is up: the list is worked out only for whoever is looking.
         val books by addBooks.collectAsStateWithLifecycle()
         AddBooksSheet(
@@ -236,32 +293,46 @@ private fun LoadingEditor(onBack: () -> Unit) {
 }
 
 /**
- * Says what [events] report: snackbars for what was removed, with Undo, and what was added. A removal whose Undo
- * couldn't be saved comes again, and is offered again. Returns what a screen reader should hear about the last move.
+ * Says what [events] and [partsAdded] report: snackbars for what was removed and which parts were added, with Undo,
+ * and for books that were added. What an Undo couldn't save comes again, and is offered again. Returns what a screen
+ * reader should hear about the last move.
  */
 @Composable
 private fun editorMessages(
     events: Flow<ReadingOrderEditorEvent>,
-    onUndoRemove: (RemovedBookToken) -> Unit,
+    partsAdded: Flow<PartsAdded>,
+    actions: ReadingOrderEditorActions,
     onBooksAdded: () -> Unit,
     onFinished: () -> Unit,
 ): String {
     val snackbars = LocalSnackbarHostState.current
-    val undoRemove by rememberUpdatedState(onUndoRemove)
+    val undo by rememberUpdatedState(actions)
     val booksAdded by rememberUpdatedState(onBooksAdded)
     val finished by rememberUpdatedState(onFinished)
     var announcement by remember { mutableStateOf("") }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(events, snackbars, lifecycle) {
+    LaunchedEffect(events, partsAdded, snackbars, lifecycle) {
         // Only while the screen is in view: what arrives meanwhile waits in the channel, and is said once it is back.
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             // The newest takes the last one's place.
             var showing: Job? = null
+            launch {
+                partsAdded.collect { added ->
+                    booksAdded()
+                    showing?.cancel()
+                    showing = launch { if (snackbars.offerUndo(added.message())) undo.onUndoPartsAdded(added.undo) }
+                }
+            }
             events.collect { event ->
                 when (event) {
                     is ReadingOrderEditorEvent.Removed -> {
                         showing?.cancel()
-                        showing = launch { if (snackbars.offerUndo(event.title)) undoRemove(event.undo) }
+                        showing =
+                            launch {
+                                if (snackbars.offerUndo(getString(Res.string.series_order_book_removed, event.title))) {
+                                    undo.onUndoRemove(event.undo)
+                                }
+                            }
                     }
 
                     is ReadingOrderEditorEvent.BooksAdded -> {
@@ -294,16 +365,24 @@ private fun editorMessages(
     return announcement
 }
 
-/** Says [title] was removed. True when the reader wants it back. */
-private suspend fun SnackbarHostState.offerUndo(title: String): Boolean =
+/** Says [message]. True when the reader wants it undone. */
+private suspend fun SnackbarHostState.offerUndo(message: String): Boolean =
     showInstead(
-        message = getString(Res.string.series_order_book_removed, title),
+        message = message,
         actionLabel = getString(Res.string.match_undo),
         duration = SnackbarDuration.Long,
     ) == SnackbarResult.ActionPerformed
 
 private suspend fun addedMessage(count: Int): String =
     if (count == 1) getString(Res.string.series_order_added_one) else getString(Res.string.series_order_added, count)
+
+/** "Added Lucky Tom", "Added 2 parts", or how many things when whole books came with them. */
+private suspend fun PartsAdded.message(): String =
+    when {
+        bookCount > 0 -> getString(Res.string.series_order_added_mixed, names.size + bookCount)
+        names.size == 1 -> getString(Res.string.series_order_added_part, names.single())
+        else -> getString(Res.string.series_order_added_parts, names.size)
+    }
 
 /** What a screen reader says of a move; null for events with a message of their own. */
 private suspend fun ReadingOrderEditorEvent.spoken(): String? =

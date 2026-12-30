@@ -11,9 +11,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -23,17 +26,22 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.calypsan.listenup.client.design.MinTouchTarget
 import com.calypsan.listenup.client.design.components.AdaptiveSheet
 import com.calypsan.listenup.client.design.components.ExpressiveCheckbox
 import com.calypsan.listenup.client.design.components.ListenUpButton
 import com.calypsan.listenup.client.design.components.ListenUpLoadingIndicator
 import com.calypsan.listenup.client.design.components.ListenUpSearchField
 import com.calypsan.listenup.client.design.components.rememberForwardingTextFieldState
+import com.calypsan.listenup.client.design.components.rememberOverlayErrors
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.design.util.isLargeFontScale
@@ -44,19 +52,28 @@ import com.calypsan.listenup.client.features.seriesdetail.components.SERIES_PATH
 import com.calypsan.listenup.client.presentation.readingorder.AddBooksGroupUi
 import com.calypsan.listenup.client.presentation.readingorder.AddBooksUiState
 import com.calypsan.listenup.client.presentation.readingorder.AddableBookUi
+import com.calypsan.listenup.client.presentation.readingorder.PartChooserEvent
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.common_cancel
+import listenup.composeapp.generated.resources.import_change
+import listenup.composeapp.generated.resources.player_mini_whole_book
 import listenup.composeapp.generated.resources.series_also_in
 import listenup.composeapp.generated.resources.series_book_sequence
 import listenup.composeapp.generated.resources.series_order_add_books_from
 import listenup.composeapp.generated.resources.series_order_add_count
 import listenup.composeapp.generated.resources.series_order_add_count_one
+import listenup.composeapp.generated.resources.series_order_add_mixed
 import listenup.composeapp.generated.resources.series_order_add_no_matches
+import listenup.composeapp.generated.resources.series_order_add_parts
+import listenup.composeapp.generated.resources.series_order_add_parts_one
 import listenup.composeapp.generated.resources.series_order_add_search
 import listenup.composeapp.generated.resources.series_order_already_in
+import listenup.composeapp.generated.resources.series_order_choose_parts
+import listenup.composeapp.generated.resources.series_order_how_much_a11y
+import listenup.composeapp.generated.resources.series_order_part_count
+import listenup.composeapp.generated.resources.series_order_part_count_one
 import listenup.composeapp.generated.resources.series_order_will_be_added
 import org.jetbrains.compose.resources.stringResource
-import com.calypsan.listenup.client.design.components.rememberOverlayErrors
 
 /**
  * Chooses books for an order out of its series and everything under it, grouped as the series page groups them. The
@@ -117,14 +134,19 @@ private fun ColumnScope.BookPicker(
         )
     }
     val buttons = @Composable {
-        PickerButtons(selectedCount = state.selectedCount, onAdd = onAdd, onCancel = onDismiss)
+        PickerButtons(
+            label = addLabel(count = state.selectedCount, parts = state.selectedParts),
+            canAdd = state.selectedCount > 0,
+            onAdd = onAdd,
+            onCancel = onDismiss,
+        )
     }
     val allScrolls = isSheetTooShortForFixedParts()
 
     if (!allScrolls) search()
     LazyColumn(modifier = Modifier.weight(1f, fill = false).fillMaxWidth()) {
         if (allScrolls) item(key = "search", contentType = "search") { search() }
-        state.groups.forEach { bookGroup(it, onToggle = actions.onToggleBook) }
+        state.groups.forEach { bookGroup(it, actions) }
         if (state.groups.isEmpty() && state.query.isNotBlank()) {
             item(key = "no-matches", contentType = "note") { NoMatches() }
         }
@@ -135,14 +157,22 @@ private fun ColumnScope.BookPicker(
 
 private fun LazyListScope.bookGroup(
     group: AddBooksGroupUi,
-    onToggle: (bookId: String) -> Unit,
+    actions: ReadingOrderEditorActions,
 ) {
     if (group.path.isNotEmpty()) {
         item(key = "group:${group.key}", contentType = "group") { GroupHeading(group) }
     }
     // A book in two of the series is listed under both.
     items(group.books, key = { "${group.key}/${it.book.id.value}" }, contentType = { "book" }) { book ->
-        BookRow(book = book, onToggle = { onToggle(book.book.id.value) })
+        val id = book.book.id.value
+        BookRow(book = book, onToggle = { actions.onToggleBook(id) })
+        if (book.hasParts && (book.isSelected || !book.isSelectable)) {
+            HowMuch(
+                book = book,
+                onWhole = { actions.onChooseWholeBook(id) },
+                onParts = { actions.onPartChooser(PartChooserEvent.OpenForBook(id)) },
+            )
+        }
     }
 }
 
@@ -215,6 +245,102 @@ private fun AddableBookUi.detail(): String {
     ).joinToString(META_SEPARATOR)
 }
 
+/** Whether the whole book goes in, or parts of it. One that is in the order already can only go in again in parts. */
+@Composable
+private fun HowMuch(
+    book: AddableBookUi,
+    onWhole: () -> Unit,
+    onParts: () -> Unit,
+) {
+    val howMuch = stringResource(Res.string.series_order_how_much_a11y)
+    val hasChosenParts = book.partNames.isNotEmpty()
+    Column(
+        Modifier.padding(start = OPTIONS_INDENT).selectableGroup().semantics { contentDescription = howMuch },
+    ) {
+        if (book.isSelectable) {
+            HowMuchOption(
+                label = stringResource(Res.string.player_mini_whole_book),
+                isSelected = !hasChosenParts,
+                onClick = onWhole,
+            )
+        }
+        HowMuchOption(
+            label =
+                when (book.partNames.size) {
+                    0 -> stringResource(Res.string.series_order_choose_parts)
+                    1 -> stringResource(Res.string.series_order_part_count_one)
+                    else -> stringResource(Res.string.series_order_part_count, book.partNames.size)
+                },
+            isSelected = hasChosenParts,
+            detail = if (hasChosenParts) book.partNames.joinToString() else null,
+            change = if (hasChosenParts) stringResource(Res.string.import_change) else null,
+            onClick = onParts,
+        )
+    }
+}
+
+/** @param change the word for choosing again, on an option that opens something. */
+@Composable
+private fun HowMuchOption(
+    label: String,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    detail: String? = null,
+    change: String? = null,
+) {
+    val haptics = LocalHaptics.current
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.medium)
+                .selectable(selected = isSelected, role = Role.RadioButton) {
+                    haptics.selectionTick()
+                    onClick()
+                }.semantics { change?.let { onClick(label = it, action = null) } }
+                .heightIn(min = MinTouchTarget)
+                .padding(vertical = Spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+        // The row is the radio button; this is its picture.
+        RadioButton(selected = isSelected, onClick = null)
+        Column(Modifier.weight(1f)) {
+            Text(text = label, style = MaterialTheme.typography.bodyLarge)
+            detail?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        change?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                // Said as what a tap does.
+                modifier = Modifier.clearAndSetSemantics {}.padding(end = Spacing.sm),
+            )
+        }
+    }
+}
+
+/** "Add 3 books", "Add 2 parts", or "Add 3 to the order" for some of each. */
+@Composable
+private fun addLabel(
+    count: Int,
+    parts: Int,
+): String =
+    when {
+        parts == 0 && count == 1 -> stringResource(Res.string.series_order_add_count_one)
+        parts == 0 -> stringResource(Res.string.series_order_add_count, count)
+        parts < count -> stringResource(Res.string.series_order_add_mixed, count)
+        count == 1 -> stringResource(Res.string.series_order_add_parts_one)
+        else -> stringResource(Res.string.series_order_add_parts, count)
+    }
+
 @Composable
 private fun NoMatches() {
     Text(
@@ -228,17 +354,12 @@ private fun NoMatches() {
 /** Cancel beside the wider "Add 3 books", or under it at a large font. */
 @Composable
 private fun PickerButtons(
-    selectedCount: Int,
+    label: String,
+    canAdd: Boolean,
     onAdd: () -> Unit,
     onCancel: () -> Unit,
 ) {
     val haptics = LocalHaptics.current
-    val add =
-        if (selectedCount == 1) {
-            stringResource(Res.string.series_order_add_count_one)
-        } else {
-            stringResource(Res.string.series_order_add_count, selectedCount)
-        }
     val cancel = {
         haptics.press()
         onCancel()
@@ -247,9 +368,9 @@ private fun PickerButtons(
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         if (isLargeFontScale()) {
             ListenUpButton(
-                text = add,
+                text = label,
                 onClick = onAdd,
-                enabled = selectedCount > 0,
+                enabled = canAdd,
                 modifier = Modifier.padding(top = Spacing.md),
             )
             TextButton(onClick = cancel, modifier = Modifier.fillMaxWidth()) {
@@ -265,9 +386,9 @@ private fun PickerButtons(
                     Text(stringResource(Res.string.common_cancel))
                 }
                 ListenUpButton(
-                    text = add,
+                    text = label,
                     onClick = onAdd,
-                    enabled = selectedCount > 0,
+                    enabled = canAdd,
                     modifier = Modifier.weight(2f),
                 )
             }
@@ -276,4 +397,7 @@ private fun PickerButtons(
 }
 
 private val ROW_HEIGHT = 56.dp
+
+/** Under the book's title, past its checkbox. */
+private val OPTIONS_INDENT = 36.dp
 private const val UNAVAILABLE_ALPHA = 0.6f
