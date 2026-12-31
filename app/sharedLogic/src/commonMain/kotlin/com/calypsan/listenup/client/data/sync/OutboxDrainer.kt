@@ -62,13 +62,21 @@ internal class OutboxDrainer(
     private val requests = Channel<Unit>(Channel.CONFLATED)
 
     /**
-     * Whether a drain can get anywhere: the device is online and has a usable session, whatever the sync firehose is
-     * doing. The outbox pushes over the RPC/request transport, which is independent of the inbound firehose stream,
-     * so a new op must drain whenever the device is online, even while the firehose is down (its reconnect loop, an
-     * outage). With a lapsed session every op would be refused, and another server may be answering at the address:
-     * the ops stay queued until the session goes on.
+     * Whether a drain can get anywhere: there is a usable session, and the device is online or the firehose connected.
+     *
+     * Either is enough. The outbox pushes over the RPC/request transport, which is independent of the inbound firehose
+     * stream, so a new op must drain whenever the device is online, even while the firehose is down (its reconnect
+     * loop, an outage). And a live connection proves that the server is there when [networkMonitor] is wrong: it can
+     * say offline on a local network without internet, or when it asks after an address other than the one in use.
+     *
+     * With a lapsed session every op would be refused, and another server may be answering at the address: the ops
+     * stay queued until the session goes on.
      */
-    private fun canReachServer(): Boolean = networkMonitor.isOnline() && authState.value is AuthState.Authenticated
+    private fun canReachServer(): Boolean = hasSession() && (networkMonitor.isOnline() || isConnected(state.value))
+
+    private fun hasSession(): Boolean = authState.value is AuthState.Authenticated
+
+    private fun isConnected(snapshot: EngineSnapshot): Boolean = snapshot.connection is ConnectionState.Connected
 
     /**
      * Follows what the class says it drains on, unless it does already. Suspends until it hears connections,
@@ -123,7 +131,7 @@ internal class OutboxDrainer(
                 // fresh `Connected(lastEventId=X)` value; data-class equality treats `Connected(1)` and `Connected(2)`
                 // as distinct, so `distinctUntilChanged` on the raw connection would let every frame through and
                 // schedule a drain per frame: a DB walk per sync event.
-                .map { it.connection is ConnectionState.Connected }
+                .map { isConnected(it) }
                 .distinctUntilChanged()
                 .filter { it }
                 .collect {
@@ -153,9 +161,12 @@ internal class OutboxDrainer(
             }
         }
 
-    /** The drain sets the retry timer anew, so one that ran out in vain costs an op no more than the outage did. */
+    /**
+     * Drains once the device is online with a session again; a new connection does so by itself. The drain sets the
+     * retry timer anew, so one that ran out in vain costs an op no more than the outage did.
+     */
     private suspend fun drainOnReachable(isListening: CompletableDeferred<Unit>) {
-        combine(networkMonitor.onlineFlow, authState) { _, _ -> canReachServer() }
+        combine(networkMonitor.onlineFlow, authState) { isOnline, _ -> isOnline && hasSession() }
             .distinctUntilChanged()
             .onEach { isListening.complete(Unit) }
             .drop(1) // what holds already: a new connection or op drains then

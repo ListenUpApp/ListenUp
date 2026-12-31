@@ -167,12 +167,56 @@ class EditsOutlastServerErrorsTest :
                 device.rename(TAG_ID, EDITED)
                 val _ = device.namesShownFor(1.seconds)
 
-                device.online.value = false
+                device.goOffline()
                 val _ = device.namesShownFor(5.minutes)
                 device.server.tries shouldBe 1
 
+                // The network is back before the live-updates connection is.
                 device.online.value = true
                 val _ = device.namesShownFor(1.seconds)
+                device.server.names[TAG_ID] shouldBe EDITED
+            }
+        }
+
+        test("an edit reaches the server over a live connection even when the device is thought to be offline") {
+            withDevice { device ->
+                device.launchApp()
+                device.online.value = false
+                device.rename(TAG_ID, EDITED)
+                device.reconnect()
+
+                device.namesShownFor(10.minutes) shouldBe setOf(EDITED)
+                device.server.names[TAG_ID] shouldBe EDITED
+            }
+        }
+
+        test("an edit that fails on such a connection is tried again when it is due, without a new one") {
+            withDevice { device ->
+                device.server.wellAt = 1.seconds.inWholeMilliseconds
+                device.launchApp()
+                device.online.value = false
+                device.rename(TAG_ID, EDITED)
+                device.reconnect()
+                device.failuresOf(TAG_ID) shouldBe 1
+
+                val _ = device.namesShownFor(5.seconds)
+                device.server.names[TAG_ID] shouldBe EDITED
+            }
+        }
+
+        test("such a connection that comes too soon after another has a waiting edit tried half a minute after that one") {
+            withDevice { device ->
+                device.server.wellAt = 15.seconds.inWholeMilliseconds
+                device.launchApp()
+                device.rename(TAG_ID, EDITED)
+                val _ = device.namesShownFor(16.seconds)
+                // Now it waits for a minute.
+                device.failuresOf(TAG_ID) shouldBe 3
+                device.online.value = false
+                device.reconnect()
+                device.server.names[TAG_ID] shouldBe BEFORE
+
+                val _ = device.namesShownFor(15.seconds)
                 device.server.names[TAG_ID] shouldBe EDITED
             }
         }
@@ -420,6 +464,12 @@ private class EditingDevice(
         test.runCurrent()
         state.setConnection(ConnectionState.Connected(lastEventId = null))
         test.runCurrent()
+    }
+
+    /** Takes the network away, and the connection with it. */
+    fun goOffline() {
+        online.value = false
+        state.setConnection(ConnectionState.Disconnected(reason = "test"))
     }
 
     suspend fun comeBackToApp() = engine.recoverRealtime()
