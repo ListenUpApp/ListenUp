@@ -140,8 +140,9 @@ interface BookRepository {
     fun observeBookListItems(ids: List<String>): Flow<List<BookListItem>>
 
     /**
-     * [observeBookListItems], with deleted books and those the listener may no longer see kept in: the storage
-     * screen's read, because their downloads are still on the device to be removed.
+     * [observeBookListItems], with deleted books and those the listener may no longer see kept in. For the storage
+     * screen, because their downloads are still on the device to be removed, and for the book in the player, which may
+     * play on after it was deleted.
      */
     fun observeBookListItemsWithDeleted(ids: List<String>): Flow<List<BookListItem>>
 

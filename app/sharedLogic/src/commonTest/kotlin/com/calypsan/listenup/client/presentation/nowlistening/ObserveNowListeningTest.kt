@@ -131,6 +131,25 @@ class ObserveNowListeningTest :
             }
         }
 
+        test("a book deleted while it plays stays shown until the player gives it up") {
+            runTest {
+                val rig = Rig()
+                rig.continueListening("b")
+                rig.load("a", PlayerPhase.Playing)
+                rig.observe().test {
+                    awaitBook().book.bookId shouldBe "a"
+                    rig.books.markDeleted("a")
+                    expectNoEvents()
+                    rig.load("a", PlayerPhase.Paused)
+                    val paused = awaitBook()
+                    paused.book.bookId shouldBe "a"
+                    paused.isPlaying shouldBe false
+                    rig.load("a", PlayerPhase.Unavailable(PlaybackError.NoLongerAvailable()))
+                    awaitBook().book.bookId shouldBe "b"
+                }
+            }
+        }
+
         test("a finished book gives way to the next, unless it is playing again") {
             runTest {
                 val rig = Rig()
