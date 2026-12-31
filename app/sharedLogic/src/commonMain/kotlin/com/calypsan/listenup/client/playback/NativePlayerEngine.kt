@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 private val logger = KotlinLogging.logger {}
@@ -362,14 +363,15 @@ class NativePlayerEngine internal constructor(
 
     /**
      * Stops, and returns once Swift has unloaded the engine, or after [STOP_LIMIT]. For signing out: a stream must not
-     * go on asking with a session that has ended.
+     * go on asking with a session that has ended. Whoever asks, it runs on the player's own thread, where Swift reports.
      */
-    internal suspend fun stopAndWait() {
-        if (loadedBookId.value == null) return
-        send(EngineCommand.StopAndReport)
-        val _ = withTimeoutOrNull(STOP_LIMIT) { loadedBookId.first { it == null } }
-        stop()
-    }
+    internal suspend fun stopAndWait() =
+        withContext(scope.coroutineContext.minusKey(Job)) {
+            if (loadedBookId.value == null) return@withContext
+            send(EngineCommand.StopAndReport)
+            val _ = withTimeoutOrNull(STOP_LIMIT) { loadedBookId.first { it == null } }
+            stop()
+        }
 
     /**
      * Swift let go of the audio it had, once it had reported its last place, and takes that of the load prepared as

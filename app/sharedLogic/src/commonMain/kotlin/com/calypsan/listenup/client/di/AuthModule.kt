@@ -297,11 +297,12 @@ internal val clientAuthModule: Module
                     stopPlayback = { koin.getOrNull<NativePlayerEngine>()?.stopAndWait() },
                 )
             }
-            // Every sign-out of a library that isn't on a shared device. Outlives the screen that asked.
+            // Every sign-out of a library that isn't on a shared device. Outlives the screen that asked, and runs on the
+            // player's thread: it stops what plays.
             single {
                 val scope = this
                 signOutOfLibrary(
-                    scope = get(qualifier = named(APP_SCOPE)),
+                    scope = get(qualifier = named(PLAYER_SCOPE)),
                     errorBus = get(),
                     sendUnsent = { scope.get<UnsentEdits>().send() },
                     logout = { scope.get<LogoutUseCase>()() },
