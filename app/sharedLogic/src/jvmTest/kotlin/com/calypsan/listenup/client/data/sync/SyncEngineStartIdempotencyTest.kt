@@ -140,7 +140,7 @@ class SyncEngineStartIdempotencyTest :
                             store = SyncCursorStore(cursors),
                         )
                     val starting = launch(Dispatchers.Default) { engine.start(currentUserId = "user-a") }
-                    catchUp.isPulling.await()
+                    catchUp.pullStarted.await()
 
                     // Runs up to where it waits for the start, which has yet to set its collectors up.
                     val stopping = launch(start = CoroutineStart.UNDISPATCHED) { engine.stopAndJoin() }
@@ -274,13 +274,13 @@ internal open class CountingCatchUp : CatchUp {
 
 /** A pull that goes on until [finish], cancelled or not, as one does that is past its last suspension. */
 private class HeldCatchUp : CountingCatchUp() {
-    val isPulling = CompletableDeferred<Unit>()
+    val pullStarted = CompletableDeferred<Unit>()
     private lateinit var pull: Continuation<Unit>
 
     override suspend fun catchUpAll(registry: ClientSyncDomainRegistry): AppResult<Unit> {
-        suspendCoroutine {
-            pull = it
-            isPulling.complete(Unit)
+        suspendCoroutine { continuation ->
+            pull = continuation
+            pullStarted.complete(Unit)
         }
         return super.catchUpAll(registry)
     }
