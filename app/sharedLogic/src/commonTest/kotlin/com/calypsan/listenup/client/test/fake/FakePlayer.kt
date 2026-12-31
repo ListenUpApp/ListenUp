@@ -29,6 +29,9 @@ class FakePlayer : AudioPlayer {
     /** Ordered list of every call this player has received. */
     val calls: List<Call> get() = _calls.toList()
 
+    /** Whether the stream is slow: told to play, the player waits for audio until the test says it plays. */
+    var isSlow = false
+
     override suspend fun load(segments: List<AudioSegment>) {
         _calls.add(Call.Load(segments))
         _durationMs.value = segments.sumOf { it.durationMs }
@@ -38,7 +41,7 @@ class FakePlayer : AudioPlayer {
 
     override fun play() {
         _calls.add(Call.Play)
-        _state.value = PlaybackState.Playing
+        _state.value = if (isSlow) PlaybackState.Buffering else PlaybackState.Playing
     }
 
     override fun pause() {

@@ -158,6 +158,7 @@ class BookDetailViewModelLastMatchTest :
                     loadedBookRepository = FakeLoadedBookRepository(),
                     playhead = FakeLoadedBookPlayhead(),
                     loadedBookRetry = FakeLoadedBookRetry(),
+                    startOver = mock(),
                     observeBookOrders = { flowOf(BookOrders()) },
                     availabilities = FakeFeatureAvailabilities(),
                 ).apply { loadBook("book-1") }

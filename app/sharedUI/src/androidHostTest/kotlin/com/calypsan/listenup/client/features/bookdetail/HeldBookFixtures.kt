@@ -188,6 +188,7 @@ internal fun heldBookViewModel(
             object : LoadedBookRetry {
                 override fun retryServerFor(bookId: BookId) = Unit
             },
+        startOver = mock(),
         observeBookOrders = { orders },
         availabilities = { flowOf(FeatureAvailability.Available) },
     )
