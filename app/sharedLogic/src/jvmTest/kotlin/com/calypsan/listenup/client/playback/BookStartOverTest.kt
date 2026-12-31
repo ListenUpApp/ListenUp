@@ -3,8 +3,10 @@ package com.calypsan.listenup.client.playback
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.ReadingOrderEntryId
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.core.spec.style.scopes.FunSpecContainerScope
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.CompletableDeferred
@@ -49,6 +51,8 @@ private fun JumpRig.finishes(bookId: BookId) {
     player.emitState(PlaybackState.Ended)
     testScope.runCurrent()
 }
+
+private suspend fun JumpRig.markOf(story: ReadingOrderEntryId) = db.readingOrderPartMarkDao().liveForEntry(story.value)
 
 /** Plays [bookId] over a stream so slow that it is loaded at its start, but nothing has sounded. */
 private suspend fun JumpRig.startsSlowly(
@@ -146,6 +150,46 @@ private suspend fun FunSpecContainerScope.startsOver(startOver: suspend JumpRig.
             pause()
             place(tales).positionMs shouldBe 5_000L
             place(tales).readingOrderEntryId shouldBe null
+        }
+
+        for ([story, heardTo] in [firstStory to 30 * MIN, lastStory to STORY_ENDS + 5 * MIN]) {
+            spec("the ${story.value} story that played is not finished by it, nor by skipping on past it in the book") {
+                bothStories()
+                hears(story, to = heardTo)
+
+                startsOver(tales)
+                markOf(firstStory) shouldBe null
+                markOf(lastStory) shouldBe null
+
+                session.session.seekTo(STORY_ENDS + 10 * MIN)
+                testScope.runCurrent()
+                pause()
+                markOf(firstStory) shouldBe null
+                markOf(lastStory) shouldBe null
+            }
+        }
+
+        for ([story, endMs] in [firstStory to STORY_ENDS, lastStory to TALES_MS]) {
+            spec("the ${story.value} story that rests at its end keeps what is said of it, and the book is at its beginning") {
+                bothStories()
+                hears(story, to = endMs - 5 * MIN)
+                session.session.seekTo(endMs)
+                testScope.runCurrent()
+                val finish = markOf(story).shouldNotBeNull()
+                finish.finishedAt.shouldNotBeNull()
+                // The reader takes it back by hand, and the player still rests at the end.
+                val taken = finish.copy(finishedAt = null)
+                db.readingOrderPartMarkDao().upsert(taken)
+
+                startsOver(tales)
+                testScope.runCurrent()
+
+                markOf(story) shouldBe taken
+                place(tales).positionMs shouldBe 0L
+                place(tales).readingOrderEntryId shouldBe null
+                session.session.playingPart.value shouldBe null
+                session.session.positionMs.value shouldBe 0L
+            }
         }
 
         spec("a place that can't be saved is said, and the player goes on saving") {
