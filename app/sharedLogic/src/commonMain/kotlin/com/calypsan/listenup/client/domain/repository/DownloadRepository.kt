@@ -34,7 +34,10 @@ interface DownloadRepository {
     /** Observe aggregated statuses keyed by bookId for cross-book UIs (e.g., library list). */
     fun observeAllStatuses(): Flow<Map<String, BookDownloadStatus>>
 
-    /** Observe completed-and-known-to-the-book-repository downloads as domain summaries. */
+    /**
+     * Observe completed-and-known-to-the-book-repository downloads as domain summaries. A deleted book's is among
+     * them until it is removed from the device.
+     */
     fun observeDownloadedBooks(): Flow<List<DownloadedBookSummary>>
 
     /**

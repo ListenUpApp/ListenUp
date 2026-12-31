@@ -42,7 +42,8 @@ private const val BOOKS_READ = NowListening.MAX_UP_NEXT + 1
  * The home-screen widgets' one source: the book in the player, else the first on Continue Listening, as Resume picks it.
  *
  * It says nothing until it is known who is signed in and which book is loaded, so a widget never flashes "Sign in" or
- * "Start a book" at launch. Held, revoked and deleted books are never shown, and a finished one only while it plays.
+ * "Start a book" at launch. Held books are never shown, and a finished one only while it plays. A revoked or deleted
+ * book is shown for as long as the player keeps it: downloaded and partway through, it plays on.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ObserveNowListening internal constructor(
@@ -97,10 +98,14 @@ class ObserveNowListening internal constructor(
             .map { items -> items.filterIsInstance<ContinueListeningItem.Ready>().map { it.book } }
             .distinctUntilChanged()
 
-    /** Where the listener is in [bookId], live while the player holds it; null when it is not in the library. */
+    /**
+     * Where the listener is in [bookId], live while the player holds it; null when this device has no such book, or it is
+     * held. A deleted one still has a place: whether it may play on is the player's to say, and Continue Listening has
+     * left it out already.
+     */
     private fun place(bookId: String): Flow<Place?> =
         combine(
-            flow = bookRepository.observeBookListItems([bookId]),
+            flow = bookRepository.observeBookListItemsWithDeleted([bookId]),
             flow2 = bookRepository.observeChapters(bookId).map { it to ChapterNumbers.of(it) },
             flow3 = positionRepository.observe(BookId(bookId)),
             flow4 =

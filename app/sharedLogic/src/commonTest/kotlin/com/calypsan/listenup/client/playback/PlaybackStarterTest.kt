@@ -4,10 +4,12 @@ import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.domain.model.BookDownloadStatus
 import com.calypsan.listenup.client.domain.model.ContinueListeningBook
 import com.calypsan.listenup.client.domain.model.ContinueListeningItem
 import com.calypsan.listenup.client.domain.model.LibraryShowcase
 import com.calypsan.listenup.client.domain.repository.HomeRepository
+import com.calypsan.listenup.client.test.fake.positionFor
 import com.calypsan.listenup.client.voice.testContinueListeningBook
 import com.calypsan.listenup.core.BookId
 import io.kotest.core.spec.style.FunSpec
@@ -234,6 +236,60 @@ class PlaybackStarterTest :
                         .shouldBeInstanceOf<BookError.NotFound>()
                     rig.loaded shouldBe xPlaying
                     rig.engine.loads.map { it.first } shouldBe [BookId("x")]
+                }
+            }
+        }
+
+        test("a deleted book answers NotFound, and the book playing keeps playing") {
+            runTest {
+                withRig { rig, starter ->
+                    rig.withBook("x")
+                    rig.withBook("deleted")
+                    rig.books.markDeleted("deleted")
+                    runCurrent()
+                    starter.playAndAwait(BookId("x"))
+
+                    starter
+                        .playAndAwait(BookId("deleted"))
+                        .shouldBeInstanceOf<AppResult.Failure>()
+                        .error
+                        .shouldBeInstanceOf<BookError.NotFound>()
+                    rig.loaded shouldBe xPlaying
+                    rig.engine.loads.map { it.first } shouldBe [BookId("x")]
+                }
+            }
+        }
+
+        test("a deleted book the player still holds is not refused: downloaded and partway through, it may play on") {
+            runTest {
+                withRig(storedBookId = "loaded") { rig, starter ->
+                    rig.withBook("loaded")
+                    rig.downloads.setStatus("loaded", BookDownloadStatus.Completed(bookId = "loaded", totalBytes = 1))
+                    rig.positions.setPosition(positionFor("loaded", positionMs = 5_000))
+                    rig.books.markDeleted("loaded")
+                    runCurrent()
+
+                    starter.playAndAwait(BookId("loaded")) shouldBe playing("loaded")
+                    runCurrent()
+                    rig.loaded.phase shouldBe PlayerPhase.Playing
+                }
+            }
+        }
+
+        test("a deleted book the player has given up answers NotFound, and is not started again") {
+            runTest {
+                withRig(storedBookId = "loaded") { rig, starter ->
+                    rig.withBook("loaded")
+                    rig.books.markDeleted("loaded")
+                    runCurrent()
+                    rig.loaded.phase shouldBe PlayerPhase.Unavailable(PlaybackError.NoLongerAvailable())
+
+                    starter
+                        .playAndAwait(BookId("loaded"))
+                        .shouldBeInstanceOf<AppResult.Failure>()
+                        .error
+                        .shouldBeInstanceOf<BookError.NotFound>()
+                    rig.engine.loads.shouldBeEmpty()
                 }
             }
         }

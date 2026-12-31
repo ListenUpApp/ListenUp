@@ -86,7 +86,7 @@ internal class DownloadRepositoryImpl(
                 if (completedByBook.isEmpty()) {
                     flowOf([])
                 } else {
-                    bookRepository.observeBookListItems(completedByBook.keys.toList()).map { books ->
+                    bookRepository.observeBookListItemsWithDeleted(completedByBook.keys.toList()).map { books ->
                         summarize(completedByBook, books)
                     }
                 }
