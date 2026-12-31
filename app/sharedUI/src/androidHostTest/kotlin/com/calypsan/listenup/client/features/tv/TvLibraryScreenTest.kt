@@ -35,6 +35,7 @@ class TvLibraryScreenTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val calls = mutableListOf<String>()
+    private var isSignedOut = false
     private val choice = TvBookChoice(BookStatusFilter.ALL, SortState(SortCategory.TITLE, SortDirection.ASCENDING))
     private var tab by mutableStateOf(TvLibraryTab.Books)
     private var content by mutableStateOf<TvLibraryContent>(books(60))
@@ -59,25 +60,27 @@ class TvLibraryScreenTest {
         composeRule.setContent {
             CompositionLocalProvider(LocalInputModeManager provides RemoteKeys) {
                 RoomTheme {
-                    TvLibraryScreen(
-                        tab = tab,
-                        content = content,
-                        markOf = { null },
-                        actions =
-                            TvLibraryActions(
-                                openTab = { chosen ->
-                                    calls += "tab $chosen"
-                                    tab = chosen
-                                },
-                                openBook = { calls += "book $it" },
-                                openSeries = { calls += "series $it" },
-                                openPerson = { calls += "person $it" },
-                                show = { calls += "show $it" },
-                                sortBy = { calls += "sort $it" },
-                                tryAgain = { calls += "again" },
-                            ),
-                        frame = TvPageFrame(playing = null, isCovered = false, leave = { calls += "leave" }),
-                    )
+                    WithSession(isSignedOut, onSignIn = { calls += "sign in" }) {
+                        TvLibraryScreen(
+                            tab = tab,
+                            content = content,
+                            markOf = { null },
+                            actions =
+                                TvLibraryActions(
+                                    openTab = { chosen ->
+                                        calls += "tab $chosen"
+                                        tab = chosen
+                                    },
+                                    openBook = { calls += "book $it" },
+                                    openSeries = { calls += "series $it" },
+                                    openPerson = { calls += "person $it" },
+                                    show = { calls += "show $it" },
+                                    sortBy = { calls += "sort $it" },
+                                    tryAgain = { calls += "again" },
+                                ),
+                            frame = TvPageFrame(playing = null, isCovered = false, leave = { calls += "leave" }),
+                        )
+                    }
                 }
             }
         }
@@ -98,6 +101,18 @@ class TvLibraryScreenTest {
     private fun assertOnText(text: String) {
         composeRule.onNode(isFocused()).assertExists()
         composeRule.onNode(hasText(text, substring = true) and isFocused()).assertExists()
+    }
+
+    @Test
+    fun `signed out, it says so, and Up from the tabs reaches Sign in`() {
+        isSignedOut = true
+        show()
+        assertOn("Book 0.")
+        composeRule.onNode(hasText("sign in to sync", substring = true, ignoreCase = true)).assertExists()
+        press("Up", "Up", "Up")
+        assertOnText("Sign in")
+        press("OK")
+        calls shouldContainExactly ["sign in"]
     }
 
     @Test

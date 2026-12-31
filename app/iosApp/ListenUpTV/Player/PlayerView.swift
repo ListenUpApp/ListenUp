@@ -67,7 +67,9 @@ struct PlayerView: View {
                 .asksBeforeLosingPlace(player.storyStarter)
                 .onDisappear { player.storyStarter.dismissQuestion() }
                 .background { background }
-        case .waiting: ProgressView().focusable().background { background }
+        case .waiting:
+            ProgressView().accessibilityLabel(String(localized: "tv.loading_books_a11y")).focusable()
+                .background { background }
         }
     }
 

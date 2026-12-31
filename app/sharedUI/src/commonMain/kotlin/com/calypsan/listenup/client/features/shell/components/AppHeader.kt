@@ -339,11 +339,12 @@ private fun HeaderSearchField(
  * Sync status indicator with anchored dropdown.
  *
  * Shows a spinner during Syncing/Progress/Retrying, an error icon on Error, and nothing for
- * Idle/Success. Tappable to show the sync details dropdown.
+ * Idle/Success — unless the last "sync now" failed, or an edit was given up. Tappable to show the
+ * sync details dropdown.
  */
 @Suppress("LongParameterList")
 @Composable
-private fun SyncIndicator(
+internal fun SyncIndicator(
     syncState: SyncState,
     onClick: () -> Unit,
     isSyncDetailsExpanded: Boolean = false,
@@ -383,8 +384,9 @@ private fun SyncIndicator(
             is SyncState.LibraryMismatch,
             -> {
                 // Nothing to say unless the last "sync now" failed: then the glyph stays until the next one, so a
-                // pull-to-refresh that did not land is never silent.
-                if (syncIndicatorUiState?.refreshFailed == true) SyncErrorGlyph(onClick = onClick)
+                // pull-to-refresh that did not land is never silent. An edit the server didn't take keeps it there too:
+                // this is the only way to the list that offers to send it again.
+                if (syncIndicatorUiState?.run { refreshFailed || hasErrors } == true) SyncErrorGlyph(onClick = onClick)
             }
         }
 

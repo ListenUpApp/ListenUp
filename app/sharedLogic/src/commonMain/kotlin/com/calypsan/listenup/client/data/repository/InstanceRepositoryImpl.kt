@@ -94,12 +94,21 @@ internal class InstanceRepositoryImpl(
         }
     }
 
-    override suspend fun verifyServer(baseUrl: String): AppResult<VerifiedServer> {
+    override suspend fun verifyServer(baseUrl: String): AppResult<VerifiedServer> =
+        verify(baseUrl, mayBeRemembered = true)
+
+    override suspend fun verifyServerNow(baseUrl: String): AppResult<VerifiedServer> =
+        verify(baseUrl, mayBeRemembered = false)
+
+    private suspend fun verify(
+        baseUrl: String,
+        mayBeRemembered: Boolean,
+    ): AppResult<VerifiedServer> {
         val urlsToTry = normalizeUrl(baseUrl)
         var lastFailure: AppResult.Failure? = null
         for ([index, currentUrl] in urlsToTry.withIndex()) {
             logger.debug { "Verifying server at $currentUrl" }
-            when (val result = callServerInfo(toWebSocketScheme(currentUrl))) {
+            when (val result = callServerInfo(toWebSocketScheme(currentUrl), mayBeRemembered)) {
                 is AppResult.Success -> {
                     logger.info { "Server verified at $currentUrl" }
                     return AppResult.Success(VerifiedServer(result.data, currentUrl))
@@ -160,8 +169,11 @@ internal class InstanceRepositoryImpl(
      * transport exception is mapped by [Failure]. `CancellationException` is
      * re-raised per coroutines convention.
      */
-    private suspend fun callServerInfo(wsBaseUrl: String): AppResult<ServerInfo> {
-        lastProbe?.let { recent ->
+    private suspend fun callServerInfo(
+        wsBaseUrl: String,
+        mayBeRemembered: Boolean = true,
+    ): AppResult<ServerInfo> {
+        lastProbe?.takeIf { mayBeRemembered }?.let { recent ->
             if (recent.wsBaseUrl == wsBaseUrl &&
                 currentEpochMilliseconds() - recent.atMillis < PROBE_COALESCE_WINDOW_MS
             ) {

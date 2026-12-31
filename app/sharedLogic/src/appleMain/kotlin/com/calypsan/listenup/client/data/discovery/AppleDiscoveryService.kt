@@ -8,8 +8,6 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCSignatureOverride
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.update
 import platform.Foundation.NSData
 import platform.Foundation.NSNetService
 import platform.Foundation.NSNetServiceBrowser
@@ -41,7 +39,7 @@ private val logger = KotlinLogging.logger {}
  */
 internal class AppleDiscoveryService : ServerDiscoveryService {
     private val serviceBrowser = NSNetServiceBrowser()
-    private val serversState = MutableStateFlow<Map<String, DiscoveredServer>>(emptyMap())
+    private val servers = DiscoveredServers()
     private val localNetworkDenied = MutableStateFlow(false)
 
     /**
@@ -72,7 +70,7 @@ internal class AppleDiscoveryService : ServerDiscoveryService {
         private const val RESOLVE_TIMEOUT = 10.0
     }
 
-    override fun discover(): Flow<List<DiscoveredServer>> = serversState.map { it.values.toList() }
+    override fun discover(): Flow<List<DiscoveredServer>> = servers.observe()
 
     override fun observeLocalNetworkDenied(): Flow<Boolean> = localNetworkDenied
 
@@ -108,7 +106,7 @@ internal class AppleDiscoveryService : ServerDiscoveryService {
             // OLD IP must not linger and short-circuit the next relocate with a stale localUrl. Leaving
             // it is why a relaunch (which starts with an empty map) recovered a moved server but a
             // running relocate did not — 006.
-            serversState.value = emptyMap()
+            servers.clear()
         }
 
         logger.info { "Stopping mDNS discovery" }
@@ -119,7 +117,7 @@ internal class AppleDiscoveryService : ServerDiscoveryService {
         val serviceName = service.name
         logger.debug { "Service found: $serviceName" }
 
-        val delegate = ServiceDelegate()
+        val delegate = ServiceDelegate(servers.appeared(serviceName))
         withLock {
             pendingServices[serviceName] = service
             serviceDelegates[serviceName] = delegate
@@ -136,13 +134,13 @@ internal class AppleDiscoveryService : ServerDiscoveryService {
             pendingServices.remove(serviceName)
             serviceDelegates.remove(serviceName)
         }
-        serversState.update { current ->
-            val removedId = current.entries.firstOrNull { it.value.name == serviceName }?.key
-            if (removedId != null) current - removedId else current
-        }
+        servers.lost(serviceName)
     }
 
-    private fun onServiceResolved(service: NSNetService) {
+    private fun onServiceResolved(
+        service: NSNetService,
+        sighting: DiscoveredServers.Sighting,
+    ) {
         val port = service.port.toInt()
         val serviceName = service.name
 
@@ -189,11 +187,15 @@ internal class AppleDiscoveryService : ServerDiscoveryService {
                 additionalHosts = rankedHosts.drop(1),
             )
 
+        if (!servers.resolved(sighting, server)) {
+            // The bookkeeping under this name, if any, belongs to a later sighting still resolving.
+            logger.debug { "Resolved after the service was lost: $serviceName" }
+            return
+        }
         withLock {
             pendingServices.remove(serviceName)
             serviceDelegates.remove(serviceName)
         }
-        serversState.update { it + (server.id to server) }
         logger.info { "Server discovered: ${server.name} (${server.id}) at ${server.localUrl}" }
     }
 
@@ -330,11 +332,12 @@ internal class AppleDiscoveryService : ServerDiscoveryService {
     /**
      * Delegate for NSNetService resolution events.
      */
-    private inner class ServiceDelegate :
-        NSObject(),
+    private inner class ServiceDelegate(
+        private val sighting: DiscoveredServers.Sighting,
+    ) : NSObject(),
         NSNetServiceDelegateProtocol {
         override fun netServiceDidResolveAddress(sender: NSNetService) {
-            onServiceResolved(sender)
+            onServiceResolved(sender, sighting)
         }
 
         override fun netService(

@@ -5,11 +5,15 @@ import com.calypsan.listenup.api.AuthServicePublic
 import com.calypsan.listenup.api.InviteService
 import com.calypsan.listenup.api.InviteServicePublic
 import com.calypsan.listenup.client.data.profile.ProfilePinLock
+import com.calypsan.listenup.client.data.auth.SessionParking
 import com.calypsan.listenup.client.data.auth.SignInDecision
+import com.calypsan.listenup.client.data.connection.ServerAtAddress
 import com.calypsan.listenup.client.data.remote.RpcCacheInvalidator
 import com.calypsan.listenup.client.data.remote.RotatedTokenPresenter
 import com.calypsan.listenup.client.data.remote.RpcPolicy
 import com.calypsan.listenup.client.data.remote.rpcChannel
+import com.calypsan.listenup.client.data.profile.ProfileRegistry
+import com.calypsan.listenup.client.data.profile.ServerOfEveryone
 import com.calypsan.listenup.client.data.profile.TypedPassword
 import com.calypsan.listenup.client.data.repository.AuthRepositoryImpl
 import com.calypsan.listenup.client.data.repository.AuthSessionStore
@@ -26,6 +30,8 @@ import com.calypsan.listenup.client.domain.repository.InviteRepository
 import com.calypsan.listenup.client.domain.repository.PasswordResetRepository
 import com.calypsan.listenup.client.domain.repository.RegistrationPolicyStream
 import com.calypsan.listenup.client.domain.repository.RegistrationStatusStream
+import com.calypsan.listenup.client.domain.repository.ServerChoice
+import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.domain.usecase.auth.CollectDeviceSignInUseCase
 import com.calypsan.listenup.client.domain.usecase.auth.LibraryOwnerGuard
@@ -40,7 +46,7 @@ import com.calypsan.listenup.client.playback.PlayerSession
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.koin.core.module.Module
 import org.koin.core.qualifier.named
-import org.koin.dsl.bind
+import org.koin.dsl.binds
 import org.koin.dsl.module
 
 private const val APP_SCOPE = "appScope"
@@ -91,6 +97,7 @@ internal val clientAuthModule: Module
             // toggle); explicit single because that scope is a named dependency.
             single {
                 val scope = this
+                val serverAtAddress: ServerAtAddress = get()
                 AuthSessionStore(
                     secureStorage = get(),
                     serverConfig = get(),
@@ -98,8 +105,12 @@ internal val clientAuthModule: Module
                     // Lazy — breaks the cycle: RegistrationPolicyStream → ApiClientFactory → AuthSession.
                     policyStream = lazy { scope.get<RegistrationPolicyStream>() },
                     scope = scope.get(qualifier = named(APP_SCOPE)),
+                    serverHere = { serverAtAddress.ask() },
+                    dropConnections = { scope.get<RpcCacheInvalidator>().invalidateAll() },
                 )
-            } bind AuthSession::class
+            } binds [AuthSession::class, ServerChoice::class, SessionParking::class]
+
+            factory { ServerAtAddress(config = get(), instances = get()) }
 
             // The process's one sign-in decision: started at launch on each platform, joined by a car's browse and an
             // assistant's call in a process no screen has run in. Its scope outlives any caller, so a caller's wait
@@ -122,6 +133,7 @@ internal val clientAuthModule: Module
             // Thin RPC adapter — translates contract calls into typed AppResult over the two auth
             // channels (public handshake vs bearer-gated session).
             single<AuthRepository> {
+                val serverAtAddress: ServerAtAddress = get()
                 AuthRepositoryImpl(
                     authPublicChannel = rpcChannel(),
                     authedChannel = rpcChannel(),
@@ -132,6 +144,7 @@ internal val clientAuthModule: Module
                     scope = get(qualifier = named(APP_SCOPE)),
                     clientVersion = get(qualifier = named("clientVersion")),
                     onPasswordAccepted = get<TypedPassword>()::accepted,
+                    serverHere = { serverAtAddress.ask(mayBeRemembered = true) },
                 )
             }
             single { TypedPassword() }
@@ -221,6 +234,7 @@ internal val clientAuthModule: Module
             // first (Room, outbox, downloads, cached covers). The same person after a lapse keeps all.
             single {
                 val scope = this
+                val serverAtAddress: ServerAtAddress = get()
                 LibraryOwnerGuard(
                     secureStorage = get(),
                     persistedUserId = { scope.get<AuthSession>().getUserId() },
@@ -234,6 +248,16 @@ internal val clientAuthModule: Module
                     },
                     hasPin = { scope.get<ProfilePinLock>().isSet() },
                     dropConnections = get<RpcCacheInvalidator>()::invalidateAll,
+                    isOpen = {
+                        // Null in the browser, which has no PIN either.
+                        scope.getOrNull<ProfileRegistry>()?.isOpen(scope.get()) ?: true
+                    },
+                    serverHere = { serverAtAddress.ask() },
+                    serverReplaced = { instanceId ->
+                        val config = scope.get<ServerConfig>()
+                        config.setLibraryServerId(instanceId)
+                        config.setConnectedServerId(instanceId)
+                    },
                 )
             }
             // Every connect path adopts its server here; a different server signs out locally first
@@ -241,7 +265,16 @@ internal val clientAuthModule: Module
             // needs the whole logout chain to be tested.
             factory {
                 val scope = this
-                AdoptServerUseCase(serverConfig = get(), localSignOut = { scope.get<LogoutUseCase>().logoutLocally() })
+                // Null where a device can't be shared: the browser.
+                val everyone =
+                    getOrNull<ProfileRegistry>()?.let { registry ->
+                        ServerOfEveryone(registry, home = get(), config = get())
+                    }
+                AdoptServerUseCase(
+                    serverConfig = get(),
+                    moveEveryone = { url, instanceId -> everyone?.moveTo(url, instanceId) },
+                    localSignOut = { scope.get<LogoutUseCase>().logoutLocally() },
+                )
             }
             factory {
                 val koin = getKoin()

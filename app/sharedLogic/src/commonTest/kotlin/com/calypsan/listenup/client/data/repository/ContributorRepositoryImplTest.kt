@@ -1077,6 +1077,7 @@ class ContributorRepositoryImplTest :
         test("searchContributors at MIN_SEARCH_QUERY_LENGTH queries the FTS index") {
             runTest {
                 val searchDao = mock<SearchDao>(MockMode.autoUnit)
+                everySuspend { searchDao.contributorNames() } returns []
                 everySuspend { searchDao.searchContributors(any(), any()) } returns
                     [createTestContributorEntity(id = "contrib-1", name = "Abcdef")]
                 val networkMonitor = mock<NetworkMonitor>()

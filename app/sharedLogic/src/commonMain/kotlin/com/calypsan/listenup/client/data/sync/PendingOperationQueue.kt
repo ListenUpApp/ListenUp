@@ -18,15 +18,20 @@ import com.calypsan.listenup.client.data.sync.domains.OutboxChannel
 import com.calypsan.listenup.client.data.sync.domains.OutboxChannels
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -47,10 +52,9 @@ internal const val SET_ASIDE: Int = Int.MAX_VALUE
 internal const val DEAD_LETTER_RETENTION_MILLIS: Long = 30L * 24 * 60 * 60 * 1000
 
 /**
- * What a single [PendingOperationQueue.drain] wave produced. The engine reads
- * [retryableFailures] vs [parkedFailures] to decide whether to reschedule another
- * drain on a backoff timer — `drain()` is one-wave-only and never loops internally,
- * so recurring retry is the engine's responsibility.
+ * What a single [PendingOperationQueue.drain] wave produced. The engine reads it to decide
+ * whether another wave right away would get further — `drain()` is one-wave-only and never loops
+ * internally. When to try a failed op again is [PendingOperationQueue.observeNextRetry]'s answer.
  *
  * The distinction is the durability contract's core: budget (the [MAX_RETRYABLE_ATTEMPTS]
  * ceiling) is spent only when the SERVER ANSWERED. A failure where the server never
@@ -59,14 +63,14 @@ internal const val DEAD_LETTER_RETENTION_MILLIS: Long = 30L * 24 * 60 * 60 * 100
  *
  * @property sent count of ops successfully ack'd by the server in this wave
  * @property retryableFailures count of ops the server ANSWERED with a retryable failure
- *   (5xx): `failureCount` incremented, dead-lettered after [MAX_RETRYABLE_ATTEMPTS]. The
- *   engine reschedules a backoff drain for these — the server is up but erroring transiently.
+ *   (5xx): `failureCount` incremented if the attempt was due, dead-lettered after
+ *   [MAX_RETRYABLE_ATTEMPTS]. The op waits as [RetrySchedule] says before its next attempt.
  * @property parkedFailures count of ops with NO server verdict (transport unreachable, or
  *   an idempotent-channel lost-response): `failureCount` UNCHANGED, still dispatchable. The
  *   engine does NOT busy-loop these on a timer — it parks them and lets the connection/reachability
  *   edge re-drive drain when the server is back.
- * @property terminalFailures count of ops that failed non-retryably (flagged
- *   past [MAX_RETRYABLE_ATTEMPTS] and will not be retried)
+ * @property terminalFailures count of ops given up: they failed non-retryably, or spent their last
+ *   attempt (flagged past [MAX_RETRYABLE_ATTEMPTS] and will not be retried)
  * @property remainingDispatchable count of ops still within retry budget after this
  *   wave — includes ops held back by per-entity FIFO (a second op queued behind
  *   one just sent), this wave's own retryable failures, AND this wave's parked
@@ -83,6 +87,8 @@ internal const val DEAD_LETTER_RETENTION_MILLIS: Long = 30L * 24 * 60 * 60 * 100
  *   they wait for goes, so they are no reason to start one.
  * @property dropped count of ops taken off the queue unsent, because the connected server supports nothing of them.
  *   Progress like a sent one: what was queued behind them can go.
+ * @property waiting count of ops passed over because the wait after their last failure isn't over
+ *   (see [RetrySchedule]). They are in [remainingDispatchable], and no reason to start another wave.
  */
 internal data class DrainOutcome(
     val sent: Int,
@@ -93,12 +99,10 @@ internal data class DrainOutcome(
     val sentEntities: List<SentEntityRef> = [],
     val heldBack: Int = 0,
     val dropped: Int = 0,
+    val waiting: Int = 0,
 ) {
     /** True when this wave took at least one op out of the way of those behind it. */
     val madeProgress: Boolean get() = sent > 0 || dropped > 0 || terminalFailures > 0
-
-    /** True when this wave produced a server-answered retryable failure the engine should reschedule on backoff. */
-    val hasRetryableFailures: Boolean get() = retryableFailures > 0
 
     /** True when this wave parked at least one op (no server verdict) awaiting a reachability edge. */
     val hasParkedFailures: Boolean get() = parkedFailures > 0
@@ -170,7 +174,10 @@ private enum class FailureDisposition {
      */
     Parked,
 
-    /** The server ANSWERED with a retryable failure (5xx). Burn one attempt; quarantine after [MAX_RETRYABLE_ATTEMPTS]. */
+    /**
+     * The server ANSWERED with a retryable failure (5xx). Burn one attempt, if it was due; quarantine after
+     * [MAX_RETRYABLE_ATTEMPTS].
+     */
     Burn,
 
     /** Non-retryable — the op can never succeed as-is. Dead-letter immediately. */
@@ -307,8 +314,8 @@ private fun classifyFailure(
  *   op for (domain, entity) means a local edit is in flight, so an inbound echo/
  *   catch-up for that entity is shielded rather than clobbering the optimistic state.
  * - Drain failures classify three ways ([classifyFailure]): a **server-answered
- *   retryable** failure (5xx) increments `failureCount` and dead-letters after
- *   [MAX_RETRYABLE_ATTEMPTS]; a **parked** failure (unreachable, or an idempotent
+ *   retryable** failure (5xx) increments `failureCount`, makes the op wait longer each
+ *   time ([RetrySchedule]) and dead-letters after [MAX_RETRYABLE_ATTEMPTS]; a **parked** failure (unreachable, or an idempotent
  *   lost-response) leaves `failureCount` untouched and stays dispatchable so an
  *   outage never silently exhausts the budget; a **non-retryable** failure leaps
  *   past [MAX_RETRYABLE_ATTEMPTS] so it never retries — becoming a **dead letter**.
@@ -327,8 +334,7 @@ private fun classifyFailure(
  * Drain is invoked by the engine on a coroutine — *not* a self-running loop.
  * The engine schedules drain on three signals: [observeEnqueueSignal] (a new
  * op landed), connection state transitioning to [ConnectionState.Connected],
- * and a backoff timer it owns after a drain wave reports retryable failures
- * via [DrainOutcome].
+ * and a timer it runs for as long as [observeNextRetry] says.
  */
 internal class PendingOperationQueue(
     private val dao: PendingOperationV2Dao,
@@ -336,6 +342,7 @@ internal class PendingOperationQueue(
     private val nowMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val transactionRunner: TransactionRunner = PassThroughTransactionRunner,
     private val fitter: OutboxEditFitter = OutboxEditFitter { FittedEdit.Whole },
+    private val retrySchedule: RetrySchedule = RetrySchedule(),
 ) {
     // Serializes drain() waves so the class is safe by construction against ANY caller —
     // concurrent drain() calls both reading nextDispatchable() before either deletes its
@@ -362,6 +369,10 @@ internal class PendingOperationQueue(
     // of the engine's first `start()`).
     private val currentOwnerFlow = MutableStateFlow<String?>(null)
 
+    // What has been edited since the last wave. A new edit of something is reason to try its waiting op at once: it
+    // has to go first, and the person is right there.
+    private val editedSinceLastWave = MutableStateFlow(emptySet<SentEntityRef>())
+
     /**
      * Monotonically increasing counter that ticks each time an op is enqueued.
      * The engine collects increments to schedule a drain so local-first writes
@@ -382,6 +393,18 @@ internal class PendingOperationQueue(
     fun signalEnqueued() {
         enqueueCounter.update { it + 1 }
     }
+
+    // Set by every wave, under the drain lock, so the last value is about the queue as the last wave left it.
+    // A SharedFlow and not a StateFlow: the same wait twice in a row is two waits, not one.
+    private val nextRetry = MutableSharedFlow<Duration?>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /**
+     * After every wave, how long until the next op that failed is due for another attempt; null when none is waiting
+     * for that. The engine drains again once it has passed. Ops the server has never answered don't count: they wait
+     * for it to be reachable, not for time to pass. One that was due and got no answer this time is due again in
+     * [RETRY_AFTER_NO_ANSWER].
+     */
+    fun observeNextRetry(): Flow<Duration?> = nextRetry.asSharedFlow()
 
     // Ticks once per heal request so the engine sweeps the owed heals promptly. The heals themselves live in
     // Room (see [requestHeal]); this counter only wakes the sweep, and StateFlow's replay-on-subscribe makes
@@ -427,12 +450,11 @@ internal class PendingOperationQueue(
      * [OutboxChannel.ops] — the single validation choke point ensuring a queued op can never drift
      * from what the channel declared.
      *
-     * @param coalesce When true, deletes any still-queued (within retry budget) op for the same
-     *   (channel, entityId, op) slot before inserting — so rapid successive writes for one
+     * @param coalesce When true, deletes any op for the same
+     *   (channel, entityId, op) slot before inserting, a given-up one included — so rapid successive writes for one
      *   entity collapse to the latest snapshot instead of piling up. Valid only for domains where
      *   the payload is a last-write-wins snapshot of current state (e.g. playback positions);
-     *   event/entity-PATCH domains keep the default `false` so every op is replayed. Terminally
-     *   failed rows are never coalesced away — see [PendingOperationV2Dao.deleteQueuedOps]. The
+     *   event/entity-PATCH domains keep the default `false` so every op is replayed. The
      *   delete and the insert commit together through [TransactionRunner], so a failure between
      *   them rolls the delete back rather than dropping the user's queued write with no trace and
      *   no retry. Racing a concurrent drain remains benign (Room `@Update`/`@Delete` on an
@@ -468,7 +490,7 @@ internal class PendingOperationQueue(
         // under an outer atomically { } — the `signal = false` callers enqueue from inside one.
         transactionRunner.atomically {
             if (coalesce) {
-                dao.deleteQueuedOps(channel.name, entityId, op.wire)
+                dao.deleteOpsInSlot(channel.name, entityId, op.wire)
             }
             val lastEnqueuedAt =
                 if (inSequence) {
@@ -496,6 +518,7 @@ internal class PendingOperationQueue(
                 ),
             )
         }
+        editedSinceLastWave.update { it + SentEntityRef(channel.name, entityId) }
         // Outside the transaction on purpose: the drain signal must fire only after the row is
         // committed and visible to another connection's reader (see the `signal` param KDoc).
         if (signal) {
@@ -504,16 +527,29 @@ internal class PendingOperationQueue(
         return opId
     }
 
-    /**
-     * The payload of the still-queued op a `coalesce = true` [enqueue] into ([channel], [entityId], [op])
-     * would replace, or null when none is queued — so a caller can carry forward what the superseded
-     * snapshot held and the new one cannot.
-     */
+    /** The payload of the newest op still queued for ([channel], [entityId], [op]), or null when none is. */
     suspend fun queuedPayload(
         channel: OutboxChannel<*>,
         entityId: String,
         op: OpKind,
     ): String? = dao.latestQueuedPayload(channel.name, entityId, op.wire)
+
+    /**
+     * The payload of the op a `coalesce = true` [enqueue] into ([channel], [entityId], [op]) would replace, a
+     * given-up one included, or null when there is none — so a caller can carry forward what the superseded
+     * snapshot held and the new one cannot.
+     */
+    suspend fun payloadToReplace(
+        channel: OutboxChannel<*>,
+        entityId: String,
+        op: OpKind,
+    ): String? =
+        dao.latestQueuedPayload(
+            domainName = channel.name,
+            entityId = entityId,
+            opType = op.wire,
+            maxAttempts = SET_ASIDE,
+        )
 
     /**
      * Takes back the [op] for ([channel], [entityId]) if the server never accepted it, running [alongside]
@@ -685,8 +721,14 @@ internal class PendingOperationQueue(
      * row (which would double-send). Callers do not need an external lock.
      *
      * One call = one wave. Caller schedules subsequent waves; drain() does not
-     * loop. Returns a [DrainOutcome] so the engine can decide whether a retry
-     * backoff is warranted.
+     * loop. Returns a [DrainOutcome] so the engine can decide whether another wave
+     * would get further, and sets [observeNextRetry].
+     *
+     * An op whose wait after its last failure isn't over is passed over, and those behind it in its entity's queue
+     * with it: it is still queued, so whatever waits for it keeps waiting. With [ignoringWaits], for when there is
+     * reason to think that the server is well again, such an op is tried all the same, and so is one whose entity has
+     * been edited since the last wave; if that fails too, the attempt costs it nothing, so neither a connection that
+     * comes and goes nor someone who goes on editing can use up an op's attempts.
      *
      * Each wave first GCs dead letters older than [DEAD_LETTER_RETENTION_MILLIS]
      * (age-based cleanup of terminally-failed ops), then dispatches — the two sets
@@ -706,14 +748,20 @@ internal class PendingOperationQueue(
      * on the first throw would permanently lose a queued offline write. The op is
      * retried (bounded by [MAX_RETRYABLE_ATTEMPTS]) and the loop continues.
      */
-    suspend fun drain(): DrainOutcome =
+    suspend fun drain(ignoringWaits: Boolean = false): DrainOutcome =
         drainMutex.withLock {
             val owner = currentOwnerFlow.value
             collectDeadLetters(cutoffMillis = nowMillis() - DEAD_LETTER_RETENTION_MILLIS)
-            val ops = dao.nextDispatchable(ownerUserId = owner)
+            val startedAt = nowMillis()
+            val justEdited = editedSinceLastWave.getAndUpdate { emptySet() }
+            val [waiting, ops] =
+                dao.nextDispatchable(ownerUserId = owner).partition { op ->
+                    val isTriedEarly = ignoringWaits || SentEntityRef(op.domainName, op.entityId) in justEdited
+                    !isTriedEarly && retrySchedule.waitLeft(op, startedAt) > Duration.ZERO
+                }
             var sent = 0
             var dropped = 0
-            val failures = mutableListOf<FailureDisposition>()
+            val failures = mutableMapOf<String, FailureDisposition>()
             val sentEntities = mutableListOf<SentEntityRef>()
             val held = mutableListOf<HeldOp>()
             val heldFor = mutableSetOf<Awaited>()
@@ -743,38 +791,49 @@ internal class PendingOperationQueue(
                     dropped++
                     continue
                 }
-                when (val result = trySending(entity, op.copy(payload = reduced?.payload ?: op.payload))) {
-                    null -> {
-                        failures += FailureDisposition.Burn
-                    }
-
-                    is AppResult.Success -> {
-                        finish(op, needsReread = reduced?.needsReread == true)
-                        sent++
-                        sentEntities += SentEntityRef(op.domainName, op.entityId)
-                    }
-
-                    is AppResult.Failure -> {
-                        val failed = recordFailure(entity, op, result.error)
-                        failures += failed.disposition
-                        setAside += failed.setAside
-                    }
+                val failed = trySending(entity, op.copy(payload = reduced?.payload ?: op.payload))
+                if (failed == null) {
+                    finish(op, needsReread = reduced?.needsReread == true)
+                    sent++
+                    sentEntities += SentEntityRef(op.domainName, op.entityId)
+                } else {
+                    failures[op.clientOpId] = failed.disposition
+                    setAside += failed.setAside
                 }
             }
+            val burned = failures.filterValues { it == FailureDisposition.Burn }.keys
+            val parked = failures.filterValues { it == FailureDisposition.Parked }.keys
+            announceNextRetry(waiting.map { it.clientOpId } + burned, unanswered = parked)
             DrainOutcome(
                 sent = sent,
-                retryableFailures = failures.count { it == FailureDisposition.Burn },
-                parkedFailures = failures.count { it == FailureDisposition.Parked },
-                terminalFailures = failures.count { it == FailureDisposition.Terminal },
+                retryableFailures = burned.size,
+                parkedFailures = parked.size,
+                terminalFailures = failures.count { it.value == FailureDisposition.Terminal },
                 remainingDispatchable = dao.countDispatchable(ownerUserId = owner),
                 sentEntities = sentEntities,
                 heldBack = countHeldBack(held, owner),
                 dropped = dropped,
+                waiting = waiting.size,
             )
         }
 
+    /** Says how long until the first of [clientOpIds] or [unanswered], which the server didn't answer, is due. */
+    private suspend fun announceNextRetry(
+        clientOpIds: List<String>,
+        unanswered: Set<String>,
+    ) {
+        val now = nowMillis()
+        val waits = clientOpIds.mapNotNull { dao.get(it) }.map { retrySchedule.waitLeft(it, now) }
+        val waitsUnanswered =
+            unanswered
+                .mapNotNull { dao.get(it) }
+                .filter { it.failureCount > 0 }
+                .map { op -> retrySchedule.waitLeft(op, now).takeIf { it > Duration.ZERO } ?: RETRY_AFTER_NO_ANSWER }
+        val _ = nextRetry.tryEmit((waits + waitsUnanswered).minOrNull())
+    }
+
     /**
-     * Sends [op], the row [entity] as the server can take it; null when the sender threw.
+     * Sends [op], the row [entity] as the server can take it. Returns what became of it if it failed, null if it was sent.
      *
      * A thrown sender exception is a TRANSIENT (retryable) failure, never an instant terminal dead-letter. A raw-proxy
      * transport fault — a dead RpcClient after the self-hosted server restarts, a dropped WebSocket — escapes as an
@@ -787,22 +846,18 @@ internal class PendingOperationQueue(
     private suspend fun trySending(
         entity: PendingOperationV2Entity,
         op: PendingOperation,
-    ): AppResult<Unit>? =
-        try {
-            sender.send(op)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            logger.warn(e) { "Sender threw for op ${op.clientOpId} (${op.domainName}); retrying as transient" }
-            recordFailedAttempt(
-                entity = entity,
-                failureCount = entity.failureCount + 1,
-                lastError = e::class.simpleName ?: "SenderException",
-                // A throw can come mid-send: nothing says the request didn't land.
-                mayHaveLanded = true,
-            )
-            null
-        }
+    ): FailedSend? {
+        val result =
+            try {
+                sender.send(op)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.warn(e) { "Sender threw for op ${op.clientOpId} (${op.domainName}); retrying as transient" }
+                return burnAttempt(entity, lastError = e::class.simpleName ?: "SenderException")
+            }
+        return (result as? AppResult.Failure)?.let { recordFailure(entity, op, it.error) }
+    }
 
     /** Keeps what the server's [error] for [op] means for its row, [entity]: see [FailureDisposition]. */
     private suspend fun recordFailure(
@@ -811,44 +866,40 @@ internal class PendingOperationQueue(
         error: AppError,
     ): FailedSend {
         val disposition = classifyFailure(error, op.domainName)
-        val setAside: Set<String> =
-            when (disposition) {
-                FailureDisposition.Parked -> {
-                    // No server verdict (unreachable, or idempotent lost-response): record the attempt for
-                    // diagnostics but KEEP failureCount, so an outage can never silently exhaust an op's budget. It
-                    // stays dispatchable and re-sends on the next reachability edge.
-                    dao.update(
-                        entity.copy(
-                            lastAttemptAt = nowMillis(),
-                            lastError = error.code,
-                            mayHaveLanded = entity.mayHaveLanded || !(error.isPreSend() || error.isRefusal()),
-                        ),
-                    )
-                    logger.warn {
-                        "Pending op ${op.clientOpId} parked (no server verdict): ${error.code} " +
-                            "(count=${entity.failureCount}, unburned)"
-                    }
-                    emptySet()
-                }
-
-                FailureDisposition.Burn -> {
-                    // Server ANSWERED with a retryable failure (5xx): spend one attempt. A persistently-5xx-ing op
-                    // quarantines after MAX; a transient one costs ≤MAX.
-                    val newCount = entity.failureCount + 1
-                    logger.warn {
-                        "Pending op ${op.clientOpId} failed (server-answered retryable): ${error.code} (count=$newCount)"
-                    }
-                    recordFailedAttempt(
-                        entity = entity,
-                        failureCount = newCount,
+        return when (disposition) {
+            FailureDisposition.Parked -> {
+                // No server verdict (unreachable, or idempotent lost-response): record the attempt for
+                // diagnostics but KEEP failureCount, so an outage can never silently exhaust an op's budget. It
+                // stays dispatchable and re-sends on the next reachability edge. An op the server failed earlier keeps
+                // the time of that failure too: its wait counts from there, and must not start over.
+                dao.update(
+                    entity.copy(
+                        lastAttemptAt = if (entity.failureCount == 0) nowMillis() else entity.lastAttemptAt,
                         lastError = error.code,
-                        mayHaveLanded = true,
-                    )
+                        mayHaveLanded = entity.mayHaveLanded || !(error.isPreSend() || error.isRefusal()),
+                    ),
+                )
+                logger.warn {
+                    "Pending op ${op.clientOpId} parked (no server verdict): ${error.code} " +
+                        "(count=${entity.failureCount}, unburned)"
                 }
+                FailedSend(disposition, setAside = emptySet())
+            }
 
-                FailureDisposition.Terminal -> {
-                    // Non-retryable: leap past MAX so the SQL filter never picks it up again.
-                    logger.warn { "Pending op ${op.clientOpId} dead-lettered (non-retryable): ${error.code}" }
+            FailureDisposition.Burn -> {
+                // Server ANSWERED with a retryable failure (5xx): spend one attempt. A persistently-5xx-ing op
+                // quarantines after MAX; a transient one costs ≤MAX.
+                logger.warn {
+                    "Pending op ${op.clientOpId} failed (server-answered retryable): ${error.code} " +
+                        "(count before=${entity.failureCount})"
+                }
+                burnAttempt(entity, lastError = error.code)
+            }
+
+            FailureDisposition.Terminal -> {
+                // Non-retryable: leap past MAX so the SQL filter never picks it up again.
+                logger.warn { "Pending op ${op.clientOpId} dead-lettered (non-retryable): ${error.code}" }
+                val setAside =
                     recordFailedAttempt(
                         entity = entity,
                         failureCount = MAX_RETRYABLE_ATTEMPTS + 1,
@@ -856,9 +907,34 @@ internal class PendingOperationQueue(
                         mayHaveLanded =
                             !provesNeverLanded(entity, error) && (entity.mayHaveLanded || !error.isRefusal()),
                     )
-                }
+                FailedSend(disposition, setAside)
             }
-        return FailedSend(disposition, setAside)
+        }
+    }
+
+    /**
+     * Spends one of [entity]'s attempts on [lastError]. One made before the op was due is recorded but not spent, and
+     * the wait goes on as it was: see [drain]. Either way nothing says that the request didn't land. The last attempt
+     * makes the failure a [FailureDisposition.Terminal] one, so the ops behind it go now.
+     */
+    private suspend fun burnAttempt(
+        entity: PendingOperationV2Entity,
+        lastError: String,
+    ): FailedSend {
+        if (retrySchedule.waitLeft(entity, nowMillis()) > Duration.ZERO) {
+            dao.update(entity.copy(lastError = lastError, mayHaveLanded = true))
+            return FailedSend(FailureDisposition.Burn, setAside = emptySet())
+        }
+        val failureCount = entity.failureCount + 1
+        val setAside =
+            recordFailedAttempt(
+                entity = entity,
+                failureCount = failureCount,
+                lastError = lastError,
+                mayHaveLanded = true,
+            )
+        val isGivenUp = failureCount > MAX_RETRYABLE_ATTEMPTS
+        return FailedSend(if (isGivenUp) FailureDisposition.Terminal else FailureDisposition.Burn, setAside)
     }
 
     /** What is left of [op] for the connected server. One that can't be judged goes whole, as the user made it. */
@@ -1063,7 +1139,6 @@ internal class PendingOperationQueue(
      *
      * @return the `clientOpId`s set aside, which the wave must no longer send.
      */
-    @IgnorableReturnValue
     private suspend fun recordFailedAttempt(
         entity: PendingOperationV2Entity,
         failureCount: Int,

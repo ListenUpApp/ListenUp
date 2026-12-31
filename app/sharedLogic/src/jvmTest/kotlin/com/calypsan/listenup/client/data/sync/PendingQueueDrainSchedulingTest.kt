@@ -77,8 +77,8 @@ private suspend fun assertStaysAt(
  *
  *  1. Connection state transitions to [ConnectionState.Connected].
  *  2. A new op is enqueued while the engine is already connected.
- *  3. After a drain that produced retryable failures, the engine reschedules
- *     a drain on a backoff so transient failures don't strand the op.
+ *  3. After a drain that produced retryable failures, the engine drains again
+ *     once the first of them is due, so transient failures don't strand the op.
  *
  * Pre-fix: `drain()` existed but the engine never scheduled it. Local-first
  * writes scaffolded by the Renovation could never reach the server.
@@ -259,12 +259,12 @@ class PendingQueueDrainSchedulingTest :
                         PendingOperationQueue(
                             dao = db.pendingOperationV2Dao(),
                             sender = sender,
+                            // A short wait so the test doesn't have to wait long.
+                            retrySchedule = RetrySchedule([50.milliseconds]),
                         )
                     val state = SyncEngineState()
                     val sse = FakeSyncStreamClient(state)
-                    // Short backoff so the test doesn't have to wait long.
-                    val engine =
-                        buildEngine(db, queue, state, sse, scope, retryBackoffMillis = 50L)
+                    val engine = buildEngine(db, queue, state, sse, scope)
 
                     val opId = queue.enqueue(tagsChannel, "t-retry", OpKind.Upsert, "{}", "u1")
 
@@ -304,10 +304,14 @@ class PendingQueueDrainSchedulingTest :
                                 AppResult.Success(Unit)
                             }
                         }
-                    val queue = PendingOperationQueue(dao = db.pendingOperationV2Dao(), sender = sender)
+                    val queue =
+                        PendingOperationQueue(
+                            dao = db.pendingOperationV2Dao(),
+                            sender = sender,
+                            retrySchedule = RetrySchedule([60.seconds]),
+                        )
                     val state = SyncEngineState()
-                    val engine =
-                        buildEngine(db, queue, state, FakeSyncStreamClient(state), scope, retryBackoffMillis = 60_000L)
+                    val engine = buildEngine(db, queue, state, FakeSyncStreamClient(state), scope)
                     // The tag op succeeds, so the wave makes progress; the books are all that is left beside the create.
                     queue.enqueue(tagsChannel, "t1", OpKind.Upsert, "{}", "u1")
                     queue.enqueueReadingOrder("ro")
@@ -394,12 +398,13 @@ class PendingQueueDrainSchedulingTest :
                         PendingOperationQueue(
                             dao = db.pendingOperationV2Dao(),
                             sender = sender,
+                            // A tiny wait so that IF the engine wrongly scheduled a timer retry, attempts would
+                            // climb fast within the observation window — making the "parked, not looped" assertion sharp.
+                            retrySchedule = RetrySchedule([20.milliseconds]),
                         )
                     val state = SyncEngineState()
                     val sse = FakeSyncStreamClient(state)
-                    // Tiny backoff so that IF the engine wrongly scheduled a timer retry, attempts would
-                    // climb fast within the observation window — making the "parked, not looped" assertion sharp.
-                    val engine = buildEngine(db, queue, state, sse, scope, retryBackoffMillis = 20L)
+                    val engine = buildEngine(db, queue, state, sse, scope)
 
                     // Enqueued before start, so only the connection-up trigger drains it (one wave).
                     val opId = queue.enqueue(tagsChannel, "t-park", OpKind.Upsert, "{}", "u1")
@@ -566,7 +571,6 @@ private fun buildEngine(
     state: SyncEngineState,
     sse: SyncStreamClient,
     scope: CoroutineScope,
-    retryBackoffMillis: Long = 1_000L,
     networkMonitor: com.calypsan.listenup.client.domain.repository.NetworkMonitor = FakeNetworkMonitor(online = true),
 ): SyncEngine {
     val registry = ClientSyncDomainRegistry()
@@ -591,7 +595,6 @@ private fun buildEngine(
         presenceRefreshSignal = PresenceRefreshSignal(),
         scope = scope,
         networkMonitor = networkMonitor,
-        retryBackoffMillis = retryBackoffMillis,
     )
 }
 
@@ -743,12 +746,11 @@ private class CountingDao(
         maxAttempts: Int,
     ) = delegate.queuedPayloadsBefore(domainName, opType, before, ownerUserId, maxAttempts)
 
-    override suspend fun deleteQueuedOps(
+    override suspend fun deleteOpsInSlot(
         domainName: String,
         entityId: String,
         opType: String,
-        maxAttempts: Int,
-    ) = delegate.deleteQueuedOps(domainName, entityId, opType, maxAttempts)
+    ) = delegate.deleteOpsInSlot(domainName, entityId, opType)
 
     override suspend fun latestQueuedPayload(
         domainName: String,

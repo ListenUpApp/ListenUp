@@ -1,5 +1,8 @@
 package com.calypsan.listenup.client.features.invite
 
+import androidx.compose.ui.focus.focusRequester
+import com.calypsan.listenup.client.features.auth.components.rememberFormSending
+import com.calypsan.listenup.client.features.devicesignin.remoteFocusRing
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
@@ -152,13 +155,13 @@ fun JoinScreen(
 }
 
 @Composable
-private fun CodeEntryStep(
+internal fun CodeEntryStep(
     onCodeEntered: (String) -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val code = rememberTextFieldState()
-    val focusManager = LocalFocusManager.current
+    val sending = rememberFormSending()
 
     AuthScaffold(
         title = stringResource(Res.string.invite_join_title),
@@ -168,16 +171,18 @@ private fun CodeEntryStep(
     ) {
         ListenUpTextField(
             state = code,
+            modifier = Modifier.remoteFocusRing(corner = 20.dp),
             label = stringResource(Res.string.invite_code_placeholder),
             leadingIcon = ListenUpIcons.Badge,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             onKeyboardAction = {
-                focusManager.clearFocus()
+                sending.leaveFields()
                 if (code.text.isNotBlank()) onCodeEntered(code.text.toString().trim())
             },
         )
         ListenUpButton(
             onClick = { onCodeEntered(code.text.toString().trim()) },
+            modifier = Modifier.focusRequester(sending.button).remoteFocusRing(corner = 28.dp),
             text = stringResource(Res.string.common_continue),
             enabled = code.text.isNotBlank(),
         )
@@ -233,10 +238,12 @@ private fun ConfirmServerStep(
 
         ListenUpButton(
             onClick = onConfirm,
+            modifier = Modifier.remoteFocusRing(corner = 28.dp),
             text = stringResource(Res.string.invite_confirm_server_continue),
         )
         ListenUpButton(
             onClick = onCancel,
+            modifier = Modifier.remoteFocusRing(corner = 28.dp),
             text = stringResource(Res.string.invite_confirm_server_cancel),
             filled = false,
         )
@@ -266,6 +273,7 @@ internal fun ClaimStep(
     val firstName = rememberTextFieldState()
     val lastName = rememberTextFieldState()
     val focusManager = LocalFocusManager.current
+    val sending = rememberFormSending()
 
     AuthScaffold(
         title = stringResource(Res.string.invite_invited_title),
@@ -278,6 +286,7 @@ internal fun ClaimStep(
 
         ListenUpTextField(
             state = firstName,
+            modifier = Modifier.remoteFocusRing(corner = 20.dp),
             label = stringResource(Res.string.auth_first_name),
             leadingIcon = ListenUpIcons.Person,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
@@ -286,6 +295,7 @@ internal fun ClaimStep(
 
         ListenUpTextField(
             state = lastName,
+            modifier = Modifier.remoteFocusRing(corner = 20.dp),
             label = stringResource(Res.string.auth_last_name),
             leadingIcon = ListenUpIcons.Person,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
@@ -294,19 +304,21 @@ internal fun ClaimStep(
 
         ListenUpTextField(
             state = password,
+            modifier = Modifier.remoteFocusRing(corner = 20.dp),
             label = stringResource(Res.string.auth_password_label),
             supportingText = "At least 8 characters",
             leadingIcon = ListenUpIcons.Lock,
             obfuscation = TextObfuscationMode.Hidden,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
             onKeyboardAction = {
-                focusManager.clearFocus()
+                sending.leaveFields()
                 onClaim(password.text.toString(), firstName.text.toString(), lastName.text.toString())
             },
         )
 
         ListenUpButton(
             onClick = { onClaim(password.text.toString(), firstName.text.toString(), lastName.text.toString()) },
+            modifier = Modifier.focusRequester(sending.button).remoteFocusRing(corner = 28.dp),
             text = stringResource(Res.string.invite_get_started),
             leadingIcon = ListenUpIcons.Login,
             enabled = firstName.text.isNotBlank() && lastName.text.isNotBlank() && password.text.isNotBlank(),
@@ -385,7 +397,11 @@ private fun ErrorStep(
             subtitle = message,
             onBack = onCancel,
         ) {
-            ListenUpButton(onClick = onCancel, text = stringResource(Res.string.common_dismiss))
+            ListenUpButton(
+                onClick = onCancel,
+                text = stringResource(Res.string.common_dismiss),
+                modifier = Modifier.remoteFocusRing(corner = 28.dp),
+            )
         }
     }
 }

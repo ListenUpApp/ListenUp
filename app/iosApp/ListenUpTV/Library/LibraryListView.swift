@@ -37,7 +37,13 @@ struct LibraryListView<Row: Identifiable & Equatable, Tile: View, Tools: View>: 
 
     @ViewBuilder
     private var content: some View {
-        switch observer.page {
+        switch observer.page.seen(isSignedOut: isSignedOut) {
+        case .signedOut: SignedOutPage()
+        case .unreachable:
+            MessageView(
+                symbol: "wifi.slash", title: String(localized: "tv.server_unreachable").titleStyled,
+                text: String(localized: "tv.failed_text")
+            ) { refreshButton }
         case .loading:
             ProgressView().accessibilityLabel(String(localized: "tv.loading_books_a11y")).focusable()
         case .arriving:

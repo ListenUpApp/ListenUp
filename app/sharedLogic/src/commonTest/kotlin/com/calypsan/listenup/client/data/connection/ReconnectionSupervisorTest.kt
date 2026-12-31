@@ -9,6 +9,7 @@ import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.data.auth.SessionParking
 import com.calypsan.listenup.client.data.sync.ConnectionState
 import com.calypsan.listenup.client.data.sync.SyncStreamClient
 import com.calypsan.listenup.client.data.sync.SyncEngineState
@@ -38,6 +39,23 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+
+private class FakeParking(
+    private val onPark: () -> Unit = {},
+    private val onUnpark: () -> Unit = {},
+) : SessionParking {
+    val calls = mutableListOf<String>()
+
+    override suspend fun park() {
+        calls += "park"
+        onPark()
+    }
+
+    override suspend fun unpark() {
+        calls += "unpark"
+        onUnpark()
+    }
+}
 
 class ReconnectionSupervisorTest :
     FunSpec({
@@ -75,6 +93,7 @@ class ReconnectionSupervisorTest :
             val serverConfig =
                 mock<ServerConfig> {
                     everySuspend { getActiveUrl() } returns ServerUrl(activeUrl)
+                    everySuspend { getLibraryServerId() } returns null
                     everySuspend { getConnectedServerId() } returns "inst-1"
                 }
             val syncStreamClient = mock<SyncStreamClient> { every { reconnectNow() } returns Unit }
@@ -91,7 +110,7 @@ class ReconnectionSupervisorTest :
                 syncStreamClient = syncStreamClient,
                 authSession = authSession,
                 errorBus = ErrorBus(),
-                onServerReplaced = { _, _ -> },
+                parking = FakeParking(),
                 reevaluate = { reevaluateCount++ },
                 scope = scope,
                 probeIntervalMillis = interval,
@@ -121,6 +140,7 @@ class ReconnectionSupervisorTest :
             val serverConfig =
                 mock<ServerConfig> {
                     everySuspend { getActiveUrl() } returns ServerUrl(activeUrl)
+                    everySuspend { getLibraryServerId() } returns null
                     everySuspend { getConnectedServerId() } returns "inst-1"
                 }
             val syncStreamClient =
@@ -142,7 +162,7 @@ class ReconnectionSupervisorTest :
                     syncStreamClient = syncStreamClient,
                     authSession = authSession,
                     errorBus = ErrorBus(),
-                    onServerReplaced = { _, _ -> },
+                    parking = FakeParking(),
                     reevaluate = { reevaluateCount++ },
                     scope = scope,
                     probeIntervalMillis = interval,
@@ -159,55 +179,103 @@ class ReconnectionSupervisorTest :
             check(reevaluateCount >= 1) { "reevaluate should have run at least once" }
         }
 
-        test("disconnected + different instance adopts it with a clean slate, emits ServerInstanceChanged, stops") {
+        test("a stranger's server for an hour parks the session, and the library's own goes on with it") {
             val scope = TestScope(StandardTestDispatcher())
-            val engineState = droppedWhileWanted()
+            var answering = "inst-NEW"
             val instance =
                 mock<InstanceRepository> {
-                    everySuspend { verifyServer(any()) } returns AppResult.Success(verified("inst-NEW"))
+                    everySuspend { verifyServer(any()) } calls { AppResult.Success(verified(answering)) }
                 }
             val serverConfig =
                 mock<ServerConfig> {
                     everySuspend { getActiveUrl() } returns ServerUrl(activeUrl)
-                    everySuspend { getConnectedServerId() } returns "inst-OLD"
+                    everySuspend { getLibraryServerId() } returns "inst-OLD"
+                    // Somebody else on this device has gone over to the new one, which decides nothing here.
+                    everySuspend { getConnectedServerId() } returns "inst-NEW"
                 }
-            val syncStreamClient =
-                mock<SyncStreamClient> {
-                    every { reconnectNow() } returns Unit
-                }
-            val authSession =
-                mock<AuthSession> {
-                    everySuspend { clearAuthTokens() } returns Unit
-                }
+            val syncStreamClient = mock<SyncStreamClient> { every { reconnectNow() } returns Unit }
+            val signedIn = AuthState.Authenticated(UserId("u1"), SessionId("s1"))
+            val state = MutableStateFlow<AuthState>(signedIn)
+            val parking =
+                FakeParking(
+                    onPark = { state.value = AuthState.SessionLapsed(UserId("u1")) },
+                    onUnpark = { state.value = signedIn },
+                )
             val errorBus = ErrorBus()
             val emitted = mutableListOf<com.calypsan.listenup.api.error.AppError>()
             scope.backgroundScope.launch { errorBus.errors.collect { emitted.add(it) } }
-
-            // A different server now answers at this address (reinstalled, or another box on the IP).
-            // Clearing only the tokens kept the old server's library under the new one; adopting it
-            // signs out locally AND records the new identity, so signing back in does not trip this
-            // again on the next disconnect.
-            val replacedWith = mutableListOf<Pair<String, String>>()
+            val engineState = droppedWhileWanted()
             val supervisor =
                 ReconnectionSupervisor(
                     engineState = engineState,
                     instanceRepository = instance,
                     serverConfig = serverConfig,
                     syncStreamClient = syncStreamClient,
-                    authSession = authSession,
+                    authSession = mock<AuthSession> { every { authState } returns state },
                     errorBus = errorBus,
-                    onServerReplaced = { url, id -> replacedWith += url to id },
+                    parking = parking,
                     reevaluate = { },
+                    scope = scope.backgroundScope,
+                    probeIntervalMillis = interval,
+                )
+
+            supervisor.start()
+            scope.testScheduler.runCurrent()
+            scope.testScheduler.advanceTimeBy(3_600_000L)
+
+            parking.calls shouldBe ["park"]
+            emitted.map { it.code } shouldBe [AuthError.ServerInstanceChanged().code]
+            verify(exactly(0)) { syncStreamClient.reconnectNow() }
+
+            answering = "inst-OLD"
+            scope.testScheduler.advanceTimeBy(61_000L)
+
+            parking.calls shouldBe ["park", "unpark"]
+            state.value shouldBe signedIn
+        }
+
+        test("the server before isn't taken back when another was chosen while it was asked") {
+            val scope = TestScope(StandardTestDispatcher())
+            val engineState = droppedWhileWanted()
+            var chosen = activeUrl
+            val instance =
+                mock<InstanceRepository> {
+                    everySuspend { verifyServer(any()) } calls {
+                        chosen = "http://192.168.1.77:8080"
+                        AppResult.Success(verified("inst-1"))
+                    }
+                }
+            val serverConfig =
+                mock<ServerConfig> {
+                    everySuspend { getActiveUrl() } calls { ServerUrl(chosen) }
+                    everySuspend { getLibraryServerId() } returns null
+                    everySuspend { getConnectedServerId() } returns "inst-2"
+                }
+            val parking = FakeParking()
+            val supervisor =
+                ReconnectionSupervisor(
+                    engineState = engineState,
+                    instanceRepository = instance,
+                    serverConfig = serverConfig,
+                    syncStreamClient = mock<SyncStreamClient> { every { reconnectNow() } returns Unit },
+                    authSession =
+                        mock<AuthSession> {
+                            every { authState } returns
+                                MutableStateFlow<AuthState>(AuthState.Authenticated(UserId("u1"), SessionId("s1")))
+                        },
+                    errorBus = ErrorBus(),
+                    parking = parking,
+                    reevaluate = {},
                     scope = scope,
                     probeIntervalMillis = interval,
                 )
 
             supervisor.start()
+            scope.testScheduler.runCurrent()
+            engineState.setConnection(ConnectionState.Connected(lastEventId = 1L))
             scope.testScheduler.advanceUntilIdle()
 
-            replacedWith shouldBe [activeUrl to "inst-NEW"]
-            verify(exactly(0)) { syncStreamClient.reconnectNow() }
-            emitted.map { it.code } shouldContain AuthError.ServerInstanceChanged().code
+            parking.calls shouldBe []
         }
 
         test("connected stays idle: no probe, no reconnect") {
@@ -221,6 +289,7 @@ class ReconnectionSupervisorTest :
             val serverConfig =
                 mock<ServerConfig> {
                     everySuspend { getActiveUrl() } returns ServerUrl(activeUrl)
+                    everySuspend { getLibraryServerId() } returns null
                     everySuspend { getConnectedServerId() } returns "inst-1"
                 }
             val syncStreamClient =
@@ -239,7 +308,7 @@ class ReconnectionSupervisorTest :
                     syncStreamClient = syncStreamClient,
                     authSession = authSession,
                     errorBus = ErrorBus(),
-                    onServerReplaced = { _, _ -> },
+                    parking = FakeParking(),
                     reevaluate = { },
                     scope = scope,
                     probeIntervalMillis = interval,
@@ -263,6 +332,7 @@ class ReconnectionSupervisorTest :
             val serverConfig =
                 mock<ServerConfig> {
                     everySuspend { getActiveUrl() } returns ServerUrl(activeUrl)
+                    everySuspend { getLibraryServerId() } returns null
                     everySuspend { getConnectedServerId() } returns "inst-1"
                 }
             val syncStreamClient =
@@ -281,7 +351,7 @@ class ReconnectionSupervisorTest :
                     syncStreamClient = syncStreamClient,
                     authSession = authSession,
                     errorBus = ErrorBus(),
-                    onServerReplaced = { _, _ -> },
+                    parking = FakeParking(),
                     reevaluate = { },
                     scope = scope,
                     probeIntervalMillis = interval,
@@ -307,6 +377,7 @@ class ReconnectionSupervisorTest :
             val serverConfig =
                 mock<ServerConfig> {
                     everySuspend { getActiveUrl() } returns null
+                    everySuspend { getLibraryServerId() } returns null
                     everySuspend { getConnectedServerId() } returns null
                 }
             val syncStreamClient =
@@ -325,7 +396,7 @@ class ReconnectionSupervisorTest :
                     syncStreamClient = syncStreamClient,
                     authSession = authSession,
                     errorBus = ErrorBus(),
-                    onServerReplaced = { _, _ -> },
+                    parking = FakeParking(),
                     reevaluate = { },
                     scope = scope,
                     probeIntervalMillis = interval,
@@ -355,6 +426,7 @@ class ReconnectionSupervisorTest :
             val serverConfig =
                 mock<ServerConfig> {
                     everySuspend { getActiveUrl() } returns ServerUrl(activeUrl)
+                    everySuspend { getLibraryServerId() } returns null
                     everySuspend { getConnectedServerId() } returns "inst-1"
                 }
             val syncStreamClient =
@@ -373,7 +445,7 @@ class ReconnectionSupervisorTest :
                     syncStreamClient = syncStreamClient,
                     authSession = authSession,
                     errorBus = ErrorBus(),
-                    onServerReplaced = { _, _ -> },
+                    parking = FakeParking(),
                     reevaluate = { },
                     scope = scope,
                     probeIntervalMillis = interval,
@@ -406,6 +478,7 @@ class ReconnectionSupervisorTest :
             val serverConfig =
                 mock<ServerConfig> {
                     everySuspend { getActiveUrl() } returns ServerUrl(activeUrl)
+                    everySuspend { getLibraryServerId() } returns null
                     everySuspend { getConnectedServerId() } returns "inst-1"
                 }
             val syncStreamClient =
@@ -426,7 +499,7 @@ class ReconnectionSupervisorTest :
                     syncStreamClient = syncStreamClient,
                     authSession = authSession,
                     errorBus = ErrorBus(),
-                    onServerReplaced = { _, _ -> },
+                    parking = FakeParking(),
                     reevaluate = { },
                     scope = scope,
                     probeIntervalMillis = interval,
@@ -452,6 +525,7 @@ class ReconnectionSupervisorTest :
             val serverConfig =
                 mock<ServerConfig> {
                     everySuspend { getActiveUrl() } returns ServerUrl(activeUrl)
+                    everySuspend { getLibraryServerId() } returns null
                     everySuspend { getConnectedServerId() } returns "inst-1"
                 }
             val syncStreamClient =
@@ -473,7 +547,7 @@ class ReconnectionSupervisorTest :
                     syncStreamClient = syncStreamClient,
                     authSession = authSession,
                     errorBus = ErrorBus(),
-                    onServerReplaced = { _, _ -> },
+                    parking = FakeParking(),
                     reevaluate = { },
                     scope = scope,
                     probeIntervalMillis = interval,
@@ -499,6 +573,7 @@ class ReconnectionSupervisorTest :
             val serverConfig =
                 mock<ServerConfig> {
                     everySuspend { getActiveUrl() } returns ServerUrl(activeUrl)
+                    everySuspend { getLibraryServerId() } returns null
                     everySuspend { getConnectedServerId() } returns "inst-1"
                 }
             val syncStreamClient =
@@ -518,7 +593,7 @@ class ReconnectionSupervisorTest :
                     syncStreamClient = syncStreamClient,
                     authSession = authSession,
                     errorBus = ErrorBus(),
-                    onServerReplaced = { _, _ -> },
+                    parking = FakeParking(),
                     reevaluate = { },
                     scope = scope,
                     probeIntervalMillis = interval,
@@ -543,6 +618,7 @@ class ReconnectionSupervisorTest :
             val serverConfig =
                 mock<ServerConfig> {
                     everySuspend { getActiveUrl() } returns ServerUrl(activeUrl)
+                    everySuspend { getLibraryServerId() } returns null
                     everySuspend { getConnectedServerId() } returns "inst-1"
                 }
             val syncStreamClient =
@@ -568,7 +644,7 @@ class ReconnectionSupervisorTest :
                     syncStreamClient = syncStreamClient,
                     authSession = authSession,
                     errorBus = ErrorBus(),
-                    onServerReplaced = { _, _ -> },
+                    parking = FakeParking(),
                     reevaluate = { if (reevaluateCalls++ == 0) error("mDNS sweep blew up") },
                     scope = scope,
                     probeIntervalMillis = interval,
@@ -593,6 +669,7 @@ class ReconnectionSupervisorTest :
             val serverConfig =
                 mock<ServerConfig> {
                     everySuspend { getActiveUrl() } returns ServerUrl(activeUrl)
+                    everySuspend { getLibraryServerId() } returns null
                     everySuspend { getConnectedServerId() } returns "inst-1"
                 }
             val syncStreamClient =
@@ -614,7 +691,7 @@ class ReconnectionSupervisorTest :
                     syncStreamClient = syncStreamClient,
                     authSession = authSession,
                     errorBus = ErrorBus(),
-                    onServerReplaced = { _, _ -> },
+                    parking = FakeParking(),
                     reevaluate = {
                         reevaluateCalls++
                         error("mDNS down")

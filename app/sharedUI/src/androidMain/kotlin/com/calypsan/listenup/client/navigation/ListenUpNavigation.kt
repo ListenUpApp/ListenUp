@@ -31,6 +31,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
@@ -64,6 +65,7 @@ import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.model.isInShell
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.HomeRepository
+import com.calypsan.listenup.client.domain.repository.ServerChoice
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.domain.repository.SyncRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
@@ -84,6 +86,7 @@ import com.calypsan.listenup.client.features.shell.components.ConnectionHealthBa
 import com.calypsan.listenup.client.features.shell.shellDestinationSaver
 import com.calypsan.listenup.client.features.tv.TvEndReached
 import com.calypsan.listenup.client.features.tv.TvMediaKeys
+import com.calypsan.listenup.client.features.tv.UnderTvBanner
 import com.calypsan.listenup.client.navigation.entries.TvSearchEntry
 import com.calypsan.listenup.client.navigation.entries.adminEntries
 import com.calypsan.listenup.client.navigation.entries.bookEntries
@@ -98,7 +101,7 @@ import com.calypsan.listenup.client.navigation.entries.seriesEntries
 import com.calypsan.listenup.client.navigation.entries.settingsEntries
 import com.calypsan.listenup.client.navigation.entries.shelfEntries
 import com.calypsan.listenup.client.navigation.entries.shellEntry
-import com.calypsan.listenup.client.presentation.auth.ForgotPasswordViewModel
+import com.calypsan.listenup.client.navigation.entries.signInAgainEntries
 import com.calypsan.listenup.client.presentation.connection.ConnectionHealthViewModel
 import com.calypsan.listenup.client.presentation.player.PartEdge
 import com.calypsan.listenup.client.presentation.player.PlayerUiState
@@ -207,9 +210,7 @@ fun ListenUpNavigation(
         }
 
         AuthState.NeedsServerUrl -> {
-            CompositionLocalProvider(LocalDeviceContext provides koinInject<DeviceContext>()) {
-                AndroidServerSetupNavigation()
-            }
+            AndroidServerSetupNavigation()
         }
 
         AuthState.CheckingServer -> {
@@ -217,7 +218,7 @@ fun ListenUpNavigation(
         }
 
         AuthState.NeedsSetup -> {
-            AndroidSetupNavigation()
+            AndroidSetupNavigation(authSession)
         }
 
         is AuthState.PendingApproval -> {
@@ -233,11 +234,11 @@ fun ListenUpNavigation(
     }
 }
 
-private val NavKey?.coversPlayer get() = this is DocumentViewer || this is PinSetup
+private val NavKey?.coversPlayer get() = this is DocumentViewer || this is PinSetup || this is DeviceCode
 
 /** Lets every screen of the library reach the people it shares the device with. */
 @Composable
-private fun ProvideDeviceProfiles(
+internal fun ProvideDeviceProfiles(
     screens: DeviceScreens,
     users: UserRepository = koinInject(),
     device: DeviceContext = koinInject(),
@@ -306,16 +307,27 @@ private fun searchOpener(
 }
 
 @Composable
-private fun OpenLibrarySetupWhenNeeded(
+private fun FollowLibrarySetup(
     readiness: LibraryReadiness,
     backStack: NavBackStack<NavKey>,
 ) {
-    LaunchedEffect(readiness) {
-        if (readiness is LibraryReadiness.NeedsSetup && backStack.lastOrNull() != LibrarySetup) {
-            backStack.clear()
-            backStack.add(LibrarySetup)
+    LaunchedEffect(readiness) { backStack.followLibrarySetup(readiness) }
+}
+
+/** Opens setting up a library for as long as [readiness] asks for one, in place of everything else. */
+internal fun MutableList<NavKey>.followLibrarySetup(readiness: LibraryReadiness) {
+    val next =
+        when (readiness) {
+            LibraryReadiness.NeedsSetup -> LibrarySetup
+
+            // Somebody may have set it up elsewhere.
+            LibraryReadiness.Ready, is LibraryReadiness.Populating -> if (LibrarySetup in this) Shell else return
+
+            LibraryReadiness.Checking, LibraryReadiness.CheckFailed -> return
         }
-    }
+    if (lastOrNull() == next) return
+    clear()
+    add(next)
 }
 
 /**
@@ -334,7 +346,6 @@ private fun OpenLibrarySetupWhenNeeded(
  * When user logs out, SettingsRepository clears auth tokens,
  * triggering automatic switch to UnauthenticatedNavigation.
  */
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun AuthenticatedNavigation(
     authSession: AuthSession,
@@ -343,6 +354,7 @@ private fun AuthenticatedNavigation(
     shortcutActionManager: ShortcutActionManager = koinInject(),
     homeRepository: HomeRepository = koinInject(),
     serverConfig: ServerConfig = koinInject(),
+    serverChoice: ServerChoice = koinInject(),
     errorBus: ErrorBus = koinInject(),
 ) {
     val scope = rememberCoroutineScope()
@@ -381,7 +393,7 @@ private fun AuthenticatedNavigation(
     // (rubric §Navigation rule); the back stack survives when isChecking toggles,
     // preventing navigation position from being lost on app resume.
     val backStack = rememberNavBackStack(Shell)
-    // The PDF reader carries its own player and a PIN needs the room, so the mini-player gives way to both.
+    // The PDF reader carries its own player, and a PIN and a TV's sign-in need the room, so the mini-player gives way to both.
     val isReaderShowing = backStack.lastOrNull().coversPlayer
     val barVisible =
         isMiniPlayerShown(
@@ -390,15 +402,17 @@ private fun AuthenticatedNavigation(
             isReaderShowing = isReaderShowing,
         )
 
-    PopLoginOnceSignedIn(authSession, backStack)
+    // On a TV whoever signs in again with their phone is greeted before the page goes.
+    val welcome = remember { WelcomeHold() }
+    CloseSignInOnceSignedIn(authSession, backStack, welcome)
 
     // Track shell tab state here so it survives navigation to detail screens
     var currentShellDestination by rememberSaveable(stateSaver = shellDestinationSaver) {
         mutableStateOf<ShellDestination>(ShellDestination.Home)
     }
 
-    // Navigate to LibrarySetup the moment readiness resolves to "needs setup".
-    OpenLibrarySetupWhenNeeded(readiness, backStack)
+    // Navigate to LibrarySetup the moment readiness resolves to "needs setup", and away once it no longer does.
+    FollowLibrarySetup(readiness, backStack)
 
     // Track profile refresh - incremented when profile is updated to trigger refresh
     var profileRefreshKey by rememberSaveable { mutableIntStateOf(0) }
@@ -461,53 +475,35 @@ private fun AuthenticatedNavigation(
                 LocalSnackbarHostState provides snackbarHostState,
                 LocalStandingOffer provides viewModel { StandingOffer() },
                 LocalUnsavedWorkHolds provides unsavedWork,
-                LocalDeviceContext provides koinInject<DeviceContext>(),
                 LocalTvRoutes provides tvRoutes,
                 LocalPlayerPart provides rememberPlayerPart(partViewModel),
             ) {
                 LibrarySurface(tvRoutes, searchRequests) {
-                    // Hero transitions: the layout must enclose BOTH halves of every shared pair, so it
-                    // wraps NavDisplay only. AuthenticatedNavOverlays stays outside deliberately — the
-                    // now-playing bar is not an entry, and a cover flying past it should pass under it.
-                    val transitions = rememberScreenTransitions()
-                    // Under the player, which covers it when it opens.
-                    UnderStandingOffer(backStack) {
-                        SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
-                            CompositionLocalProvider(LocalHeroTransitionScope provides this) {
-                                NavDisplay(
-                                    backStack = backStack,
-                                    sharedTransitionScope = this@SharedTransitionLayout,
-                                    entryDecorators =
-                                        [
-                                            rememberSaveableStateHolderNavEntryDecorator(),
-                                            rememberViewModelStoreNavEntryDecorator(),
-                                        ],
-                                    sceneStrategies = rememberSceneStrategies(),
-                                    // Only handle back if we're not at root - at size 1 the system's back-to-home
-                                    // animation takes over.
-                                    onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
-                                    transitionSpec = { transitions.push() },
-                                    popTransitionSpec = { transitions.pop() },
-                                    predictivePopTransitionSpec = { edge -> transitions.predictivePop(edge) },
-                                    entryProvider =
-                                        authenticatedNavEntries(
-                                            backStack = backStack,
-                                            shell = shell,
-                                            nowPlayingViewModel = nowPlayingViewModel,
-                                            startupViewModel = startupViewModel,
-                                            scope = scope,
-                                            syncRepository = syncRepository,
-                                            serverConfig = serverConfig,
-                                            profileRefreshKey = profileRefreshKey,
-                                            onProfileRefreshed = { profileRefreshKey++ },
-                                            homeRepository = homeRepository,
-                                            snackbarHostState = snackbarHostState,
-                                            pendingSelectionExit = pendingSelectionExit,
-                                        ),
-                                )
-                            }
-                        }
-                    }
+                    LibraryPages(
+                        backStack = backStack,
+                        entries =
+                            authenticatedNavEntries(
+                                backStack = backStack,
+                                shell = shell,
+                                nowPlayingViewModel = nowPlayingViewModel,
+                                startupViewModel = startupViewModel,
+                                scope = scope,
+                                syncRepository = syncRepository,
+                                signInAgain = {
+                                    signInAgainEntries(
+                                        backStack = backStack,
+                                        authSession = authSession,
+                                        welcome = welcome,
+                                        onChangeServer = serverChoice::begin,
+                                    )
+                                },
+                                profileRefreshKey = profileRefreshKey,
+                                onProfileRefreshed = { profileRefreshKey++ },
+                                homeRepository = homeRepository,
+                                snackbarHostState = snackbarHostState,
+                                pendingSelectionExit = pendingSelectionExit,
+                            ),
+                    )
 
                     AuthenticatedNavOverlays(
                         backStack = backStack,
@@ -521,6 +517,43 @@ private fun AuthenticatedNavigation(
                         },
                     )
                 }
+            }
+        }
+    }
+}
+
+/** Every page of the library, one over the other, with what stands over all of them but under the player. */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun LibraryPages(
+    backStack: NavBackStack<NavKey>,
+    entries: (NavKey) -> NavEntry<NavKey>,
+) {
+    // Hero transitions: the layout must enclose BOTH halves of every shared pair, so it
+    // wraps NavDisplay only. AuthenticatedNavOverlays stays outside deliberately — the
+    // now-playing bar is not an entry, and a cover flying past it should pass under it.
+    val transitions = rememberScreenTransitions()
+    // Under the player, which covers it when it opens.
+    UnderStandingOffer(backStack) {
+        SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
+            CompositionLocalProvider(LocalHeroTransitionScope provides this) {
+                NavDisplay(
+                    backStack = backStack,
+                    sharedTransitionScope = this@SharedTransitionLayout,
+                    entryDecorators =
+                        [
+                            rememberSaveableStateHolderNavEntryDecorator(),
+                            rememberViewModelStoreNavEntryDecorator(),
+                        ],
+                    sceneStrategies = rememberSceneStrategies(),
+                    // Only handle back if we're not at root - at size 1 the system's back-to-home
+                    // animation takes over.
+                    onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
+                    transitionSpec = { transitions.push() },
+                    popTransitionSpec = { transitions.pop() },
+                    predictivePopTransitionSpec = { edge -> transitions.predictivePop(edge) },
+                    entryProvider = entries,
+                )
             }
         }
     }
@@ -573,6 +606,29 @@ private fun LibrarySurface(
     }
 }
 
+/** A television's [page] under the connection banner. Everything else has the banner over the page. */
+@Composable
+private fun AboveTvPage(
+    top: NavKey?,
+    page: @Composable () -> Unit,
+) {
+    val routes = tvRoutes()
+    if (routes == null) {
+        page()
+        return
+    }
+    val connection: ConnectionHealthViewModel = koinViewModel()
+    val state by connection.state.collectAsStateWithLifecycle()
+    val isPlayerOpen by routes.player.expanded.collectAsStateWithLifecycle()
+    UnderTvBanner(
+        state = state,
+        isCovered = isPlayerOpen || !showsConnectionBannerOver(top),
+        onSignIn = connection::signIn,
+        onDismiss = connection::dismiss,
+        page = page,
+    )
+}
+
 /**
  * [screens] with the standing offer over them, but not over the sign-in form or the PIN's, which need the whole screen, nor
  * over the reader, which shows it itself.
@@ -583,23 +639,24 @@ private fun UnderStandingOffer(
     screens: @Composable () -> Unit,
 ) {
     val top = backStack.lastOrNull()
-    StandingOfferArea(isShellUp = top == Shell, isAllowed = top != Login && !top.coversPlayer, screens = screens)
+    AboveTvPage(top) {
+        StandingOfferArea(isShellUp = top == Shell, isAllowed = top != Login && !top.coversPlayer, screens = screens)
+    }
 }
 
 /**
- * Pops the re-auth Login entry the connection banner pushed the moment the session is restored, landing the user back
- * on the shell exactly where they left off.
+ * Closes the sign-in the connection banner or the player opened once the session is restored and [welcome] has let go,
+ * landing the user back exactly where they left off.
  */
 @Composable
-private fun PopLoginOnceSignedIn(
+private fun CloseSignInOnceSignedIn(
     authSession: AuthSession,
     backStack: NavBackStack<NavKey>,
+    welcome: WelcomeHold,
 ) {
     val currentAuthState by authSession.authState.collectAsStateWithLifecycle()
-    LaunchedEffect(currentAuthState) {
-        if (currentAuthState is AuthState.Authenticated && backStack.lastOrNull() == Login) {
-            backStack.popFrom(Login)
-        }
+    LaunchedEffect(currentAuthState, welcome.isCodeOnScreen) {
+        if (currentAuthState is AuthState.Authenticated && !welcome.isCodeOnScreen) backStack.closeSignIn()
     }
 }
 
@@ -630,7 +687,7 @@ private fun authenticatedNavEntries(
     startupViewModel: AppStartupViewModel,
     scope: CoroutineScope,
     syncRepository: SyncRepository,
-    serverConfig: ServerConfig,
+    signInAgain: EntryProviderScope<NavKey>.() -> Unit,
     profileRefreshKey: Int,
     onProfileRefreshed: () -> Unit,
     homeRepository: HomeRepository,
@@ -642,13 +699,17 @@ private fun authenticatedNavEntries(
         shell = shell,
         nowPlayingViewModel = nowPlayingViewModel,
         onContinueToPartialLibrary = startupViewModel::onContinueToPartialLibrary,
+        onRetryLibraryCheck = startupViewModel::retryLibrarySetupCheck,
         pendingSelectionExit = pendingSelectionExit,
     )
     librarySetupEntry(
         backStack = backStack,
-        startupViewModel = startupViewModel,
         scope = scope,
         syncRepository = syncRepository,
+        readiness = shell.readiness,
+        onTryAgain = startupViewModel::retryLibrarySetupCheck,
+        onSetupComplete = startupViewModel::onLibrarySetupComplete,
+        onSignOut = shell.onSignOut,
     )
     destinationEntries(
         backStack = backStack,
@@ -673,32 +734,7 @@ private fun authenticatedNavEntries(
             backStack.popBackTo(Shell)
         },
     )
-    // Re-auth entry pushed by the shell banner's "Sign in" action while SessionLapsed.
-    // Back returns to the shell — sign-in is never forced (M3). On success, AuthState flips
-    // to Authenticated and AuthenticatedNavigation pops this entry automatically.
-    entry<Login> {
-        com.calypsan.listenup.client.features.auth.LoginScreen(
-            openRegistration = false,
-            onChangeServer = serverConfig::disconnectFromServer,
-            onForgotPassword = {
-                backStack.add(ForgotPassword)
-            },
-            // Re-signing-in to a lapsed session: claiming an invite would mean a different account.
-            onClaimInvite = null,
-        )
-    }
-    // Reachable only from the re-auth Login above. A lapsed session whose password is lost
-    // needs the same admin-approval flow — completion revokes every session server-side, so
-    // the user lands back here and signs in with the new password.
-    entry<ForgotPassword> {
-        val viewModel: ForgotPasswordViewModel = koinViewModel()
-        com.calypsan.listenup.client.features.auth.ForgotPasswordScreen(
-            viewModel = viewModel,
-            onBack = {
-                backStack.popFrom(ForgotPassword)
-            },
-        )
-    }
+    signInAgain()
 }
 
 /**
@@ -786,7 +822,8 @@ private fun BoxScope.AuthenticatedNavOverlays(
     // Pass viewModel explicitly to ensure NowPlayingHost shares the same instance
     // as NowPlayingBar in AppShell - prevents state divergence between screens
     val onNavigateToContributor: (String) -> Unit = { backStack.add(ContributorDetail(it)) }
-    val navigation = remember(backStack) { backStack.playerNavigation() }
+    val isLeanback = LocalDeviceContext.current.isLeanback
+    val navigation = remember(backStack, isLeanback) { backStack.playerNavigation(isLeanback) }
     val tvRoutes = tvRoutes()
     if (tvRoutes != null) {
         TvNowPlayingHost(
@@ -831,15 +868,14 @@ private fun BoxScope.AuthenticatedNavOverlays(
         connectionHealthViewModel.events.collect { event ->
             when (event) {
                 ConnectionHealthViewModel.Event.NavigateToSignIn -> {
-                    if (backStack.lastOrNull() != Login) {
-                        nowPlayingViewModel.collapse()
-                        backStack.add(Login)
-                    }
+                    nowPlayingViewModel.collapse()
+                    backStack.openSignIn(isLeanback)
                 }
             }
         }
     }
-    if (showsConnectionBannerOver(backStack.lastOrNull())) {
+    // A television has it above the page (AboveTvPage), where it covers nothing.
+    if (tvRoutes == null && showsConnectionBannerOver(top)) {
         ConnectionHealthBanner(
             state = connectionHealth,
             onSignIn = connectionHealthViewModel::signIn,
@@ -871,8 +907,9 @@ private fun BoxScope.AuthenticatedNavOverlays(
         }
 
         LibraryReadiness.CheckFailed -> {
-            // Honest over silent: surface a retryable error instead of an empty Shell.
-            SetupCheckFailedScreen(onRetry = onRetryLibrarySetupCheck)
+            // Honest over silent: surface a retryable error instead of an empty Shell. A TV says it in the library's
+            // place (TvLibraryGate), because a remote would still work whatever this lay over.
+            if (tvRoutes == null) SetupCheckFailedScreen(onRetry = onRetryLibrarySetupCheck)
         }
 
         // Populating renders inside the Shell entry; Ready shows the shell — no overlay for either.

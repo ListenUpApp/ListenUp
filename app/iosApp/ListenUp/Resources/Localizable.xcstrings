@@ -3994,17 +3994,6 @@
         }
       }
     },
-    "auth.change_server_failed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This device's secure storage isn't available right now. Try again in a moment."
-          }
-        }
-      }
-    },
     "auth.check_status": {
       "extractionState": "manual",
       "localizations": {
@@ -16849,6 +16838,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "ListenUp needs local network access to find and connect to servers on your network."
+          }
+        }
+      }
+    },
+    "error.server_connect_others_use_another_server": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device already uses a different server. To switch, remove everyone from it first."
           }
         }
       }
@@ -32270,7 +32270,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Soon more than one person will share this %2$@, so each of you needs a PIN. Enter %1$@’s ListenUp password, then choose one."
+            "value": "More than one person uses this %2$@, so each of you needs a PIN. Enter %1$@’s ListenUp password, then choose one."
           }
         }
       }
@@ -39601,6 +39601,17 @@
         }
       }
     },
+    "tv.looking_for_server": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Looking for your server"
+          }
+        }
+      }
+    },
     "tv.more": {
       "extractionState": "manual",
       "localizations": {
@@ -39630,6 +39641,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Books you haven't started, first in their series"
+          }
+        }
+      }
+    },
+    "tv.no_library": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish setting up on a computer"
+          }
+        }
+      }
+    },
+    "tv.no_library_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This server doesn't have a library yet. Open it in a browser and choose the folders your audiobooks are in. Then come back here."
           }
         }
       }

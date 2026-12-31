@@ -6,10 +6,7 @@ import android.net.nsd.NsdServiceInfo
 import android.os.Build
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.update
 
 private val logger = KotlinLogging.logger {}
 
@@ -30,14 +27,15 @@ internal class NsdDiscoveryService(
     context: Context,
 ) : ServerDiscoveryService {
     private val nsdManager = context.getSystemService(Context.NSD_SERVICE) as NsdManager
-    private val serversState = MutableStateFlow<Map<String, DiscoveredServer>>(emptyMap())
+    private val servers = DiscoveredServers()
 
+    /** Whose browse this is, from the moment it is asked for: the system says that it runs only a while later. */
+    @Volatile
     private var discoveryListener: NsdManager.DiscoveryListener? = null
-    private var isDiscovering = false
     private val resolveExecutors = ResolveExecutorOwner()
 
     /** Pre-API-34 resolves, one at a time: the legacy resolver fails an overlapping one. */
-    private val legacyResolves = LegacyResolveQueue<NsdServiceInfo>(::startLegacyResolve)
+    private val legacyResolves = LegacyResolveQueue<LegacyResolve>(::startLegacyResolve)
 
     /** API-34 resolve callbacks registered and not yet unregistered — dropped when discovery stops. */
     private val pendingResolutions = java.util.Collections.synchronizedSet(mutableSetOf<Any>())
@@ -57,34 +55,41 @@ internal class NsdDiscoveryService(
         }
     }
 
+    /** One queued legacy resolve, and the sighting its result belongs to. */
+    private data class LegacyResolve(
+        val serviceInfo: NsdServiceInfo,
+        val sighting: DiscoveredServers.Sighting,
+    )
+
     companion object {
         private const val SERVICE_TYPE = "_listenup._tcp."
     }
 
-    override fun discover(): Flow<List<DiscoveredServer>> = serversState.map { it.values.toList() }
+    override fun discover(): Flow<List<DiscoveredServer>> = servers.observe()
 
     // NsdManager drops a browse the permission blocks without a callback, so there is nothing to
     // report here; ServerSelectScreen learns of the denial from the permission request instead.
     override fun observeLocalNetworkDenied(): Flow<Boolean> = flowOf(false)
 
     override fun startDiscovery() {
-        if (isDiscovering) {
+        if (discoveryListener != null) {
             logger.debug { "Discovery already running" }
             return
         }
 
         logger.info { "Starting mDNS discovery for service type: '$SERVICE_TYPE'" }
 
-        discoveryListener =
+        val listener =
             object : NsdManager.DiscoveryListener {
                 override fun onDiscoveryStarted(serviceType: String) {
                     logger.info { "mDNS discovery started successfully for: '$serviceType'" }
-                    isDiscovering = true
                 }
 
                 override fun onDiscoveryStopped(serviceType: String) {
                     logger.info { "mDNS discovery stopped for: '$serviceType'" }
-                    isDiscovering = false
+                    // The end of a browse that another has followed by now says nothing about that one.
+                    if (discoveryListener !== this) return
+                    discoveryListener = null
                     // Mirrors stopDiscovery: the system can stop discovery without going through it.
                     unregisterPendingResolutions()
                 }
@@ -93,19 +98,12 @@ internal class NsdDiscoveryService(
                     logger.info {
                         "mDNS service found: name='${serviceInfo.serviceName}', type='${serviceInfo.serviceType}'"
                     }
-                    resolveService(serviceInfo)
+                    resolveService(serviceInfo, servers.appeared(serviceInfo.serviceName))
                 }
 
                 override fun onServiceLost(serviceInfo: NsdServiceInfo) {
                     logger.info { "mDNS service lost: name='${serviceInfo.serviceName}'" }
-                    // Remove by service name since we don't have the ID yet
-                    serversState.update { current ->
-                        val removedId =
-                            current.entries
-                                .firstOrNull { it.value.name == serviceInfo.serviceName }
-                                ?.key
-                        if (removedId != null) current - removedId else current
-                    }
+                    servers.lost(serviceInfo.serviceName)
                 }
 
                 override fun onStartDiscoveryFailed(
@@ -116,7 +114,7 @@ internal class NsdDiscoveryService(
                     logger.error {
                         "mDNS discovery start FAILED: errorCode=$errorCode ($errorName), serviceType='$serviceType'"
                     }
-                    isDiscovering = false
+                    if (discoveryListener === this) discoveryListener = null
                 }
 
                 override fun onStopDiscoveryFailed(
@@ -128,28 +126,29 @@ internal class NsdDiscoveryService(
                 }
             }
 
+        discoveryListener = listener
         try {
-            nsdManager.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, discoveryListener)
+            nsdManager.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
         } catch (e: Exception) {
             logger.error(e) { "Failed to start discovery" }
-            isDiscovering = false
+            discoveryListener = null
         }
     }
 
     override fun stopDiscovery() {
-        if (!isDiscovering || discoveryListener == null) {
+        val listener = discoveryListener
+        if (listener == null) {
             logger.debug { "Discovery not running, nothing to stop" }
             return
         }
 
         logger.info { "Stopping mDNS discovery" }
         try {
-            nsdManager.stopServiceDiscovery(discoveryListener)
+            nsdManager.stopServiceDiscovery(listener)
         } catch (e: Exception) {
             logger.error(e) { "Failed to stop discovery" }
         }
         discoveryListener = null
-        isDiscovering = false
         // Resolutions still in flight belong to the discovery that just stopped. The executor they
         // deliver on is NOT shut down — NsdManager may still post to it (see ResolveExecutorOwner).
         unregisterPendingResolutions()
@@ -157,28 +156,28 @@ internal class NsdDiscoveryService(
         // IP must not linger and short-circuit the next relocate with a stale localUrl. Leaving it is
         // why a relaunch (which starts with an empty map) recovered a moved server but a running
         // relocate did not — 006.
-        serversState.value = emptyMap()
+        servers.clear()
     }
 
-    private fun resolveService(serviceInfo: NsdServiceInfo) {
+    private fun resolveService(
+        serviceInfo: NsdServiceInfo,
+        sighting: DiscoveredServers.Sighting,
+    ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             // API 34+: Use the new ServiceInfoCallback API
-            resolveServiceModern(serviceInfo)
+            resolveServiceModern(serviceInfo, sighting)
         } else {
             // API 33 and below: the deprecated ResolveListener API, one resolve at a time
-            resolveServiceLegacy(serviceInfo)
+            legacyResolves.enqueue(LegacyResolve(serviceInfo, sighting))
         }
     }
 
-    /** Queues a pre-API-34 resolve; [legacyResolves] starts it once the one in flight is done. */
-    private fun resolveServiceLegacy(serviceInfo: NsdServiceInfo) = legacyResolves.enqueue(serviceInfo)
-
     /**
-     * Starts one legacy resolve. The listener reports back with the [serviceInfo] the queue holds,
+     * Starts one legacy resolve. The listener reports back with the [resolve] the queue holds,
      * not the instance NsdManager passes to the callback, so the queue recognises its own resolve.
      */
     @Suppress("DEPRECATION")
-    private fun startLegacyResolve(serviceInfo: NsdServiceInfo) {
+    private fun startLegacyResolve(resolve: LegacyResolve) {
         val resolveListener =
             object : NsdManager.ResolveListener {
                 override fun onResolveFailed(
@@ -188,7 +187,7 @@ internal class NsdDiscoveryService(
                     logger.error {
                         "Resolve failed for ${failedInfo.serviceName}: $errorCode (${nsdErrorCodeToString(errorCode)})"
                     }
-                    legacyResolves.onFailed(serviceInfo, errorCode)
+                    legacyResolves.onFailed(resolve, errorCode)
                 }
 
                 @Suppress("DEPRECATION")
@@ -197,27 +196,24 @@ internal class NsdDiscoveryService(
                     logger.debug {
                         "Resolved: ${resolvedInfo.serviceName} at ${hostAddress ?: "unknown host"}:${resolvedInfo.port}"
                     }
-                    val server = parseDiscoveredServer(resolvedInfo)
-                    if (server != null) {
-                        serversState.update { it + (server.id to server) }
-                        logger.info { "Server discovered: ${server.name} (${server.id}) at ${server.localUrl}" }
-                    } else {
-                        logger.warn { "Failed to parse server: ${resolvedInfo.serviceName}" }
-                    }
-                    legacyResolves.onResolved(serviceInfo)
+                    addResolved(resolve.sighting, resolvedInfo)
+                    legacyResolves.onResolved(resolve)
                 }
             }
 
         try {
-            nsdManager.resolveService(serviceInfo, resolveListener)
+            nsdManager.resolveService(resolve.serviceInfo, resolveListener)
         } catch (e: Exception) {
             logger.error(e) { "Failed to resolve service" }
-            legacyResolves.onFailed(serviceInfo, NsdManager.FAILURE_INTERNAL_ERROR)
+            legacyResolves.onFailed(resolve, NsdManager.FAILURE_INTERNAL_ERROR)
         }
     }
 
     @androidx.annotation.RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-    private fun resolveServiceModern(serviceInfo: NsdServiceInfo) {
+    private fun resolveServiceModern(
+        serviceInfo: NsdServiceInfo,
+        sighting: DiscoveredServers.Sighting,
+    ) {
         val executor = resolveExecutors.acquire()
         var callback: NsdManager.ServiceInfoCallback? = null
 
@@ -232,13 +228,7 @@ internal class NsdDiscoveryService(
                     logger.debug {
                         "Resolved: ${resolvedInfo.serviceName} at ${hostAddress ?: "unknown host"}:${resolvedInfo.port}"
                     }
-                    val server = parseDiscoveredServer(resolvedInfo)
-                    if (server != null) {
-                        serversState.update { it + (server.id to server) }
-                        logger.info { "Server discovered: ${server.name} (${server.id}) at ${server.localUrl}" }
-                    } else {
-                        logger.warn { "Failed to parse server: ${resolvedInfo.serviceName}" }
-                    }
+                    addResolved(sighting, resolvedInfo)
                     // Unregister after successful resolution
                     callback?.let(::unregisterResolution)
                 }
@@ -269,6 +259,26 @@ internal class NsdDiscoveryService(
                 nsdManager.unregisterServiceInfoCallback(callback)
             } catch (e: IllegalArgumentException) {
                 logger.debug(e) { "ServiceInfoCallback was already unregistered" }
+            }
+        }
+    }
+
+    private fun addResolved(
+        sighting: DiscoveredServers.Sighting,
+        resolvedInfo: NsdServiceInfo,
+    ) {
+        val server = parseDiscoveredServer(resolvedInfo)
+        when {
+            server == null -> {
+                logger.warn { "Failed to parse server: ${sighting.serviceName}" }
+            }
+
+            servers.resolved(sighting, server) -> {
+                logger.info { "Server discovered: ${server.name} (${server.id}) at ${server.localUrl}" }
+            }
+
+            else -> {
+                logger.debug { "Resolved after the service was lost: ${sighting.serviceName}" }
             }
         }
     }

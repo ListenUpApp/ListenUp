@@ -14,6 +14,7 @@ import listenup.composeapp.generated.resources.error_conflict
 import listenup.composeapp.generated.resources.error_forbidden
 import listenup.composeapp.generated.resources.error_not_found
 import listenup.composeapp.generated.resources.error_server_connect_local_network_permission_denied
+import listenup.composeapp.generated.resources.error_server_connect_others_use_another_server
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -58,6 +59,12 @@ class AppErrorLocalizationTest {
     @Test
     fun `resolved resolves a dynamically-keyed error to a non-null resource`() {
         AuthError.SessionExpired().resolved() shouldNotBe null
+    }
+
+    @Test
+    fun `a server the others don't use resolves to its own catalog entry`() {
+        ServerConnectError.OthersUseAnotherServer().resolved() shouldBe
+            Res.string.error_server_connect_others_use_another_server
     }
 
     @Test

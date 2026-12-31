@@ -52,6 +52,8 @@ internal class SearchRepositoryImpl(
     private val imageStorage: ImageStorage,
 ) : com.calypsan.listenup.client.domain.repository.SearchRepository,
     AddableBookSearch {
+    private val library = LibrarySearch(searchDao)
+
     /**
      * Search across books, contributors, series, and tags against the local FTS5 index.
      *
@@ -84,8 +86,8 @@ internal class SearchRepositoryImpl(
     }
 
     /**
-     * Book-only local FTS5 search that leaves out held books in SQL, before [limit]
-     * ([SearchDao.searchUnheldBooks]). A failing index read yields an empty list.
+     * Book-only local search that leaves out held books before [limit] ([LibrarySearch.unheldBooks]). A
+     * failing index read yields an empty list.
      */
     override suspend fun searchPlayableBooks(
         query: String,
@@ -95,9 +97,7 @@ internal class SearchRepositoryImpl(
         if (sanitizedQuery.isBlank()) return []
         return withContext(IODispatcher) {
             safeSearch("Playable book FTS") {
-                searchDao
-                    .searchUnheldBooks(QueryUtils.toFtsQuery(sanitizedQuery), limit)
-                    .map { it.toSearchHit(imageStorage) }
+                library.unheldBooks(sanitizedQuery, limit).map { it.toSearchHit(imageStorage) }
             }.getOrDefault { [] }
         }
     }
@@ -111,7 +111,7 @@ internal class SearchRepositoryImpl(
         return withContext(IODispatcher) {
             val byBook =
                 safeSearch("Addable book FTS") {
-                    searchDao.searchUnheldBooks(QueryUtils.toFtsQuery(sanitizedQuery), limit).map { it.book.id }
+                    library.unheldBooks(sanitizedQuery, limit).map { it.book.id }
                 }.getOrDefault { [] }
             val byChapter =
                 if (sanitizedQuery.length < AddableBookSearch.MIN_CHAPTER_QUERY_LENGTH) {
@@ -137,10 +137,9 @@ internal class SearchRepositoryImpl(
         withContext(IODispatcher) {
             val [perType, duration] =
                 measureTimedValue {
-                    val ftsQuery = QueryUtils.toFtsQuery(query)
                     SearchHitType.entries
                         .filter { types == null || it in types }
-                        .map { type -> searchType(type = type, query = query, ftsQuery = ftsQuery, limit = limit) }
+                        .map { type -> searchType(type = type, query = query, limit = limit) }
                 }
             val failures = perType.filterIsInstance<AppResult.Failure>()
             if (failures.isNotEmpty() && failures.size == perType.size) return@withContext failures.first()
@@ -160,25 +159,24 @@ internal class SearchRepositoryImpl(
     private suspend fun searchType(
         type: SearchHitType,
         query: String,
-        ftsQuery: String,
         limit: Int,
     ): AppResult<List<SearchHit>> =
         when (type) {
             SearchHitType.BOOK -> {
                 safeSearch("Book FTS") {
-                    searchDao.searchBooks(ftsQuery, limit).map { it.toSearchHit(imageStorage) }
+                    library.books(query, limit).map { it.toSearchHit(imageStorage) }
                 }
             }
 
             SearchHitType.CONTRIBUTOR -> {
                 safeSearch("Contributor FTS") {
-                    searchDao.searchContributors(ftsQuery, limit / 2).map { it.toSearchHit() }
+                    library.contributors(query, limit / 2).map { it.toSearchHit() }
                 }
             }
 
             SearchHitType.SERIES -> {
                 safeSearch("Series FTS") {
-                    val matches = searchDao.searchSeries(ftsQuery, limit / 2)
+                    val matches = library.series(query, limit / 2)
                     val hierarchy =
                         if (matches.isEmpty()) {
                             SeriesHierarchy.Empty

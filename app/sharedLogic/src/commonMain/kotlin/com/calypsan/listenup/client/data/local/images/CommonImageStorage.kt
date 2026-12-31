@@ -6,6 +6,11 @@ import com.calypsan.listenup.client.core.Failure
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.core.IODispatcher
 import com.calypsan.listenup.client.domain.repository.ImageStorage
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlinx.io.IOException
 import kotlinx.io.buffered
@@ -44,6 +49,9 @@ internal class CommonImageStorage(
     private val contributorsDir: Path = Path(filesDir.toString(), CONTRIBUTORS_DIR_NAME)
     private val seriesCoversDir: Path = Path(filesDir.toString(), SERIES_COVERS_DIR_NAME)
     private val avatarsDir: Path = Path(filesDir.toString(), AVATARS_DIR_NAME)
+
+    /** How often each person's avatar was saved since the start. */
+    private val avatarSaves = MutableStateFlow(emptyMap<String, Int>())
 
     init {
         prepareServerRecoverableDirectories()
@@ -366,6 +374,7 @@ internal class CommonImageStorage(
             try {
                 val file = getUserAvatarFile(userId)
                 writeBytes(file, imageData)
+                avatarSaves.update { it + (userId to (it[userId] ?: 0) + 1) }
                 AppResult.Success(Unit)
             } catch (e: kotlin.coroutines.cancellation.CancellationException) {
                 throw e
@@ -373,6 +382,9 @@ internal class CommonImageStorage(
                 Failure(IOException("Failed to save avatar for user $userId", e))
             }
         }
+
+    override fun observeUserAvatarSaves(userId: String): Flow<Int> =
+        avatarSaves.map { it[userId] ?: 0 }.distinctUntilChanged()
 
     override fun getUserAvatarPath(userId: String): String = getUserAvatarFile(userId).toString()
 

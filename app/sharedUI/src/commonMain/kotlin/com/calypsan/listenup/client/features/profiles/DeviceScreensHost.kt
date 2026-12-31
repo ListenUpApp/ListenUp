@@ -215,7 +215,7 @@ private fun OpeningFace(
                 verticalArrangement = Arrangement.spacedBy(Spacing.lg),
             ) {
                 if (face != null) {
-                    NamedAvatar(face.userId, face.name)
+                    NamedAvatar(face)
                     Text(face.name, style = MaterialTheme.typography.headlineSmall)
                 }
                 if (saysOpening) {

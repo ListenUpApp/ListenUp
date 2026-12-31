@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.auth.components
 
+import com.calypsan.listenup.client.design.LocalDeviceContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -113,6 +114,8 @@ internal fun CodeBoxes(
                 capitalization = KeyboardCapitalization.Characters,
                 autoCorrectEnabled = false,
                 imeAction = imeAction,
+                // A television's keyboard hides the page, so it waits for OK on the boxes.
+                showKeyboardOnFocus = if (LocalDeviceContext.current.isLeanback) false else null,
             ),
         onKeyboardAction = KeyboardActionHandler { onDone() },
         lineLimits = TextFieldLineLimits.SingleLine,

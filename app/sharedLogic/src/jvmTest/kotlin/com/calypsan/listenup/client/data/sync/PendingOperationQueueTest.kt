@@ -341,31 +341,35 @@ class PendingOperationQueueTest :
             }
         }
 
-        test("coalescing enqueue preserves terminally-failed rows") {
+        test("a coalescing enqueue drops a given-up op it takes the place of, and no other") {
             runTest {
                 val db = createInMemoryTestDatabase()
-                db.pendingOperationV2Dao().insert(
-                    PendingOperationV2Entity(
-                        clientOpId = "terminal-1",
-                        domainName = "playback_positions",
-                        entityId = "b1",
-                        opType = "upsert",
-                        payload = "{}",
-                        enqueuedAt = 1L,
-                        lastAttemptAt = 2L,
-                        failureCount = 6,
-                        lastError = "SYNC_FAILED",
-                        ownerUserId = "u1",
-                    ),
-                )
+                val dao = db.pendingOperationV2Dao()
+                for ([opId, entityId] in ["same slot" to "b1", "other entity" to "b2"]) {
+                    dao.insert(
+                        PendingOperationV2Entity(
+                            clientOpId = opId,
+                            domainName = "playback_positions",
+                            entityId = entityId,
+                            opType = "upsert",
+                            payload = "{}",
+                            enqueuedAt = 1L,
+                            lastAttemptAt = 2L,
+                            failureCount = 6,
+                            lastError = "SYNC_FAILED",
+                            ownerUserId = "u1",
+                        ),
+                    )
+                }
                 val queue =
                     PendingOperationQueue(
-                        dao = db.pendingOperationV2Dao(),
+                        dao = dao,
                         sender = PendingOperationSender { AppResult.Success(Unit) },
                         nowMillis = { 1_000L },
                     )
                 queue.enqueue(OutboxChannels.Positions, "b1", OpKind.Upsert, "{}", "u1", coalesce = true)
-                db.pendingOperationV2Dao().get("terminal-1") shouldNotBe null
+                dao.get("same slot") shouldBe null
+                dao.get("other entity") shouldNotBe null
                 db.close()
             }
         }

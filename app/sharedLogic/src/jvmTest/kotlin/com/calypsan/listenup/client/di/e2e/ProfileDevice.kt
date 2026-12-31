@@ -14,6 +14,7 @@ import com.calypsan.listenup.client.data.local.images.StoragePaths
 import com.calypsan.listenup.client.data.profile.ProfileHome
 import com.calypsan.listenup.client.data.profile.ProfileSecureStorage
 import com.calypsan.listenup.client.data.profile.ProfileStoragePaths
+import com.calypsan.listenup.client.data.repository.SettingsRepositoryImpl
 import com.calypsan.listenup.client.data.sync.ConnectionState
 import com.calypsan.listenup.client.data.sync.SyncEngineState
 import com.calypsan.listenup.client.device.DeviceInfoProvider
@@ -72,6 +73,7 @@ import org.koin.dsl.module
 import org.koin.ktor.ext.getKoin
 import java.io.File
 import java.nio.file.Files
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
 /** Where the player's saves are asked for: on one thread, so that a test knows their order. */
@@ -146,7 +148,9 @@ internal class ProfileDevice : AutoCloseable {
                 val file = get<ProfileStoragePaths>().databasePath { File(root, "listenup.db").absolutePath }
                 Room.databaseBuilder<ListenUpDatabase>(name = file).buildConfigured(BundledSQLiteDriver())
             }
-            if (url != null) single<ServerConfig> { TestServerConfig(url) }
+            single<ServerConfig> {
+                if (url == null) FollowedServerConfig(get<SettingsRepositoryImpl>()) else TestServerConfig(url)
+            }
             single<PlayerEngine> { FakePlayerEngine() }
             single<PlaybackStateProvider> { EnginePlaybackStateProvider(get()) }
             single(named(PLAYER_SCOPE)) { CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1)) }
@@ -270,6 +274,7 @@ internal fun person(name: String) =
     RegisterRequest(email = "$name@example.com", password = PASSWORD, displayName = name)
 
 internal suspend fun KoinApplication.signIn(name: String) {
+    (koin.get<ServerConfig>() as? FollowedServerConfig)?.awaitFollowed()
     koin.get<LoginUseCase>()("$name@example.com", PASSWORD).shouldBeInstanceOf<AppResult.Success<*>>()
     connect()
 }
@@ -313,6 +318,13 @@ internal suspend fun KoinApplication.changeTagline(tagline: String) {
         .get<ProfileEditRepository>()
         .updateProfile(firstName = null, lastName = null, tagline = tagline, password = null)
         .shouldBeInstanceOf<AppResult.Success<*>>()
+}
+
+/** Leaves every edit in the outbox as [times] server errors would, the last of them a moment ago. */
+internal suspend fun KoinApplication.editsFailed(times: Int) {
+    val edits = koin.get<ListenUpDatabase>().pendingOperationV2Dao()
+    val now = Clock.System.now().toEpochMilliseconds()
+    edits.nextDispatchable().forEach { edits.update(it.copy(failureCount = times, lastAttemptAt = now)) }
 }
 
 internal suspend fun KoinApplication.tagline(): String? = koin.get<UserRepository>().getCurrentUser()?.tagline

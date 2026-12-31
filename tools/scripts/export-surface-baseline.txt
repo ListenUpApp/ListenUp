@@ -449,6 +449,7 @@ ExistingSeriesMatch
 ExternalRating
 ExternalRatingSource
 ExternalRef
+FacePhoto
 FacetCount
 FacetIcon
 FacetIdentity
@@ -1110,6 +1111,7 @@ SeriesUpdate
 SeriesUpdateRequest
 SeriesWithBooks
 Server
+ServerChoice
 ServerConfig
 ServerConnectError
 ServerConnectError_SealedType

@@ -40,6 +40,14 @@ class ServerConnectErrorTest :
             err.isRetryable shouldBe true
         }
 
+        test("OthersUseAnotherServer says what to do first, and is not auto-retryable") {
+            val err: AppError = ServerConnectError.OthersUseAnotherServer(debugInfo = "i-1, not i-2")
+            err.message shouldBe
+                "This device already uses a different server. To switch, remove everyone from it first."
+            err.code shouldBe "SERVER_CONNECT_OTHERS_USE_ANOTHER_SERVER"
+            err.isRetryable shouldBe false
+        }
+
         test("LocalNetworkPermissionDenied names both finding and connecting, and is not auto-retryable") {
             // The same denial blocks a hand-typed LAN address, not only discovery, so the copy can't
             // promise that manual entry is the way around it.

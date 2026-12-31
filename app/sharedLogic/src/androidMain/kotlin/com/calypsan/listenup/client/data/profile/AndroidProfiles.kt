@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.io.files.Path
 import org.koin.core.module.Module
+import org.koin.dsl.module
 
 /** What the Android app does around a change of profile. */
 interface AndroidProfileScreens {
@@ -66,6 +67,7 @@ class AndroidProfiles(
                 },
             storage = storage,
             eraser = ProfileEraser(deviceDir, storage, Path(context.getDatabasePath("listenup.db").absolutePath)),
+            photos = ProfilePhotos(deviceDir, registry),
             scope = scope,
             openAtStart = registry.atStart(alwaysAsks),
             alwaysAsks = alwaysAsks,
@@ -89,5 +91,5 @@ class AndroidProfiles(
         library.enterLibrary()
     }
 
-    private fun start(home: ProfileHome) = startGraph(sharedModules(home))
+    private fun start(home: ProfileHome) = startGraph(sharedModules(home) + module { single { registry } })
 }

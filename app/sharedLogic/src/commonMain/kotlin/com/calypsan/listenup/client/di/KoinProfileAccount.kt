@@ -2,7 +2,20 @@ package com.calypsan.listenup.client.di
 
 import com.calypsan.listenup.client.domain.model.User
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.transformLatest
+import kotlinx.io.files.Path
+import com.calypsan.listenup.client.data.profile.LibraryPhoto
+import com.calypsan.listenup.client.domain.model.CachedUserProfile
+import com.calypsan.listenup.client.domain.repository.ImageRepository
+import com.calypsan.listenup.client.domain.repository.ImageStorage
+import com.calypsan.listenup.client.domain.repository.UserProfileRepository
+import com.calypsan.listenup.core.IODispatcher
 import kotlinx.coroutines.flow.Flow
 import com.calypsan.listenup.client.domain.repository.LocalPreferences
 import com.calypsan.listenup.api.result.AppResult
@@ -32,7 +45,22 @@ private val logger = KotlinLogging.logger {}
 /** How long a profile about to be removed tries to send what it still holds. Someone is waiting for the answer. */
 private val LAST_SEND_TIMEOUT = 5.seconds
 
+/** The kind of avatar that is a photo. */
+private const val UPLOADED_AVATAR = "image"
+
 private fun User.asPerson() = ProfilePerson(userId = idString, name = displayName, email = email)
+
+private fun ImageStorage.photoOf(profile: CachedUserProfile?): LibraryPhoto =
+    when {
+        // Not synced yet.
+        profile == null -> LibraryPhoto.NotHere
+
+        profile.avatarType != UPLOADED_AVATAR -> LibraryPhoto.None
+
+        !userAvatarExists(profile.id) -> LibraryPhoto.NotHere
+
+        else -> LibraryPhoto.Here(Path(getUserAvatarPath(profile.id)), profile.avatarFrame)
+    }
 
 /** [ProfileAccount] over the open profile's [koin]. */
 internal class KoinProfileAccount(
@@ -46,6 +74,30 @@ internal class KoinProfileAccount(
             .observeCurrentUser()
             .map { it?.asPerson() }
             .distinctUntilChanged()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun observePhoto(): Flow<LibraryPhoto> =
+        koin
+            .get<UserRepository>()
+            .observeCurrentUser()
+            .map { it?.idString }
+            .distinctUntilChanged()
+            .flatMapLatest { userId -> if (userId == null) flowOf(LibraryPhoto.None) else observePhotoOf(userId) }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun observePhotoOf(userId: String): Flow<LibraryPhoto> {
+        val images = koin.get<ImageStorage>()
+        val profile = koin.get<UserProfileRepository>().observeProfile(userId).distinctUntilChanged()
+        return combine(profile, images.observeUserAvatarSaves(userId)) { shown, _ -> shown }
+            .transformLatest { shown ->
+                val photo = images.photoOf(shown)
+                emit(photo)
+                if (shown != null && photo == LibraryPhoto.NotHere) {
+                    // Its save comes back here. Without one the initials stay, until the next time.
+                    val _ = koin.get<ImageRepository>().downloadUserAvatar(userId, forceRefresh = false)
+                }
+            }.flowOn(IODispatcher)
+    }
 
     override suspend fun server(): KnownServer? {
         val config = koin.get<ServerConfig>()
@@ -79,6 +131,15 @@ internal class KoinProfileAccount(
         }
     }
 
+    override suspend fun labelLibrary() {
+        try {
+            koin.get<AdoptServerUseCase>().labelLibrary()
+        } catch (e: SecureStorageUnavailableException) {
+            // Tried again the next time it opens. Until then the device's server counts as the library's.
+            logger.warn(e) { "Couldn't note which server a library came from" }
+        }
+    }
+
     override fun holdTypedPassword() {
         koin.get<TypedPassword>().isWanted = true
     }
@@ -103,15 +164,16 @@ internal class KoinProfileAccount(
     ): AppResult<Unit> = koin.get<ProfilePinRepository>().setWithPassword(pin, password)
 
     override suspend fun sendUnsent(): Boolean {
-        val waiting = koin.get<ListenUpDatabase>().pendingOperationV2Dao()
-        if (waiting.countDispatchable() == 0) return true
+        val edits = koin.get<ListenUpDatabase>().pendingOperationV2Dao()
+        if (edits.countDispatchable() == 0) return edits.countDeadLetters() == 0
         val queue = koin.get<PendingOperationQueue>()
-        // One drain sends one edit per book, shelf and so on; keep going while that gets anywhere.
+        // One drain sends one edit per book, shelf and so on; keep going while that gets anywhere. This is the last
+        // chance to send, so an edit still waiting after a failure is tried too.
         val _ =
             endsWithin(LAST_SEND_TIMEOUT) {
-                while (queue.drain().sent > 0) logger.debug { "Sent a wave of edits" }
+                while (queue.drain(ignoringWaits = true).sent > 0) logger.debug { "Sent a wave of edits" }
             }
-        return waiting.countDispatchable() == 0
+        return edits.countDispatchable() == 0 && edits.countDeadLetters() == 0
     }
 
     /** Never fails: the profile's files and keys are erased next, whatever became of this. */

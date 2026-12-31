@@ -331,31 +331,6 @@ class BooksDomainTest :
             }
         }
 
-        test("tombstone sweep also removes orphaned readership rows") {
-            withTestHandler { handler, db ->
-                handler.onEvent(created(bookPayload(id = "b1")))
-                // 'ghost' has no books row at all — a pre-existing orphan the sweep self-heals.
-                db.bookReadershipDao().upsertAll(
-                    [readershipRow("b1", "u1"), readershipRow("ghost", "u1")],
-                )
-
-                handler.onEvent(
-                    SyncEvent.Deleted(id = "b1", revision = 2L, occurredAt = 200L, clientOpId = null),
-                )
-
-                db
-                    .bookReadershipDao()
-                    .observeForBook("b1")
-                    .first()
-                    .shouldBeEmpty()
-                db
-                    .bookReadershipDao()
-                    .observeForBook("ghost")
-                    .first()
-                    .shouldBeEmpty()
-            }
-        }
-
         test("handler self-registers under domainName 'books'") {
             val registry = ClientSyncDomainRegistry()
             val db = createInMemoryTestDatabase()

@@ -211,6 +211,29 @@ class TvHomeContentTest :
             books(sources(homeReady(HomeSlot.Absent, inProgress, isLibraryArriving = true), recent = recent))
         }
 
+        test("covers stay where they are while a library arrives, and new ones come after them") {
+            fun soFar(
+                shown: List<TvBook>,
+                vararg recent: String,
+            ): List<TvBook> {
+                val arriving = homeReady(HomeSlot.FirstSync, [], isLibraryArriving = true)
+                val newest = RecentlyAddedUiState.Ready(recent.map(::recentBook))
+                return tvHomeContent(sources(arriving, recent = newest).copy(shownSoFar = shown))
+                    .shouldBeInstanceOf<TvHomeContent.Arriving>()
+                    .soFar
+                    ?.books
+                    .orEmpty()
+            }
+
+            val first = soFar([], "b", "a")
+            val second = soFar(first, "d", "c", "b")
+            second.map { it.id } shouldBe ["b", "a", "d", "c"]
+            soFar(second, *Array(10) { "later $it" }).map { it.id }.run {
+                size shouldBe 10
+                take(4) shouldBe ["b", "a", "d", "c"]
+            }
+        }
+
         test("an empty library says so") {
             tvHomeContent(sources(homeReady(welcomeSlot(covers = 0), []))) shouldBe TvHomeContent.Empty
         }

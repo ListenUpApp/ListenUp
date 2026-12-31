@@ -10,6 +10,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.calypsan.listenup.client.design.components.ListenUpDestructiveDialog
 import com.calypsan.listenup.client.domain.model.SyncState
+import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.SyncRepository
 import com.calypsan.listenup.client.domain.repository.SyncStatusRepository
@@ -45,8 +46,9 @@ internal fun ShellStart(
         val lastSyncTime = syncStatusRepository.getLastSyncTime()
         if (isAuthenticated && lastSyncTime == null) {
             val _ = syncRepository.sync()
-        } else if (isAuthenticated) {
-            // Already synced before — just reconnect the firehose and delta sync
+        } else if (isAuthenticated || authSession.authState.value is AuthState.SessionLapsed) {
+            // Already synced before — just reconnect the firehose and delta sync. A lapsed session sends nothing, but
+            // is told when its own server is back.
             syncRepository.connectRealtime()
         }
     }

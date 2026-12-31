@@ -185,7 +185,7 @@ suspend fun probeAuthArc(
             folderError = (librarySettings.state.value as? LibrarySettingsUiState.Ready)?.error?.message,
         )
     } finally {
-        app.close()
+        app.endAndClose()
     }
 }
 

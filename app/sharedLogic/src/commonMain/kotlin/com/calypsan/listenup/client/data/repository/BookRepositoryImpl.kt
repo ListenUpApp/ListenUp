@@ -378,8 +378,8 @@ internal class BookRepositoryImpl(
     }
 
     /**
-     * Local Room FTS5 search for the iOS App Intents "play …" surface. Emits exactly once. Leaves out
-     * books held for review in SQL, before the limit ([SearchDao.searchUnheldBooks]): that surface only
+     * Local search for the iOS App Intents "play …" surface. Emits exactly once. Leaves out
+     * books held for review, before the limit ([LibrarySearch.unheldBooks]): that surface only
      * offers play, and a held book cannot be played. The never-stranded search — which keeps held
      * books, marked — is [com.calypsan.listenup.client.domain.repository.SearchRepository].
      */
@@ -390,8 +390,8 @@ internal class BookRepositoryImpl(
                 return@flow
             }
             val ids =
-                searchDao
-                    .searchUnheldBooks(QueryUtils.toFtsQuery(query), limit = SEARCH_LIMIT)
+                LibrarySearch(searchDao)
+                    .unheldBooks(QueryUtils.sanitize(query), limit = SEARCH_LIMIT)
                     .map { it.book.id }
             if (ids.isEmpty()) {
                 emit([])

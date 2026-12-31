@@ -74,8 +74,7 @@ internal fun PinOnPhoneScreen(
             words = {
                 RoomServer(serverName)
                 NamedAvatar(
-                    userId = face.userId,
-                    name = face.name,
+                    face = face,
                     modifier = Modifier.padding(top = 24.dp),
                     size = AvatarSize.Tile,
                 )

@@ -109,7 +109,7 @@ internal class SettingsRepositoryImpl(
         // Stable mDNS instance id of the connected server (for LAN IP-follow)
         private const val KEY_CONNECTED_SERVER_ID = "connected_server_id"
 
-        // Not cleared by disconnectFromServer: it records where the local library came from.
+        // Kept apart from the connection: it records where the local library came from.
         private const val KEY_LIBRARY_SERVER_ID = "library_server_id"
 
         // Library sort preferences (per-tab)
@@ -188,6 +188,8 @@ internal class SettingsRepositoryImpl(
         if (hostChanged) {
             logger.info { "setServerUrl: host changed; clearing credentials and stale URL pairing" }
             authSession.clearAuthTokens()
+            // An account asked for there is waiting for nobody here.
+            authSession.clearPendingRegistration()
             forgetConnectedServer()
             secureStorage.delete(KEY_ACTIVE_URL)
             secureStorage.delete(KEY_REMOTE_URL)
@@ -198,7 +200,8 @@ internal class SettingsRepositoryImpl(
         logger.info { "setServerUrl: URL saved (${startMark.elapsedNow()})" }
 
         try {
-            if (authSession.isAuthenticated()) {
+            // Whoever's session lapsed keeps their library too, and signs in from there.
+            if (authSession.isAuthenticated() || authSession.getUserId() != null) {
                 authSession.initializeAuthState()
                 logger.info { "setServerUrl: Derived auth state (${startMark.elapsedNow()})" }
             } else {
@@ -315,6 +318,8 @@ internal class SettingsRepositoryImpl(
     }
 
     override suspend fun forgetServerAddress() {
+        // An account asked for there is waiting for nobody anywhere else.
+        authSession.clearPendingRegistration()
         secureStorage.delete(KEY_SERVER_URL)
         secureStorage.delete(KEY_REMOTE_URL)
         secureStorage.delete(KEY_ACTIVE_URL)
@@ -322,26 +327,6 @@ internal class SettingsRepositoryImpl(
     }
 
     override suspend fun hasServerConfigured(): Boolean = getServerUrl() != null
-
-    /**
-     * Explicit user-driven server disconnect. Drops auth + URL plumbing +
-     * library identity, leaves device-local preferences alone, and lands us
-     * back on the server-selection screen. Network errors should *not* call
-     * this — they let the user retry or work offline.
-     */
-    override suspend fun disconnectFromServer() {
-        // The connection is forgotten below, but the library on the device still came from that
-        // server. An install from before the origin was recorded has only the connection to say so
-        // — keep it as the library's origin first, or the next server can't tell it is different.
-        // An id that can't be read is not "none", so that stops the disconnect before it forgets anything.
-        if (getLibraryServerId() == null) getConnectedServerId()?.let { setLibraryServerId(it) }
-        authSession.clearAuthTokens()
-        authSession.clearPendingRegistration()
-        forgetServerAddress()
-        secureStorage.delete(KEY_CONNECTED_LIBRARY_ID)
-        forgetConnectedServer()
-        authSession.initializeAuthState()
-    }
 
     // Library sync identity
 

@@ -27,6 +27,8 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import kotlinx.browser.window
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.filterNotNull
@@ -91,6 +93,8 @@ class HlsPlaybackTest :
         afterSpec {
             graph?.let { app ->
                 app.koin.get<HtmlAudioPlayer>().releasePlayer()
+                // Closing alone leaves its jobs running, on a graph that is gone.
+                app.koin.getAll<CoroutineScope>().forEach { it.cancel() }
                 app.close()
             }
         }

@@ -4,6 +4,7 @@ import SwiftUI
 /// Signing in with an address and a password, on the system's keyboard. A nearby iPhone offers to type.
 struct PasswordView: View {
     let serverName: String?
+    var offersOtherServer = true
     let onSignedIn: () -> Void
 
     @State private var viewModel = LoginViewModelWrapper(viewModel: KoinHelper.shared.getLoginViewModel())
@@ -30,6 +31,7 @@ struct PasswordView: View {
             problem(viewModel.passwordError)
             problem(viewModel.generalError)
             HStack(spacing: 32) {
+                // Not disabled while it checks, which would send the focus to the next button: `signIn` ignores the press.
                 Button(action: signIn) {
                     if viewModel.isLoading {
                         ProgressView()
@@ -37,8 +39,10 @@ struct PasswordView: View {
                         Text(String(localized: "auth.sign_in").titleStyled)
                     }
                 }
-                .disabled(!isReady)
-                ChangeServerButton()
+                .disabled(!hasTyped)
+                .accessibilityLabel(String(localized: "auth.sign_in").titleStyled)
+                .accessibilityValue(viewModel.isLoading ? String(localized: "common.accessibility_loading") : "")
+                if offersOtherServer { ChangeServerButton() }
             }
         }
         .frame(maxWidth: 1080)
@@ -46,14 +50,14 @@ struct PasswordView: View {
         .onChange(of: viewModel.isSuccess) { _, isSuccess in if isSuccess { onSignedIn() } }
     }
 
-    private var isReady: Bool { !email.isEmpty && !password.isEmpty && !viewModel.isLoading }
+    private var hasTyped: Bool { !email.isEmpty && !password.isEmpty }
 
     private func signIn() {
-        if isReady { viewModel.login(email: email, password: password) }
+        if hasTyped, !viewModel.isLoading { viewModel.login(email: email, password: password) }
     }
 
     @ViewBuilder
     private func problem(_ text: String?) -> some View {
-        if let text { Text(text).foregroundStyle(.red) }
+        if let text { ProblemText(text: text) }
     }
 }

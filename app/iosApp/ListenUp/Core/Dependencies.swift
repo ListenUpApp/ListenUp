@@ -61,6 +61,7 @@ final class Dependencies: Sendable {
     /// be a bus with no emitters on it.
     var errorBus: ErrorBus { resolve { KoinHelper.shared.getErrorBus() } }
     var serverConfig: ServerConfig { resolve { KoinHelper.shared.getServerConfig() } }
+    var serverChoice: ServerChoice { resolve { KoinHelper.shared.getServerChoice() } }
     var deepLinkManager: DeepLinkManager { resolve { KoinHelper.shared.getDeepLinkManager() } }
 
     /// Asks the server again what it can do. Not memoized: whoever's profile is open is whose server is asked.
