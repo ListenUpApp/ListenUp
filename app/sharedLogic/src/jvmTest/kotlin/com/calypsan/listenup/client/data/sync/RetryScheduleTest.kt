@@ -85,6 +85,22 @@ class RetryScheduleTest :
             }
         }
 
+        test("a new edit tries the older one of the same thing at once, which goes first and pays nothing for failing") {
+            withFailingQueue { rig ->
+                rig.edit("t1")
+                rig.edit("t2")
+                rig.queue.drain()
+                rig.sent.clear()
+
+                rig.edit("t1")
+                rig.queue.drain()
+                rig.queue.drain()
+
+                rig.sent shouldContainExactly ["t1"]
+                rig.failures() shouldContainExactly [1, 1, 0]
+            }
+        }
+
         test("an op tried ahead of its wait that gets no answer goes on waiting as before") {
             withFailingQueue { rig ->
                 rig.edit("t1")

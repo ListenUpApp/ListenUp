@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -368,6 +369,10 @@ internal class PendingOperationQueue(
     // of the engine's first `start()`).
     private val currentOwnerFlow = MutableStateFlow<String?>(null)
 
+    // What has been edited since the last wave. A new edit of something is reason to try its waiting op at once: it
+    // has to go first, and the person is right there.
+    private val editedSinceLastWave = MutableStateFlow(emptySet<SentEntityRef>())
+
     /**
      * Monotonically increasing counter that ticks each time an op is enqueued.
      * The engine collects increments to schedule a drain so local-first writes
@@ -514,6 +519,7 @@ internal class PendingOperationQueue(
                 ),
             )
         }
+        editedSinceLastWave.update { it + SentEntityRef(channel.name, entityId) }
         // Outside the transaction on purpose: the drain signal must fire only after the row is
         // committed and visible to another connection's reader (see the `signal` param KDoc).
         if (signal) {
@@ -708,8 +714,9 @@ internal class PendingOperationQueue(
      *
      * An op whose wait after its last failure isn't over is passed over, and those behind it in its entity's queue
      * with it: it is still queued, so whatever waits for it keeps waiting. With [ignoringWaits], for when there is
-     * reason to think that the server is well again, such an op is tried all the same; if that fails too, the attempt
-     * costs it nothing, so a connection that comes and goes can't use up an op's attempts.
+     * reason to think that the server is well again, such an op is tried all the same, and so is one whose entity has
+     * been edited since the last wave; if that fails too, the attempt costs it nothing, so neither a connection that
+     * comes and goes nor someone who goes on editing can use up an op's attempts.
      *
      * Each wave first GCs dead letters older than [DEAD_LETTER_RETENTION_MILLIS]
      * (age-based cleanup of terminally-failed ops), then dispatches — the two sets
@@ -734,9 +741,11 @@ internal class PendingOperationQueue(
             val owner = currentOwnerFlow.value
             collectDeadLetters(cutoffMillis = nowMillis() - DEAD_LETTER_RETENTION_MILLIS)
             val startedAt = nowMillis()
+            val justEdited = editedSinceLastWave.getAndUpdate { emptySet() }
             val [waiting, ops] =
                 dao.nextDispatchable(ownerUserId = owner).partition {
-                    !ignoringWaits && retrySchedule.waitLeft(it, startedAt) > Duration.ZERO
+                    val isTriedEarly = ignoringWaits || SentEntityRef(it.domainName, it.entityId) in justEdited
+                    !isTriedEarly && retrySchedule.waitLeft(it, startedAt) > Duration.ZERO
                 }
             var sent = 0
             var dropped = 0
