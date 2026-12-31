@@ -8,6 +8,7 @@ import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
 import com.calypsan.listenup.client.data.local.db.PendingOperationV2Dao
 import com.calypsan.listenup.client.data.local.db.PlaybackPositionEntity
 import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
+import com.calypsan.listenup.client.data.sync.MAX_RETRYABLE_ATTEMPTS
 import com.calypsan.listenup.client.data.sync.PendingOperationQueue
 import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
@@ -433,6 +434,31 @@ class PlaybackPositionOutboxTest :
                     request.finished shouldBe true
                     request.startedAt shouldBe 250L
                     request.finishedAt shouldBe 900L
+                } finally {
+                    db.close()
+                }
+            }
+        }
+
+        test("a picked start survives a later write that takes the place of a finish the server never took") {
+            runTest {
+                val db = createInMemoryTestDatabase()
+                try {
+                    val repo = repoAgainst(db)
+                    val bookId = BookId("b1")
+                    db.playbackPositionDao().save(playedEntity(bookId))
+                    repo.markComplete(bookId, startedAt = 250L, finishedAt = 900L)
+                    val dao = db.pendingOperationV2Dao()
+                    dao.update(dao.nextDispatchable().single().copy(failureCount = MAX_RETRYABLE_ATTEMPTS + 1))
+
+                    repo
+                        .savePlaybackState(bookId, PlaybackUpdate.Speed(positionMs = 90_000L, speed = 1.5f, custom = true))
+                        .shouldBeInstanceOf<AppResult.Success<*>>()
+
+                    val request = singleQueuedRequest(db)
+                    request.finished shouldBe true
+                    request.startedAt shouldBe 250L
+                    dao.countDeadLetters() shouldBe 0
                 } finally {
                     db.close()
                 }

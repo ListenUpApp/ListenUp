@@ -73,6 +73,7 @@ import org.koin.dsl.module
 import org.koin.ktor.ext.getKoin
 import java.io.File
 import java.nio.file.Files
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
 /** Where the player's saves are asked for: on one thread, so that a test knows their order. */
@@ -317,6 +318,13 @@ internal suspend fun KoinApplication.changeTagline(tagline: String) {
         .get<ProfileEditRepository>()
         .updateProfile(firstName = null, lastName = null, tagline = tagline, password = null)
         .shouldBeInstanceOf<AppResult.Success<*>>()
+}
+
+/** Leaves every edit in the outbox as [times] server errors would, the last of them a moment ago. */
+internal suspend fun KoinApplication.editsFailed(times: Int) {
+    val edits = koin.get<ListenUpDatabase>().pendingOperationV2Dao()
+    val now = Clock.System.now().toEpochMilliseconds()
+    edits.nextDispatchable().forEach { edits.update(it.copy(failureCount = times, lastAttemptAt = now)) }
 }
 
 internal suspend fun KoinApplication.tagline(): String? = koin.get<UserRepository>().getCurrentUser()?.tagline

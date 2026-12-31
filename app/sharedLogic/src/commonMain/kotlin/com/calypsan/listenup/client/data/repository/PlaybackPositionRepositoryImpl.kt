@@ -343,7 +343,7 @@ internal class PlaybackPositionRepositoryImpl(
      * This request, keeping what only the queued finish it is about to supersede can say.
      *
      * Position writes coalesce, so a later write for the book (a speed change, say) replaces a queued finish before it
-     * drains. The replacement is a fresh snapshot of the row: it carries the finish and its day, which the row keeps,
+     * drains, or one the server never took. The replacement is a fresh snapshot of the row: it carries the finish and its day, which the row keeps,
      * but not the start the reader picked, which only the [PlaybackUpdate.MarkComplete] request ever holds, nor that
      * the finish undoes a re-listen, which only the [PlaybackUpdate.PutBack] request does, nor when the reader made the
      * finish. Without this none would ever reach the server. A request that is no longer a finish (a reset) drops all.
@@ -351,7 +351,7 @@ internal class PlaybackPositionRepositoryImpl(
     private suspend fun RecordPositionRequest.carryingOverFromQueued(bookId: BookId): RecordPositionRequest {
         if (!finished) return this
         val payload =
-            pendingQueue.queuedPayload(OutboxChannels.Positions, bookId.value, OpKind.Upsert) ?: return this
+            pendingQueue.payloadToReplace(OutboxChannels.Positions, bookId.value, OpKind.Upsert) ?: return this
         val queued = contractJson.decodeFromString(RecordPositionRequest.serializer(), payload)
         if (!queued.finished) return this
         return copy(

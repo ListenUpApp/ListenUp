@@ -5,6 +5,7 @@ import com.calypsan.listenup.client.domain.repository.ProfileEditRepository
 import com.calypsan.listenup.client.presentation.auth.ForgotPasswordViewModel
 import com.calypsan.listenup.client.presentation.auth.ForgotPasswordUiState
 import com.calypsan.listenup.client.data.profile.newPinRecord
+import com.calypsan.listenup.client.data.sync.MAX_RETRYABLE_ATTEMPTS
 import com.calypsan.listenup.api.dto.profile.SetPinRequest
 import com.calypsan.listenup.api.dto.profile.PinProof
 import com.calypsan.listenup.api.dto.auth.PasswordResetDecisionOutcome
@@ -412,6 +413,37 @@ class SharedDeviceE2ETest :
                     signIn("ben")
                     awaitSyncedTagline("Written on a train")
                 }
+            }
+        }
+
+        test("removing someone tries what is waiting out a server error at once") {
+            onSharedDevice(server.url) {
+                val ben = annaAndBenOn(server.url)
+                url = UNREACHABLE
+                device.open(ben, "2222") shouldBe DeviceAnswer.Done
+                current.changeTagline("Written on a train")
+                current.editsFailed(times = MAX_RETRYABLE_ATTEMPTS)
+                device.showList()
+
+                url = server.url
+                device.remove(ben) shouldBe DeviceAnswer.Done
+            }
+        }
+
+        test("removing someone asks first when the server never took an edit of theirs, however often it was sent") {
+            onSharedDevice(server.url) {
+                val ben = annaAndBenOn(server.url)
+                url = UNREACHABLE
+                device.open(ben, "2222") shouldBe DeviceAnswer.Done
+                current.changeTagline("Written on a train")
+                current.editsFailed(times = MAX_RETRYABLE_ATTEMPTS + 1)
+                device.showList()
+
+                url = server.url
+                device.remove(ben) shouldBe DeviceAnswer.UnsentChanges
+                registry.profiles().size shouldBe 2
+                device.remove(ben, evenIfUnsent = true) shouldBe DeviceAnswer.Done
+                registry.profiles().size shouldBe 1
             }
         }
 

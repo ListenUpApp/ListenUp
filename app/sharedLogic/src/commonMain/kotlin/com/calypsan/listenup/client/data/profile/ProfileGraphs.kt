@@ -67,7 +67,7 @@ internal interface ProfileAccount {
         password: String,
     ): AppResult<Unit>
 
-    /** Sends every edit still waiting on this device. False when some are left. */
+    /** Sends every edit still waiting on this device. False when the server lacks some, those given up included. */
     suspend fun sendUnsent(): Boolean
 
     /** Ends the session, on the server too if it can be reached, and clears the library. */

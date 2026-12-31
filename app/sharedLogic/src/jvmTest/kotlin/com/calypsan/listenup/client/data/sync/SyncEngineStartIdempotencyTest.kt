@@ -6,19 +6,31 @@ import com.calypsan.listenup.api.error.SyncError
 import com.calypsan.listenup.api.sync.Tag
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
+import com.calypsan.listenup.client.data.local.db.SyncCursorDao
+import com.calypsan.listenup.client.data.local.db.SyncCursorEntity
 import com.calypsan.listenup.client.test.db.closeAfterCancelling
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.resume
+import kotlin.coroutines.suspendCoroutine
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
@@ -106,6 +118,45 @@ class SyncEngineStartIdempotencyTest :
             }
         }
 
+        test("stopping while the start is still pulling leaves nothing running, however far the start gets") {
+            runBlocking {
+                val scope = CoroutineScope(SupervisorJob() + InPlaceDispatcher)
+                val db = createInMemoryTestDatabase()
+                try {
+                    val catchUp = HeldCatchUp()
+                    val state = SyncEngineState()
+                    // Reads without suspending, so the cancelled start isn't stopped by the database.
+                    val cursors =
+                        object : SyncCursorDao by db.syncCursorDao() {
+                            override suspend fun all(): List<SyncCursorEntity> = []
+                        }
+                    val engine =
+                        buildEngine(
+                            db = db,
+                            state = state,
+                            catchUp = catchUp,
+                            sse = FakeIdempotencySyncStreamClient(state),
+                            scope = scope,
+                            store = SyncCursorStore(cursors),
+                        )
+                    val starting = launch(Dispatchers.Default) { engine.start(currentUserId = "user-a") }
+                    catchUp.pullStarted.await()
+
+                    // Runs up to where it waits for the start, which has yet to set its collectors up.
+                    val stopping = launch(start = CoroutineStart.UNDISPATCHED) { engine.stopAndJoin() }
+                    catchUp.finish()
+                    stopping.join()
+                    starting.join()
+
+                    scope.coroutineContext.job.children
+                        .toList()
+                        .shouldBeEmpty()
+                } finally {
+                    db.closeAfterCancelling(scope)
+                }
+            }
+        }
+
         test("start() after a failed runStart() retries — not a silent no-op forever") {
             // Regression guard for the same-user no-op recovery gap:
             // if the prior runStart() threw, engineJob completed exceptionally
@@ -164,10 +215,10 @@ private fun buildEngine(
     sse: SyncStreamClient,
     scope: CoroutineScope,
     reconciler: SyncReconciler? = null,
+    store: SyncCursorStore = SyncCursorStore(db.syncCursorDao()),
 ): SyncEngine {
     val registry = ClientSyncDomainRegistry()
     registry.register(IdempotencyNoopTagHandler)
-    val store = SyncCursorStore(db.syncCursorDao())
     val queue =
         PendingOperationQueue(
             dao = db.pendingOperationV2Dao(),
@@ -219,6 +270,30 @@ internal open class CountingCatchUp : CatchUp {
     override suspend fun <T : Any> catchUpTransient(handler: SyncDomainHandler<T>): AppResult<Set<String>> = AppResult.Success(emptySet())
 
     override suspend fun domains(): AppResult<List<String>> = AppResult.Success([])
+}
+
+/** A pull that goes on until [finish], cancelled or not, as one does that is past its last suspension. */
+private class HeldCatchUp : CountingCatchUp() {
+    val pullStarted = CompletableDeferred<Unit>()
+    private lateinit var pull: Continuation<Unit>
+
+    override suspend fun catchUpAll(registry: ClientSyncDomainRegistry): AppResult<Unit> {
+        suspendCoroutine { continuation ->
+            pull = continuation
+            pullStarted.complete(Unit)
+        }
+        return super.catchUpAll(registry)
+    }
+
+    fun finish() = pull.resume(Unit)
+}
+
+/** Runs everything where it is started or resumed, so a coroutine gets as far as it can before anyone else's turn. */
+private object InPlaceDispatcher : CoroutineDispatcher() {
+    override fun dispatch(
+        context: CoroutineContext,
+        block: Runnable,
+    ) = block.run()
 }
 
 /**

@@ -164,15 +164,16 @@ internal class KoinProfileAccount(
     ): AppResult<Unit> = koin.get<ProfilePinRepository>().setWithPassword(pin, password)
 
     override suspend fun sendUnsent(): Boolean {
-        val waiting = koin.get<ListenUpDatabase>().pendingOperationV2Dao()
-        if (waiting.countDispatchable() == 0) return true
+        val edits = koin.get<ListenUpDatabase>().pendingOperationV2Dao()
+        if (edits.countDispatchable() == 0) return edits.countDeadLetters() == 0
         val queue = koin.get<PendingOperationQueue>()
-        // One drain sends one edit per book, shelf and so on; keep going while that gets anywhere.
+        // One drain sends one edit per book, shelf and so on; keep going while that gets anywhere. This is the last
+        // chance to send, so an edit still waiting after a failure is tried too.
         val _ =
             endsWithin(LAST_SEND_TIMEOUT) {
-                while (queue.drain().sent > 0) logger.debug { "Sent a wave of edits" }
+                while (queue.drain(ignoringWaits = true).sent > 0) logger.debug { "Sent a wave of edits" }
             }
-        return waiting.countDispatchable() == 0
+        return edits.countDispatchable() == 0 && edits.countDeadLetters() == 0
     }
 
     /** Never fails: the profile's files and keys are erased next, whatever became of this. */

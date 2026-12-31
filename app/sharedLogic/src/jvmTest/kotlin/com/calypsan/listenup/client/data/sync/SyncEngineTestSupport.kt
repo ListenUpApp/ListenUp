@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.data.sync
 
 import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.data.remote.forTest
+import kotlin.time.Duration
 
 /**
  * Constructs a [SyncReconciler] suitable for unit tests that do not need digest
@@ -22,3 +23,6 @@ internal fun noopSyncReconciler(
         digestClient = DomainDigestClient(channel = RpcChannel.forTest(object : FakeSyncStreamService() {})),
         catchUp = catchUp,
     )
+
+/** A failed op is due again at once: for tests that drain time after time, and aren't about how long an op waits. */
+internal val noWaits = RetrySchedule([Duration.ZERO])

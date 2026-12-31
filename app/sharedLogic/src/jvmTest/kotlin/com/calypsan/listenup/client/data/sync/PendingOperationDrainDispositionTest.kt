@@ -335,6 +335,7 @@ class PendingOperationDrainDispositionTest :
                         dao = db.pendingOperationV2Dao(),
                         sender = PendingOperationSender { AppResult.Failure(TransportError.Server5xx(statusCode = serverErrorStatus)) },
                         nowMillis = { 1_000L },
+                        retrySchedule = noWaits,
                     )
                 val opId = queue.enqueue(OutboxChannels.Positions, "b1", OpKind.Upsert, "{}", "u1")
                 // MAX increments push failureCount to exactly MAX (still dispatchable); one more crosses it.
@@ -500,6 +501,7 @@ class PendingOperationDrainDispositionTest :
                         dao = db.pendingOperationV2Dao(),
                         sender = sender,
                         nowMillis = { clock++ },
+                        retrySchedule = noWaits,
                     )
                 val opId = queue.enqueue(upsertOnlyChannel, "buggy", OpKind.Upsert, "{}", "u1")
                 // Bounded waste: a genuinely broken sender burns MAX_RETRYABLE_ATTEMPTS then quarantines,
@@ -540,6 +542,7 @@ class PendingOperationDrainDispositionTest :
                         dao = db.pendingOperationV2Dao(),
                         sender = PendingOperationSender { AppResult.Failure(TransportError.Server5xx(statusCode = 503)) },
                         nowMillis = { 1_000L },
+                        retrySchedule = noWaits,
                     )
                 queue.enqueue(OutboxChannels.Tags, "t1", OpKind.Update, "{}", "u1")
                 // While the op can still land, the shield stays up: no heal.
@@ -565,6 +568,7 @@ class PendingOperationDrainDispositionTest :
                         dao = db.pendingOperationV2Dao(),
                         sender = PendingOperationSender { error("persistent sender bug") },
                         nowMillis = { 1_000L },
+                        retrySchedule = noWaits,
                     )
                 queue.enqueue(OutboxChannels.Tags, "t2", OpKind.Update, "{}", "u1")
                 repeat(MAX_RETRYABLE_ATTEMPTS) {
@@ -616,6 +620,7 @@ class PendingOperationDrainDispositionTest :
                                 }
                             },
                         nowMillis = { 1_000L },
+                        retrySchedule = noWaits,
                     )
                 val opId = queue.enqueue(OutboxChannels.Tags, "t4", OpKind.Update, "{}", "u1")
                 repeat(MAX_RETRYABLE_ATTEMPTS + 1) {

@@ -67,10 +67,11 @@ internal suspend fun sendHeldFinish(koin: Koin) {
 private suspend fun sendUnsentEdits(koin: Koin) {
     if (koin.get<SyncEngineState>().value.connection !is ConnectionState.Connected) return
     val queue = koin.get<PendingOperationQueue>()
-    // One drain sends one edit per book, shelf and so on; keep going while that gets anywhere.
+    // One drain sends one edit per book, shelf and so on; keep going while that gets anywhere. An edit still
+    // waiting after a failure is tried too.
     val isSent =
         endsWithin(SEND_TIMEOUT) {
-            while (queue.drain().madeProgress) logger.debug { "Sent a wave of edits" }
+            while (queue.drain(ignoringWaits = true).madeProgress) logger.debug { "Sent a wave of edits" }
         }
     if (!isSent) logger.info { "A closing profile keeps some edits to send next time" }
 }

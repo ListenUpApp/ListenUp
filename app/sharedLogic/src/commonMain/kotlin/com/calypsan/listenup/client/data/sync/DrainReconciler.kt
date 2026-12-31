@@ -18,7 +18,7 @@ private val logger = KotlinLogging.logger {}
 /**
  * The outbox drain path's two "re-fetch current server truth for specific entities, by id" passes.
  *
- * Both run only AFTER [PendingOperationQueue.drain] has returned — [SyncEngine.runDrain] calls
+ * Both run only AFTER [PendingOperationQueue.drain] has returned — [OutboxDrainer.drain] calls
  * [reconcileSentEntities] once the drain wave completes, and [SyncEngine]'s heal-drain collector
  * calls [healOwed] to run every heal a dead-lettered/dismissed op left owed — so neither ever holds
  * the queue's own drain mutex. Both serialize their server pull on the SAME [catchUpMutex] that [SyncEngine] uses for every
