@@ -72,10 +72,10 @@
    sight for a screen reader (`.sr-only`) deep in a long page is laid out against the document at that
    depth, and the document grows to reach it: the whole app scrolls on into empty paper below. */
 .shell-main { position:relative; flex:1; min-width:0; overflow:auto; padding:var(--sp-24) 28px; display:flex; flex-direction:column; }
-/* What stands at the foot of the window over a scrolling page: the player bar, and toasts that stay until they are
-   answered. Both heights are measured (design/DockedHeight.kt), since either may wrap. A bar the page docks there sits
-   above `--foot`, and the page ends clear of the toasts. */
-.shell-main { --foot:calc(var(--player-h, 0px) + var(--toasts-h, 0px)); scroll-padding-bottom:var(--foot); }
+/* What stands at the foot of the window over a scrolling page: the player bar, the notice of refused changes over it,
+   and toasts that stay until they are answered. Their heights are measured (design/DockedHeight.kt), since any may wrap.
+   A bar the page docks there sits above `--foot`, and the page ends clear of the toasts. */
+.shell-main { --foot:calc(var(--player-h, 0px) + var(--refused-h, 0px) + var(--toasts-h, 0px)); scroll-padding-bottom:var(--foot); }
 /* The page's own content, one box inside the region (motion/PageArrival.kt). It exists so a page can
    rise as it arrives while the REGION never takes a transform — the cover flight measures against it.
    It reproduces the region's column, so every page lays out exactly as it did as the region's direct
@@ -182,8 +182,8 @@
   .shell { padding-bottom:calc(var(--tab-h) + env(safe-area-inset-bottom)); }
   /* Toasts are fixed to the viewport and stack from its foot — which on a phone is where the tab
      bar and the player live. They rise above both rather than printing over the controls. */
-  :root:has(.shell) .toastwrap { bottom:calc(var(--tab-h) + env(safe-area-inset-bottom) + 12px); }
-  :root:has(.shell-main > .tport) .toastwrap { bottom:calc(var(--tab-h) + var(--tport-h) + env(safe-area-inset-bottom) + 12px); }
+  :root:has(.shell) .toastwrap { bottom:calc(var(--tab-h) + env(safe-area-inset-bottom) + 12px + var(--refused-h, 0px)); }
+  :root:has(.shell-main > .tport) .toastwrap { bottom:calc(var(--tab-h) + var(--tport-h) + env(safe-area-inset-bottom) + 12px + var(--refused-h, 0px)); }
 
   /* The tab bar. Fixed to the viewport, and the shell's bottom padding is what keeps the content
      region clear of it — nothing scrolls underneath. Declared after the rail rules and matching
@@ -257,7 +257,7 @@
      same space is the scroll padding, so focus moving to a control under the player scrolls it
      clear instead of leaving it hidden. `:has(> .tport)` is repeated because the desktop rule
      that zeroes the bottom padding has that specificity. */
-  .shell-main { --dock:0px; --foot:var(--toasts-h, 0px); }
+  .shell-main { --dock:0px; --foot:calc(var(--refused-h, 0px) + var(--toasts-h, 0px)); }
   .shell-main:has(> .tport) { --dock:var(--tport-h); }
   .shell-main, .shell-main:has(> .tport) { padding:14px 14px calc(14px + var(--dock)); scroll-padding-bottom:calc(8px + var(--dock) + var(--foot)); }
 
@@ -289,7 +289,7 @@
   .shell.shell-immersive { padding-bottom:0; }
   .shell-immersive .sidebar, .shell-immersive .ptb, .shell-immersive .tport { display:none; }
   /* Names both classes to outweigh the rule for a docked player: the bar is out of sight here, but still mounted. */
-  :root:has(.shell-immersive .shell-main) .toastwrap { bottom:calc(env(safe-area-inset-bottom) + 12px); }
+  :root:has(.shell-immersive .shell-main) .toastwrap { bottom:calc(env(safe-area-inset-bottom) + 12px + var(--refused-h, 0px)); }
   .shell-immersive .shell-main, .shell-immersive .shell-main:has(> .tport) { --dock:0px; padding:0; }
 }
 

@@ -13,6 +13,8 @@ import com.calypsan.listenup.web.features.nowplaying.loadedPlayerState
 import com.calypsan.listenup.web.features.nowplaying.nowPlayingActions
 import com.calypsan.listenup.web.features.nowplaying.playerProgress
 import com.calypsan.listenup.web.features.nowplaying.testTransportBar
+import com.calypsan.listenup.web.features.sync.DeadLetterNotice
+import com.calypsan.listenup.web.features.sync.failedOp
 import com.calypsan.listenup.web.shell.NavEntry
 import com.calypsan.listenup.web.shell.NavSection
 import com.calypsan.listenup.web.shell.Shell
@@ -83,6 +85,39 @@ class ToastRoomTest :
             }
         }
 
+        [PHONE, DESKTOP].forEach { width ->
+            [true, false].forEach { isPlayerUp ->
+                val place = "at ${width}px ${if (isPlayerUp) "over" else "without"} the player"
+
+                test("$place, a refused change is told at once however long the page, clear of all that stands there") {
+                    val toasts = ToastQueue()
+                    val frame =
+                        frames.mount(width) {
+                            TallPage(
+                                isPlayerUp = isPlayerUp,
+                                notice = {
+                                    DeadLetterNotice(
+                                        failed = [failedOp()],
+                                        onRetry = {},
+                                        onDismiss = {},
+                                        onRetryAll = {},
+                                        onDismissAll = {},
+                                    )
+                                },
+                            ) { Div(attrs = { classes("perm-bar") }) { Text("Save changes") } }
+                            ToastHost(toasts)
+                        }
+                    frame.offerUndo(toasts)
+
+                    val notice = frame.rect(frame.find(".dlq"))
+                    withClue("in sight") { notice.bottom shouldBeLessThanOrEqual frame.height.toDouble() }
+                    if (isPlayerUp) notice.bottom shouldBeLessThanOrEqual frame.rect(frame.find(".tport")).top
+                    frame.rect(frame.find(".toast")).bottom shouldBeLessThanOrEqual notice.top
+                    frame.rect(frame.find(".perm-bar")).bottom shouldBeLessThanOrEqual notice.top
+                }
+            }
+        }
+
         test("on a phone, Now Playing keeps its controls clear of a standing toast") {
             val toasts = ToastQueue()
             val frame =
@@ -113,11 +148,13 @@ class ToastRoomTest :
 @Composable
 private fun TallPage(
     isPlayerUp: Boolean,
+    notice: @Composable () -> Unit = {},
     foot: @Composable () -> Unit,
 ) = InShell {
     Div(attrs = { classes("page-body") }) {
         Div(attrs = { style { height(TALL_PAGE_PX.px) } }) { Text("A long page") }
         foot()
     }
+    notice()
     if (isPlayerUp) testTransportBar(state = loadedPlayerState(), progress = playerProgress())
 }

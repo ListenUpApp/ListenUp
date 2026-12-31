@@ -12,6 +12,7 @@ import com.calypsan.listenup.client.presentation.sync.PendingOperationUi
 import com.calypsan.listenup.web.design.Icon
 import com.calypsan.listenup.web.design.ModalDialog
 import com.calypsan.listenup.web.design.WebIcon
+import com.calypsan.listenup.web.design.publishHeightAs
 import org.jetbrains.compose.web.dom.Button
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.P
@@ -24,6 +25,8 @@ import org.jetbrains.compose.web.dom.Text
  * ⛔ Renders **nothing at all** when there are none — see [DeadLetterSession] for why this is the
  * one part of the sync queue web surfaces. A reader with no failed edits has nothing to decide, and
  * a permanently-present "sync is fine" indicator is exactly the chrome this client decided against.
+ *
+ * It stands at the foot of the window however long the page is, as an edit can be refused on any of them.
  *
  * ⛔ Not dismissible. Closing the dialog leaves the notice standing, because the failures are still
  * there: the only ways out are retrying (which may succeed) and dismissing (which accepts the
@@ -41,19 +44,24 @@ fun DeadLetterNotice(
     var open by remember { mutableStateOf(false) }
 
     Div(attrs = {
-        classes("dlq")
-        attr("role", "status")
-        attr("aria-live", "polite")
+        classes("dlq-dock")
+        publishHeightAs("--refused-h")
     }) {
-        Div(attrs = { classes("dlq-ico") }) { Icon(WebIcon.EyeOff, size = DLQ_ICON) }
-        Span(attrs = { classes("dlq-t") }) { Text(noticeText(failed.size)) }
-        Button(
-            kind = ButtonKind.Secondary,
-            onClick = { open = true },
-            attrs = {
-                classes("dlq-go")
-            },
-        ) { Text("Review") }
+        Div(attrs = {
+            classes("dlq")
+            attr("role", "status")
+            attr("aria-live", "polite")
+        }) {
+            Div(attrs = { classes("dlq-ico") }) { Icon(WebIcon.EyeOff, size = DLQ_ICON) }
+            Span(attrs = { classes("dlq-t") }) { Text(noticeText(failed.size)) }
+            Button(
+                kind = ButtonKind.Secondary,
+                onClick = { open = true },
+                attrs = {
+                    classes("dlq-go")
+                },
+            ) { Text("Review") }
+        }
     }
 
     if (open) {

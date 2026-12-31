@@ -39,7 +39,12 @@
 /* ⛔ Edits the server refused past their retry budget. Not dismissible and not a sync indicator:
    this client shows no in-flight sync chrome at all, but a change that was silently lost is not
    chrome — it is the reader's own work, and the only routes out are retry and accept-the-server. */
-.luw .dlq { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 9px 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); margin: 0 var(--pad) 10px; }
+/* Pinned over the player rather than at the end of the page, where a long one hid it. On a phone the region's own
+   padding already clears the player. Its measured height includes the room above it, which keeps toasts off it: they
+   count from the window's edge, and it from the region's padding. */
+.luw .dlq-dock { position: sticky; bottom: var(--player-h, 0px); z-index: 5; padding: 8px 0 10px; }
+@media (max-width: 759px) { .luw .dlq-dock { bottom: 0; } }
+.luw .dlq { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 9px 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); margin: 0 var(--pad); box-shadow: var(--shadow-up); }
 .luw .dlq-ico { flex: none; display: inline-flex; color: var(--coral-text); }
 .luw .dlq-t { flex: 1; min-width: 0; font-size: 0.84rem; font-weight: 650; color: var(--ink); }
 .luw .dlq-go { flex: none; }
