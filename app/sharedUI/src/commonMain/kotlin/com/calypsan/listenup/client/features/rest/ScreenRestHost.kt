@@ -90,10 +90,11 @@ internal fun ScreenRestHost(
     val after = if (rest.isListening && isOnTop) RestsWhileListening else RestsElsewhere
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var pictures by remember(rest) { mutableStateOf<RestingPictures?>(null) }
-    LaunchedEffect(rest, painter, after, lifecycle) {
+    val latestPainter by rememberUpdatedState(painter)
+    LaunchedEffect(rest, after, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             rest.watch(after) {
-                pictures = rest.book?.takeIf { it.isPlaying }?.let { painter.paint(it, behind = null) }
+                pictures = rest.book?.takeIf { it.isPlaying }?.let { latestPainter.paint(it, behind = null) }
             }
         }
     }
@@ -214,7 +215,7 @@ private fun Stage(
 ) {
     val isPausingSoon = book != null && everySecond(book) { it.isPausingSoon() }
     val shows = shows(book, isPausingSoon)
-    val next = shows to book?.id?.takeIf { shows == Shows.BOOK }
+    val next = shows to if (shows == Shows.BOOK) book?.id else null
     var onStage by remember { mutableStateOf(next) }
     var painted by remember { mutableStateOf(pictures) }
     var curtain by remember { mutableStateOf(Fade(from = 0.0, to = 0.0)) }

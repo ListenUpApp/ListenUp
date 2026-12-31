@@ -20,7 +20,19 @@ internal class Dots(
     val colours: IntArray,
     val width: Int,
     val height: Int,
-)
+) {
+    /** Whether [row] is of one colour, that of the row [like]. */
+    fun isEvenRow(
+        row: Int,
+        like: Int,
+    ): Boolean = (0 until width).all { colours[row * width + it] isLike colours[like * width] }
+
+    /** Whether [column] is of one colour, that of the column [like]. */
+    fun isEvenColumn(
+        column: Int,
+        like: Int,
+    ): Boolean = (0 until height).all { colours[it * width + column] isLike colours[like] }
+}
 
 /** Part of a picture, from [left] and [top] to before [right] and [bottom]. */
 internal data class Cut(
@@ -114,17 +126,6 @@ private fun areBars(
     of: Int,
 ) = minOf(first, second) >= of * NARROWEST_BAR && abs(first - second) <= of * UNEVEN
 
-/** @param like The row that an even one is of one colour with. */
-private fun Dots.isEvenRow(
-    row: Int,
-    like: Int,
-): Boolean = (0 until width).all { colours[row * width + it] isLike colours[like * width] }
-
-private fun Dots.isEvenColumn(
-    column: Int,
-    like: Int,
-): Boolean = (0 until height).all { colours[it * width + column] isLike colours[like] }
-
 private infix fun Int.isLike(other: Int) =
     abs(red - other.red) <= ALIKE && abs(green - other.green) <= ALIKE && abs(blue - other.blue) <= ALIKE
 
@@ -155,8 +156,8 @@ internal fun groundOf(seed: Dots): IntArray {
     // A slice as tall for its width as the screen, from the middle of the square.
     val dotsToACell = GROUND_DOTS_WIDE / SEED_SIDE
     val above = (GROUND_DOTS_WIDE - GROUND_DOTS_TALL) / 2
-    val rows = Array(GROUND_DOTS_TALL) { weights((it + above + 0.5) / dotsToACell - 0.5) }
-    val columns = Array(GROUND_DOTS_WIDE) { weights((it + 0.5) / dotsToACell - 0.5) }
+    val rows = Array(GROUND_DOTS_TALL) { Weights((it + above + 0.5) / dotsToACell - 0.5) }
+    val columns = Array(GROUND_DOTS_WIDE) { Weights((it + 0.5) / dotsToACell - 0.5) }
     val slices = spread.map { channel -> stretchedDown(channel, rows) }
     val light = luma(slices[0].average(), slices[1].average(), slices[2].average())
     val down = GROUND_LIGHT * BRIGHTEST / light.coerceAtLeast(1.0)
@@ -187,21 +188,20 @@ private fun channels(dots: Dots): List<DoubleArray> =
         DoubleArray(dots.colours.size) { dots.colours[it].blue.toDouble() },
     ]
 
-/** How much each cell from [first] on adds to one dot. */
+/** How much each cell from [first] on adds to the dot that stands [at] this place among them, as a bell curve. */
 private class Weights(
-    val first: Int,
-    val shares: DoubleArray,
-)
-
-private fun weights(
     at: Double,
     blur: Double = SPREAD,
     reach: Int = SPREAD_REACH,
-): Weights {
+) {
     val first = at.toInt() - reach
-    val bells = DoubleArray(2 * reach + 2) { bell((first + it - at) / blur) }
-    val all = bells.sum()
-    return Weights(first, DoubleArray(bells.size) { bells[it] / all })
+    val shares: DoubleArray
+
+    init {
+        val bells = DoubleArray(2 * reach + 2) { bell((first + it - at) / blur) }
+        val all = bells.sum()
+        shares = DoubleArray(bells.size) { bells[it] / all }
+    }
 }
 
 internal fun bell(at: Double): Double = exp(-at * at / 2)
@@ -210,7 +210,7 @@ internal fun bell(at: Double): Double = exp(-at * at / 2)
 private fun cell(at: Int) = at.coerceIn(0, SEED_SIDE - 1)
 
 private fun blurred(channel: DoubleArray): DoubleArray {
-    val cells = Array(SEED_SIDE) { weights(it.toDouble(), SEED_BLUR, SEED_REACH) }
+    val cells = Array(SEED_SIDE) { Weights(it.toDouble(), SEED_BLUR, SEED_REACH) }
     val down = stretchedDown(channel, cells)
     return DoubleArray(channel.size) { index ->
         val row = index / SEED_SIDE

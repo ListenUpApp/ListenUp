@@ -53,12 +53,12 @@ internal class NewestFirstQueue(
         key: String,
         work: suspend () -> Unit,
     ) {
-        val isOver = CompletableDeferred<Unit>()
+        val over = CompletableDeferred<Unit>()
         val heard: suspend () -> Unit = {
             try {
                 work()
             } finally {
-                val _ = isOver.complete(Unit)
+                val _ = over.complete(Unit)
             }
         }
         val errand = key to heard
@@ -69,7 +69,7 @@ internal class NewestFirstQueue(
             }
         if (needsWorker) scope.launch { workUntilEmpty() }
         try {
-            isOver.await()
+            over.await()
         } finally {
             lock.withLock { afterAll.remove(errand) }
         }

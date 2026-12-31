@@ -64,7 +64,9 @@ class CoverPainterTest {
     }
 
     @After
-    fun restore() = restoreCoil()
+    fun restore() {
+        restoreCoil()
+    }
 
     private fun coverFile(
         colour: Int,
@@ -80,10 +82,10 @@ class CoverPainterTest {
                 for (y in 0 until tall) {
                     // Never even across, as no picture is, and too narrow at the sides to pass for bars.
                     val row =
-                        IntArray(wide) {
+                        IntArray(wide) { column ->
                             if (y < bars || y >= tall - bars) {
                                 Color.BLACK
-                            } else if (it * STRIPES / wide % 2 == 0) {
+                            } else if (column * STRIPES / wide % 2 == 0) {
                                 colour
                             } else {
                                 Color.GRAY

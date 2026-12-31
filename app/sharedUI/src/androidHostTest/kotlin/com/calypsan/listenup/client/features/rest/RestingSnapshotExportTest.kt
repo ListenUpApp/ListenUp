@@ -55,7 +55,9 @@ class RestingSnapshotExportTest {
     }
 
     @After
-    fun restore() = restoreCoil()
+    fun restore() {
+        restoreCoil()
+    }
 
     private fun saltmarsh() =
         RestingBook(
@@ -129,9 +131,10 @@ class RestingSnapshotExportTest {
         direction: LayoutDirection = LayoutDirection.Ltr,
     ) {
         val wall =
-            List(others) {
-                val title = TITLES[it % TITLES.size]
-                RestingCover("b$it", title, coverFile(it, title).takeIf { _ -> it != 7 }, coverHash = null, author = "Ida Fenwick")
+            List(others) { number ->
+                val title = TITLES[number % TITLES.size]
+                val path = coverFile(number, title).takeIf { number != 7 }
+                RestingCover("b$number", title, path, coverHash = null, author = "Ida Fenwick")
             }
         val painter = CoverPainter(RuntimeEnvironment.getApplication()) { FakeRestingLibrary(wall) }
         val [pictures, took] = measureTimedValue { runBlocking { painter.paint(book, behind = null) } }

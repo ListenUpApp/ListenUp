@@ -125,7 +125,7 @@ internal class CoverPainter(
         Canvas(picture).withTranslation(CLEAR.toFloat(), CLEAR.toFloat()) {
             val wideAsShown = across.toFloat()
             val tallAsShown = down.toFloat()
-            val paint = cover.paint(cut, wide = wideAsShown, tall = tallAsShown, dimming = Dimming.FRONT)
+            val paint = cover.paint(cut = cut, wide = wideAsShown, tall = tallAsShown, dimming = Dimming.FRONT)
             drawRoundRect(0f, 0f, wideAsShown, tallAsShown, COVER_ROUNDING * dot, COVER_ROUNDING * dot, paint)
         }
         val density = context.resources.displayMetrics.density
@@ -143,7 +143,13 @@ internal class CoverPainter(
         for ([cover, standsAt] in places.withIndex().groupBy({ it.value }, { it.index })) {
             val decoded = coverOf(cover, side, waits = WallWaits - began.elapsedNow())
             val paint =
-                decoded.paint(withoutBars(decoded.dots()), wide = WALL_COVER, tall = WALL_COVER, dimming = Dimming.WALL)
+                decoded
+                    .paint(
+                        cut = withoutBars(decoded.dots()),
+                        wide = WALL_COVER,
+                        tall = WALL_COVER,
+                        dimming = Dimming.WALL,
+                    )
             canvas.withScale(
                 x = WALL_PICTURE_WIDE / WALL_WIDTH.toFloat(),
                 y = WALL_PICTURE_TALL / WALL_HEIGHT.toFloat(),
@@ -255,4 +261,4 @@ private fun Bitmap.shrunkTo(side: Int): Bitmap {
 }
 
 /** For the screen, and on its way to it already, so that the first frame doesn't wait. */
-private fun Bitmap.ready() = also { it.prepareToDraw() }.asImageBitmap()
+private fun Bitmap.ready() = apply { prepareToDraw() }.asImageBitmap()

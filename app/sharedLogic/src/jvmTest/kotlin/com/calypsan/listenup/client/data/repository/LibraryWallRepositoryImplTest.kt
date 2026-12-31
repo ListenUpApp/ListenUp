@@ -29,15 +29,15 @@ private const val PLAYING = "playing"
 class LibraryWallRepositoryImplTest :
     FunSpec({
         suspend fun ListenUpDatabase.addBooks(count: Int) =
-            repeat(count) {
-                HeldBookFixture.seedBook(this, "b$it")
-                HeldBookFixture.publish(this, "b$it")
+            repeat(count) { number ->
+                HeldBookFixture.seedBook(this, "b$number")
+                HeldBookFixture.publish(this, "b$number")
             }
 
         suspend fun ListenUpDatabase.draw(): List<WallBook> {
             val images = mock<ImageStorage> { every { getCoverPath(any()) } calls { [id: BookId] -> "/covers/${id.value}" } }
-            return LibraryWallRepositoryImpl(bookDao(), images).draw(BookId(PLAYING)).let {
-                (it as AppResult.Success).data
+            return LibraryWallRepositoryImpl(bookDao(), images).draw(BookId(PLAYING)).let { drawn ->
+                (drawn as AppResult.Success).data
             }
         }
 
@@ -70,7 +70,7 @@ class LibraryWallRepositoryImplTest :
                 db.addBooks(30)
                 HeldBookFixture.hold(db, "b3")
                 db.bookDao().softDelete(BookId("b4"), deletedAt = 5L, revision = 2L)
-                repeat(20) {
+                repeat(20) { _ ->
                     val wall = db.draw().map { it.id }
                     wall.toSet() shouldHaveSize PLACES
                     wall shouldNotContain "b3"
@@ -82,8 +82,8 @@ class LibraryWallRepositoryImplTest :
         test("covers on the device come before those the server would have to send") {
             withHeldBookDb { db ->
                 db.addBooks(60)
-                repeat(PLACES) {
-                    val book = db.bookDao().getById(BookId("b$it")).shouldNotBeNull()
+                repeat(PLACES) { number ->
+                    val book = db.bookDao().getById(BookId("b$number")).shouldNotBeNull()
                     db.bookDao().upsert(book.copy(coverDownloadedAt = Timestamp(1L)))
                 }
                 db.draw().map { it.coverPath }.toSet() shouldBe (0 until PLACES).map { "/covers/b$it" }.toSet()
@@ -108,10 +108,10 @@ class LibraryWallRepositoryImplTest :
                     },
                 )
                 val saga = (0 until 6).map { "b$it" }
-                repeat(20) {
+                repeat(20) { _ ->
                     val wall = db.draw().map { it.id }
                     wall.indices.filter { wall[it] in saga }.forEach { place ->
-                        neighbours(place).map { wall[it] }.none { it in saga } shouldBe true
+                        neighbours(place).none { wall[it] in saga } shouldBe true
                     }
                 }
             }

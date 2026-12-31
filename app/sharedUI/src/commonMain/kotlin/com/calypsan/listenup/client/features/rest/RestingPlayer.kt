@@ -106,11 +106,11 @@ internal fun RestingPlayer(
         }
     val tall = frontHeight(pictures.cover.height)
 
-    fun frontPlace(): Place =
-        standing?.value?.let { frontStillAt(it.turn, FRONT_WIDE, tall) }
-            ?: frontAt(seconds.doubleValue, FRONT_WIDE, tall)
-
     fun still(): StandingStill? = standing?.value
+
+    fun frontPlace(): Place =
+        still()?.let { frontStillAt(it.turn, FRONT_WIDE, tall) }
+            ?: frontAt(seconds.doubleValue, FRONT_WIDE, tall)
 
     fun frontShows(): Double = still()?.frontShows ?: 1.0
 
@@ -324,7 +324,7 @@ private fun Line(
     style: TextStyle,
     maxLines: Int = 1,
 ) = Text(
-    text,
+    text = text,
     style = style,
     maxLines = maxLines,
     overflow = TextOverflow.Ellipsis,

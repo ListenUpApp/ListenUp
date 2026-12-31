@@ -20,9 +20,9 @@ class CoverLightTest :
             right: Int = 0,
             bar: Int = BLACK,
         ) = Dots(
-            IntArray(SIDE * SIDE) {
-                val x = it % SIDE
-                val y = it / SIDE
+            IntArray(SIDE * SIDE) { dot ->
+                val x = dot % SIDE
+                val y = dot / SIDE
                 val isBar = y < above || y >= SIDE - below || x < left || x >= SIDE - right
                 if (isBar) bar else BLACK or (x * 97 + y * 61) % 256 * 0x010203
             },

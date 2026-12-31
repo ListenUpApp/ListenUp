@@ -198,12 +198,10 @@ internal data class RestingLight(
         mood: RestingMood,
         seconds: Double,
     ): RestingLight =
-        if (mood ==
-            this.mood
-        ) {
+        if (mood == this.mood) {
             this
         } else {
-            RestingLight(mood, since = seconds, sheetBefore = sheetAt(seconds), wordsBefore = wordsAt(seconds))
+            RestingLight(mood = mood, since = seconds, sheetBefore = sheetAt(seconds), wordsBefore = wordsAt(seconds))
         }
 
     private fun settled(

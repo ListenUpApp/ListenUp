@@ -87,8 +87,8 @@ class WallMotionTest :
 
         test("over a night the front is everywhere about as often") {
             val visits = IntArray(10)
-            repeat(NIGHT) {
-                val share = (frontAt(it.toDouble(), WIDE, TALL).x - SAFE_ACROSS) / (SCREEN_WIDTH - 2 * SAFE_ACROSS - WIDE)
+            repeat(NIGHT) { second ->
+                val share = (frontAt(second.toDouble(), WIDE, TALL).x - SAFE_ACROSS) / (SCREEN_WIDTH - 2 * SAFE_ACROSS - WIDE)
                 visits[(share * 10).toInt()]++
             }
             visits.max() shouldBeLessThan visits.min() * 5 / 4
