@@ -170,7 +170,7 @@ class PlaybackStarter(
     /** Why [bookId] can't be started at all, asked before the player is touched, or null. */
     private suspend fun refusal(bookId: BookId): AppError? =
         when {
-            bookRepository.getBookListItem(bookId.value) == null || isDeletedAndUnloaded(bookId) -> {
+            bookRepository.getBookListItem(bookId.value) == null || isDeletedAndOver(bookId) -> {
                 BookError.NotFound(debugInfo = "bookId=${bookId.value}")
             }
 
@@ -183,9 +183,20 @@ class PlaybackStarter(
             }
         }
 
-    /** Whether [bookId] was deleted. Not asked of the loaded book: the player itself decides whether that plays on. */
-    private suspend fun isDeletedAndUnloaded(bookId: BookId): Boolean =
-        !bookRepository.observeIsBookLive(bookId.value).first() && loadedBooks.loadedBookId() != bookId
+    /**
+     * Whether [bookId] was deleted and may not play on. The loaded book may, downloaded and partway through: the player
+     * decides that, and says so by giving the book up ([PlaybackError.NoLongerAvailable]) or keeping it.
+     */
+    private suspend fun isDeletedAndOver(bookId: BookId): Boolean {
+        if (bookRepository.observeIsBookLive(bookId.value).first()) return false
+        return loadedBooks.loadedBookId() != bookId || session.state.value.hasGivenUp(bookId)
+    }
+}
+
+/** Whether the player still holds [bookId] only to say it has left the library. */
+private fun PlayerSessionState.hasGivenUp(bookId: BookId): Boolean {
+    val phase = (this as? PlayerSessionState.Loaded)?.takeIf { it.bookId == bookId }?.phase
+    return phase is PlayerPhase.Unavailable && phase.reason is PlaybackError.NoLongerAvailable
 }
 
 /** How a start [PlaybackStarter.playAndAwait] waited for ended, when nothing went wrong with it. */
