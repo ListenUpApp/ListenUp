@@ -52,7 +52,7 @@ internal fun RoomDatabase.Builder<ListenUpDatabase>.buildConfigured(
     driver: SQLiteDriver,
     queryContext: CoroutineContext = IODispatcher,
 ): ListenUpDatabase =
-    setDriver(driver)
+    setDriver(driver.guardedWhileClosing())
         .setQueryCoroutineContext(queryContext)
         // The three `*_fts` virtual tables are not Room entities (Room 3.0.0's @Fts5 is broken on
         // Kotlin/Native — see FtsTableCallback), so they are created here. This is the ONLY
