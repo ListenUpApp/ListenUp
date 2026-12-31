@@ -12,13 +12,13 @@ import kotlin.time.Duration.Companion.seconds
 
 private val logger = KotlinLogging.logger {}
 
-/** How long the last try to send may take. Someone is waiting for the answer. */
-private val LAST_SEND_TIMEOUT = 5.seconds
+/** How long saving and sending may take together. Someone is waiting for the answer. */
+private val LAST_TRY_TIMEOUT = 5.seconds
 
 /**
  * [UnsentEdits] over the outbox.
  *
- * @param saveWhatIsHeld Saves what the player still holds back, such as a finish that could be taken back.
+ * @param saveWhatIsHeld Saves what the player still holds back: where it is, and a finish that could be taken back.
  */
 internal class OutboxUnsentEdits(
     private val queue: PendingOperationQueue,
@@ -30,9 +30,14 @@ internal class OutboxUnsentEdits(
     override suspend fun send(): Boolean {
         val result =
             suspendRunCatching {
-                saveWhatIsHeld()
-                if (edits.countDispatchable() > 0 && canTry()) sendWaiting()
-                edits.countDispatchable() == 0 && edits.countDeadLetters() == 0
+                var isSaved = false
+                val _ =
+                    endsWithin(LAST_TRY_TIMEOUT) {
+                        saveWhatIsHeld()
+                        isSaved = true
+                        if (edits.countDispatchable() > 0 && canTry()) sendWaiting()
+                    }
+                isSaved && edits.countDispatchable() == 0 && edits.countDeadLetters() == 0
             }
         return when (result) {
             is AppResult.Success -> {
@@ -61,9 +66,6 @@ internal class OutboxUnsentEdits(
      * so an edit still waiting after a failure is tried too.
      */
     private suspend fun sendWaiting() {
-        val _ =
-            endsWithin(LAST_SEND_TIMEOUT) {
-                while (queue.drain(ignoringWaits = true).madeProgress) logger.debug { "Sent a wave of edits" }
-            }
+        while (queue.drain(ignoringWaits = true).madeProgress) logger.debug { "Sent a wave of edits" }
     }
 }

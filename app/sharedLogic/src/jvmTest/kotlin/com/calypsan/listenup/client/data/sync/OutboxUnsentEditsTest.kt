@@ -18,6 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -81,6 +82,29 @@ class OutboxUnsentEditsTest :
 
         test("a server that never answers is waited for five seconds and no longer") {
             withEdits { edits ->
+                edits.answer = { awaitCancellation() }
+                edits.enqueue("t1")
+
+                edits.unsent.send() shouldBe false
+
+                edits.elapsed shouldBe 5.seconds.inWholeMilliseconds
+            }
+        }
+
+        test("a place that never gets saved is waited for five seconds, and counts as unsent") {
+            withEdits { edits ->
+                edits.onSave = { awaitCancellation() }
+
+                edits.unsent.send() shouldBe false
+
+                edits.elapsed shouldBe 5.seconds.inWholeMilliseconds
+                edits.sent.shouldBeEmpty()
+            }
+        }
+
+        test("a slow save leaves the server the rest of the five seconds") {
+            withEdits { edits ->
+                edits.onSave = { delay(3.seconds) }
                 edits.answer = { awaitCancellation() }
                 edits.enqueue("t1")
 
