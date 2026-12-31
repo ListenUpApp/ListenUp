@@ -1,10 +1,13 @@
 package com.calypsan.listenup.client.download
 
 import com.calypsan.listenup.api.error.DownloadError
+import com.calypsan.listenup.api.error.ServerConnectError
+import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.core.IODispatcher
 import com.calypsan.listenup.core.currentEpochMilliseconds
 import com.calypsan.listenup.client.core.TypedAppErrorException
+import com.calypsan.listenup.client.core.error.ErrorMapper
 import com.calypsan.listenup.client.core.suspendRunCatching
 import com.calypsan.listenup.client.domain.repository.DownloadRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackPrepareRepository
@@ -15,6 +18,8 @@ import io.ktor.client.plugins.ResponseException
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.HttpStatement
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -174,7 +179,7 @@ private suspend fun fetchToTemp(
                 header(HttpHeaders.Range, "bytes=$startByte-")
                 logger.debug { "Resuming download from byte $startByte" }
             }
-        }.execute { response ->
+        }.receive { response ->
             // HttpResponseValidator (installed by ApiClientFactory) raises typed exceptions on
             // non-2xx; we only see successful or partial-content responses here. Status code 206
             // is success per RFC 7233; treat it the same as 200.
@@ -297,6 +302,23 @@ private inline fun <T> writingToDisk(
         }
         throw TypedAppErrorException(DownloadError.DownloadFailed(debugInfo = e.message), cause = e)
     }
+
+/**
+ * [HttpStatement.execute], where a TLS failure is a lost connection once the reply has begun. [ErrorMapper] cannot tell:
+ * to it any TLS failure may be a certificate the phone does not trust, but that ends the request before there is a reply.
+ */
+private suspend fun <T> HttpStatement.receive(block: suspend (HttpResponse) -> T): T {
+    var hasReply = false
+    return try {
+        execute { response ->
+            hasReply = true
+            block(response)
+        }
+    } catch (e: IOException) {
+        if (!hasReply || ErrorMapper.map(e) !is ServerConnectError.TlsFailure) throw e
+        throw TypedAppErrorException(TransportError.NetworkUnavailable(debugInfo = e.message), cause = e)
+    }
+}
 
 /**
  * Mark the row complete now that the file is on disk. If the DB write fails the row is still
