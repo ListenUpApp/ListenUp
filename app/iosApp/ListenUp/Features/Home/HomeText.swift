@@ -82,7 +82,7 @@ enum FinishedCardText {
         }
     }
 
-    /// "45 hr, 30 min · Sep 6 – Oct 10", or the length alone when the start is unknown.
+    /// "45 hr, 30 min · Sep 6 – Oct 10", "14 min · Oct 10" within a day, or the length alone when the start is unknown.
     static func meta(
         durationMs: Int64,
         startedAt: Date?,
@@ -96,8 +96,9 @@ enum FinishedCardText {
         style.locale = locale
         style.calendar = calendar
         style.timeZone = calendar.timeZone
-        let range = String(localized: .homeDateRange(startedAt.formatted(style), finishedAt.formatted(style)))
-        return String(localized: .homeFinishedLineNoRange(length, range))
+        let started = startedAt.formatted(style), finished = finishedAt.formatted(style)
+        let days = started == finished ? finished : String(localized: .homeDateRange(started, finished))
+        return String(localized: .homeFinishedLineNoRange(length, days))
     }
 
     /// "Maya, Tom and 3 more finished it too", or nil when nobody is named.

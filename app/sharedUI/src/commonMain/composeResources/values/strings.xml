@@ -963,6 +963,7 @@ One beautiful library.</string>
     <string name="chapter_editor_keep_as_chapter">Keep as its own chapter</string>
     <string name="chapter_editor_keep_as_chapter_ios">Keep as Its Own Chapter</string>
     <string name="chapter_editor_lane_description">Chapter timeline showing %1$d chapters</string>
+    <string name="chapter_editor_lane_description_one">Chapter timeline showing 1 chapter</string>
     <string name="chapter_editor_lane_description_uncounted">Chapter timeline</string>
     <string name="chapter_editor_lock">Lock chapter</string>
     <string name="chapter_editor_marker_book_word">Book</string>
@@ -1023,6 +1024,7 @@ One beautiful library.</string>
     <string name="chapter_editor_start_part">Start a part here</string>
     <string name="chapter_editor_start_part_ios">Start a Part Here</string>
     <string name="chapter_editor_subtitle">%1$s · %2$d chapters</string>
+    <string name="chapter_editor_subtitle_one">%1$s · 1 chapter</string>
     <string name="chapter_editor_suggestion_accept">Use as parts</string>
     <string name="chapter_editor_suggestion_accept_ios">Use as Parts</string>
     <string name="chapter_editor_suggestion_body">%1$s. Each becomes its part’s header and plays from there.</string>
@@ -2344,6 +2346,7 @@ One beautiful library.</string>
     <string name="match_rate_limited_title">%1$s asked us to slow down</string>
     <string name="match_read_all">Read all</string>
     <string name="match_reason_different_chapter_count">%1$d chapters, not yours</string>
+    <string name="match_reason_different_chapter_count_one">1 chapter, not yours</string>
     <string name="match_reason_different_edition">%1$s edition</string>
     <string name="match_reason_different_narrators">Different narrators</string>
     <string name="match_reason_different_store">%1$s store</string>
@@ -2659,6 +2662,7 @@ One beautiful library.</string>
     <string name="player_chapter_of">Chapter %1$s of %2$s</string>
     <string name="player_chapters">Chapters</string>
     <string name="player_chapters_count_summary">%1$d chapters · %2$s</string>
+    <string name="player_chapters_count_summary_one">1 chapter · %1$s</string>
     <string name="player_close">Close</string>
     <string name="player_close_book">Close book</string>
     <string name="player_collapse">Collapse player</string>

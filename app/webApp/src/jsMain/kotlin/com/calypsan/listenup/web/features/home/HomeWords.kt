@@ -98,12 +98,18 @@ internal object HomeWords {
             else -> "Finished $daysAgo days ago"
         }
 
-    /** "45h 30m · 6 Sep – 10 Oct", or the length alone when the start is unknown. */
+    /** "45h 30m · 6 Sep – 10 Oct", "14m · 10 Oct" within a day, or the length alone when the start is unknown. */
     fun finishedMeta(
         length: String,
         startedOn: String?,
         finishedOn: String,
-    ): String = if (startedOn == null) length else "$length · $startedOn – $finishedOn"
+    ): String = if (startedOn == null) length else "$length · ${days(startedOn, finishedOn)}"
+
+    /** "6 Sep – 10 Oct", or that day alone when both are the same. */
+    fun days(
+        startedOn: String,
+        finishedOn: String,
+    ): String = if (startedOn == finishedOn) finishedOn else "$startedOn – $finishedOn"
 
     /** "Maya, Tom and 3 more finished it too", or null when nobody is named. */
     fun alsoFinished(

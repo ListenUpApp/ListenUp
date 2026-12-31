@@ -16,6 +16,7 @@ import com.calypsan.listenup.client.presentation.chaptereditor.timeline.Timeline
 import com.calypsan.listenup.client.presentation.chaptereditor.timeline.chapterDensity
 import com.calypsan.listenup.web.design.Icon
 import com.calypsan.listenup.web.design.WebIcon
+import com.calypsan.listenup.web.features.match.chaptersText
 import org.jetbrains.compose.web.dom.Button
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.Section
@@ -432,4 +433,4 @@ private class LaneDrag(
 
 /** What the lane shows, without a count where there is none: a book of merged parts alone. */
 private fun laneDescription(chapterCount: Int): String =
-    if (chapterCount == 0) "Chapter timeline" else "Chapter timeline showing $chapterCount chapters"
+    if (chapterCount == 0) "Chapter timeline" else "Chapter timeline showing ${chaptersText(chapterCount)}"

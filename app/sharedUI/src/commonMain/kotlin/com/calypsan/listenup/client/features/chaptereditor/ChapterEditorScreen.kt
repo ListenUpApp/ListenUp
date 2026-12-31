@@ -52,6 +52,7 @@ import listenup.composeapp.generated.resources.chapter_editor_marker_part_word
 import listenup.composeapp.generated.resources.chapter_editor_new_chapter_title
 import listenup.composeapp.generated.resources.chapter_editor_saving
 import listenup.composeapp.generated.resources.chapter_editor_subtitle
+import listenup.composeapp.generated.resources.chapter_editor_subtitle_one
 import listenup.composeapp.generated.resources.chapter_editor_title
 import listenup.composeapp.generated.resources.chapter_editor_undo
 import listenup.composeapp.generated.resources.chapter_editor_unsaved
@@ -156,11 +157,7 @@ fun ChapterEditorScreen(
                 title = stringResource(Res.string.chapter_editor_title),
                 subtitle =
                     editing?.let { book ->
-                        // The count every other surface shows; nothing to count in a book of merged parts alone.
-                        when (val count = book.outline.chapterCount) {
-                            0 -> book.bookTitle
-                            else -> stringResource(Res.string.chapter_editor_subtitle, book.bookTitle, count)
-                        }
+                        chapterEditorSubtitle(book.bookTitle, book.outline.chapterCount)
                     },
                 onBack = leave,
                 actions = {
@@ -606,3 +603,15 @@ private fun TimelineLane?.centredOnPlayhead(
     positionMs: Long,
     editing: ChapterEditorUiState.Editing?,
 ): TimelineLane? = if (this == null || editing == null) this else centredOn(positionMs, editing.bookDurationMs)
+
+/** The book and how many chapters it is said to have; nothing to count in a book of merged parts alone. */
+@Composable
+internal fun chapterEditorSubtitle(
+    bookTitle: String,
+    chapterCount: Int,
+): String =
+    when (chapterCount) {
+        0 -> bookTitle
+        1 -> stringResource(Res.string.chapter_editor_subtitle_one, bookTitle)
+        else -> stringResource(Res.string.chapter_editor_subtitle, bookTitle, chapterCount)
+    }

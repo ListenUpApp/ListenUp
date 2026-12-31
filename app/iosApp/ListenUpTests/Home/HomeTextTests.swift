@@ -100,6 +100,7 @@ struct HomeTextTests {
             )
         }
         #expect(meta(startedAt: date(2025, 9, 6)) == "45 hr, 30 min · Sep 6 – Oct 10")
+        #expect(meta(startedAt: date(2025, 10, 10)) == "45 hr, 30 min · Oct 10")
         #expect(meta(startedAt: nil) == "45 hr, 30 min")
     }
 

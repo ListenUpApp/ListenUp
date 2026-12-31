@@ -29,6 +29,7 @@ struct ChapterRowModel: Identifiable, Equatable, Sendable {
         let count = rows.count { $0.number != nil }
         let length = DurationFormatting.abbreviated(ms: durationMs)
         guard count > 0 else { return length }
+        if count == 1 { return String(format: String(localized: "player.chapters_count_summary_one"), length) }
         return String(format: String(localized: "player.chapters_count_summary"), count, length)
     }
 }

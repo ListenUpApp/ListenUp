@@ -10583,6 +10583,17 @@
         }
       }
     },
+    "chapter_editor.lane_description_one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chapter timeline showing 1 chapter"
+          }
+        }
+      }
+    },
     "chapter_editor.lane_description_uncounted": {
       "extractionState": "manual",
       "localizations": {
@@ -11239,6 +11250,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ · %2$d chapters"
+          }
+        }
+      }
+    },
+    "chapter_editor.subtitle_one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · 1 chapter"
           }
         }
       }
@@ -25774,6 +25796,17 @@
         }
       }
     },
+    "match.reason_different_chapter_count_one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 chapter, not yours"
+          }
+        }
+      }
+    },
     "match.reason_different_edition": {
       "extractionState": "manual",
       "localizations": {
@@ -29235,6 +29268,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$d chapters · %2$@"
+          }
+        }
+      }
+    },
+    "player.chapters_count_summary_one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 chapter · %1$@"
           }
         }
       }

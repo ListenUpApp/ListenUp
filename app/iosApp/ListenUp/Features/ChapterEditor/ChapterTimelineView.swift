@@ -148,9 +148,11 @@ struct ChapterTimelineView: View {
 
     /// Without a count where there is none: a book of merged parts alone.
     private var laneDescription: String {
-        chapterCount == 0
-            ? String(localized: "chapter_editor.lane_description_uncounted")
-            : String(format: String(localized: "chapter_editor.lane_description"), Int32(chapterCount))
+        switch chapterCount {
+        case 0: String(localized: "chapter_editor.lane_description_uncounted")
+        case 1: String(localized: "chapter_editor.lane_description_one")
+        default: String(format: String(localized: "chapter_editor.lane_description"), Int32(chapterCount))
+        }
     }
 
     private func markerView(_ marker: LaneMarker) -> some View {

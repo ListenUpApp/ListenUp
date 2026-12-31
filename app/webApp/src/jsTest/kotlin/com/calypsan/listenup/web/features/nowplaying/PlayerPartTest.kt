@@ -270,10 +270,10 @@ class PlayerPartTest :
                 }
             }
 
-        test("the card says when the part was heard, with its days when it took more than one") {
+        test("the card says when the part was heard, with its days") {
             val inOneDay = card(WinterTales.ended())
             inOneDay.querySelector(".np-card-t")?.textContent shouldBe "Finished today · 30m"
-            inOneDay.textContent.orEmpty() shouldNotContain "14 Dec"
+            inOneDay.querySelector(".np-card-c")?.textContent shouldBe "14 Dec"
 
             val days = PartListened(WinterTales.DEC_8, WinterTales.DEC_14)
             card(WinterTales.ended(listened = days)).querySelector(".np-card-c")?.textContent shouldBe "8 Dec – 14 Dec"

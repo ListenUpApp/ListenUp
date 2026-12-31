@@ -31,6 +31,7 @@ import org.jetbrains.compose.web.dom.P
 import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.dom.Text
 import com.calypsan.listenup.web.design.PageHeader
+import com.calypsan.listenup.web.features.match.chaptersText
 
 /**
  * The chapter editor — every boundary in a book, and everything that can be done to one.
@@ -403,7 +404,7 @@ private fun MarkerNaming(
 private fun headerSubtitle(state: ChapterEditorUiState.Editing): String =
     when (val count = ChapterNumbers.of(state.chapters).count) {
         0 -> state.bookTitle
-        else -> "${state.bookTitle} · $count chapters"
+        else -> "${state.bookTitle} · ${chaptersText(count)}"
     }
 
 /** The book, what state the draft is in, and the four things that act on the whole set. */

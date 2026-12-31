@@ -76,15 +76,13 @@ private fun heardLine(
         DurationFormatter.hoursMinutes(ended.part.lengthMs.milliseconds),
     ).joinToString(" · ")
 
-/** "8 Dec – 14 Dec", for a part that took more than a day. */
+/** "8 Dec – 14 Dec", or "14 Dec" for a part heard within a day. */
 private fun heardDays(
     ended: PartEnded,
     zone: TimeZone,
 ): String? {
     val listened = ended.listened ?: return null
-    val began = shortDayMonth(listened.startedAtMs, zone)
-    val finished = shortDayMonth(listened.finishedAtMs, zone)
-    return "$began – $finished".takeIf { began != finished }
+    return HomeWords.days(shortDayMonth(listened.startedAtMs, zone), shortDayMonth(listened.finishedAtMs, zone))
 }
 
 /** The order's next entry: "Next in Winter, in order", over the book or the part, where it is from and its place. */

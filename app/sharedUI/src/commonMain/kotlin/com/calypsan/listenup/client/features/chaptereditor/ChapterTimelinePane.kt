@@ -42,6 +42,7 @@ import com.calypsan.listenup.client.presentation.chaptereditor.timeline.chapterD
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.chapter_editor_detail_lane
 import listenup.composeapp.generated.resources.chapter_editor_lane_description
+import listenup.composeapp.generated.resources.chapter_editor_lane_description_one
 import listenup.composeapp.generated.resources.chapter_editor_minimap_description
 import listenup.composeapp.generated.resources.chapter_editor_whole_book
 import listenup.composeapp.generated.resources.chapter_editor_zoom_hint
@@ -135,12 +136,7 @@ internal fun ChapterTimelinePane(
                 fileBoundaries = fileBoundaries,
                 ghosts = ghosts,
                 playheadMs = playheadMs,
-                // Nothing to count in a book of merged parts alone.
-                contentDescription =
-                    when (val count = chapters.count { it.number != null }) {
-                        0 -> stringResource(Res.string.chapter_editor_lane_description_uncounted)
-                        else -> stringResource(Res.string.chapter_editor_lane_description, count)
-                    },
+                contentDescription = chapterLaneDescription(chapters.count { it.number != null }),
                 modifier = Modifier.laneGestures(live, bookDurationMs),
             )
             // The step the pull landed in AND the time the boundary would take (spec §7.2): the
@@ -325,3 +321,12 @@ private fun fractionOf(
     ms: Long,
     bookDurationMs: Long,
 ): Float = if (bookDurationMs <= 0L) 0f else (ms.toDouble() / bookDurationMs).toFloat().coerceIn(0f, 1f)
+
+/** What the lane shows, without a count where there is none: a book of merged parts alone. */
+@Composable
+internal fun chapterLaneDescription(chapterCount: Int): String =
+    when (chapterCount) {
+        0 -> stringResource(Res.string.chapter_editor_lane_description_uncounted)
+        1 -> stringResource(Res.string.chapter_editor_lane_description_one)
+        else -> stringResource(Res.string.chapter_editor_lane_description, chapterCount)
+    }

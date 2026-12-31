@@ -265,6 +265,14 @@ class ChapterEditorPageTest :
             host.querySelector(".ched-sub")?.textContent shouldContain "Mistborn · 3 chapters"
         }
 
+        test("a book of one chapter is said to have one") {
+            val host = page(editingChapters(chapters = threeChapters().take(1), bookTitle = "The Long Orbit"))
+
+            host.querySelector(".ched-sub")?.textContent shouldContain "The Long Orbit · 1 chapter"
+            host.querySelector(".ched-sub")?.textContent.orEmpty() shouldNotContain "1 chapters"
+            host.querySelector(".ctl-lane")?.getAttribute("aria-label") shouldBe "Chapter timeline showing 1 chapter"
+        }
+
         test("the header leaves out a count of nothing, when every chapter is shown as a part's header") {
             val chapters = threeChapters().map { it.copy(partTitle = it.title) }
             val host = page(editingChapters(chapters = chapters, bookTitle = "The Long Orbit"))
