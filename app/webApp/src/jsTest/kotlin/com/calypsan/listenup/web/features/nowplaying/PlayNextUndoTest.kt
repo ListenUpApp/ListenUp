@@ -100,4 +100,33 @@ class PlayNextUndoTest :
             val playback = fixedPlayback(state = WinterTales.book(phase = PlayerPhase.Finished), part = part)
             playsNextAndUndoes(playback, jumps, pressed)
         }
+
+        test("a story that starts without losing a place takes the older way back down, and has none itself") {
+            val jumps = Channel<UndoableJump>(Channel.UNLIMITED)
+            val queue = ToastQueue()
+            var letGo = 0
+            val [_, router, composition] =
+                mountAt(
+                    "/playing",
+                    openPlayback = fixedPlayback(state = WinterTales.book(), jumps = jumps.receiveAsFlow()),
+                    onActionToast = queue::showAction,
+                )
+
+            fun jump(text: String?) =
+                UndoableJump(text, { true }, { true }, { awaitCancellation() }, letGo = { letGo++ }, undo = {})
+            try {
+                awaitFrame()
+                val _ = jumps.trySend(jump(WORDS))
+                repeat(2) { awaitFrame() }
+                queue.messages.map { it.text } shouldBe [WORDS]
+
+                val _ = jumps.trySend(jump(text = null))
+                repeat(2) { awaitFrame() }
+                queue.messages.shouldBeEmpty()
+                letGo shouldBe 1
+            } finally {
+                composition.dispose()
+                router.dispose()
+            }
+        }
     })

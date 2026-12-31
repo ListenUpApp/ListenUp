@@ -14,7 +14,7 @@ import org.jetbrains.compose.resources.getString
 
 /**
  * Says where the listener was when a part started somewhere else in its book, and offers to go back there: a book has one
- * saved place. A part that starts where they were says nothing. Draws nothing: the offer stands over the app, as a jump
+ * saved place. A part that starts where they were says nothing, and takes down an offer from before. Draws nothing: the offer stands over the app, as a jump
  * from the listening history does.
  */
 @Composable
@@ -26,9 +26,9 @@ internal fun PartStarterMessages(events: Flow<PartStarterEvent>) {
         events.collect { event ->
             when (event) {
                 is PartStarterEvent.Started -> {
-                    val left = event.left ?: return@collect
+                    val left = event.left
                     standing.offerJumpUndo(
-                        message = { getString(Res.string.part_playing, event.name, placeMessage(left)) },
+                        message = left?.let { suspend { getString(Res.string.part_playing, event.name, placeMessage(it)) } },
                         messages = messages,
                         awaitPlaying = event.undo::awaitPlaying,
                         canUndo = event.undo::canUndo,

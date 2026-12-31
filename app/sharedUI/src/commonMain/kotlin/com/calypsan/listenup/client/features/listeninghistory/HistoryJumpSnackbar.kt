@@ -57,9 +57,12 @@ internal fun HistoryJumpSnackbar(events: Flow<ListeningHistoryEvent>) {
  * Says [message], "Playing from Ch 14 · 0:31", once [awaitPlaying] says so. With Undo, which runs [undo], if it then [canUndo]: up
  * until that is pressed, or [awaitSpent] answers, or ✕ or closing the app takes it away, which runs [letGo]. Otherwise
  * one of the [messages], which leaves by itself.
+ *
+ * A null [message] is a jump that left no place behind: it is let go of, and only takes down the offer from before,
+ * whose Undo would go back to a place from before this one.
  */
 internal fun StandingOffer.offerJumpUndo(
-    message: suspend () -> String,
+    message: (suspend () -> String)?,
     messages: SnackbarHostState,
     awaitPlaying: suspend () -> Boolean,
     canUndo: () -> Boolean,
@@ -67,6 +70,10 @@ internal fun StandingOffer.offerJumpUndo(
     letGo: () -> Unit,
     undo: () -> Unit,
 ) = replaceWith(onAppClosed = letGo) {
+    if (message == null) {
+        letGo()
+        return@replaceWith
+    }
     if (!awaitPlaying()) return@replaceWith
     val said = message()
     if (!canUndo()) {

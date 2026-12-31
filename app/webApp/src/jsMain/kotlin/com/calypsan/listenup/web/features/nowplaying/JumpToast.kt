@@ -19,9 +19,11 @@ import kotlinx.coroutines.launch
  * Playback was sent to another place in a book, which [text] says; [awaitPlaying] waits until it plays from there, and
  * answers false when it never does. [undo] takes the jump back, even after the page that asked has closed; offer it
  * only if by then it [canUndo], and until [awaitSpent] answers. The listener closing the offer is [letGo].
+ *
+ * @property text null when no place was left behind: there is nothing to say or to take back.
  */
 class UndoableJump(
-    val text: String,
+    val text: String?,
     val awaitPlaying: suspend () -> Boolean,
     val canUndo: () -> Boolean,
     val awaitSpent: suspend () -> Unit,
@@ -29,8 +31,8 @@ class UndoableJump(
     val undo: () -> Unit,
 )
 
-/** The jump this takes back, told as [text]. */
-internal fun JumpUndo.toldAs(text: String): UndoableJump =
+/** The jump this takes back, told as [text], or not at all. */
+internal fun JumpUndo.toldAs(text: String?): UndoableJump =
     UndoableJump(
         text = text,
         awaitPlaying = { awaitPlaying() },
@@ -46,8 +48,8 @@ internal fun JumpUndo.toldAs(text: String): UndoableJump =
  *
  * One for the whole app rather than one a page, because Undo still works after the page that made the jump has gone,
  * so the toast stays when the page does not. A newer jump takes the older toast down first: the queue folds a toast
- * into one that already says the same words, and that one's Undo would be the older jump's. It also goes once its Undo
- * can do nothing.
+ * into one that already says the same words, and that one's Undo would be the older jump's. One that left no place behind takes it
+ * down too: its Undo would go back to a place from before this one. It also goes once its Undo can do nothing.
  *
  * @property scope waits for a jump to play. It has to outlive the page, as the toast does.
  */
@@ -61,7 +63,8 @@ internal class JumpToast(
 
     fun offerUndo(jump: UndoableJump) {
         withdraw()
-        waiting = scope.launch { if (jump.awaitPlaying()) say(jump) }
+        val text = jump.text ?: return jump.letGo()
+        waiting = scope.launch { if (jump.awaitPlaying()) say(jump, text) }
     }
 
     /** Takes the last jump's toast down, or keeps it from coming. */
@@ -70,11 +73,14 @@ internal class JumpToast(
         dismiss()
     }
 
-    private suspend fun say(jump: UndoableJump) {
-        if (!jump.canUndo()) return tell(jump.text)
+    private suspend fun say(
+        jump: UndoableJump,
+        text: String,
+    ) {
+        if (!jump.canUndo()) return tell(text)
         dismiss =
             show(
-                text = jump.text,
+                text = text,
                 tone = ToastTone.Notice,
                 action = ToastAction("Undo", onDismiss = jump.letGo, onAction = jump.undo),
             )

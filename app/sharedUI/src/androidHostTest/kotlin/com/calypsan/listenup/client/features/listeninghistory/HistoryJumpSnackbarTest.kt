@@ -87,13 +87,13 @@ class HistoryJumpSnackbarTest {
 
     private fun offer(
         name: String = "first",
-        place: HistoryPlace = place(14, "0:31"),
+        place: HistoryPlace? = place(14, "0:31"),
         awaitPlaying: suspend () -> Boolean = { true },
         canUndo: Boolean = true,
         awaitSpent: suspend () -> Unit = { awaitCancellation() },
     ) = composeRule.runOnIdle {
         standing.offerJumpUndo(
-            message = { "Playing from ${placeMessage(place)}" },
+            message = place?.let { suspend { "Playing from ${placeMessage(it)}" } },
             messages = messages,
             awaitPlaying = awaitPlaying,
             canUndo = { canUndo },
@@ -191,6 +191,21 @@ class HistoryJumpSnackbarTest {
         composeRule.runOnIdle {
             undone shouldBe ["second"]
             closed shouldBe []
+        }
+    }
+
+    @Test
+    fun `a jump that left no place behind takes the first's offer down, and offers nothing`() {
+        offer()
+        composeRule.onNodeWithText(PLAYING).assertIsDisplayed()
+
+        offer(name = "second", place = null)
+        waitASecond()
+
+        composeRule.onNodeWithText("Undo").assertDoesNotExist()
+        composeRule.runOnIdle {
+            undone shouldBe []
+            closed shouldBe ["second"]
         }
     }
 

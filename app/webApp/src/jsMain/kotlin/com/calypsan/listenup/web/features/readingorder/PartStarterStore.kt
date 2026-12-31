@@ -16,7 +16,7 @@ import org.koin.core.Koin
  * pressed, and a browser only starts audio inside the press.
  */
 class PartStarterSession(
-    /** Every start that left another place in its book, once each. */
+    /** Every start, once each. */
     val jumps: Flow<UndoableJump>,
     /** Plays the part with this entry from where the listener left it. Call it straight from the press. */
     val onPlay: (entryId: String) -> Unit,
@@ -41,15 +41,13 @@ fun graphPartStarter(koin: Koin): OpenPartStarter =
         )
     }
 
-/** The starts that left another place in their book, each told with its way back. */
+/** The starts, each with its way back, and told when it left another place in its book. */
 internal fun Flow<PartStarterEvent>.asJumps(): Flow<UndoableJump> = mapNotNull(::jumpOf)
 
 private fun jumpOf(event: PartStarterEvent): UndoableJump? =
     when (event) {
         is PartStarterEvent.Started -> {
-            event.left?.let { left ->
-                event.undo.toldAs("Playing ${event.name}. You were at ${HistoryWords.place(left)}")
-            }
+            event.undo.toldAs(event.left?.let { "Playing ${event.name}. You were at ${HistoryWords.place(it)}" })
         }
 
         // Only an asking start announces this, and none here asks.
