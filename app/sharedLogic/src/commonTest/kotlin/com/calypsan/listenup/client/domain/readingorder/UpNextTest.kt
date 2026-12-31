@@ -60,6 +60,34 @@ class UpNextTest :
             }
         }
 
+        test("a book in progress that the shelf doesn't have is the card, also in an order with nothing finished") {
+            val inProgress = statesOf("well" to BookReadingState.InProgress)
+
+            upNextCards(followingUltimate.followed(), inProgress).books() shouldContainExactly ["well"]
+            upNextCards(followingUltimate.followed(), inProgress + statesOf("elantris" to done(1))).books() shouldContainExactly
+                ["well"]
+        }
+
+        test("a book in the player is no card, but doesn't hide another one in progress") {
+            val loaded = LoadedReading(book = BookId("final-empire"))
+            val reading = "final-empire" to BookReadingState.InProgress
+
+            fun cardsBeside(vararg read: Pair<String, BookReadingState>) =
+                upNextCards(followingUltimate.followed(), statesOf(reading, *read), loaded = loaded).books()
+
+            cardsBeside("elantris" to done(1)).shouldBeEmpty()
+            cardsBeside("elantris" to done(1), "well" to BookReadingState.InProgress) shouldContainExactly ["well"]
+        }
+
+        test("an order with nothing finished comes after those with a finish") {
+            val a = order("1", ERA1, "final-empire", "well")
+            val b = order("2", STORMLIGHT, "way-of-kings", "words")
+            val resolver = resolver([a, b], mapOf(ERA1 to a.choice, STORMLIGHT to b.choice))
+            val states = statesOf("final-empire" to BookReadingState.InProgress, "way-of-kings" to done(1))
+
+            upNextCards(resolver.followed(), states).books() shouldContainExactly ["words", "final-empire"]
+        }
+
         test("a book outside the order in progress changes nothing") {
             cards(followingUltimate, "elantris" to done(1), "shadows" to BookReadingState.InProgress).books() shouldContainExactly
                 ["final-empire"]
@@ -202,7 +230,8 @@ class UpNextTest :
                                 else -> BookReadingState.Unfinished
                             }
                     }
-                for (card in upNextCards(resolver.followed(), states)) {
+                val shelf = shelfOf(states).filter { random.nextBoolean() }
+                for (card in upNextCards(resolver.followed(), states, shelf = shelf)) {
                     shown++
                     val page = cosmerePage(resolver, card.seriesId)
                     page
@@ -245,7 +274,14 @@ private fun statesOf(vararg read: Pair<String, BookReadingState>) = read.associa
 private fun cards(
     resolver: ReadingOrderResolver,
     vararg read: Pair<String, BookReadingState>,
-): List<UpNext> = upNextCards(resolver.followed(), statesOf(*read))
+): List<UpNext> {
+    val states = statesOf(*read)
+    return upNextCards(resolver.followed(), states, shelf = shelfOf(states))
+}
+
+/** Continue listening, which has every book in progress. */
+private fun shelfOf(states: Map<BookId, BookReadingState>) =
+    states.filterValues { it is BookReadingState.InProgress }.keys.map { OnTheShelf(it) }
 
 private fun List<UpNext>.books(): List<String> = map { it.bookId.value }
 

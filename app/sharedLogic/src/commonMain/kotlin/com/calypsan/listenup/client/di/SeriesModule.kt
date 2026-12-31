@@ -155,6 +155,8 @@ internal val seriesModule: Module =
                 observeFollowedReading = get(),
                 bookRepository = get(),
                 downloadRepository = get(),
+                homeRepository = get(),
+                readingOrderParts = get(),
             )
         }
 
