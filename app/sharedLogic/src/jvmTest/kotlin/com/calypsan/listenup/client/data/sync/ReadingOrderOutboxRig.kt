@@ -331,6 +331,7 @@ private fun ReadingOrderBookSyncPayload.isServedBy(fetch: TargetedFetch): Boolea
 internal class OrderRig(
     val db: ListenUpDatabase,
     wrapDao: (PendingOperationV2Dao) -> PendingOperationV2Dao,
+    retrySchedule: RetrySchedule = noWaits,
 ) {
     var now = 1_000L
     val server = OrderServer()
@@ -346,7 +347,7 @@ internal class OrderRig(
             },
             nowMillis = { now++ },
             transactionRunner = RoomTransactionRunner(db),
-            retrySchedule = noWaits,
+            retrySchedule = retrySchedule,
         )
     private val registry = ClientSyncDomainRegistry()
     val reconciler = DrainReconciler(queue, registry, server, Mutex())
@@ -474,11 +475,12 @@ internal class OrderRig(
 
 internal fun withOrderRig(
     wrapDao: (PendingOperationV2Dao) -> PendingOperationV2Dao = { it },
+    retrySchedule: RetrySchedule = noWaits,
     block: suspend (OrderRig) -> Unit,
 ) = runTest {
     val db = createInMemoryTestDatabase()
     try {
-        val rig = OrderRig(db, wrapDao)
+        val rig = OrderRig(db, wrapDao, retrySchedule)
         rig.queue.clearForUserChange(RIG_USER)
         block(rig)
     } finally {
