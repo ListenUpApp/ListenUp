@@ -93,8 +93,8 @@ internal class PartMarkSender(
             is AppResult.Success -> {
                 val stored = found.data
                 // The server takes the start of counting away by itself once the whole book is finished.
-                val countsFrom = stored?.countsFrom ?: sent.mutation.countsFrom
-                if (stored?.copy(countsFrom = countsFrom)?.isCopyOf(sent.mutation) == true) {
+                val asSent = stored?.run { copy(countsFrom = countsFrom ?: sent.mutation.countsFrom) }
+                if (asSent != null && asSent.isCopyOf(sent.mutation)) {
                     sentMarks.note(mine.id, sent.copy(stored = stored))
                 }
                 DONE

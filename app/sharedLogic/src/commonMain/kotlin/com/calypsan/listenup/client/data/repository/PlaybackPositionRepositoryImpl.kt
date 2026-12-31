@@ -155,9 +155,16 @@ internal class PlaybackPositionRepositoryImpl(
                             ifOrNull(isWritten) {
                                 val cleared =
                                     partMarks.clear(bookId = bookId, update = update, before = before, now = now)
-                                finished = finishPartAtItsEnd(update = update, before = before, now = now)
+                                finished =
+                                    partMarks.finishAtItsEnd(
+                                        update = update,
+                                        before = before,
+                                        now = now,
+                                        userId = ::userWithParts,
+                                    )
                                 sendPartMarks(
-                                    cleared + listOfNotNull(finished?.mark) + takeBackFinishes(update, writes),
+                                    cleared + listOfNotNull(finished?.mark) +
+                                        partMarks.takeBack(update, writes::partsFinishedSince),
                                 )
                                 enqueueIfPositionMoving(
                                     bookId = bookId,
@@ -276,34 +283,14 @@ internal class PlaybackPositionRepositoryImpl(
         return true
     }
 
-    // ----- Marks on the parts of the book ----------------------------------------------------
-
-    /** Finishes the part whose end [update] says the listener has got to. See [PartMarksOnSave.finishAtItsEnd]. */
-    private suspend fun finishPartAtItsEnd(
-        update: PlaybackUpdate,
-        before: PlaybackPositionEntity?,
-        now: Long,
-    ): PartFinish? {
-        if (update !is PlaybackUpdate.PeriodicUpdate || !update.reachesPartEnd) return null
-        if (!serverSupport.supports(ServerFeature.READING_ORDER_PARTS)) return null
-        val userId = authSession.getUserId() ?: return null
-        return partMarks.finishAtItsEnd(update = update, before = before, userId = userId, now = now)
-    }
-
-    /** An undone jump takes back what it finished only by getting to an end. */
-    private suspend fun takeBackFinishes(
-        update: PlaybackUpdate,
-        writes: BookWrites,
-    ): List<ReadingOrderPartMarkEntity> {
-        val jumpedAt = (update as? PlaybackUpdate.PutBack)?.jumpedAtMs ?: return []
-        return partMarks.takeBack(writes.partsFinishedSince(jumpedAt))
-    }
-
     // ----- Outbox enqueue -------------------------------------------------------------------
 
+    /** Whose marks on parts are kept, or null when nobody's are: the server is too old for them. */
+    private suspend fun userWithParts(): String? =
+        authSession.getUserId()?.takeIf { serverSupport.supports(ServerFeature.READING_ORDER_PARTS) }
+
     private suspend fun sendPartMarks(marks: List<ReadingOrderPartMarkEntity>) {
-        val userId = authSession.getUserId() ?: return
-        if (!serverSupport.supports(ServerFeature.READING_ORDER_PARTS)) return
+        val userId = userWithParts() ?: return
         for (mark in marks) {
             pendingQueue.enqueue(
                 channel = OutboxChannels.ReadingOrderPartMarks,

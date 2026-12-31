@@ -37,17 +37,19 @@ internal class PartMarksOnSave(
     private val sentMarks: SentPartMarks,
 ) {
     /**
-     * Marks the part as finished if [update], stored already, says that its listener [userId] got to the end of it, and
-     * returns the mark. Null when the part was finished before, which keeps its day, and when the book already rested at
-     * that end ([before]): the reader may have marked the part as not finished since, and has not got there again.
+     * Marks the part as finished if [update], stored already, says that the listener got to the end of it, and returns
+     * that. Null when the part was finished before, which keeps its day, and when the book already rested at that end
+     * ([before]): the reader may have marked the part as not finished since, and has not got there again. Null too when
+     * there is no [userId] to keep it for.
      */
     suspend fun finishAtItsEnd(
-        update: PlaybackUpdate.PeriodicUpdate,
+        update: PlaybackUpdate,
         before: PlaybackPositionEntity?,
-        userId: String,
         now: Long,
+        userId: suspend () -> String?,
     ): PartFinish? {
-        val entryId = update.readingOrderEntryId?.takeIf { update.reachesPartEnd } ?: return null
+        val entryId = (update as? PlaybackUpdate.PeriodicUpdate)?.takeIf { it.reachesPartEnd }?.readingOrderEntryId
+        val listener = entryId?.let { userId() } ?: return null
         val part = partDao.findById(entryId)?.takeIf { it.deletedAt == null } ?: return null
         val wasThere = before?.readingOrderEntryId == entryId && before.positionMs == update.positionMs
         // The last part of a book rests at its beginning, which says nothing of its end.
@@ -58,7 +60,7 @@ internal class PartMarksOnSave(
                 spans = listeningEventDao.heardSpans([bookId]),
                 places = positionDao.readingProgress([bookId]),
             )
-        val id = "$userId:$entryId"
+        val id = "$listener:$entryId"
         val stored = markDao.findById(id)
         val mark = stored?.takeIf { it.deletedAt == null }.toMark()
         val progress =
@@ -74,15 +76,21 @@ internal class PartMarksOnSave(
     }
 
     /**
-     * Takes back [finishes] that [finishAtItsEnd] made, unless something else has been said since, here or on another
-     * device. The marks are as old again as what they say, so whatever another device said after that wins over them.
+     * Takes back what [finishAtItsEnd] made since the jump that [update] undoes, if it undoes one, unless something else
+     * has been said since, here or on another device. The marks are as old again as what they say, so whatever another
+     * device said after that wins over them.
      */
-    suspend fun takeBack(finishes: List<PartFinish>): List<ReadingOrderPartMarkEntity> =
-        finishes
+    suspend fun takeBack(
+        update: PlaybackUpdate,
+        finishedSince: (sinceMs: Long) -> List<PartFinish>,
+    ): List<ReadingOrderPartMarkEntity> {
+        val jumpedAt = (update as? PlaybackUpdate.PutBack)?.jumpedAtMs ?: return []
+        return finishedSince(jumpedAt)
             .mapNotNull { finish ->
                 val mark = markDao.findById(finish.mark.id)?.takeIf { it.isStill(finish.mark) }
                 mark?.copy(finishedAt = null, updatedAt = finish.saidBeforeMs)
             }.onEach { markDao.upsert(it) }
+    }
 
     /** Whether this mark is [finish], as this device made it or as the server has given it back. */
     private fun ReadingOrderPartMarkEntity.isStill(finish: ReadingOrderPartMarkEntity): Boolean =
