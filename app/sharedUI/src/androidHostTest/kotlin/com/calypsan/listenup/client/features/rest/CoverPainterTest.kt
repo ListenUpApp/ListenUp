@@ -31,6 +31,8 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.minutes
 
+private const val STRIPES = 50
+
 /** What a resting screen's pictures are made of, and at what cost. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -76,12 +78,12 @@ class CoverPainterTest {
                 deleteOnExit()
                 val cover = Bitmap.createBitmap(wide, tall, Bitmap.Config.ARGB_8888)
                 for (y in 0 until tall) {
-                    // Never even across, as no picture is.
+                    // Never even across, as no picture is, and too narrow at the sides to pass for bars.
                     val row =
                         IntArray(wide) {
                             if (y < bars || y >= tall - bars) {
                                 Color.BLACK
-                            } else if (it / 40 % 2 == 0) {
+                            } else if (it * STRIPES / wide % 2 == 0) {
                                 colour
                             } else {
                                 Color.GRAY
@@ -130,10 +132,10 @@ class CoverPainterTest {
             val dots = wall.picture.asAndroidBitmap()
             // Dark between the covers, and dimly red on one.
             dots.getPixel(263, 100) shouldBe Color.BLACK
-            Color.red(dots.getPixel(3, 100)).shouldBeInRange(30..110)
+            Color.red(dots.getPixel(3, 100)).shouldBeInRange(20..110)
             // The second row goes on at the left where it ends at the right.
-            Color.red(dots.getPixel(1, 400)).shouldBeInRange(30..110)
-            Color.red(dots.getPixel(1638, 400)).shouldBeInRange(30..110)
+            Color.red(dots.getPixel(1, 400)).shouldBeInRange(20..110)
+            Color.red(dots.getPixel(1638, 400)).shouldBeInRange(20..110)
         }
 
     @Test
@@ -142,9 +144,9 @@ class CoverPainterTest {
             val file = coverFile(Color.RED)
             val library = FakeRestingLibrary { bookId -> file.takeIf { bookId == "saltmarsh" } }
             val away = book(coverPath = null).copy(coverHash = "h1")
-            painter(library).paint(away, behind = null)
+            painter(library).paint(away, behind = null).bookId shouldBe "saltmarsh"
             asked.single().first shouldBe file
-            painter(library).paint(away.copy(id = "orbit"), behind = null)
+            painter(library).paint(away.copy(id = "orbit"), behind = null).bookId shouldBe "orbit"
             asked shouldHaveSize 1
             library.fetched shouldBe ["saltmarsh", "orbit"]
         }

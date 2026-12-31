@@ -99,12 +99,10 @@ internal fun RestingPlayer(
     seconds: DoubleState,
 ) {
     val standing =
-        if (LocalReduceMotion.current) {
+        ifOrNull(LocalReduceMotion.current) {
             remember(seconds) {
                 derivedStateOf { stillAt(seconds.doubleValue) }
             }
-        } else {
-            null
         }
     val tall = frontHeight(pictures.cover.height)
 

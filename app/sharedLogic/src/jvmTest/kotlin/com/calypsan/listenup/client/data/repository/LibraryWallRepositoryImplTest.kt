@@ -134,7 +134,7 @@ class WallOrderTest :
                 wall shouldHaveSize PLACES
                 wall.indices.forEach { place -> neighbours(place).map { wall[it] } shouldNotContain wall[place] }
                 val uses = List(minOf(books, PLACES)) { book -> wall.count { it == book } }
-                uses.max() - uses.min() <= 1 shouldBe true
+                (uses.max() - uses.min() <= 1) shouldBe true
             }
         }
 

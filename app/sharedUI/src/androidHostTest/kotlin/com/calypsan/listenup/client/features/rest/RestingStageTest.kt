@@ -24,10 +24,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import kotlin.time.Duration.Companion.minutes
 
 /** What a resting screen shows as the book in the player goes on, is paused, changes or ends. */
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w960dp-h540dp-land-television-notouch-dpad")
 class RestingStageTest {
     @get:Rule

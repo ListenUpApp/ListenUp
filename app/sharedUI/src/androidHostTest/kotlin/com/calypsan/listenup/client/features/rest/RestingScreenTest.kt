@@ -19,10 +19,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** What a remote's keys do to a screen that rests. */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w960dp-h540dp-land-television-notouch-dpad")
 class RestingScreenTest {
     @get:Rule
@@ -68,8 +70,13 @@ class RestingScreenTest {
         composeRule.mainClock.advanceTimeBy(2_000)
         overlays.isAnyOpen shouldBe true
 
+        // The window is up once the main thread has had its turn.
+        composeRule.waitForIdle()
         rest.wake()
-        composeRule.mainClock.advanceTimeBy(400)
+        repeat(4) {
+            composeRule.mainClock.advanceTimeBy(100)
+            composeRule.waitForIdle()
+        }
         overlays.isAnyOpen shouldBe false
     }
 
