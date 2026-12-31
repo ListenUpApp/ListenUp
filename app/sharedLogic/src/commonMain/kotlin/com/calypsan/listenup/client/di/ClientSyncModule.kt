@@ -22,6 +22,7 @@ import com.calypsan.listenup.client.data.sync.ClientSyncDomainRegistry
 import com.calypsan.listenup.client.data.sync.ConnectionState
 import com.calypsan.listenup.client.data.sync.DomainDigestClient
 import com.calypsan.listenup.client.data.sync.OfflineEditor
+import com.calypsan.listenup.client.data.sync.PartMarkSender
 import com.calypsan.listenup.client.data.sync.PendingImageUploadScheduler
 import com.calypsan.listenup.client.data.sync.PendingOperationQueue
 import com.calypsan.listenup.client.data.connection.ConnectedServerAnswer
@@ -179,7 +180,17 @@ internal val clientSyncModule =
                         entityChannel = rpcChannel(),
                         worldEventChannel = rpcChannel(),
                     ) +
-                    readingOrderOutboxBindings(rpcChannel())
+                    readingOrderOutboxBindings(
+                        channel = rpcChannel(),
+                        marks =
+                            PartMarkSender(
+                                readingOrders = rpcChannel(),
+                                syncStream = rpcChannel(),
+                                markDao = get(),
+                                partDao = get(),
+                                positionDao = get(),
+                            ),
+                    )
             outboxSender(bindings.toMap())
         }
         single {

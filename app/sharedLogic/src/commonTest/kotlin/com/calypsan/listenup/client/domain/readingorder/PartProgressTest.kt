@@ -33,7 +33,7 @@ class PartProgressTest :
             progress(heard(117, 120, at = 1)) shouldBe PartProgress.Finished(atMs = 1)
         }
 
-        test("a jump onto its end changes nothing") {
+        test("a place at its end says nothing by itself: the player marks a part whose end was reached as it played") {
             progress(heard(120, 120, at = 1), place = SavedPlace(120 * MINUTE - 1, 1)) shouldBe PartProgress.NotStarted
         }
 
@@ -91,7 +91,7 @@ class PartProgressTest :
             progress(first).shouldBeInstanceOf<PartProgress.InProgress>()
         }
 
-        test("skipped to its end with nothing heard, it is not started") {
+        test("a place at the end of the part itself says nothing either, and one short of it says that it is started") {
             val entry = ReadingOrderEntryId("part")
 
             fun leftAt(positionMs: Long) = partProgressOf(PART, BookListening(place = SavedPlace(positionMs, 1, entry)), entryId = entry)

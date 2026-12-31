@@ -628,6 +628,7 @@ private class BookkeeperRig(
             },
             wakeAt = { _, _, _ -> {} },
             publish = { shownPositionMs = it },
+            movedAtRest = { _, _ -> },
         )
 
     private val errorHandler = PlaybackErrorHandler(progressTracker, tokenProvider = NoTokens)

@@ -16,6 +16,8 @@ import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.data.remote.forTest
 import com.calypsan.listenup.client.data.sync.domains.OutboxChannel
 import com.calypsan.listenup.client.data.sync.domains.OutboxChannels
+import com.calypsan.listenup.client.data.sync.testing.partMarkSender
+import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.ReadingOrderId
@@ -127,7 +129,16 @@ class ReadingOrderOutboxSendersTest :
     })
 
 private fun sendersFor(service: ReadingOrderService): Map<OutboxChannel<*>, PendingOperationSender> =
-    readingOrderOutboxBindings(RpcChannel.forTest(service)).toMap()
+    RpcChannel.forTest(service).let { channel ->
+        // Nothing is stored here, so a mark is sent without asking the server for its own first: see PartMarkSenderTest.
+        val marks =
+            partMarkSender(
+                readingOrders = channel,
+                syncStream = RpcChannel.forTest(FakeSyncStreamService()),
+                db = createInMemoryTestDatabase(),
+            )
+        readingOrderOutboxBindings(channel = channel, marks = marks).toMap()
+    }
 
 private suspend fun <T : Any> Map<OutboxChannel<*>, PendingOperationSender>.send(
     channel: OutboxChannel<T>,

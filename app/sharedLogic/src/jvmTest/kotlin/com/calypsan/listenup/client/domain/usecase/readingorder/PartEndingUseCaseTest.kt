@@ -23,7 +23,10 @@ class PartEndingUseCaseTest :
         test("the next entry is the one its order goes on with, a part or a book") {
             withStories {
                 follow("cosmere", "mixed")
-                ending("a").onward.next?.part?.id shouldBe ReadingOrderEntryId("b")
+                ending("a")
+                    .onward.next
+                    ?.part
+                    ?.id shouldBe ReadingOrderEntryId("b")
                 finishPart("a")
                 // The followed orders are shared: their first value may still be from before a was finished.
                 val afterLast = ending("b") { it.onward.next?.bookId == BookId("alloy") }.onward.next.shouldNotBeNull()

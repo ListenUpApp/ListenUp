@@ -20,7 +20,7 @@ import com.calypsan.listenup.client.data.remote.forTest
 import com.calypsan.listenup.client.data.repository.BookDetailJoinSources
 import com.calypsan.listenup.client.data.repository.BookRepositoryImpl
 import com.calypsan.listenup.client.data.repository.ContributorRepositoryImpl
-import com.calypsan.listenup.client.data.repository.PartMarksAtFinish
+import com.calypsan.listenup.client.data.repository.PartMarksOnSave
 import com.calypsan.listenup.client.data.repository.PlaybackPositionRepositoryImpl
 import com.calypsan.listenup.client.data.repository.ReadingOrderEdits
 import com.calypsan.listenup.client.data.repository.ReadingOrderPartsImpl
@@ -117,7 +117,7 @@ internal fun realPlaybackPositionRepository(
 ): PlaybackPositionRepositoryImpl =
     PlaybackPositionRepositoryImpl(
         dao = db.playbackPositionDao(),
-        partMarks = PartMarksAtFinish(db.readingOrderPartMarkDao(), db.bookDao()),
+        partMarks = partMarksOnSave(db),
         transactionRunner = RoomTransactionRunner(db),
         pendingQueue =
             PendingOperationQueue(
@@ -181,3 +181,13 @@ internal fun realReadingOrderRepository(
         appScope = appScope,
     )
 }
+
+/** What saving a place does to the marks on the parts of its book, on [db]. */
+internal fun partMarksOnSave(db: ListenUpDatabase) =
+    PartMarksOnSave(
+        markDao = db.readingOrderPartMarkDao(),
+        partDao = db.readingOrderPartDao(),
+        bookDao = db.bookDao(),
+        positionDao = db.playbackPositionDao(),
+        listeningEventDao = db.listeningEventDao(),
+    )

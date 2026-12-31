@@ -2,22 +2,85 @@ package com.calypsan.listenup.client.data.repository
 
 import com.calypsan.listenup.api.dto.ReadingOrderPartMarkMutation
 import com.calypsan.listenup.client.data.local.db.BookDao
+import com.calypsan.listenup.client.data.local.db.ListeningEventDao
+import com.calypsan.listenup.client.data.local.db.PlaybackPositionDao
 import com.calypsan.listenup.client.data.local.db.PlaybackPositionEntity
+import com.calypsan.listenup.client.data.local.db.ReadingOrderPartDao
 import com.calypsan.listenup.client.data.local.db.ReadingOrderPartMarkDao
 import com.calypsan.listenup.client.data.local.db.ReadingOrderPartMarkEntity
+import com.calypsan.listenup.client.domain.readingorder.BookListening
+import com.calypsan.listenup.client.domain.readingorder.BookStretch
+import com.calypsan.listenup.client.domain.readingorder.PartProgress
 import com.calypsan.listenup.client.domain.readingorder.SavedPlace
+import com.calypsan.listenup.client.domain.readingorder.markedFinished
+import com.calypsan.listenup.client.domain.readingorder.partProgressOf
 import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.domain.BookProgress
 
 /**
- * What finishing a book does to its parts in reading orders. A part marked as not finished counts only what is heard
- * after that ([ReadingOrderPartMarkEntity.countsFrom]), until the whole book is finished again: then everything counts.
+ * What saving the place in a book does to the marks on its parts in reading orders.
+ *
+ * A part marked as not finished counts only what is heard after that ([ReadingOrderPartMarkEntity.countsFrom]), until
+ * the whole book is finished again: then everything counts ([clear]).
+ *
+ * A part whose end the listener gets to is finished. Mostly the listening says so. When they skipped there it doesn't,
+ * and the part is marked, as if they had done it by hand ([finishAtItsEnd]).
  */
-internal class PartMarksAtFinish(
+internal class PartMarksOnSave(
     private val markDao: ReadingOrderPartMarkDao,
+    private val partDao: ReadingOrderPartDao,
     private val bookDao: BookDao,
+    private val positionDao: PlaybackPositionDao,
+    private val listeningEventDao: ListeningEventDao,
 ) {
+    /**
+     * Marks the part as finished if [update], stored already, says that its listener [userId] got to the end of it, and
+     * returns the mark. Null when the part was finished before, which keeps its day, and when the book already rested at
+     * that end ([before]): the reader may have marked the part as not finished since, and has not got there again.
+     */
+    suspend fun finishAtItsEnd(
+        update: PlaybackUpdate.PeriodicUpdate,
+        before: PlaybackPositionEntity?,
+        userId: String,
+        now: Long,
+    ): ReadingOrderPartMarkEntity? {
+        val entryId = update.readingOrderEntryId?.takeIf { update.reachesPartEnd } ?: return null
+        val part = partDao.findById(entryId)?.takeIf { it.deletedAt == null } ?: return null
+        val wasThere = before?.readingOrderEntryId == entryId && before.positionMs == update.positionMs
+        // The last part of a book rests at its beginning, which says nothing of its end.
+        if (wasThere && update.positionMs > part.firstStartMs) return null
+        val bookId = BookId(part.bookId)
+        val listening =
+            listeningByBook(
+                spans = listeningEventDao.heardSpans([bookId]),
+                places = positionDao.readingProgress([bookId]),
+            )
+        val id = "$userId:$entryId"
+        val stored = markDao.findById(id)
+        val mark = stored?.takeIf { it.deletedAt == null }.toMark()
+        val progress =
+            partProgressOf(
+                part = BookStretch(part.firstStartMs, part.endMs),
+                book = listening[bookId] ?: BookListening(),
+                mark = mark,
+            )
+        if (progress is PartProgress.Finished) return null
+        return stored
+            .saying(mark = mark.markedFinished(now), id = id, entryId = entryId, now = now)
+            .also { markDao.upsert(it) }
+    }
+
+    /** Takes back [finishes] that [finishAtItsEnd] made, unless the reader has said something else since. */
+    suspend fun takeBack(
+        finishes: List<ReadingOrderPartMarkEntity>,
+        now: Long,
+    ): List<ReadingOrderPartMarkEntity> =
+        finishes
+            .mapNotNull { finish -> markDao.findById(finish.id)?.takeIf { it.saysTheSameAs(finish) } }
+            .map { it.copy(finishedAt = null, updatedAt = now) }
+            .onEach { markDao.upsert(it) }
+
     /**
      * Lets everything count again if [update] finished [bookId], whose place was [before]. Returns the marks the
      * server has to be told of: it does the same itself when it hears of a finish, but a place in the end credits
@@ -79,6 +142,10 @@ internal fun PlaybackUpdate.finishMadeAt(
         is PlaybackUpdate.PutBack,
         -> null
     }
+
+/** Whether this mark still stands as [finish] made it. */
+private fun ReadingOrderPartMarkEntity.saysTheSameAs(finish: ReadingOrderPartMarkEntity): Boolean =
+    deletedAt == null && finishedAt == finish.finishedAt
 
 /** This mark as it is sent. */
 internal fun ReadingOrderPartMarkEntity.toMutation() =

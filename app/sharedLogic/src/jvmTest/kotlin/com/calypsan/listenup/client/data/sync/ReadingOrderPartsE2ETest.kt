@@ -8,7 +8,6 @@ import com.calypsan.listenup.api.sync.BookChapterPayload
 import com.calypsan.listenup.api.sync.ListeningEventSyncPayload
 import com.calypsan.listenup.client.data.local.db.ChapterEntity
 import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
-import com.calypsan.listenup.client.data.repository.PartMarksAtFinish
 import com.calypsan.listenup.client.data.repository.PlaybackPositionRepositoryImpl
 import com.calypsan.listenup.client.data.repository.unsyncedBook
 import com.calypsan.listenup.client.data.sync.testing.AnotherDevice
@@ -17,6 +16,8 @@ import com.calypsan.listenup.client.data.sync.testing.withClientSyncEngineAgains
 import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
 import com.calypsan.listenup.client.domain.readingorder.PartProgress
 import com.calypsan.listenup.client.domain.repository.ReadingOrderRepository
+import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
+import com.calypsan.listenup.client.test.db.partMarksOnSave
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
 import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.core.BookId
@@ -24,6 +25,7 @@ import com.calypsan.listenup.core.ChapterId
 import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.ReadingOrderId
 import com.calypsan.listenup.core.SeriesId
+import com.calypsan.listenup.core.currentEpochMilliseconds
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -156,6 +158,43 @@ class ReadingOrderPartsE2ETest :
                 val progress = other.progress(id)
                 progress[first] shouldBe PartProgress.NotStarted
                 progress[second].shouldBeInstanceOf<PartProgress.Finished>()
+            }
+        }
+
+        test("a story skipped to its end offline is finished everywhere, unless it was marked as not finished since") {
+            withClientSyncEngineAgainstServer {
+                val id = readingOrderRepository.create(seedSaga("tales"), "Mine").value()
+                val [first, second] = readingOrderRepository.addParts(id, [story(1), story(2)]).value()
+                drainAll()
+                for (part in [first, second]) {
+                    positions(FakeServerSupport())
+                        .savePlaybackState(
+                            BookId("tales"),
+                            PlaybackUpdate.PeriodicUpdate(
+                                positionMs = if (part == first) STORY_MS - 1 else 2 * STORY_MS - 1,
+                                speed = 1f,
+                                readingOrderEntryId = part.value,
+                                reachesPartEnd = true,
+                            ),
+                        ).value()
+                }
+                delay(5.milliseconds)
+                val since = currentEpochMilliseconds()
+                serverReadingOrderService.markReadingOrderPart(first, finishedAt = since, countsFrom = null).value()
+                serverReadingOrderService.markReadingOrderPart(first, finishedAt = null, countsFrom = null).value()
+
+                engine.start(currentUserId = USER)
+                waitUntilDrained()
+
+                val other = openAnotherDevice()
+                other.sync()
+                val elsewhere = other.progress(id)
+                elsewhere[first] shouldBe PartProgress.NotStarted
+                elsewhere[second].shouldBeInstanceOf<PartProgress.Finished>()
+                waitUntil {
+                    val here = entries(id).filterIsInstance<ReadingOrderEntry.Part>()
+                    readingOrderRepository.observePartProgress(here).first() == elsewhere
+                }
             }
         }
 
@@ -325,7 +364,7 @@ private suspend fun ClientEngineScope.hearsStoryOneOnServer() {
 private fun ClientEngineScope.positions(support: FakeServerSupport) =
     PlaybackPositionRepositoryImpl(
         dao = clientDatabase.playbackPositionDao(),
-        partMarks = PartMarksAtFinish(clientDatabase.readingOrderPartMarkDao(), clientDatabase.bookDao()),
+        partMarks = partMarksOnSave(clientDatabase),
         transactionRunner = RoomTransactionRunner(clientDatabase),
         pendingQueue = queue,
         authSession = FakeAuthSession(userId = USER),

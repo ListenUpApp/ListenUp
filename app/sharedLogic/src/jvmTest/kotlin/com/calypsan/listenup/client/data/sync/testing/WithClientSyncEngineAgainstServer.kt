@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.data.sync.testing
 
+import com.calypsan.listenup.client.data.sync.PartMarkSender
 import kotlinx.coroutines.flow.emptyFlow
 import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -554,6 +555,16 @@ internal fun withClientSyncEngineAgainstServer(block: suspend ClientEngineScope.
                         rpcConfig { serialization { krpcJson(contractJson) } }
                     }.withService<SeriesService>()
             val seriesChannel = RpcChannel.forTest(seriesServiceProxy)
+            // One real kotlinx.rpc proxy into the harness's in-process server, shared by the
+            // firehose, the catch-up pull and the digest — the same one-socket shape production
+            // DI wires, where all three ride a single `rpcChannel<SyncStreamService>()`.
+            val syncStreamServiceProxy =
+                testClient
+                    .rpc("ws://localhost/api/rpc/authed") {
+                        rpcConfig { serialization { krpcJson(contractJson) } }
+                    }.withService<SyncStreamService>()
+            val syncChannel = RpcChannel.forTest(syncStreamServiceProxy)
+
             val queue =
                 PendingOperationQueue(
                     dao = clientDb.pendingOperationV2Dao(),
@@ -663,8 +674,10 @@ internal fun withClientSyncEngineAgainstServer(block: suspend ClientEngineScope.
                                         profileChannel.call { it.updateMyProfile(patch) }
                                     },
                             ) +
-                                readingOrderOutboxBindings(readingOrderChannel)
-                                    .associate { [channel, sender] -> channel.name to sender },
+                                readingOrderOutboxBindings(
+                                    channel = readingOrderChannel,
+                                    marks = partMarkSender(readingOrderChannel, syncChannel, clientDb),
+                                ).associate { [channel, sender] -> channel.name to sender },
                         ),
                     transactionRunner = RoomTransactionRunner(clientDb),
                 )
@@ -778,16 +791,6 @@ internal fun withClientSyncEngineAgainstServer(block: suspend ClientEngineScope.
                     seriesSyncHandler =
                         seriesDomain(clientDb).toHandler(RoomTransactionRunner(clientDb), ClientSyncDomainRegistry()),
                 )
-
-            // One real kotlinx.rpc proxy into the harness's in-process server, shared by the
-            // firehose, the catch-up pull and the digest — the same one-socket shape production
-            // DI wires, where all three ride a single `rpcChannel<SyncStreamService>()`.
-            val syncStreamServiceProxy =
-                testClient
-                    .rpc("ws://localhost/api/rpc/authed") {
-                        rpcConfig { serialization { krpcJson(contractJson) } }
-                    }.withService<SyncStreamService>()
-            val syncChannel = RpcChannel.forTest(syncStreamServiceProxy)
 
             val catchUp =
                 SyncCatchUpClient(
@@ -1175,3 +1178,16 @@ internal class DirectListeningEventSender(
         }
     }
 }
+
+/** The sender of marks on parts, as the app has it. */
+internal fun partMarkSender(
+    readingOrders: RpcChannel<ReadingOrderService>,
+    syncStream: RpcChannel<SyncStreamService>,
+    db: ListenUpDatabase,
+) = PartMarkSender(
+    readingOrders = readingOrders,
+    syncStream = syncStream,
+    markDao = db.readingOrderPartMarkDao(),
+    partDao = db.readingOrderPartDao(),
+    positionDao = db.playbackPositionDao(),
+)

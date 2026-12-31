@@ -16,6 +16,7 @@ import com.calypsan.listenup.client.data.sync.unsentPart
 import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.client.data.local.db.HeldBookFixture
+import com.calypsan.listenup.client.test.db.partMarksOnSave
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
 import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.client.test.fake.serverRunning
@@ -168,6 +169,62 @@ class PlaybackPositionPartsTest :
 
                     countsFrom(STORY) shouldBe 1_000
                     sentMarks().shouldBeEmpty()
+                }
+            }
+        }
+
+        context("getting to the end of a part") {
+            val atItsEnd =
+                PlaybackUpdate.PeriodicUpdate(
+                    positionMs = 999,
+                    speed = 1f,
+                    readingOrderEntryId = "story",
+                    reachesPartEnd = true,
+                )
+
+            test("stores the finish with the place, in one save, and sends both") {
+                partsRig {
+                    markNotFinished(at = 1_000)
+
+                    val acted = timed { save(atItsEnd) }
+
+                    place()?.positionMs shouldBe 999
+                    val [mark] = sentMarks()
+                    mark.finishedAt.shouldNotBeNull() shouldBeInRange acted
+                    mark.countsFrom shouldBe 1_000
+                }
+            }
+
+            test("where the book rested already is not getting there again") {
+                partsRig {
+                    markNotFinished(at = 1_000)
+                    row(positionMs = 999, lastPlayedAt = 900, entryId = "story")
+
+                    save(atItsEnd)
+
+                    sentMarks().shouldBeEmpty()
+                }
+            }
+
+            test("is not said of a part that has been taken out of its order") {
+                partsRig {
+                    save(atItsEnd)
+
+                    sentMarks().shouldBeEmpty()
+                }
+            }
+
+            test("is not kept for a server that knows no parts") {
+                partsRig(FakeServerSupport(abilities = serverRunning("0.9.21"))) {
+                    markNotFinished(at = 1_000)
+
+                    save(atItsEnd)
+
+                    db
+                        .readingOrderPartMarkDao()
+                        .findById(STORY)
+                        ?.finishedAt
+                        .shouldBeNull()
                 }
             }
         }
@@ -376,7 +433,7 @@ private class PartsRig(
     private val positions =
         PlaybackPositionRepositoryImpl(
             dao = db.playbackPositionDao(),
-            partMarks = PartMarksAtFinish(db.readingOrderPartMarkDao(), db.bookDao()),
+            partMarks = partMarksOnSave(db),
             transactionRunner = RoomTransactionRunner(db),
             pendingQueue = queue,
             authSession = FakeAuthSession(userId = "u1"),

@@ -1,7 +1,7 @@
 package com.calypsan.listenup.client.di
 
 import com.calypsan.listenup.client.data.repository.ListeningHistoryRepositoryImpl
-import com.calypsan.listenup.client.data.repository.PartMarksAtFinish
+import com.calypsan.listenup.client.data.repository.PartMarksOnSave
 import com.calypsan.listenup.client.data.repository.PlaybackPositionRepositoryImpl
 import com.calypsan.listenup.client.data.repository.StatsRepositoryImpl
 import com.calypsan.listenup.client.data.sync.PendingOperationQueue
@@ -60,7 +60,14 @@ internal val listeningModule: Module =
         single<PlaybackPositionRepository> {
             PlaybackPositionRepositoryImpl(
                 dao = get(),
-                partMarks = PartMarksAtFinish(markDao = get(), bookDao = get()),
+                partMarks =
+                    PartMarksOnSave(
+                        markDao = get(),
+                        partDao = get(),
+                        bookDao = get(),
+                        positionDao = get(),
+                        listeningEventDao = get(),
+                    ),
                 transactionRunner = get(),
                 pendingQueue = get(),
                 authSession = get(),

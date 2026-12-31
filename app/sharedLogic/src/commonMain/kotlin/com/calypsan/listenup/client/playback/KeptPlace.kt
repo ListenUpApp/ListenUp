@@ -4,14 +4,23 @@ import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.domain.FinishedPolicy
 
-/** A place as it is kept: [positionMs] in the book, and the part it is in, null for the book itself. */
+/**
+ * A place as it is kept: [positionMs] in the book, and the part it is in, null for the book itself. [isPartEnd] when the
+ * player is at the end of that part, wherever the part keeps its place then.
+ */
 internal data class KeptPlace(
     val positionMs: Long,
     val entryId: String?,
+    val isPartEnd: Boolean = false,
 ) {
     /** The save of someone listening here at [speed]. */
     fun listenedTo(speed: Float) =
-        PlaybackUpdate.PeriodicUpdate(positionMs = positionMs, speed = speed, readingOrderEntryId = entryId)
+        PlaybackUpdate.PeriodicUpdate(
+            positionMs = positionMs,
+            speed = speed,
+            readingOrderEntryId = entryId,
+            reachesPartEnd = isPartEnd,
+        )
 
     /** The save of someone who starts to listen here at [speed]. */
     fun startedAt(speed: Float) =
@@ -29,8 +38,12 @@ internal fun PlayingParts.placeIn(
 ): KeptPlace? {
     val part = heldAs(bookId) ?: return KeptPlace(positionMs, entryId = null)
     if (part.isBefore(positionMs)) return null
-    return KeptPlace(part.placeToSave(positionMs), part.entryId.value)
+    return part.keptAt(positionMs)
 }
+
+/** The place kept of a listener who is at [positionMs] of the book as this part of it plays. */
+internal fun PlayingPart.keptAt(positionMs: Long) =
+    KeptPlace(positionMs = placeToSave(positionMs), entryId = entryId.value, isPartEnd = isAtEnd(positionMs))
 
 /**
  * Whether a resting place of [positionMs] in a book of [durationMs] is inside its end credits. Every path that

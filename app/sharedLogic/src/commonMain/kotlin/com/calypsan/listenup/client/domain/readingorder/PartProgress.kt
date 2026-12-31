@@ -47,9 +47,9 @@ internal data class BookListening(
 )
 
 /**
- * What someone set by hand on one part.
+ * What someone set by hand on one part, or by getting to its end past what they didn't hear.
  *
- * @property finishedAtMs when they marked it as finished.
+ * @property finishedAtMs when they marked it as finished, or got to its end.
  * @property countsFromMs when they marked it as not finished although it had been heard: nothing heard earlier counts,
  *   nor does the book's finish. Recording a new finish of the book clears this, on the server and on the device. So while
  *   it is set, any finish the book has is the old one, whatever its date: a finish can be dated back, or stamped by a
@@ -113,8 +113,8 @@ internal fun partProgressOf(
 
 /**
  * Whether this is a place reached in the part [entryId] itself, further in than a rewind goes and short of its end,
- * where a skip leaves it with nothing heard. What was heard is stored only at a pause, and the place while it plays, so
- * another device can know this first.
+ * which is marked as finished by whoever got there. What was heard is stored only at a pause, and the place while it
+ * plays, so another device can know this first.
  */
 private fun SavedPlace?.isWellInto(
     part: BookStretch,

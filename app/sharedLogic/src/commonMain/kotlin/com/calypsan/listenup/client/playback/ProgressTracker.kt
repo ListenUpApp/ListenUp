@@ -321,7 +321,10 @@ open class ProgressTracker(
             return
         }
         // A book loaded paused at its rewound start (web and desktop report the load as a pause) keeps the note.
-        val place = placeToSave(bookId, positionMs) ?: return
+        val kept = placeToSave(bookId, positionMs) ?: return
+        // A player that loads a part at rest at its end reports a pause too: nobody got there now.
+        val wasPlaying = (priorState as? SessionState.Active)?.bookId == bookId
+        val place = kept.copy(isPartEnd = kept.isPartEnd && wasPlaying)
         places.later(bookId) {
             // Save position immediately
             savePosition(bookId, place.listenedTo(speed))
@@ -770,7 +773,7 @@ open class ProgressTracker(
         if (resting != null && part.isAtEnd(resting.positionMs)) return
         val speed = getCurrentSpeed()
         listen.rest(bookId, part.stopMs)
-        val place = KeptPlace(part.placeToSave(part.stopMs), part.entryId.value)
+        val place = part.keptAt(part.stopMs)
         places.later(bookId) { savePosition(bookId, place.listenedTo(speed)) }
     }
 

@@ -488,7 +488,7 @@ class PlaybackErrorHandlerTest {
         }
 
     @Test
-    fun `a failure in the last second of a part ends the part at its beginning, and finishes nothing`() =
+    fun `a failure in the last second of a part ends the part at its beginning, and finishes it but not the book`() =
         runTest {
             val part = part(startMs = 3_600_000L, endMs = 7_200_000L)
             val tracker = FakeProgressTracker(listenedTo = part.bookId)
@@ -518,6 +518,7 @@ class PlaybackErrorHandlerTest {
                     positionMs = part.startMs,
                     speed = 1f,
                     readingOrderEntryId = part.entryId.value,
+                    reachesPartEnd = true,
                 )
             tracker.savePlaybackStateCalls.none { it.second is PlaybackUpdate.BookFinished } shouldBe true
             player.prepareCount shouldBe 0

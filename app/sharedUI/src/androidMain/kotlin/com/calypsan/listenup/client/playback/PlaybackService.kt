@@ -216,6 +216,14 @@ class PlaybackService :
             timeline = { playbackManager.currentTimeline.value },
             wakeAt = { index, positionMs, onReached -> player?.wakeAt(index, positionMs, onReached) ?: {} },
             publish = playbackManager::updatePosition,
+            movedAtRest = { part, positionMs ->
+                progressTracker.onSeek(
+                    bookId = part.bookId,
+                    positionMs = positionMs,
+                    speed = playbackManager.playbackSpeed.value,
+                    durationMs = part.bookDurationMs,
+                )
+            },
         )
     }
 

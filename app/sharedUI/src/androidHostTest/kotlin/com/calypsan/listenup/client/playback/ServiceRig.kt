@@ -135,7 +135,16 @@ internal class ServiceRig(
             refusalNotifier = refusalNotifier,
             goesOnAfterFailure = { false },
         )
-    private val partEnd = PartEnd(this, timeline = { timeline.value }, wakeAt = { _, _, _ -> {} }, publish = {})
+    private val partEnd =
+        PartEnd(
+            transport = this,
+            timeline = { timeline.value },
+            wakeAt = { _, _, _ -> {} },
+            publish = {},
+            movedAtRest = { part, ms ->
+                tracker.onSeek(part.bookId, ms, speed = 1f, durationMs = part.bookDurationMs)
+            },
+        )
     private val wrapper =
         ChapterWindowPlayer(
             player = player,
