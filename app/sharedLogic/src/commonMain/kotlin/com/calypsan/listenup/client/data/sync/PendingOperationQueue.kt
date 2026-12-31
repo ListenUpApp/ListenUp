@@ -395,8 +395,9 @@ internal class PendingOperationQueue(
 
     /**
      * After every wave, how long until the next op that failed is due for another attempt; null when none is waiting
-     * for that. The engine drains again once it has passed. Parked ops don't count: they wait for the server to be
-     * reachable, not for time to pass.
+     * for that. The engine drains again once it has passed. Ops the server has never answered don't count: they wait
+     * for it to be reachable, not for time to pass. One that was due and got no answer this time is due again in
+     * [RETRY_AFTER_NO_ANSWER].
      */
     fun observeNextRetry(): Flow<Duration?> = nextRetry.asSharedFlow()
 
@@ -780,11 +781,12 @@ internal class PendingOperationQueue(
                 }
             }
             val burned = failures.filterValues { it == FailureDisposition.Burn }.keys
-            announceNextRetry(waiting.map { it.clientOpId } + burned)
+            val parked = failures.filterValues { it == FailureDisposition.Parked }.keys
+            announceNextRetry(waiting.map { it.clientOpId } + burned, unanswered = parked)
             DrainOutcome(
                 sent = sent,
                 retryableFailures = burned.size,
-                parkedFailures = failures.count { it.value == FailureDisposition.Parked },
+                parkedFailures = parked.size,
                 terminalFailures = failures.count { it.value == FailureDisposition.Terminal },
                 remainingDispatchable = dao.countDispatchable(ownerUserId = owner),
                 sentEntities = sentEntities,
@@ -794,11 +796,19 @@ internal class PendingOperationQueue(
             )
         }
 
-    /** Says how long until the first of [clientOpIds] is due. */
-    private suspend fun announceNextRetry(clientOpIds: List<String>) {
-        val stillQueued = clientOpIds.mapNotNull { dao.get(it) }
+    /** Says how long until the first of [clientOpIds] or [unanswered], which the server didn't answer, is due. */
+    private suspend fun announceNextRetry(
+        clientOpIds: List<String>,
+        unanswered: Set<String>,
+    ) {
         val now = nowMillis()
-        val _ = nextRetry.tryEmit(stillQueued.minOfOrNull { retrySchedule.waitLeft(it, now) })
+        val waits = clientOpIds.mapNotNull { dao.get(it) }.map { retrySchedule.waitLeft(it, now) }
+        val waitsUnanswered =
+            unanswered
+                .mapNotNull { dao.get(it) }
+                .filter { it.failureCount > 0 }
+                .map { op -> retrySchedule.waitLeft(op, now).takeIf { it > Duration.ZERO } ?: RETRY_AFTER_NO_ANSWER }
+        val _ = nextRetry.tryEmit((waits + waitsUnanswered).minOrNull())
     }
 
     /**
@@ -839,10 +849,11 @@ internal class PendingOperationQueue(
             FailureDisposition.Parked -> {
                 // No server verdict (unreachable, or idempotent lost-response): record the attempt for
                 // diagnostics but KEEP failureCount, so an outage can never silently exhaust an op's budget. It
-                // stays dispatchable and re-sends on the next reachability edge.
+                // stays dispatchable and re-sends on the next reachability edge. An op the server failed earlier keeps
+                // the time of that failure too: its wait counts from there, and must not start over.
                 dao.update(
                     entity.copy(
-                        lastAttemptAt = nowMillis(),
+                        lastAttemptAt = if (entity.failureCount == 0) nowMillis() else entity.lastAttemptAt,
                         lastError = error.code,
                         mayHaveLanded = entity.mayHaveLanded || !(error.isPreSend() || error.isRefusal()),
                     ),

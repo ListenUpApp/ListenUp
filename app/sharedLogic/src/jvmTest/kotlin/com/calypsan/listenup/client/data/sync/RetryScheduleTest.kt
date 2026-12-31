@@ -54,8 +54,8 @@ class RetryScheduleTest :
         test("a wave passes over an op that is waiting, and what is behind it, but nothing else") {
             withFailingQueue { rig ->
                 rig.edit("t1")
-                rig.queue.drain().retryableFailures shouldBe 1
                 rig.edit("t1")
+                rig.queue.drain().retryableFailures shouldBe 1
                 rig.edit("t2")
                 rig.sent.clear()
 
@@ -82,6 +82,36 @@ class RetryScheduleTest :
                 rig.queue.drain()
                 rig.failures() shouldContainExactly [2]
                 rig.queue.observeNextRetry().first() shouldBe 10.seconds
+            }
+        }
+
+        test("an op tried ahead of its wait that gets no answer goes on waiting as before") {
+            withFailingQueue { rig ->
+                rig.edit("t1")
+                rig.queue.drain()
+                rig.now += 1_500
+                rig.error = TransportError.NetworkUnavailable()
+
+                rig.queue.drain(ignoringWaits = true).parkedFailures shouldBe 1
+
+                rig.queue.observeNextRetry().first() shouldBe 2.seconds - 1.5.seconds
+                rig.now += 500
+                rig.queue.drain().waiting shouldBe 0
+            }
+        }
+
+        test("an op that was due and gets no answer stays due, and is timed again in a minute") {
+            withFailingQueue { rig ->
+                rig.edit("t1")
+                rig.queue.drain()
+                rig.now += 2_000
+                rig.error = TransportError.NetworkUnavailable()
+
+                rig.queue.drain().parkedFailures shouldBe 1
+
+                rig.failures() shouldContainExactly [1]
+                rig.queue.observeNextRetry().first() shouldBe 1.minutes
+                rig.queue.drain().waiting shouldBe 0
             }
         }
 

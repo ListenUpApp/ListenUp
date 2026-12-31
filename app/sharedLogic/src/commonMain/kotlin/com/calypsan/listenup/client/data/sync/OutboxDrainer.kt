@@ -175,9 +175,10 @@ internal class OutboxDrainer(
      * its own mutex, so no wrapping lock is needed here. What fails waits, each kind its own way:
      *  - **Server-answered retryable failures** (5xx) wait as [RetrySchedule] says, and the timer in
      *    [drainOnRetries] drains again when the first of them is due.
-     *  - **Parked failures** (unreachable / idempotent lost-response) start no timer. Trying a server
-     *    that is down over and over would cost the ops nothing but spin pointlessly; instead the
-     *    connection-up edge re-drives drain the instant the server is back.
+     *  - **Parked failures** (unreachable / idempotent lost-response) start no timer, unless the server failed the
+     *    op before: that one keeps its place in the schedule. Trying a server that is down over and over would cost
+     *    the ops nothing but spin pointlessly; instead the connection-up edge re-drives drain the instant the server
+     *    is back.
      *  Non-retryable failures stay flagged past `MAX_RETRYABLE_ATTEMPTS` and are silently skipped.
      *
      * Does nothing while [canReachServer] says no, asked again before each wave.

@@ -14,6 +14,12 @@ import kotlin.time.Duration.Companion.seconds
 private val RETRY_WAITS: List<Duration> = [2.seconds, 10.seconds, 1.minutes, 5.minutes, 30.minutes]
 
 /**
+ * How soon an op that was due is tried again when the server didn't answer at all. That costs it no attempt, so its own
+ * wait doesn't grow, and without a floor it would be sent over and over.
+ */
+internal val RETRY_AFTER_NO_ANSWER: Duration = 1.minutes
+
+/**
  * When an op the server answered with an error is due for the attempt that counts next.
  *
  * It is worked out from what the op's row already holds, how often it failed and when, so a restart of the app
