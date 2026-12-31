@@ -122,6 +122,10 @@ internal fun stillAt(seconds: Double): StandingStill {
     )
 }
 
+/** From when on the picture melts into the next, looked at after [seconds]: no later than that while it does. */
+internal fun meltsFrom(seconds: Double): Double =
+    (floor(seconds / (STAYS + MELTS)) * (STAYS + MELTS) + STAYS).coerceAtLeast(seconds)
+
 /** Far enough apart that no cover stands where another just was. */
 private const val TAKEN_APART = 97.0
 private const val FIRST_TAKEN = 20.0
@@ -154,6 +158,8 @@ internal data class Fade(
     val ends: Double get() = began + lasts
 
     fun at(seconds: Double): Double = if (seconds >= ends) to else from + (to - from) * eased((seconds - began) / lasts)
+
+    fun movesFrom(seconds: Double): Double = if (seconds < ends) seconds else NEVER
 
     /** From wherever it is at [seconds] on to [next]. */
     fun turnedTo(
@@ -192,6 +198,11 @@ internal data class RestingLight(
     fun sheetAt(seconds: Double): Double = settled(sheetBefore, sheetOf(seconds - since), seconds)
 
     fun wordsAt(seconds: Double): Double = settled(wordsBefore, wordsOf(seconds - since), seconds)
+
+    fun movesFrom(seconds: Double): Double {
+        val lasts = if (mood == RestingMood.LAST_MINUTE) DIMS_FOR + GOES_OUT_IN else mood.settlesIn
+        return if (seconds < since + lasts) seconds else NEVER
+    }
 
     /** On from here in another [mood]. */
     fun turned(

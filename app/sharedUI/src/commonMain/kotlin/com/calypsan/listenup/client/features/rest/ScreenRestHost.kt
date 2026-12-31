@@ -2,7 +2,6 @@ package com.calypsan.listenup.client.features.rest
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -13,20 +12,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DoubleState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.BiasAlignment
@@ -50,7 +46,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -65,7 +60,6 @@ import kotlin.math.sin
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.brand_mark
 import org.jetbrains.compose.resources.vectorResource
@@ -110,11 +104,9 @@ internal fun ScreenRestHost(
                 onWake = rest::wake,
                 painter = painter,
                 pictures = pictures,
+                onTaken = { pictures = null },
                 isWaking = !rest.isResting,
-                onGone = {
-                    isThere = false
-                    pictures = null
-                },
+                onGone = { isThere = false },
                 covers = rest.covers,
                 lightOf = lightOf,
             )
@@ -131,7 +123,7 @@ private const val CLOSES_IN = 0.7
 private const val OPENS_IN = 0.9
 
 /**
- * @param pictures Those of [book], if they are made already.
+ * @param pictures Those of [book], if they are made already. They are taken once, and may be let go [onTaken].
  * @param isWaking Whether somebody pressed a key: then it goes, and says so with [onGone].
  */
 @Composable
@@ -140,21 +132,24 @@ internal fun RestingScreen(
     onWake: () -> Unit,
     painter: RestingPainter,
     pictures: RestingPictures? = null,
+    onTaken: () -> Unit = {},
     isWaking: Boolean = false,
     onGone: () -> Unit = {},
     covers: List<RestingCover> = [],
     lightOf: suspend (coverPath: String) -> Float? = { null },
+    clock: RestingClock = remember { RestingClock() },
 ) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    val seconds = rememberSeconds()
+    Runs(clock)
     var presence by remember { mutableStateOf(Fade(from = 0.0, to = 1.0, lasts = COMES_IN)) }
     LaunchedEffect(isWaking) {
         if (!isWaking) return@LaunchedEffect
-        presence = presence.turnedTo(0.0, seconds.doubleValue, GOES_IN)
-        seconds.reach(presence.ends)
+        presence = presence.turnedTo(0.0, clock.now(), GOES_IN)
+        clock.reach(presence.ends)
         onGone()
     }
+    Moves(clock) { presence.movesFrom(it) }
     Box(
         Modifier
             .fillMaxSize()
@@ -165,14 +160,15 @@ internal fun RestingScreen(
                 !key.acts
             }.focusRequester(focus)
             .focusable()
-            .clearAndSetSemantics { if (book != null) contentDescription = book.part ?: book.title }
-            .graphicsLayer { alpha = presence.at(seconds.doubleValue).toFloat() }
+            .clearAndSetSemantics {}
+            .graphicsLayer { alpha = presence.at(clock.seconds).toFloat() }
             .background(Color.Black),
         contentAlignment = AbsoluteAlignment.TopLeft,
     ) {
-        Stage(book = book, painter = painter, pictures = pictures, seconds = seconds) {
-            Library(covers, lightOf, seconds)
+        Stage(book = book, painter = painter, pictures = pictures, clock = clock) {
+            Library(covers, lightOf, clock)
         }
+        LaunchedEffect(Unit) { onTaken() }
     }
 }
 
@@ -210,7 +206,7 @@ private fun Stage(
     book: RestingBook?,
     painter: RestingPainter,
     pictures: RestingPictures?,
-    seconds: DoubleState,
+    clock: RestingClock,
     library: @Composable () -> Unit,
 ) {
     val isPausingSoon = book != null && everySecond(book) { it.isPausingSoon() }
@@ -223,15 +219,20 @@ private fun Stage(
     LaunchedEffect(next) {
         val [show, bookId] = next
         if (next != onStage || painted?.bookId != bookId) {
-            curtain = curtain.turnedTo(1.0, seconds.doubleValue, CLOSES_IN)
-            seconds.reach(curtain.ends)
+            curtain = curtain.turnedTo(1.0, clock.now(), CLOSES_IN)
+            clock.reach(curtain.ends)
             val behind = painted?.behind
             painted = null
             onStage = next
-            if (show == Shows.BOOK) painted = latest?.let { painter.paint(it, behind) }
+            if (show == Shows.BOOK) {
+                painted = latest?.let { painter.paint(it, behind) }
+                // Where there is no memory for them, what shows when nothing plays needs next to none.
+                if (painted == null) onStage = Shows.LIBRARY to null
+            }
         }
-        if (show != Shows.DARK) curtain = curtain.turnedTo(0.0, seconds.doubleValue, OPENS_IN)
+        if (show != Shows.DARK) curtain = curtain.turnedTo(0.0, clock.now(), OPENS_IN)
     }
+    Moves(clock) { curtain.movesFrom(it) }
     // The book on the stage goes with its own words, not with those of the one that comes after it.
     var staged by remember { mutableStateOf(book) }
     if (book != null && book.id == onStage.second) SideEffect { staged = book }
@@ -243,7 +244,7 @@ private fun Stage(
         }
     val light = remember { mutableStateOf(RestingLight(mood)) }
     LaunchedEffect(mood, shows) {
-        if (shows == Shows.BOOK) light.value = light.value.turned(mood, seconds.doubleValue)
+        if (shows == Shows.BOOK) light.value = light.value.turned(mood, clock.now())
     }
 
     val here = staged
@@ -253,7 +254,7 @@ private fun Stage(
             if (here != null &&
                 drawn?.bookId == here.id
             ) {
-                RestingPlayer(book = here, pictures = drawn, light = light, seconds = seconds)
+                RestingPlayer(book = here, pictures = drawn, light = light, clock = clock)
             }
         }
 
@@ -266,7 +267,7 @@ private fun Stage(
     Spacer(
         Modifier
             .fillMaxSize()
-            .graphicsLayer { alpha = curtain.at(seconds.doubleValue).toFloat() }
+            .graphicsLayer { alpha = curtain.at(clock.seconds).toFloat() }
             .background(Color.Black),
     )
 }
@@ -276,19 +277,20 @@ private fun Stage(
 private fun Library(
     covers: List<RestingCover>,
     lightOf: suspend (coverPath: String) -> Float?,
-    seconds: DoubleState,
+    clock: RestingClock,
 ) {
     if (covers.isNotEmpty()) {
-        PassingCovers(covers, lightOf, seconds)
+        PassingCovers(covers, lightOf, clock)
     } else if (LocalReduceMotion.current) {
         FromPlaceToPlace { BreathingMark(null, Modifier.size(MarkWidth, MarkHeight)) }
     } else {
+        Moves(clock) { it }
         BreathingMark(
-            seconds,
+            clock,
             Modifier
                 .graphicsLayer {
                     val dot = density / 2
-                    val [x, y] = frontAt(seconds.doubleValue, size.width / dot.toDouble(), size.height / dot.toDouble())
+                    val [x, y] = frontAt(clock.seconds, size.width / dot.toDouble(), size.height / dot.toDouble())
                     translationX = x.toFloat() * dot
                     translationY = y.toFloat() * dot
                 }.size(MarkWidth, MarkHeight),
@@ -314,23 +316,6 @@ internal fun <T> everySecond(
         }
     }
     return now
-}
-
-private const val NANOS = 1e9
-
-/** Seconds since this came on the screen, frame by frame. */
-@Composable
-private fun rememberSeconds(): DoubleState {
-    val seconds = remember { mutableDoubleStateOf(0.0) }
-    LaunchedEffect(seconds) {
-        val start = withInfiniteAnimationFrameNanos { it }
-        while (true) withInfiniteAnimationFrameNanos { seconds.doubleValue = (it - start) / NANOS }
-    }
-    return seconds
-}
-
-private suspend fun DoubleState.reach(moment: Double) {
-    snapshotFlow { doubleValue }.first { it >= moment }
 }
 
 @Composable
@@ -386,15 +371,16 @@ private val Slide = 45.dp
 private fun PassingCovers(
     covers: List<RestingCover>,
     lightOf: suspend (coverPath: String) -> Float?,
-    seconds: DoubleState,
+    clock: RestingClock,
 ) {
     if (LocalReduceMotion.current) {
         FromPlaceToPlace { turn -> DimCover(covers[turn % covers.size], PassingSize, lightOf) }
         return
     }
     // Which covers there are changes four times a minute; where they are, every frame, and only where it is drawn.
-    val numbers by remember(seconds) {
-        derivedStateOf { passingCovers(seconds.doubleValue.toFloat()).map { it.number } }
+    Moves(clock) { it }
+    val numbers by remember(clock) {
+        derivedStateOf { passingCovers(clock.seconds.toFloat()).map { it.number } }
     }
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = AbsoluteAlignment.TopLeft) {
         val roomAcross = maxWidth - PassingSize
@@ -403,7 +389,7 @@ private fun PassingCovers(
             key(number) {
                 Box(
                     Modifier.graphicsLayer {
-                        val cover = passingCovers(seconds.doubleValue.toFloat()).firstOrNull { it.number == number }
+                        val cover = passingCovers(clock.seconds.toFloat()).firstOrNull { it.number == number }
                         alpha = cover?.alpha ?: 0f
                         if (cover != null) {
                             translationX = (roomAcross * cover.across).toPx()
@@ -419,10 +405,10 @@ private fun PassingCovers(
     }
 }
 
-/** The mark, its bars rising and falling with the [seconds], or still without them. */
+/** The mark, its bars rising and falling with the [clock], or still without one. */
 @Composable
 private fun BreathingMark(
-    seconds: DoubleState?,
+    clock: RestingClock?,
     modifier: Modifier,
 ) {
     val mark = vectorResource(Res.drawable.brand_mark)
@@ -448,7 +434,7 @@ private fun BreathingMark(
         }) {
             paths.forEachIndexed { index, path ->
                 // The bars come first in the drawing.
-                val height = if (index < BARS && seconds != null) barHeight(index, seconds.doubleValue) else 1f
+                val height = if (index < BARS && clock != null) barHeight(index, clock.seconds) else 1f
                 scale(1f, height, pivot = path.getBounds().topCenter) { drawPath(path, DimMark) }
             }
         }

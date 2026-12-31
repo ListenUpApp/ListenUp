@@ -38,12 +38,13 @@ internal sealed interface Backdrop {
 /** Makes the pictures of a resting screen. */
 internal fun interface RestingPainter {
     /**
-     * The pictures for [book]. It always comes back with some within seconds, whatever the network does.
+     * The pictures for [book]. It always comes back within seconds, whatever the network does, and with null only where
+     * there is no memory for them.
      *
      * @param behind What is behind the book before it, and stays when [book] isn't in it.
      */
     suspend fun paint(
         book: RestingBook,
         behind: Backdrop?,
-    ): RestingPictures
+    ): RestingPictures?
 }

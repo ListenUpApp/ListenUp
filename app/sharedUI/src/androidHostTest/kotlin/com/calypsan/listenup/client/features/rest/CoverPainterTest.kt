@@ -15,6 +15,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.floats.shouldBeBetween
 import io.kotest.matchers.ints.shouldBeInRange
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.matchers.types.shouldBeSameInstanceAs
@@ -113,6 +114,11 @@ class CoverPainterTest {
 
     private fun painter(library: RestingLibrary = FakeRestingLibrary()) = CoverPainter(RuntimeEnvironment.getApplication()) { library }
 
+    private suspend fun CoverPainter.pictures(
+        book: RestingBook,
+        behind: Backdrop?,
+    ) = paint(book, behind).shouldNotBeNull()
+
     private fun painter(wall: List<RestingCover>) = painter(FakeRestingLibrary(wall))
 
     @Test
@@ -120,7 +126,7 @@ class CoverPainterTest {
         runTest {
             val red = coverFile(Color.RED)
             val twelve = List(12) { other(it, red.takeIf { _ -> it != 5 }) }
-            val pictures = painter(twelve + twelve.drop(3) + twelve.take(3)).paint(book(coverFile(Color.BLUE)), behind = null)
+            val pictures = painter(twelve + twelve.drop(3) + twelve.take(3)).pictures(book(coverFile(Color.BLUE)), behind = null)
 
             val wall = pictures.behind.shouldBeInstanceOf<Backdrop.Wall>()
             wall.picture.width shouldBe 1640
@@ -146,9 +152,9 @@ class CoverPainterTest {
             val file = coverFile(Color.RED)
             val library = FakeRestingLibrary { bookId -> file.takeIf { bookId == "saltmarsh" } }
             val away = book(coverPath = null).copy(coverHash = "h1")
-            painter(library).paint(away, behind = null).bookId shouldBe "saltmarsh"
+            painter(library).pictures(away, behind = null).bookId shouldBe "saltmarsh"
             asked.single().first shouldBe file
-            painter(library).paint(away.copy(id = "orbit"), behind = null).bookId shouldBe "orbit"
+            painter(library).pictures(away.copy(id = "orbit"), behind = null).bookId shouldBe "orbit"
             asked shouldHaveSize 1
             library.fetched shouldBe ["saltmarsh", "orbit"]
         }
@@ -156,7 +162,7 @@ class CoverPainterTest {
     @Test
     fun `without enough others the ground is made of the cover's colours`() =
         runTest {
-            val pictures = painter().paint(book(coverFile(Color.BLUE)), behind = null)
+            val pictures = painter().pictures(book(coverFile(Color.BLUE)), behind = null)
             pictures.behind.shouldBeInstanceOf<Backdrop.Ground>()
             val middle =
                 pictures.behind.picture
@@ -166,13 +172,37 @@ class CoverPainterTest {
         }
 
     @Test
+    fun `where there is no memory for a wall the ground takes its place`() =
+        runTest {
+            val library =
+                object : RestingLibrary {
+                    override suspend fun drawWall(playingBookId: String) = throw OutOfMemoryError("invented")
+
+                    override suspend fun fetchCover(bookId: String): String? = null
+                }
+            painter(library).pictures(book(null), behind = null).behind.shouldBeInstanceOf<Backdrop.Ground>()
+        }
+
+    @Test
+    fun `where there is no memory at all there are no pictures, and the app goes on`() =
+        runTest {
+            val library =
+                object : RestingLibrary {
+                    override suspend fun drawWall(playingBookId: String): List<RestingCover> = []
+
+                    override suspend fun fetchCover(bookId: String) = throw OutOfMemoryError("invented")
+                }
+            painter(library).paint(book(null).copy(coverHash = "h1"), behind = null) shouldBe null
+        }
+
+    @Test
     fun `the wall stays for the next book, unless that one is on it`() =
         runTest {
             val wall = List(24) { other(it, coverPath = null) }
-            val first = painter(wall).paint(book(null), behind = null)
-            painter(wall).paint(book(null).copy(id = "orbit"), first.behind).behind shouldBeSameInstanceAs first.behind
+            val first = painter(wall).pictures(book(null), behind = null)
+            painter(wall).pictures(book(null).copy(id = "orbit"), first.behind).behind shouldBeSameInstanceAs first.behind
             val without = List(24) { other(it + 1, coverPath = null) }
-            val next = painter(without).paint(book(null).copy(id = "b0"), first.behind)
+            val next = painter(without).pictures(book(null).copy(id = "b0"), first.behind)
             ("b0" in next.behind.shouldBeInstanceOf<Backdrop.Wall>().bookIds) shouldBe false
             asked.shouldBeEmpty()
         }
@@ -180,7 +210,8 @@ class CoverPainterTest {
     @Test
     fun `a square cover, a wide one in bars, a small one and none each have their size`() =
         runTest {
-            suspend fun sizeOf(path: String?) = painter().paint(book(path), behind = null).cover.let { it.width.value to it.height.value }
+            suspend fun sizeOf(path: String?) =
+                painter().pictures(book(path), behind = null).cover.let { it.width.value to it.height.value }
             sizeOf(coverFile(Color.RED)) shouldBe (230f to 230f)
             val [wide, tall] = sizeOf(coverFile(Color.RED, bars = 260))
             wide shouldBe 310f

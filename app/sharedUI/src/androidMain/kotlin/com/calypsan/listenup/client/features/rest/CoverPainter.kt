@@ -29,6 +29,7 @@ import coil3.toBitmap
 import com.calypsan.listenup.client.domain.repository.LIBRARY_WALL_COLUMNS
 import com.calypsan.listenup.client.domain.repository.LIBRARY_WALL_ROWS
 import com.calypsan.listenup.client.widget.generatedCover
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -37,6 +38,8 @@ import kotlin.math.roundToInt
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
+
+private val logger = KotlinLogging.logger {}
 
 /** The cover in front: this high, or for a wide one this wide. In dots of a screen 1920 wide, of which a dp has two. */
 private const val COVER = 460.0
@@ -78,29 +81,35 @@ internal class CoverPainter(
     override suspend fun paint(
         book: RestingBook,
         behind: Backdrop?,
-    ): RestingPictures =
-        withContext(worker) {
-            val dot = context.resources.displayMetrics.density / DOTS_TO_A_DP
-            val cover =
-                coverOf(
-                    RestingCover(
-                        bookId = book.id,
-                        title = book.title,
-                        coverPath = book.coverPath,
-                        coverHash = book.coverHash,
-                        author = book.author,
-                    ),
-                    side = (WIDE_COVER * dot).roundToInt(),
-                    waits = CoverWaits,
-                )
-            val cut = withoutBars(cover.dots())
-            val wall = (behind as? Backdrop.Wall)?.takeIf { book.id !in it.bookIds } ?: wallBehind(book.id)
-            RestingPictures(
-                bookId = book.id,
-                cover = front(cover, cut, dot),
-                behind = wall ?: Backdrop.Ground(ground(cover, cut)),
+    ): RestingPictures? = withContext(worker) { unlessOutOfMemory { pictures(book, behind) } }
+
+    private suspend fun pictures(
+        book: RestingBook,
+        behind: Backdrop?,
+    ): RestingPictures {
+        val dot = context.resources.displayMetrics.density / DOTS_TO_A_DP
+        val cover =
+            coverOf(
+                RestingCover(
+                    bookId = book.id,
+                    title = book.title,
+                    coverPath = book.coverPath,
+                    coverHash = book.coverHash,
+                    author = book.author,
+                ),
+                side = (WIDE_COVER * dot).roundToInt(),
+                waits = CoverWaits,
             )
-        }
+        val cut = withoutBars(cover.dots())
+        val wall =
+            (behind as? Backdrop.Wall)?.takeIf { book.id !in it.bookIds }
+                ?: unlessOutOfMemory { wallBehind(book.id) }
+        return RestingPictures(
+            bookId = book.id,
+            cover = front(cover, cut, dot),
+            behind = wall ?: Backdrop.Ground(ground(cover, cut)),
+        )
+    }
 
     /** [cover] as large as it may be shown, turned down, with its corners cut and a clear edge. */
     private fun front(
@@ -221,6 +230,15 @@ internal class CoverPainter(
         return result.image.toBitmap()
     }
 }
+
+/** What [make] makes, or null where there is no memory for it: a television that rests must not end the app. */
+private inline fun <T> unlessOutOfMemory(make: () -> T): T? =
+    try {
+        make()
+    } catch (e: OutOfMemoryError) {
+        logger.warn(e) { "No memory for a resting screen's pictures" }
+        null
+    }
 
 /** Paints its [cut] over [wide] by [tall], filling them, with the light turned down. */
 private fun Bitmap.paint(

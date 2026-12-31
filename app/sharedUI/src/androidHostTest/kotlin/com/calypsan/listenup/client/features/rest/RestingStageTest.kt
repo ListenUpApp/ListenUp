@@ -9,7 +9,6 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import com.calypsan.listenup.client.design.motion.LocalReduceMotion
@@ -39,6 +38,8 @@ class RestingStageTest {
     private var book by mutableStateOf<RestingBook?>(saltmarsh())
     private var isWaking by mutableStateOf(false)
     private var gone = 0
+    private var taken = 0
+    private val clock = RestingClock()
 
     private fun saltmarsh() =
         RestingBook(
@@ -55,7 +56,7 @@ class RestingStageTest {
     private fun orbit() = saltmarsh().copy(id = "orbit", title = "The Long Orbit", chapter = ChapterName.Untitled(4))
 
     private fun show(
-        painter: PlainPainter = PlainPainter(),
+        painter: RestingPainter = PlainPainter(),
         reducesMotion: Boolean = false,
         rtl: Boolean = false,
     ) {
@@ -67,8 +68,10 @@ class RestingStageTest {
                         book = book,
                         onWake = {},
                         painter = painter,
+                        onTaken = { taken++ },
                         isWaking = isWaking,
                         onGone = { gone++ },
+                        clock = clock,
                     )
                 }
             }
@@ -98,14 +101,12 @@ class RestingStageTest {
     }
 
     @Test
-    fun `a screen reader has one label for all of it`() {
+    fun `a screen reader has nothing to say about it, so it never speaks over the book`() {
         show()
-        val spoken =
-            composeRule
-                .onAllNodes(SemanticsMatcher("anything spoken") { it.isSpoken() })
-                .fetchSemanticsNodes()
-        spoken.size shouldBe 1
-        composeRule.onNode(hasContentDescription("Low Water and Other Stories")).assertExists()
+        composeRule
+            .onAllNodes(SemanticsMatcher("anything spoken") { it.isSpoken() })
+            .fetchSemanticsNodes()
+            .shouldBeEmpty()
     }
 
     private fun SemanticsNode.isSpoken() =
@@ -215,6 +216,56 @@ class RestingStageTest {
     }
 
     private fun compositions() = Recomposer.runningRecomposers.value.sumOf { it.changeCount }
+
+    /** Whether a frame is asked for within the next [seconds]. */
+    private fun ticks(seconds: Int): Boolean {
+        val before = clock.seconds
+        wait(seconds)
+        return clock.seconds != before
+    }
+
+    @Test
+    fun `the dark after the sleep timer asks for no frames, and somebody who plays again finds it moving`() {
+        show()
+        ticks(seconds = 1) shouldBe true
+        isPausingSoon = true
+        wait(seconds = 62)
+        book = saltmarsh().copy(isPlaying = false)
+        wait(seconds = 2)
+        ticks(seconds = 60 * 60) shouldBe false
+        isPausingSoon = false
+        book = saltmarsh()
+        wait(seconds = 3)
+        shows("Low Water and Other Stories")
+        ticks(seconds = 1) shouldBe true
+    }
+
+    @Test
+    fun `without motion frames are asked for only while one picture melts into the next`() {
+        show(reducesMotion = true)
+        ticks(seconds = 50) shouldBe false
+        wait(seconds = 7)
+        ticks(seconds = 1) shouldBe true
+        wait(seconds = 6)
+        ticks(seconds = 50) shouldBe false
+        isWaking = true
+        wait(seconds = 1)
+        gone shouldBe 1
+    }
+
+    @Test
+    fun `the pictures it was given may be let go at once`() {
+        show()
+        taken shouldBe 1
+    }
+
+    @Test
+    fun `where there is no memory for the pictures the screen shows what it does when nothing plays`() {
+        show(painter = { _, _ -> null })
+        hides("Low Water and Other Stories")
+        // The mark crosses the screen.
+        ticks(seconds = 1) shouldBe true
+    }
 
     @Test
     fun `it holds in a right-to-left layout and without motion`() {

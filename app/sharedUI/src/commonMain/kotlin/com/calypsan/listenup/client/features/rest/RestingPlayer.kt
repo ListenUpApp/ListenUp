@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DoubleState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -89,33 +88,36 @@ private val ShadowBlur = 8.dp
  * The book that plays: its cover and words, slowly crossing the screen, over covers of other books or over its own
  * colours. Nothing here composes, measures or draws again as it moves: each frame only moves layers.
  *
- * @param seconds Since the screen began to rest. Read only where layers are placed.
+ * @param clock Read only where layers are placed.
  */
 @Composable
 internal fun RestingPlayer(
     book: RestingBook,
     pictures: RestingPictures,
     light: State<RestingLight>,
-    seconds: DoubleState,
+    clock: RestingClock,
 ) {
     val standing =
         ifOrNull(LocalReduceMotion.current) {
-            remember(seconds) {
-                derivedStateOf { stillAt(seconds.doubleValue) }
+            remember(clock) {
+                derivedStateOf { stillAt(clock.seconds) }
             }
         }
     val tall = frontHeight(pictures.cover.height)
+    Moves(clock) { seconds ->
+        if (standing == null) seconds else minOf(meltsFrom(seconds), light.value.movesFrom(seconds))
+    }
 
     fun still(): StandingStill? = standing?.value
 
     fun frontPlace(): Place =
         still()?.let { frontStillAt(it.turn, FRONT_WIDE, tall) }
-            ?: frontAt(seconds.doubleValue, FRONT_WIDE, tall)
+            ?: frontAt(clock.seconds, FRONT_WIDE, tall)
 
     fun frontShows(): Double = still()?.frontShows ?: 1.0
 
     Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = AbsoluteAlignment.TopLeft) {
-        Behind(pictures.behind, at = { still()?.behind ?: seconds.doubleValue })
+        Behind(pictures.behind, at = { still()?.behind ?: clock.seconds })
         if (standing != null) {
             Behind(pictures.behind, at = { standing.value.over }, shows = { standing.value.overShows })
         }
@@ -134,7 +136,7 @@ internal fun RestingPlayer(
         Spacer(
             Modifier
                 .fillMaxSize()
-                .graphicsLayer { alpha = light.value.sheetAt(seconds.doubleValue).toFloat() }
+                .graphicsLayer { alpha = light.value.sheetAt(clock.seconds).toFloat() }
                 .background(Color.Black),
         )
         Words(
@@ -145,7 +147,7 @@ internal fun RestingPlayer(
                     .graphicsLayer {
                         // Letters in a layer of their own move with it, by parts of a pixel. Otherwise they may snap to whole ones.
                         compositingStrategy = CompositingStrategy.Offscreen
-                        alpha = (frontShows() * light.value.wordsAt(seconds.doubleValue)).toFloat()
+                        alpha = (frontShows() * light.value.wordsAt(clock.seconds)).toFloat()
                         moveTo(frontPlace())
                         translationX -= ShadowRoom.toPx()
                         translationY += (pictures.cover.height + WordsBelowCover - ShadowRoom).toPx()

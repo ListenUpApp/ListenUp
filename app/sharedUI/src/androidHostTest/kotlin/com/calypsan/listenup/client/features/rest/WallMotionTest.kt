@@ -108,6 +108,17 @@ class WallMotionTest :
             frontStillAt(turn = 0, WIDE, TALL).shouldBeAbout(650.0, 164.6667)
         }
 
+        test("without motion it is known when something moves next") {
+            meltsFrom(0.0) shouldBe 60.0
+            meltsFrom(59.9) shouldBe 60.0
+            meltsFrom(63.0) shouldBe 63.0
+            meltsFrom(66.0) shouldBe 126.0
+            val light = RestingLight(RestingMood.PLAYING).turned(RestingMood.LAST_MINUTE, seconds = 100.0)
+            light.movesFrom(159.0) shouldBe 159.0
+            light.movesFrom(160.0) shouldBe NEVER
+            light.turned(RestingMood.PAUSED, seconds = 200.0).movesFrom(201.0) shouldBe NEVER
+        }
+
         test("the last minute goes dark without a step, and the words last a little longer") {
             val light = RestingLight(RestingMood.PLAYING).turned(RestingMood.LAST_MINUTE, seconds = 100.0)
             light.sheetAt(100.0) shouldBe 0.0
