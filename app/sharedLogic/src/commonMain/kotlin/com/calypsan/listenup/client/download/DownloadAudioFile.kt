@@ -247,6 +247,8 @@ private suspend fun fetchToTemp(
                         lastProgressBytes = totalBytesRead
                     }
                 }
+                // A connection lost between two reads only closes the channel. It is no short file: the partial stays.
+                channel.closedCause?.let { throw it }
             } finally {
                 writingToDisk(bytesStillNeeded(), availableBytes) { sink.close() }
             }

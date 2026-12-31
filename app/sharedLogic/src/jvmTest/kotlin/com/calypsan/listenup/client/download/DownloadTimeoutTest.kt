@@ -71,6 +71,22 @@ class DownloadTimeoutTest :
             end.shouldBeCutWith(savedBytes = PIECE_BYTES)
         }
 
+        test("a download whose connection is lost while it waits for playback keeps what it has") {
+            var reads = 0
+            val end =
+                downloadFrom(
+                    requestTimeout = 30.seconds,
+                    socketTimeout = 500.milliseconds,
+                    yieldToPlayback = { if (reads++ == 1) delay(1_500.milliseconds) },
+                ) {
+                    writeFully(ByteArray(PIECE_BYTES))
+                    flush()
+                    awaitCancellation()
+                }
+
+            end.shouldBeCutWith(savedBytes = PIECE_BYTES)
+        }
+
         test("a download that waits for playback longer than a quiet connection may last goes on afterwards") {
             var waits = 1
             val end =
