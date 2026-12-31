@@ -176,6 +176,25 @@ class EditsOutlastServerErrorsTest :
             }
         }
 
+        test("a connection that comes and goes tries a waiting edit again now and then, not every time") {
+            withDevice { device ->
+                device.server.wellAt = Long.MAX_VALUE
+                device.launchApp()
+                device.rename(TAG_ID, EDITED)
+                val _ = device.namesShownFor(14.seconds)
+                // Now it waits for a minute.
+                device.failuresOf(TAG_ID) shouldBe 3
+                val triesBefore = device.server.tries
+
+                repeat(10) {
+                    device.reconnect()
+                    val _ = device.namesShownFor(2.seconds)
+                }
+
+                device.server.tries shouldBe triesBefore + 1
+            }
+        }
+
         test("stopping the app's sync ends an edit's second try too") {
             withDevice { device ->
                 device.server.wellAt = 1.seconds.inWholeMilliseconds

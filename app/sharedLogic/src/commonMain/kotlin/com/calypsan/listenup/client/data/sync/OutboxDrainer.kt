@@ -3,12 +3,15 @@ package com.calypsan.listenup.client.data.sync
 import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -16,7 +19,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.launch
@@ -25,13 +27,19 @@ import kotlinx.coroutines.supervisorScope
 private val logger = KotlinLogging.logger {}
 
 /**
+ * How long after trying the edits that wait out a server error because of a new connection another new connection
+ * lets them wait. A connection that comes and goes would otherwise send every one of them each time.
+ */
+private val GAP_BETWEEN_EARLY_TRIES = 30.seconds
+
+/**
  * Decides when the edits in [queue] are sent, and sends them. [SyncEngine] starts and stops it.
  *
  * It drains when:
  *
  *  1. The connection state turns to [ConnectionState.Connected]. The queue may hold ops that landed while offline
  *     (or before sign-in completed). A new connection is also reason to think that the server is well again, so ops
- *     waiting out a failure are tried now too.
+ *     waiting out a failure are tried now too, but not more often than [GAP_BETWEEN_EARLY_TRIES].
  *  2. A new op is enqueued, connected or not: see [canReachServer].
  *  3. The server said what it supports ([serverAnswers]), which lets go the edits held back until it did.
  *  4. An op the server answered with an error is due again ([PendingOperationQueue.observeNextRetry]).
@@ -72,6 +80,7 @@ internal class OutboxDrainer(
             scope.launch {
                 supervisorScope {
                     launch { drainOnConnections(hearsConnections) }
+                    launch { serverAnswers.collect { drain() } }
                     launch { drainOnEnqueues(hearsEnqueues) }
                     launch { drainOnRetries() }
                     launch { drainOnReachable(hearsReachability) }
@@ -85,8 +94,19 @@ internal class OutboxDrainer(
     /** Stop following what it drains on, handing back the job so the caller can cancel it. */
     fun detach(): Job? = job.also { job = null }
 
-    private suspend fun drainOnConnections(isListening: CompletableDeferred<Unit>) {
-        val connected =
+    private suspend fun drainOnConnections(isListening: CompletableDeferred<Unit>) =
+        supervisorScope {
+            // Holds one, so a connection that comes during the gap has the waiting ops tried when it is over.
+            val connections = Channel<Unit>(Channel.CONFLATED)
+            val isInGap = MutableStateFlow(false)
+            launch {
+                for (connection in connections) {
+                    isInGap.value = true
+                    drain(ignoringWaits = true)
+                    delay(GAP_BETWEEN_EARLY_TRIES)
+                    isInGap.value = false
+                }
+            }
             state
                 .observe()
                 .onSubscription { isListening.complete(Unit) }
@@ -97,8 +117,12 @@ internal class OutboxDrainer(
                 .map { it.connection is ConnectionState.Connected }
                 .distinctUntilChanged()
                 .filter { it }
-        merge(connected.map { true }, serverAnswers.map { false }).collect { drain(ignoringWaits = it) }
-    }
+                .collect {
+                    val needsPlainDrain = isInGap.value
+                    connections.trySend(Unit)
+                    if (needsPlainDrain) drain()
+                }
+        }
 
     private suspend fun drainOnEnqueues(isListening: CompletableDeferred<Unit>) {
         queue
