@@ -219,6 +219,7 @@
 				Features/Profiles/PinSetupObserver.swift,
 				Features/Profiles/ProfileValues.swift,
 				Features/Profiles/ProfileWords.swift,
+				Features/Profiles/SignOutObserver.swift,
 				Features/Search/SearchQueryLength.swift,
 				Features/SeriesDetail/SeriesHierarchyText.swift,
 				Features/ServerSetup/ServerConnectViewModelWrapper.swift,

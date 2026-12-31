@@ -1145,6 +1145,9 @@ ShortcutAction
 ShortcutActionManager
 ShortcutAction_SealedType
 SignInDecision
+SignOut
+SignOutStep
+SignOutStep_SealedType
 SleepCountdowns
 SleepTimerChoices
 SleepTimerManager

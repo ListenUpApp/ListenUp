@@ -514,6 +514,25 @@ class SharedDeviceTest :
                 }
             }
 
+            test("what can't be sent stops a sign-out before anything is put away, unless it is confirmed") {
+                runTest {
+                    val app = FakeDevice(this).shared()
+                    app.accounts.getValue("anna").unsent = true
+                    app.steps.clear()
+
+                    app.device.signOut() shouldBe DeviceAnswer.UnsentChanges
+
+                    app.steps.shouldBeEmpty()
+                    app.device.stage.value shouldBe DeviceStage.Library(annasHome)
+                    app.accounts.getValue("anna").signedOut shouldBe false
+                    app.registry.profiles().size shouldBe 2
+
+                    app.device.signOut(evenIfUnsent = true) shouldBe DeviceAnswer.Done
+                    app.accounts.getValue("anna").signedOut shouldBe true
+                    app.registry.profiles().map { it.home } shouldContainExactly [bensHome]
+                }
+            }
+
             test("once the last person is gone the device starts afresh, with nobody signed in") {
                 runTest {
                     val app = FakeDevice(this).shared()

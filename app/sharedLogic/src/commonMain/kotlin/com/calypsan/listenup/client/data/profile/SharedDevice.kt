@@ -418,13 +418,17 @@ internal class SharedDevice(
 
     // region Leaving
 
-    /** Signs out whoever's library is open and takes their profile off this device. Everyone else stays. */
-    suspend fun signOut(): DeviceAnswer =
+    /**
+     * Signs out whoever's library is open and takes their profile off this device. Everyone else stays. What hasn't
+     * reached the server is sent first. If that fails the library stays open as it is, unless [evenIfUnsent].
+     */
+    suspend fun signOut(evenIfUnsent: Boolean = false): DeviceAnswer =
         alone {
             val open = stage.value as? DeviceStage.Library ?: return@alone DeviceAnswer.NotNow
+            val account = graphs.account()
+            if (!evenIfUnsent && !account.sendUnsent()) return@alone DeviceAnswer.UnsentChanges
             stage.value = DeviceStage.Moving
             ui.leave()
-            val account = graphs.account()
             account.server()?.let(registry::rememberServer)
             account.signOut()
             graphs.close()

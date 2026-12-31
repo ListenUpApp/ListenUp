@@ -1,5 +1,9 @@
 package com.calypsan.listenup.client.navigation.entries
 
+import kotlinx.coroutines.CompletableDeferred
+import com.calypsan.listenup.client.design.PersonSigningOut
+import com.calypsan.listenup.client.design.UNSENT_TEXT
+import com.calypsan.listenup.client.design.UNSENT_TITLE
 import io.kotest.matchers.shouldBe
 import com.calypsan.listenup.client.presentation.profiles.LeaveToAdd
 import com.calypsan.listenup.client.design.LocalDeviceProfiles
@@ -49,6 +53,7 @@ class TvLibraryMessagesTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val calls = mutableListOf<String>()
+    private val person = PersonSigningOut(onSignedOut = { calls += "out" })
     private var readiness by mutableStateOf<LibraryReadiness>(LibraryReadiness.Ready)
 
     private fun show(content: @Composable () -> Unit) {
@@ -72,7 +77,7 @@ class TvLibraryMessagesTest {
 
     @Test
     fun `a server without a library sends for a computer, and can be asked again or left`() {
-        show { NoLibraryScreen(onTryAgain = { calls += "again" }, onSignOut = { calls += "out" }) }
+        show { NoLibraryScreen(onTryAgain = { calls += "again" }, signingOut = person.signingOut) }
         text("Finish setting up on a computer").assertIsDisplayed()
         text("Try again").assertIsFocused()
         picture("android-tv-no-library")
@@ -93,11 +98,11 @@ class TvLibraryMessagesTest {
                     firstName = "Ines",
                     device = "TV",
                     switchProfile = { calls += "switch" },
-                    signOut = {},
+                    signingOut = person.signingOut,
                     leaveToAdd = { LeaveToAdd.NOT_NOW },
                 )
             CompositionLocalProvider(LocalDeviceProfiles provides profiles) {
-                NoLibraryYet(readiness, onTryAgain = { calls += "again" }, onSignOut = { calls += "out" })
+                NoLibraryYet(readiness, onTryAgain = { calls += "again" }, signingOut = person.signingOut)
             }
         }
 
@@ -130,9 +135,52 @@ class TvLibraryMessagesTest {
         composeRule.activity.onBackPressedDispatcher.hasEnabledCallbacks() shouldBe false
     }
 
+    @Test
+    fun `what can't be sent is asked about before it is lost, and starts from the safe answer`() {
+        person.hasUnsent = true
+        show { NoLibraryScreen(onTryAgain = { calls += "again" }, signingOut = person.signingOut) }
+        press("Right", "OK")
+        text(UNSENT_TITLE).assertIsDisplayed()
+        text(UNSENT_TEXT).assertIsDisplayed()
+        text("Cancel").assertIsFocused()
+        press("OK")
+        text(UNSENT_TITLE).assertDoesNotExist()
+        text("Try again").assertIsFocused()
+        calls.shouldBeEmpty()
+
+        press("Right", "OK", "Right", "OK")
+        calls shouldContainExactly ["out"]
+    }
+
+    @Test
+    fun `Back from that question means Cancel, and doesn't lead to the others`() {
+        person.hasUnsent = true
+        readiness = LibraryReadiness.CheckFailed
+        showNoLibrary(isShared = true)
+        press("Right", "OK")
+        text(UNSENT_TITLE).assertIsDisplayed()
+        back()
+        text(UNSENT_TITLE).assertDoesNotExist()
+        text("Try again").assertIsFocused()
+        calls.shouldBeEmpty()
+    }
+
+    @Test
+    fun `while what is waiting is sent it says so, and a second press does nothing`() {
+        val answer = CompletableDeferred<Unit>()
+        person.answer = answer
+        show { NoLibraryScreen(onTryAgain = { calls += "again" }, signingOut = person.signingOut) }
+        press("Right", "OK")
+        text("Checking…").assertIsFocused()
+        press("OK")
+        answer.complete(Unit)
+        composeRule.waitForIdle()
+        calls shouldContainExactly ["out"]
+    }
+
     private fun showGate() =
         show {
-            TvLibraryGate(readiness, onTryAgain = { calls += "again" }, onSignOut = { calls += "out" }) {
+            TvLibraryGate(readiness, onTryAgain = { calls += "again" }, signingOut = person.signingOut) {
                 val focus = remember { FocusRequester() }
                 LaunchedEffect(Unit) { focus.requestFocus() }
                 RemoteButton("Middlemarch", onClick = { calls += "play" }, modifier = Modifier.focusRequester(focus))

@@ -54,7 +54,7 @@ struct SettingsObserverTests {
     // MARK: - State mapping
 
     private func makeObserver() -> SettingsObserver {
-        SettingsObserver(viewModel: Dependencies.shared.createSettingsViewModel(), stopPlayback: {})
+        SettingsObserver(viewModel: Dependencies.shared.createSettingsViewModel())
     }
 
     private let london = TimeZoneEntry(id: "Europe/London", city: "London", region: "Europe", offsetLabel: "GMT+0")

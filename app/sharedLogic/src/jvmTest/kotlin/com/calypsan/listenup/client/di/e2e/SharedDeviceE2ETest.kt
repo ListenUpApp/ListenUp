@@ -2,6 +2,8 @@ package com.calypsan.listenup.client.di.e2e
 
 import com.calypsan.listenup.api.dto.image.ImageFrame
 import com.calypsan.listenup.client.domain.repository.ProfileEditRepository
+import com.calypsan.listenup.client.presentation.auth.SignOut
+import com.calypsan.listenup.client.presentation.auth.SignOutStep
 import com.calypsan.listenup.client.presentation.auth.ForgotPasswordViewModel
 import com.calypsan.listenup.client.presentation.auth.ForgotPasswordUiState
 import com.calypsan.listenup.client.data.profile.newPinRecord
@@ -66,6 +68,7 @@ import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -444,6 +447,53 @@ class SharedDeviceE2ETest :
                 registry.profiles().size shouldBe 2
                 device.remove(ben, evenIfUnsent = true) shouldBe DeviceAnswer.Done
                 registry.profiles().size shouldBe 1
+            }
+        }
+
+        test("signing out asks before it loses what the server never took, and Cancel loses nothing") {
+            onSharedDevice(server.url) {
+                val ben = annaAndBenOn(server.url)
+                url = UNREACHABLE
+                device.open(ben, "2222") shouldBe DeviceAnswer.Done
+                current.changeTagline("Written on a train")
+                current.editsFailed(times = MAX_RETRYABLE_ATTEMPTS + 1)
+                val signOut = current.koin.get<SignOut>()
+
+                signOut.start()
+                signOut.step.first { it == SignOutStep.Asking }
+                signOut.cancel()
+                current.tagline() shouldBe "Written on a train"
+                current.koin.get<AuthSession>().getRefreshToken() shouldNotBe null
+
+                device.signOut() shouldBe DeviceAnswer.UnsentChanges
+                device.stage.value.shouldBeInstanceOf<DeviceStage.Library>()
+
+                signOut.start()
+                signOut.step.first { it == SignOutStep.Asking }
+                signOut.goAhead()
+                signOut.step.first { it == SignOutStep.Idle }
+                current.koin.get<AuthSession>().getRefreshToken() shouldBe null
+            }
+        }
+
+        test("signing out sends what is waiting first, however long its next try would be, and asks nothing") {
+            onSharedDevice(server.url) {
+                val ben = annaAndBenOn(server.url)
+                url = UNREACHABLE
+                device.open(ben, "2222") shouldBe DeviceAnswer.Done
+                current.changeTagline("Written on a train")
+                current.editsFailed(times = MAX_RETRYABLE_ATTEMPTS)
+                device.showList()
+
+                url = server.url
+                device.open(ben, "2222") shouldBe DeviceAnswer.Done
+                device.signOut() shouldBe DeviceAnswer.Done
+            }
+            ProfileDevice().use { elsewhere ->
+                elsewhere.use(ProfileHome.Original, server.url) {
+                    signIn("ben")
+                    awaitSyncedTagline("Written on a train")
+                }
             }
         }
 

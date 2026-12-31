@@ -29,7 +29,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
  *
  * ⛔ **An offender is a question, not a verdict.** Four shapes have turned out not to be gaps:
  * a **convenience overload** (`onResultClicked` *is* `onResultSelected`), a **different route to
- * the same capability** (`SettingsViewModel.signOut` vs `AuthGraph.signOut()`), a **function the
+ * the same capability**, a **function the
  * ViewModel calls itself** (`loadScanIssues`, from Retry), and a **building block covered by
  * wrappers** (`setBookOverride`, behind `selectBook`/`skipBook`). Plus the big one:
  *
@@ -299,8 +299,6 @@ private val EXCUSED =
         // iOS-only: its scope picker is single-select (a Swift Export bridging choice). Android
         // and web both use toggleTypeFilter.
         "SearchViewModel.setTypeFilter",
-        // Web signs out through AuthGraph.signOut() — see AuthGate.
-        "SettingsViewModel.signOut",
         // Android and iPhone call it on every return to the inbox, whose ViewModel outlives the trip to a
         // book. Web opens a new ViewModel on every visit, and that loads the issues when first observed;
         // Retry (`loadInboxBooks`, which web wires) and a finished scan load them again.

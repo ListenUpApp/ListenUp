@@ -192,13 +192,7 @@ fun SettingsScreen(
     var showSignOutDialog by remember { mutableStateOf(false) }
 
     if (showSignOutDialog) {
-        SignOutConfirmDialog(
-            onConfirm = {
-                viewModel.signOut()
-                showSignOutDialog = false
-            },
-            onDismiss = { showSignOutDialog = false },
-        )
+        SignOutConfirmDialog(alone = viewModel.signingOut, onDismiss = { showSignOutDialog = false })
     }
 
     val actions =

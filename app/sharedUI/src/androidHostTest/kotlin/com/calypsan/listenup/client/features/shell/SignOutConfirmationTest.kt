@@ -1,5 +1,12 @@
 package com.calypsan.listenup.client.features.shell
 
+import kotlinx.coroutines.CompletableDeferred
+import androidx.compose.ui.test.assertIsNotEnabled
+import com.calypsan.listenup.client.design.PersonSigningOut
+import com.calypsan.listenup.client.design.SIGN_OUT_ANYWAY
+import com.calypsan.listenup.client.design.UNSENT_TEXT
+import com.calypsan.listenup.client.design.UNSENT_TITLE
+import com.calypsan.listenup.client.design.components.UnsentChangesDialog
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
@@ -33,7 +40,7 @@ class SignOutConfirmationTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private var signOuts = 0
+    private val person = PersonSigningOut()
 
     @Test
     fun railLogoutAsksBeforeSigningOut() {
@@ -42,7 +49,7 @@ class SignOutConfirmationTest {
         composeRule.onNodeWithText("Logout").performClick()
 
         composeRule.onNodeWithText(SIGN_OUT_BODY).assertIsDisplayed()
-        signOuts shouldBe 0
+        person.signOuts shouldBe 0
     }
 
     @Test
@@ -52,7 +59,7 @@ class SignOutConfirmationTest {
         composeRule.onNode(hasText("Sign out") and hasClickAction()).performClick()
 
         composeRule.onNodeWithText(SIGN_OUT_BODY).assertIsDisplayed()
-        signOuts shouldBe 0
+        person.signOuts shouldBe 0
     }
 
     @Test
@@ -60,9 +67,10 @@ class SignOutConfirmationTest {
         setShell()
 
         composeRule.onNodeWithText("Logout").performClick()
-        composeRule.onNode(hasText("Sign out") and hasClickAction()).performClick()
+        signOutButton().performClick()
+        composeRule.waitForIdle()
 
-        signOuts shouldBe 1
+        person.signOuts shouldBe 1
         composeRule.onNodeWithText(SIGN_OUT_BODY).assertDoesNotExist()
     }
 
@@ -73,9 +81,74 @@ class SignOutConfirmationTest {
         composeRule.onNodeWithText("Logout").performClick()
         composeRule.onNodeWithText("Cancel").performClick()
 
-        signOuts shouldBe 0
+        person.signOuts shouldBe 0
         composeRule.onNodeWithText(SIGN_OUT_BODY).assertDoesNotExist()
     }
+
+    @Test
+    fun itStaysBusyWhileWhatIsWaitingIsSent() {
+        val answer = CompletableDeferred<Unit>()
+        person.answer = answer
+        setShell()
+
+        composeRule.onNodeWithText("Logout").performClick()
+        signOutButton().performClick()
+
+        composeRule.onNodeWithText(SIGN_OUT_BODY).assertIsDisplayed()
+        composeRule.onNodeWithText("Cancel").assertIsNotEnabled()
+        signOutButton().assertDoesNotExist()
+
+        answer.complete(Unit)
+        composeRule.waitForIdle()
+        person.signOuts shouldBe 1
+        composeRule.onNodeWithText(SIGN_OUT_BODY).assertDoesNotExist()
+        composeRule.onNodeWithText(UNSENT_TITLE).assertDoesNotExist()
+    }
+
+    @Test
+    fun whatCantBeSentIsAskedAboutBeforeItIsLost() {
+        person.hasUnsent = true
+        setShell()
+
+        composeRule.onNodeWithText("Logout").performClick()
+        signOutButton().performClick()
+
+        composeRule.onNodeWithText(SIGN_OUT_BODY).assertDoesNotExist()
+        composeRule.onNodeWithText(UNSENT_TITLE).assertIsDisplayed()
+        composeRule.onNodeWithText(UNSENT_TEXT).assertIsDisplayed()
+        person.signOuts shouldBe 0
+
+        composeRule.onNodeWithText(SIGN_OUT_ANYWAY).performClick()
+        composeRule.waitForIdle()
+        person.signOuts shouldBe 1
+        composeRule.onNodeWithText(UNSENT_TITLE).assertDoesNotExist()
+    }
+
+    @Test
+    fun cancellingTheSecondQuestionStaysSignedInAndItAsksAgainNextTime() {
+        person.hasUnsent = true
+        setShell()
+
+        repeat(2) {
+            composeRule.onNodeWithText("Logout").performClick()
+            signOutButton().performClick()
+            composeRule.onNodeWithText("Cancel").performClick()
+            composeRule.onNodeWithText(UNSENT_TITLE).assertDoesNotExist()
+        }
+
+        person.signOuts shouldBe 0
+    }
+
+    @Test
+    fun theQuestionIsStillThereOnceTheScreenIsBuiltAgain() {
+        person.hasUnsent = true
+        person.signingOut.start()
+        setShell()
+
+        composeRule.onNodeWithText(UNSENT_TITLE).assertIsDisplayed()
+    }
+
+    private fun signOutButton() = composeRule.onNode(hasText("Sign out") and hasClickAction())
 
     private fun setShell(avatarMenuOpen: Boolean = false) {
         composeRule.setContent {
@@ -97,7 +170,8 @@ class SignOutConfirmationTest {
                         onSignOutRequest = signOutConfirmation::request,
                     )
                 }
-                SignOutConfirmationHost(signOutConfirmation, onSignOut = { signOuts++ })
+                SignOutConfirmationHost(signOutConfirmation, person.signingOut)
+                UnsentChangesDialog(person.signingOut)
             }
         }
     }

@@ -91,6 +91,7 @@ fun WebAppRoot(
     onToast: (String) -> Unit,
     onActionToast: ShowActionToast,
     onSignOut: () -> Unit,
+    isSigningOut: Boolean = false,
 ) {
     var collapsed by remember { mutableStateOf(false) }
     // Starts false so a member never sees the entry flash; an admin's entry appears the moment
@@ -175,6 +176,7 @@ fun WebAppRoot(
                     isAdmin = isAdmin,
                     sync = { SyncIndicatorButton(state = syncState, now = now, onRefresh = sync.onRefresh) },
                     onSignOut = onSignOut,
+                    isSigningOut = isSigningOut,
                     onOpenProfile = openProfile,
                     account = account,
                 )
@@ -190,6 +192,7 @@ fun WebAppRoot(
                 morph = morph,
                 playingReturn = playingReturn,
                 onSignOut = onSignOut,
+                isSigningOut = isSigningOut,
                 onOpenProfile = openProfile,
                 account = account,
             )
@@ -302,6 +305,7 @@ private fun ShellPhoneTopBar(
     isAdmin: Boolean,
     sync: @Composable () -> Unit,
     onSignOut: () -> Unit,
+    isSigningOut: Boolean,
     onOpenProfile: (() -> Unit)?,
     account: AccountIdentity?,
 ) {
@@ -314,6 +318,7 @@ private fun ShellPhoneTopBar(
         account = {
             AccountMenu(
                 onSignOut = onSignOut,
+                isSigningOut = isSigningOut,
                 onOpenProfile = onOpenProfile,
                 account = account,
                 destinations =
@@ -357,6 +362,7 @@ private fun ShellAccount(
     morph: MorphController,
     playingReturn: PlayingReturn,
     onSignOut: () -> Unit,
+    isSigningOut: Boolean,
     onOpenProfile: (() -> Unit)?,
     account: AccountIdentity?,
 ) {
@@ -376,7 +382,12 @@ private fun ShellAccount(
             onDispose { detach?.invoke() }
         }
     }) {
-        AccountMenu(onSignOut = onSignOut, onOpenProfile = onOpenProfile, account = account)
+        AccountMenu(
+            onSignOut = onSignOut,
+            isSigningOut = isSigningOut,
+            onOpenProfile = onOpenProfile,
+            account = account,
+        )
     }
 }
 

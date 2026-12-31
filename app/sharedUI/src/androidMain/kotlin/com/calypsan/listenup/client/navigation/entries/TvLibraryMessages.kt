@@ -1,8 +1,16 @@
 package com.calypsan.listenup.client.navigation.entries
 
+import com.calypsan.listenup.client.presentation.auth.SignOut
+import com.calypsan.listenup.client.presentation.auth.SignOutStep
+import com.calypsan.listenup.client.design.signingOutOr
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import listenup.composeapp.generated.resources.common_cancel
+import listenup.composeapp.generated.resources.profiles_checking
+import listenup.composeapp.generated.resources.common_sign_out_unsent_title
+import listenup.composeapp.generated.resources.common_sign_out_unsent_text
+import listenup.composeapp.generated.resources.common_sign_out_unsent_confirm
 import com.calypsan.listenup.client.design.util.PlatformBackHandler
 import com.calypsan.listenup.client.design.LocalDeviceProfiles
-import com.calypsan.listenup.client.design.signOutOr
 import listenup.composeapp.generated.resources.startup_setup_check_failed_title
 import listenup.composeapp.generated.resources.startup_setup_check_failed_message
 import com.calypsan.listenup.client.presentation.startup.LibraryReadiness
@@ -31,24 +39,24 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun NoLibraryScreen(
     onTryAgain: () -> Unit,
-    onSignOut: () -> Unit,
+    signingOut: SignOut,
 ) = NoWayInScreen(
     title = stringResource(Res.string.tv_no_library),
     text = stringResource(Res.string.tv_no_library_text),
     onTryAgain = onTryAgain,
-    onSignOut = onSignOut,
+    signingOut = signingOut,
 )
 
 /** A television that couldn't find out whether its administrator has made a library, with none of it here to show. */
 @Composable
 internal fun LibraryCheckFailedScreen(
     onTryAgain: () -> Unit,
-    onSignOut: () -> Unit,
+    signingOut: SignOut,
 ) = NoWayInScreen(
     title = stringResource(Res.string.startup_setup_check_failed_title),
     text = stringResource(Res.string.startup_setup_check_failed_message),
     onTryAgain = onTryAgain,
-    onSignOut = onSignOut,
+    signingOut = signingOut,
 )
 
 /** What a television shows instead of choosing folders, for as long as [readiness] hasn't found a library. */
@@ -56,14 +64,14 @@ internal fun LibraryCheckFailedScreen(
 internal fun NoLibraryYet(
     readiness: LibraryReadiness,
     onTryAgain: () -> Unit,
-    onSignOut: () -> Unit,
+    signingOut: SignOut,
 ) {
     Box(Modifier.keysWait(isWaiting = readiness is LibraryReadiness.Checking)) {
         // Asking again can fail as well.
         if (readiness is LibraryReadiness.CheckFailed) {
-            LibraryCheckFailedScreen(onTryAgain = onTryAgain, onSignOut = onSignOut)
+            LibraryCheckFailedScreen(onTryAgain = onTryAgain, signingOut = signingOut)
         } else {
-            NoLibraryScreen(onTryAgain = onTryAgain, onSignOut = onSignOut)
+            NoLibraryScreen(onTryAgain = onTryAgain, signingOut = signingOut)
         }
     }
 }
@@ -82,7 +90,7 @@ private fun Modifier.keysWait(isWaiting: Boolean): Modifier = onPreviewKeyEvent 
 internal fun TvLibraryGate(
     readiness: LibraryReadiness,
     onTryAgain: () -> Unit,
-    onSignOut: () -> Unit,
+    signingOut: SignOut,
     library: @Composable () -> Unit,
 ) {
     val isOpen = readiness is LibraryReadiness.Ready || readiness is LibraryReadiness.Populating
@@ -92,7 +100,7 @@ internal fun TvLibraryGate(
         if (readiness is LibraryReadiness.CheckFailed) wasOpen = false
     }
     if (readiness is LibraryReadiness.CheckFailed) {
-        LibraryCheckFailedScreen(onTryAgain = onTryAgain, onSignOut = onSignOut)
+        LibraryCheckFailedScreen(onTryAgain = onTryAgain, signingOut = signingOut)
     } else if (isOpen || wasOpen) {
         Box(Modifier.keysWait(isWaiting = !isOpen)) { library() }
     }
@@ -101,18 +109,54 @@ internal fun TvLibraryGate(
 /**
  * Why there is no library to show on a television: asking again comes first, and signing out is the way elsewhere. Back
  * leads to the others this television is shared with, where there are any.
+ *
+ * @param signingOut Signs them out of a television of their own. See [signingOutOr].
  */
 @Composable
 private fun NoWayInScreen(
     title: String,
     text: String,
     onTryAgain: () -> Unit,
-    onSignOut: () -> Unit,
+    signingOut: SignOut,
 ) {
     val profiles = LocalDeviceProfiles.current
+    val leaving = profiles.signingOutOr(alone = signingOut)
+    val step by leaving.step.collectAsStateWithLifecycle()
     PlatformBackHandler(enabled = profiles?.isShared == true) { profiles?.run { switchProfile() } }
+    if (step.isQuestion) {
+        UnsentChangesQuestion(leaving, isBusy = step.isBusy)
+        return
+    }
+    val isBusy = step == SignOutStep.Working
     RoomMessage(title = title, texts = [text]) {
         MainButton(stringResource(Res.string.common_try_again), onClick = onTryAgain)
-        QuietButton(stringResource(Res.string.common_sign_out), onClick = profiles.signOutOr(alone = onSignOut))
+        QuietButton(
+            text = stringResource(if (isBusy) Res.string.profiles_checking else Res.string.common_sign_out),
+            onClick = leaving::start,
+            enabled = !isBusy,
+        )
+    }
+}
+
+/** Whether to lose what the server hasn't got. The answer that changes nothing comes first, and Back gives it too. */
+@Composable
+private fun UnsentChangesQuestion(
+    signingOut: SignOut,
+    isBusy: Boolean,
+) {
+    PlatformBackHandler(enabled = true, onBack = signingOut::cancel)
+    RoomMessage(
+        title = stringResource(Res.string.common_sign_out_unsent_title),
+        texts = [stringResource(Res.string.common_sign_out_unsent_text)],
+    ) {
+        MainButton(stringResource(Res.string.common_cancel), onClick = signingOut::cancel)
+        QuietButton(
+            text =
+                stringResource(
+                    if (isBusy) Res.string.profiles_checking else Res.string.common_sign_out_unsent_confirm,
+                ),
+            onClick = signingOut::goAhead,
+            enabled = !isBusy,
+        )
     }
 }
