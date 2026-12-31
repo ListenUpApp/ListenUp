@@ -72,6 +72,18 @@ struct EngineInstructionOrderTests {
         #expect(harness.coordinator.engineBook == nil)
     }
 
+    @Test("The stop that sign-out waits for says when the engine is unloaded")
+    func stopAndReport() async throws {
+        let harness = PlayerHarness()
+        await harness.loadAndStart("b1")
+
+        await harness.run(.stopAndReport)
+
+        #expect(await harness.engine.didUnload)
+        #expect(harness.facts.unloadedCount == 1)
+        #expect(harness.coordinator.engineBook == nil)
+    }
+
     @Test("Stop records the pause and saves the place before it unloads the book")
     func stopRecordsThePlace() async throws {
         let harness = PlayerHarness()

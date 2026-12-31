@@ -50,6 +50,7 @@ private class LogoutFixture {
     fun build(
         playerSession: PlayerSession? = null,
         sendHeldFinish: suspend () -> Unit = {},
+        stopPlayback: suspend () -> Unit = {},
     ): LogoutUseCase =
         LogoutUseCase(
             authRepository = authRepository,
@@ -63,6 +64,7 @@ private class LogoutFixture {
             profilePin = profilePin,
             playerSession = playerSession,
             sendHeldFinish = sendHeldFinish,
+            stopPlayback = stopPlayback,
         )
 }
 
@@ -113,6 +115,21 @@ class LogoutUseCaseTest :
                 sent shouldBe 1
                 useCase.logoutLocally()
                 sent shouldBe 2
+            }
+        }
+
+        test("what plays has stopped before the session is revoked") {
+            runTest {
+                val fixture = createFixture()
+                var isPlaying = true
+                everySuspend { fixture.authRepository.logout() } calls {
+                    isPlaying shouldBe false
+                    AppResult.Success(Unit)
+                }
+
+                fixture.build(stopPlayback = { isPlaying = false })()
+
+                verifySuspend { fixture.authRepository.logout() }
             }
         }
 

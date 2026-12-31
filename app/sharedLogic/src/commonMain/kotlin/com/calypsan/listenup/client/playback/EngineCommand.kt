@@ -50,4 +50,7 @@ sealed interface EngineCommand {
 
     /** Stop, unload and deactivate the audio session. */
     data object Stop : EngineCommand
+
+    /** [Stop], answered with [NativePlayerEngine.onUnloaded] once it is done. */
+    data object StopAndReport : EngineCommand
 }

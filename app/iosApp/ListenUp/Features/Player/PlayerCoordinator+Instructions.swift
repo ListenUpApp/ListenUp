@@ -21,6 +21,7 @@ extension PlayerCoordinator {
         case let .setBoost(db, isReset): if isReset { resetBoost(defaultDb: db) } else { setBoost(db) }
         case .setVolume(let volume): await engine.setVolume(volume)
         case .stop: await stopEngine()
+        case .stopAndReport: await stop()
         }
     }
 

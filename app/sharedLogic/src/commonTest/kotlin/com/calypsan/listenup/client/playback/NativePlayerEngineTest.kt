@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.playback
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.currentTime
 import app.cash.turbine.test
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
@@ -103,6 +105,49 @@ class NativePlayerEngineTest :
                         awaitItem() shouldBe EngineCommand.Pause
                         awaitItem() shouldBe EngineCommand.Stop
                     }
+                    engine.loadedBookId.value shouldBe null
+                } finally {
+                    scope.cancel()
+                }
+            }
+        }
+
+        test("a stop that is waited for ends when Swift has let go of the audio") {
+            runTest {
+                val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
+                try {
+                    val engine = NativePlayerEngine(prepare = { id, _ -> AppResult.Success(preparedPlaybackFor(id.value)) }, scope = scope)
+                    engine.load(BookId("a"), start = PlaybackStart.Resume)
+                    engine.commands.test {
+                        awaitItem()
+                        val stopping = async { engine.stopAndWait() }
+                        awaitItem() shouldBe EngineCommand.StopAndReport
+                        runCurrent()
+                        stopping.isActive shouldBe true
+
+                        engine.onUnloaded(generation = 1)
+                        runCurrent()
+                        stopping.isCompleted shouldBe true
+                        engine.loadedBookId.value shouldBe null
+                        cancelAndIgnoreRemainingEvents()
+                    }
+                } finally {
+                    scope.cancel()
+                }
+            }
+        }
+
+        test("a stop that Swift never answers is waited for three seconds, and one with no book not at all") {
+            runTest {
+                val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
+                try {
+                    val engine = NativePlayerEngine(prepare = { id, _ -> AppResult.Success(preparedPlaybackFor(id.value)) }, scope = scope)
+                    engine.stopAndWait()
+                    currentTime shouldBe 0L
+
+                    engine.load(BookId("a"), start = PlaybackStart.Resume)
+                    engine.stopAndWait()
+                    currentTime shouldBe 3_000L
                     engine.loadedBookId.value shouldBe null
                 } finally {
                     scope.cancel()

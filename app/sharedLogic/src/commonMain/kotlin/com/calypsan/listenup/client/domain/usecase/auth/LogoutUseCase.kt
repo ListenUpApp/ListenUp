@@ -41,10 +41,14 @@ open class LogoutUseCase(
     private val profilePin: ProfilePinRepository,
     private val playerSession: PlayerSession? = null,
     private val sendHeldFinish: suspend () -> Unit = {},
+    /** Returns once nothing plays any more, where [playbackStateProvider] only asks for that. */
+    private val stopPlayback: suspend () -> Unit = {},
 ) {
     open suspend operator fun invoke() {
         // While this is still their session: what they marked as finished is theirs.
         sendWhatTheyMarked()
+        // A stream must not go on asking with a session that has ended.
+        stopPlayback()
         if (mayBeSignedIn()) {
             authRepository
                 .logout()

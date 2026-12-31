@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.client.playback.NativePlayerEngine
 import com.calypsan.listenup.api.AuthServiceAuthed
 import com.calypsan.listenup.api.AuthServicePublic
 import com.calypsan.listenup.api.InviteService
@@ -291,6 +292,7 @@ internal val clientAuthModule: Module
                     profilePin = get(),
                     playerSession = getOrNull<PlayerSession>(),
                     sendHeldFinish = { sendHeldFinish(koin) },
+                    stopPlayback = { koin.getOrNull<NativePlayerEngine>()?.stopAndWait() },
                 )
             }
         }
