@@ -214,7 +214,8 @@ class BrowseTreeProvider(
         return downloadRepository
             .observeDownloadedBooks()
             .first()
-            .filterNot { BookId(it.bookId) in heldIds }
+            // A deleted book's download stays listed in storage, to be removed there; here it can't be played.
+            .filter { BookId(it.bookId) !in heldIds && bookRepository.observeIsBookLive(it.bookId).first() }
             .take(MAX_ITEMS_PER_LEVEL)
             .map { book -> createBookMediaItem(bookId = book.bookId, title = book.title, subtitle = null) }
     }
