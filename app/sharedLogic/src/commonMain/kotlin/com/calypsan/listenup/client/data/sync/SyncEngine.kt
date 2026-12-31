@@ -866,7 +866,9 @@ internal class SyncEngine(
     /** Stop the firehose and wait until the frame collector is fully cancelled. Used by tests and deterministic shutdown paths. */
     suspend fun stopAndJoin() {
         startMutex.withLock {
-            val engine = engineJob
+            // First, and to its end: until then the start-up may still set up the collectors stopped below.
+            engineJob?.cancelAndJoin()
+            engineJob = null
             val collector = frameCollectorJob
             val depth = queueDepthJob
             val deadLetters = deadLetterCountJob
@@ -874,7 +876,6 @@ internal class SyncEngine(
             val authGateJob = authGate.detach()
             val outboxJob = outbox.detach()
             val healDrain = healDrainJob
-            engineJob = null
             currentUser = null
             currentUserStarted = false
             frameCollectorJob = null
@@ -882,7 +883,6 @@ internal class SyncEngine(
             deadLetterCountJob = null
             reconnectRefreshJob = null
             healDrainJob = null
-            engine?.cancelAndJoin()
             collector?.cancelAndJoin()
             outboxJob?.cancelAndJoin()
             depth?.cancelAndJoin()
