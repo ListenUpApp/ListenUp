@@ -1,0 +1,170 @@
+package com.calypsan.listenup.client.data.sync
+
+import com.calypsan.listenup.client.domain.model.AuthState
+import com.calypsan.listenup.client.domain.repository.NetworkMonitor
+import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onSubscription
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
+
+private val logger = KotlinLogging.logger {}
+
+/**
+ * Decides when the edits in [queue] are sent, and sends them. [SyncEngine] starts and stops it.
+ *
+ * It drains when:
+ *
+ *  1. The connection state turns to [ConnectionState.Connected]. The queue may hold ops that landed while offline
+ *     (or before sign-in completed). A new connection is also reason to think that the server is well again, so ops
+ *     waiting out a failure are tried now too.
+ *  2. A new op is enqueued, connected or not: see [canReachServer].
+ *  3. The server said what it supports ([serverAnswers]), which lets go the edits held back until it did.
+ *  4. An op the server answered with an error is due again ([PendingOperationQueue.observeNextRetry]).
+ */
+internal class OutboxDrainer(
+    private val queue: PendingOperationQueue,
+    private val state: SyncEngineState,
+    private val networkMonitor: NetworkMonitor,
+    private val authState: StateFlow<AuthState>,
+    private val serverAnswers: Flow<Unit>,
+    private val drainReconciler: DrainReconciler,
+    private val scope: CoroutineScope,
+) {
+    private var job: Job? = null
+
+    /**
+     * Whether a drain can get anywhere: the device is online and has a usable session, whatever the sync firehose is
+     * doing. The outbox pushes over the RPC/request transport, which is independent of the inbound firehose stream,
+     * so a new op must drain whenever the device is online, even while the firehose is down (its reconnect loop, an
+     * outage). With a lapsed session every op would be refused, and another server may be answering at the address:
+     * the ops stay queued until the session goes on.
+     */
+    fun canReachServer(): Boolean = networkMonitor.isOnline() && authState.value is AuthState.Authenticated
+
+    /**
+     * Follows what the class says it drains on, unless it does already. Suspends until it hears connections and
+     * enqueues, so an op enqueued right after this returns is reliably sent.
+     */
+    suspend fun ensureRunning() {
+        if (job?.isActive == true) return
+        val hearsConnections = CompletableDeferred<Unit>()
+        val hearsEnqueues = CompletableDeferred<Unit>()
+        job =
+            scope.launch {
+                supervisorScope {
+                    launch { drainOnConnections(hearsConnections) }
+                    launch { drainOnEnqueues(hearsEnqueues) }
+                    launch { drainOnRetries() }
+                }
+            }
+        hearsConnections.await()
+        hearsEnqueues.await()
+    }
+
+    /** Stop following what it drains on, handing back the job so the caller can cancel it. */
+    fun detach(): Job? = job.also { job = null }
+
+    private suspend fun drainOnConnections(isListening: CompletableDeferred<Unit>) {
+        val connected =
+            state
+                .observe()
+                .onSubscription { isListening.complete(Unit) }
+                // Collapse to a Boolean transition before distinctUntilChanged. Each delivered sync frame produces a
+                // fresh `Connected(lastEventId=X)` value; data-class equality treats `Connected(1)` and `Connected(2)`
+                // as distinct, so `distinctUntilChanged` on the raw connection would let every frame through and
+                // schedule a drain per frame: a DB walk per sync event.
+                .map { it.connection is ConnectionState.Connected }
+                .distinctUntilChanged()
+                .filter { it }
+        val answered = serverAnswers.filter { canReachServer() }
+        merge(connected.map { true }, answered.map { false }).collect { drain(ignoringWaits = it) }
+    }
+
+    private suspend fun drainOnEnqueues(isListening: CompletableDeferred<Unit>) {
+        queue
+            .observeEnqueueSignal()
+            .onSubscription { isListening.complete(Unit) }
+            .drop(1) // the replayed current value: only enqueues from now on count
+            .filter { canReachServer() }
+            .collect { drain() }
+    }
+
+    private suspend fun drainOnRetries() {
+        // Each wave's answer replaces the one before it. The drain gets a coroutine of its own, or the answer it ends
+        // with would cancel it.
+        queue.observeNextRetry().collectLatest { wait ->
+            if (wait != null) {
+                delay(wait)
+                scope.launch { drain() }
+            }
+        }
+    }
+
+    /**
+     * Drain the outbox to empty in response to a single trigger (connect-up,
+     * enqueue, retry). A single [PendingOperationQueue.drain] wave dispatches
+     * only one op per (domain, entityId) group, so a per-entity backlog of N
+     * queued ops needs N waves to fully drain — loop immediately as long as a
+     * wave made progress ([DrainOutcome.madeProgress]) and more
+     * dispatchable ops remain beyond this wave's own retryable failures.
+     *
+     * Concurrent triggers (connect-up, enqueue, retry) coalesce because
+     * [PendingOperationQueue.drain] itself is safe by construction — it serializes internally on
+     * its own mutex, so no wrapping lock is needed here. What fails waits, each kind its own way:
+     *  - **Server-answered retryable failures** (5xx) wait as [RetrySchedule] says, and the timer in
+     *    [drainOnRetries] drains again when the first of them is due.
+     *  - **Parked failures** (unreachable / idempotent lost-response) start no timer. Trying a server
+     *    that is down over and over would cost the ops nothing but spin pointlessly; instead the
+     *    connection-up edge re-drives drain the instant the server is back.
+     *  Non-retryable failures stay flagged past `MAX_RETRYABLE_ATTEMPTS` and are silently skipped.
+     *
+     * @param ignoringWaits try the ops that are waiting out a failure too, once: see [PendingOperationQueue.drain].
+     */
+    suspend fun drain(ignoringWaits: Boolean = false) {
+        var isFirstWave = true
+        while (true) {
+            val outcome =
+                try {
+                    queue.drain(ignoringWaits = ignoringWaits && isFirstWave)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Re-throwing here would tear down the trigger collector
+                    // and silently stop all future drains. Log and continue —
+                    // a future trigger will re-attempt.
+                    logger.warn(e) { "Drain wave failed unexpectedly; will retry on next trigger" }
+                    return
+                }
+            isFirstWave = false
+            // Reconcile-on-drain-success: an entity whose optimistic write was INCOMPLETE (e.g. a
+            // new-by-name contributor that couldn't be linked offline) stayed stale because the
+            // entity-level anti-flicker shield DROPPED the server echo while this op was in flight,
+            // and the op is now gone. Targeted-fetch just-sent entities so the current server state
+            // lands promptly instead of waiting for the next lifecycle digest. Deliberately AFTER
+            // queue.drain() returns: fetchTransient serializes on catchUpMutex (a leaf lock), which
+            // must never be acquired while the queue's own drain mutex is held (non-inversion).
+            drainReconciler.reconcileSentEntities(outcome.sentEntities)
+            // Both this wave's server-answered retries AND its parked ops remain dispatchable (still
+            // failureCount <= MAX), so subtract both to decide whether genuinely fresh backlog remains. So do
+            // the ops held back behind one that is still queued: another wave now wouldn't get
+            // any further. The ones passed over because they are waiting themselves are no reason either.
+            val thisWavesUnsentButDispatchable =
+                outcome.retryableFailures + outcome.parkedFailures + outcome.heldBack + outcome.waiting
+            val backlogBeyondThisWavesFailures = outcome.remainingDispatchable > thisWavesUnsentButDispatchable
+            if (!outcome.madeProgress || !backlogBeyondThisWavesFailures) return
+        }
+    }
+}
