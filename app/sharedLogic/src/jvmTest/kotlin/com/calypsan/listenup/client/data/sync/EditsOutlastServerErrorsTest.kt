@@ -325,7 +325,7 @@ private class TroubledServer(
 
     override suspend fun catchUpAll(registry: ClientSyncDomainRegistry): AppResult<Unit> {
         pulls++
-        val tags = registry.lookup("tags") as SyncDomainHandler<*>
+        val tags = registry.lookup("tags") ?: error("Tags aren't synced")
         for ([id, name] in names) apply(tags, id, name)
         return AppResult.Success(Unit)
     }

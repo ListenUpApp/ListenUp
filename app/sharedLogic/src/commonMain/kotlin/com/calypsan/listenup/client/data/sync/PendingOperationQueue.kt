@@ -543,7 +543,13 @@ internal class PendingOperationQueue(
         channel: OutboxChannel<*>,
         entityId: String,
         op: OpKind,
-    ): String? = dao.latestQueuedPayload(channel.name, entityId, op.wire, maxAttempts = SET_ASIDE)
+    ): String? =
+        dao.latestQueuedPayload(
+            domainName = channel.name,
+            entityId = entityId,
+            opType = op.wire,
+            maxAttempts = SET_ASIDE,
+        )
 
     /**
      * Takes back the [op] for ([channel], [entityId]) if the server never accepted it, running [alongside]
@@ -749,9 +755,9 @@ internal class PendingOperationQueue(
             val startedAt = nowMillis()
             val justEdited = editedSinceLastWave.getAndUpdate { emptySet() }
             val [waiting, ops] =
-                dao.nextDispatchable(ownerUserId = owner).partition {
-                    val isTriedEarly = ignoringWaits || SentEntityRef(it.domainName, it.entityId) in justEdited
-                    !isTriedEarly && retrySchedule.waitLeft(it, startedAt) > Duration.ZERO
+                dao.nextDispatchable(ownerUserId = owner).partition { op ->
+                    val isTriedEarly = ignoringWaits || SentEntityRef(op.domainName, op.entityId) in justEdited
+                    !isTriedEarly && retrySchedule.waitLeft(op, startedAt) > Duration.ZERO
                 }
             var sent = 0
             var dropped = 0

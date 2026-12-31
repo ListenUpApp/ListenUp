@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onSubscription
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 
@@ -85,7 +86,7 @@ internal class OutboxDrainer(
                     launch { serverAnswers.collect { drain() } }
                     launch { drainOnEnqueues(hearsEnqueues) }
                     launch { drainOnRetries() }
-                    launch { for (request in requests) drain(ignoringWaits = true) }
+                    launch { requests.receiveAsFlow().collect { drain(ignoringWaits = true) } }
                     launch { drainOnReachable(hearsReachability) }
                 }
             }
@@ -106,13 +107,13 @@ internal class OutboxDrainer(
         supervisorScope {
             // Holds one, so a connection that comes during the gap has the waiting ops tried when it is over.
             val connections = Channel<Unit>(Channel.CONFLATED)
-            val isInGap = MutableStateFlow(false)
+            val inGap = MutableStateFlow(false)
             launch {
-                for (connection in connections) {
-                    isInGap.value = true
+                connections.receiveAsFlow().collect {
+                    inGap.value = true
                     drain(ignoringWaits = true)
                     delay(GAP_BETWEEN_EARLY_TRIES)
-                    isInGap.value = false
+                    inGap.value = false
                 }
             }
             state
@@ -126,7 +127,7 @@ internal class OutboxDrainer(
                 .distinctUntilChanged()
                 .filter { it }
                 .collect {
-                    val needsPlainDrain = isInGap.value
+                    val needsPlainDrain = inGap.value
                     connections.trySend(Unit)
                     if (needsPlainDrain) drain()
                 }

@@ -70,7 +70,7 @@ internal class SyncEngine(
     // also spares the retry budget when the device is genuinely offline (no drain, no burned
     // attempts). Defaults to an always-online monitor so existing call sites that don't drive
     // connectivity (tests) need no change; production wires the live monitor.
-    private val networkMonitor: NetworkMonitor = AlwaysOnlineNetworkMonitor,
+    networkMonitor: NetworkMonitor = AlwaysOnlineNetworkMonitor,
     // The refreshed tier's router. The lifecycle-reconcile pass re-runs every refreshed domain's
     // declared refresh through it, so a dropped refresh trigger self-heals on the next foreground/reconnect
     // edge — derived from the catalog, no per-domain recovery wiring (Plan §6a).
@@ -84,10 +84,10 @@ internal class SyncEngine(
     // forced reconcile. Defaults to an always-authenticated flow (mirroring
     // AlwaysOnlineNetworkMonitor) so fixtures that don't exercise lapse gating need no change;
     // production wires the live AuthSession.authState via Koin.
-    private val authState: StateFlow<AuthState> = AlwaysAuthenticatedAuthState,
+    authState: StateFlow<AuthState> = AlwaysAuthenticatedAuthState,
     // Fires when the connected server has said what it supports, for the edits that waited to know. No default: an
     // engine that never hears it would keep those edits forever.
-    private val serverAnswers: Flow<Unit>,
+    serverAnswers: Flow<Unit>,
     private val lifecycleReconcileMinIntervalMs: Long = LIFECYCLE_RECONCILE_MIN_INTERVAL_MS,
 ) {
     private var frameCollectorJob: Job? = null
