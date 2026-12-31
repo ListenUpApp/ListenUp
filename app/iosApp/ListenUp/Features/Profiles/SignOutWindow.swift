@@ -3,8 +3,8 @@ import SwiftUI
 /// Puts what a sign-out shows in a window of its own, above whatever the app has open.
 ///
 /// The question comes the moment the server turns out to be away, while the dialog that began the sign-out may still be
-/// closing. SwiftUI presents one thing at a time, and an alert attached beside that dialog can be dropped. A window waits
-/// for nobody. `ErrorAlertWindow` is there for the same reason.
+/// closing. SwiftUI presents one thing at a time, and an alert attached beside that dialog can be dropped. A window
+/// waits for nobody. `ErrorAlertWindow` is there for the same reason.
 final class SignOutWindow {
     enum Shown: Equatable {
         /// Nothing can be changed any more that the server would never hear of.
@@ -118,8 +118,8 @@ private struct SignOutHost: ViewModifier {
 }
 
 extension View {
-    /// Asks, over whatever this window has open, whether to lose the changes that `signingOut` couldn't send. Apply once
-    /// per window.
+    /// Asks, over whatever this window has open, whether to lose the changes that `signingOut` couldn't send. Apply
+    /// once per window.
     ///
     /// - Parameters:
     ///   - isFrontWindow: With several windows, only the front one asks.
