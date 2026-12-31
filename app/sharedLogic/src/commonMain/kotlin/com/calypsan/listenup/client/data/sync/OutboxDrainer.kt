@@ -108,16 +108,17 @@ internal class OutboxDrainer(
             .collect { drain() }
     }
 
-    private suspend fun drainOnRetries() {
-        // Each wave's answer replaces the one before it. The drain gets a coroutine of its own, or the answer it ends
-        // with would cancel it.
-        queue.observeNextRetry().collectLatest { wait ->
-            if (wait != null) {
-                delay(wait)
-                scope.launch { drain() }
+    private suspend fun drainOnRetries() =
+        supervisorScope {
+            // Each wave's answer replaces the one before it. The drain gets a coroutine of its own, or the answer it
+            // ends with would cancel it; it belongs to this scope, so that detaching ends it too.
+            queue.observeNextRetry().collectLatest { wait ->
+                if (wait != null) {
+                    delay(wait)
+                    this@supervisorScope.launch { drain() }
+                }
             }
         }
-    }
 
     /** The drain sets the retry timer anew, so one that ran out in vain costs an op no more than the outage did. */
     private suspend fun drainOnReachable(isListening: CompletableDeferred<Unit>) {

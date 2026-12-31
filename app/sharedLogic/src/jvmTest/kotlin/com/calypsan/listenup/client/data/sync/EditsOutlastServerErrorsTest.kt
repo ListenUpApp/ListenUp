@@ -176,6 +176,22 @@ class EditsOutlastServerErrorsTest :
             }
         }
 
+        test("stopping the app's sync ends an edit's second try too") {
+            withDevice { device ->
+                device.server.wellAt = 1.seconds.inWholeMilliseconds
+                device.launchApp()
+                device.rename(TAG_ID, EDITED)
+                val _ = device.namesShownFor(1.seconds)
+                device.server.isSlow = true
+                val _ = device.namesShownFor(2.seconds)
+                device.server.isAnswering shouldBe true
+
+                device.stopSync()
+
+                device.server.isAnswering shouldBe false
+            }
+        }
+
         test("an edit the server never takes leaves the queue, holds up no other, and can still be sent by hand") {
             withDevice { device ->
                 device.server.wellAt = Long.MAX_VALUE
