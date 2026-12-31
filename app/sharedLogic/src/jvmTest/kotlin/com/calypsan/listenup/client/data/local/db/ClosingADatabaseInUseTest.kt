@@ -139,6 +139,16 @@ class ClosingADatabaseInUseTest :
             }
             next.close()
         }
+
+        test("a statement that fails to close keeps neither the others nor the connection open") {
+            val driver = StubbornDriver()
+            val connection = driver.guardedWhileClosing().open(":memory:")
+            repeat(3) { val _ = connection.prepare("SELECT 1") }
+
+            shouldThrow<SQLiteException> { connection.close() }
+
+            driver.closed shouldBe ["statement", "statement", "statement", "connection"]
+        }
     })
 
 private val series =
@@ -214,4 +224,31 @@ private class WatchedDriver : SQLiteDriver {
     ) {
         if (callsUnderWay.get() > 0) freedInUse += what else free()
     }
+}
+
+/** The real driver, whose statements close and then say they could not. */
+private class StubbornDriver : SQLiteDriver {
+    private val driver = BundledSQLiteDriver()
+    val closed = mutableListOf<String>()
+
+    override fun open(fileName: String): SQLiteConnection {
+        val connection = driver.open(fileName)
+        return object : SQLiteConnection by connection {
+            override fun prepare(sql: String): SQLiteStatement = stubborn(connection.prepare(sql))
+
+            override fun close() {
+                closed += "connection"
+                connection.close()
+            }
+        }
+    }
+
+    private fun stubborn(statement: SQLiteStatement) =
+        object : SQLiteStatement by statement {
+            override fun close() {
+                closed += "statement"
+                statement.close()
+                throw SQLiteException("could not close")
+            }
+        }
 }

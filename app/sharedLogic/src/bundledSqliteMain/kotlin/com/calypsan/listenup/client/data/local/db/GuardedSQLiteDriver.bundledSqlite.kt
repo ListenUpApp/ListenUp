@@ -40,12 +40,15 @@ private class GuardedConnection(
             GuardedStatement(connection.prepare(sql), lock, statements::remove).also { statements += it }
         }
 
-    /** Closes the statements first: SQLite keeps a connection, and its transaction, open for as long as one is left. */
+    /**
+     * Closes the statements first: SQLite keeps a connection, and its transaction, open for as long as one is left. All
+     * of them are closed, and the connection, before a failure to close one is passed on.
+     */
     override fun close() =
         synchronized(lock) {
             isClosed = true
-            statements.toList().forEach { it.close() }
-            connection.close()
+            val closings: List<() -> Unit> = statements.map { it::close } + connection::close
+            closings.map { close -> runCatching(close) }.forEach { it.getOrThrow() }
         }
 }
 
