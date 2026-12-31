@@ -2,7 +2,10 @@ package com.calypsan.listenup.client.data.sync
 
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.AuthError
+import com.calypsan.listenup.api.error.CollectionError
 import com.calypsan.listenup.api.error.InternalError
+import com.calypsan.listenup.api.error.ReadingOrderError
+import com.calypsan.listenup.api.error.ShelfError
 import com.calypsan.listenup.api.error.UnexpectedClientError
 import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.result.AppResult
@@ -23,6 +26,7 @@ import kotlin.uuid.Uuid
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +36,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -248,6 +253,11 @@ private fun AuthError.isAboutTheSession(): Boolean =
 private fun AppError.isRefusal(): Boolean =
     this !is TransportError || this is TransportError.Server4xx || this is TransportError.ServerTooOld
 
+/** Whether the server refused because the user may not do it, which sending it again can't change. */
+private fun AppError.isAboutPermission(): Boolean =
+    this is AuthError.PermissionDenied || this is ReadingOrderError.Forbidden ||
+        this is CollectionError.Forbidden || this is ShelfError.Forbidden
+
 /**
  * Classify a drain failure against the budget contract. Unreachable failures ([TransportError.NetworkUnavailable],
  * [TransportError.Timeout] — post-B1 these are connect/pre-send only) never got a server verdict, so they park.
@@ -405,6 +415,15 @@ internal class PendingOperationQueue(
      * [RETRY_AFTER_NO_ANSWER].
      */
     fun observeNextRetry(): Flow<Duration?> = nextRetry.asSharedFlow()
+
+    // Conflated: several edits refused in one wave are refused for the same reason, and that is worth saying once.
+    private val permissionRefusals = Channel<AppError>(Channel.CONFLATED)
+
+    /**
+     * The server's own words each time it gave up an edit because the user may not make it. What this device believed
+     * they may do is out of date then: see [PermissionRefusalWatcher], its one collector.
+     */
+    fun observePermissionRefusals(): Flow<AppError> = permissionRefusals.receiveAsFlow()
 
     // Ticks once per heal request so the engine sweeps the owed heals promptly. The heals themselves live in
     // Room (see [requestHeal]); this counter only wakes the sweep, and StateFlow's replay-on-subscribe makes
@@ -907,6 +926,9 @@ internal class PendingOperationQueue(
                         mayHaveLanded =
                             !provesNeverLanded(entity, error) && (entity.mayHaveLanded || !error.isRefusal()),
                     )
+                if (error.isAboutPermission()) {
+                    val _ = permissionRefusals.trySend(error)
+                }
                 FailedSend(disposition, setAside)
             }
         }

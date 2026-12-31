@@ -26,6 +26,7 @@ import com.calypsan.listenup.client.data.sync.PendingImageUploadScheduler
 import com.calypsan.listenup.client.data.sync.PendingOperationQueue
 import com.calypsan.listenup.client.data.connection.ConnectedServerAnswer
 import com.calypsan.listenup.client.data.sync.PendingOperationSender
+import com.calypsan.listenup.client.data.sync.PermissionRefusalWatcher
 import com.calypsan.listenup.client.data.sync.PresenceRefreshSignal
 import com.calypsan.listenup.client.data.sync.RpcSyncStreamClient
 import com.calypsan.listenup.client.data.sync.ServerOutboxEditFitter
@@ -388,6 +389,16 @@ internal val clientSyncModule =
                 networkMonitor = get(),
                 syncEngineState = get(),
                 serverAnswers = get<ConnectedServerAnswer>().answers,
+                errorBus = get(),
+                scope = get(qualifier = named(APP_SCOPE)),
+            ).apply { val _ = start() } // the watch job lives as long as the app scope
+        }
+
+        // Tells the user about an edit they may not make any more, and catches up on what they may.
+        single(createdAtStart = true) {
+            PermissionRefusalWatcher(
+                queue = get(),
+                userRepository = get(),
                 errorBus = get(),
                 scope = get(qualifier = named(APP_SCOPE)),
             ).apply { val _ = start() } // the watch job lives as long as the app scope

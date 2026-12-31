@@ -8,6 +8,7 @@ import com.calypsan.listenup.client.data.connection.ConnectionCoordinator
 import com.calypsan.listenup.client.data.connection.ConnectionEvidence
 import com.calypsan.listenup.client.data.push.PushRegistrar
 import com.calypsan.listenup.client.data.remote.ApiClientFactory
+import com.calypsan.listenup.client.data.sync.PermissionRefusalWatcher
 import com.calypsan.listenup.client.data.sync.domains.MirroredDomain
 import com.calypsan.listenup.client.data.auth.SessionParking
 import com.calypsan.listenup.client.domain.repository.AuthSession
@@ -18,6 +19,7 @@ import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.domain.repository.LocalPreferences
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.domain.repository.ServerConfig
+import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.domain.version.ClientIdentity
 import com.calypsan.listenup.core.error.ErrorBus
 import io.kotest.core.spec.style.FunSpec
@@ -65,6 +67,8 @@ import org.koin.test.verify.verify
  *    the resolved URL with its unauthenticated `verifyServer` to detect instance identity changes.
  *  - [ErrorBus] — owned by the main `Koin.kt` module; [ReconnectionSupervisor] surfaces an
  *    instance-changed signal through it.
+ *  - [UserRepository] — owned by the repository modules; [PermissionRefusalWatcher] asks it again what the user
+ *    may do.
  *  - [MirroredDomain] — Koin's verify special-cases a `List<T>` constructor parameter by
  *    checking the list's element type against the definition index; [SyncDomainCatalog]'s
  *    `mirrored: List<MirroredDomain<*>>` is populated by literal `listOf(...)` construction
@@ -102,6 +106,7 @@ class ClientSyncModuleVerifyTest :
                         Flow::class,
                         InstanceRepository::class,
                         ErrorBus::class,
+                        UserRepository::class,
                         Function1::class,
                         Function2::class,
                         Function3::class,
