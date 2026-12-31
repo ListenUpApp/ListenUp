@@ -10,6 +10,7 @@ import com.calypsan.listenup.client.domain.readingorder.UpNext
 import com.calypsan.listenup.client.domain.readingorder.savedPlaceOf
 import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.ListeningHistoryRepository
+import com.calypsan.listenup.client.domain.usecase.readingorder.Onward
 import com.calypsan.listenup.client.domain.usecase.readingorder.PartEnding
 import com.calypsan.listenup.client.domain.usecase.readingorder.PartEndingOffer
 import com.calypsan.listenup.client.domain.usecase.readingorder.PartEndingUseCase
@@ -143,19 +144,20 @@ class PlayingPartViewModel internal constructor(
                 if (ending.book == PartEndingOffer.MarkBookFinished) {
                     question.compareAndSet(null, BookQuestion.Asked(ended))
                 }
-            }.flatMapLatest { ending -> ending.next.withBook().map { ending to it } }
+            }.combine(question) { ending, question -> AnsweredEnding(ending, question) }
+            .distinctUntilChanged()
+            .flatMapLatest { answered -> answered.onward.next.withBook().map { answered to it } }
             .let { endings ->
                 combine(
                     flow = endings,
-                    flow2 = question,
-                    flow3 = session.partEndedWithTimer,
-                    flow4 = partsOnRecord.observeLastHeard(ended),
-                ) { [ending, next], question, isTimerUp, heard ->
+                    flow2 = session.partEndedWithTimer,
+                    flow3 = partsOnRecord.observeLastHeard(ended),
+                ) { [answered, next], isTimerUp, heard ->
                     PartEnded(
                         part = ended,
                         next = next,
-                        completedOrder = ending.completed,
-                        book = ending.offerFor(ended, question),
+                        completedOrder = answered.onward.completed,
+                        book = answered.ending.offerFor(ended, answered.question),
                         isTimerUp = isTimerUp,
                         listened = heard.since(ended.chosenAtMs),
                     )
@@ -371,7 +373,7 @@ class PlayingPartViewModel internal constructor(
     ) {
         when (val saved = partEnding.markBookFinished(marked.part.bookId, pressedAtMs)) {
             is AppResult.Success -> {
-                question.compareAndSet(marked, BookQuestion.Left(marked.part))
+                question.compareAndSet(marked, BookQuestion.Left(marked.part, isBookFinished = true))
             }
 
             is AppResult.Failure -> {
@@ -451,10 +453,24 @@ private sealed interface BookQuestion {
         override val part: PlayingPart,
     ) : BookQuestion
 
-    /** They left it, or their answer is saved. */
+    /** They left it, or their answer, that the book [isBookFinished], is saved. */
     data class Left(
         override val part: PlayingPart,
+        val isBookFinished: Boolean = false,
     ) : BookQuestion
+}
+
+/** The [ending] of a part, with what the reader said to its [question]. */
+private data class AnsweredEnding(
+    val ending: PartEnding,
+    val question: BookQuestion?,
+) {
+    /** What comes next. Their word that the book is finished counts before it is saved, and until that has been read. */
+    val onward: Onward
+        get() {
+            val isBookFinished = question is BookQuestion.Marked || (question as? BookQuestion.Left)?.isBookFinished == true
+            return if (isBookFinished) ending.onwardFromBook else ending.onward
+        }
 }
 
 private fun PartEnding.offerFor(

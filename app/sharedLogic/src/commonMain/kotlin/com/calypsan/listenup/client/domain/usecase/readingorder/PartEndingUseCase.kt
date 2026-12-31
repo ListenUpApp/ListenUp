@@ -4,11 +4,13 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
 import com.calypsan.listenup.client.domain.readingorder.BookStretch
-import com.calypsan.listenup.client.domain.readingorder.orderCompletedByPart
+import com.calypsan.listenup.client.domain.readingorder.JUST_FINISHED
 import com.calypsan.listenup.client.domain.readingorder.PartProgress
 import com.calypsan.listenup.client.domain.readingorder.UpNext
 import com.calypsan.listenup.client.domain.readingorder.nextAfterPart
+import com.calypsan.listenup.client.domain.readingorder.orderCompletedByPart
 import com.calypsan.listenup.client.domain.readingorder.partsCoverBook
+import com.calypsan.listenup.client.domain.readingorder.partsFinishedWith
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
 import com.calypsan.listenup.client.domain.repository.ReadingOrderRepository
@@ -25,13 +27,25 @@ import kotlinx.coroutines.flow.map
 /**
  * What the end of a part offers.
  *
- * @property next the entry to go on to, or null when the order has nothing left, or isn't followed.
+ * @property onward what the order goes on with.
+ * @property onwardFromBook the same once the reader says that the part's whole book is finished: the book and every
+ *   part of it are done with then, wherever they are in the order.
  * @property book what to do with the part's book, or null when there is nothing left to do with it.
- * @property completed the name of the order the reader follows that has nothing left after the part, or null.
  */
 internal data class PartEnding(
-    val next: UpNext?,
+    val onward: Onward,
+    val onwardFromBook: Onward,
     val book: PartEndingOffer?,
+)
+
+/**
+ * What comes after something in the orders the reader follows.
+ *
+ * @property next the entry to go on to, or null when the order has nothing left, or isn't followed.
+ * @property completed the name of an order that has nothing left, or null.
+ */
+internal data class Onward(
+    val next: UpNext? = null,
     val completed: String? = null,
 )
 
@@ -59,26 +73,14 @@ internal class PartEndingUseCase(
             positions.observe(ended.bookId),
         ) { reading, isCovered, place ->
             PartEnding(
-                next =
-                    nextAfterPart(
-                        finished = ended.entryId,
-                        followed = reading.orders,
-                        states = reading.states,
-                        partStates = reading.partStates,
-                    ),
+                onward = reading.onwardFrom(ended),
+                onwardFromBook = reading.withBookFinished(ended.bookId).onwardFrom(ended),
                 book =
                     when {
                         isCovered && place.isQuestionOpen() -> PartEndingOffer.MarkBookFinished
                         ended.endsInCredits -> null
                         else -> PartEndingOffer.KeepPlaying
                     },
-                completed =
-                    orderCompletedByPart(
-                        finished = ended.entryId,
-                        followed = reading.orders,
-                        states = reading.states,
-                        partStates = reading.partStates,
-                    ),
             )
         }.distinctUntilChanged()
 
@@ -108,6 +110,31 @@ internal class PartEndingUseCase(
                 }
             }
 }
+
+/** This reading as it is once [book] is finished, and with it every part of it. */
+private fun FollowedReading.withBookFinished(book: BookId): FollowedReading =
+    copy(
+        states = states + (book to JUST_FINISHED),
+        partStates = partStates + orders.partsFinishedWith(book),
+    )
+
+private fun FollowedReading.onwardFrom(ended: PlayingPart) =
+    Onward(
+        next =
+            nextAfterPart(
+                finished = ended.entryId,
+                followed = orders,
+                states = states,
+                partStates = partStates,
+            ),
+        completed =
+            orderCompletedByPart(
+                finished = ended.entryId,
+                followed = orders,
+                states = states,
+                partStates = partStates,
+            ),
+    )
 
 /** Whether the reader of a book at this place may be asked if they have finished it. */
 private fun PlaybackPosition?.isQuestionOpen(): Boolean {

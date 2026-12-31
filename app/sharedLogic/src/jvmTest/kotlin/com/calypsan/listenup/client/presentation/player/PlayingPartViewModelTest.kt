@@ -511,6 +511,42 @@ class PlayingPartViewModelTest :
                 }
             }
 
+            test("offers what comes after the book while that is marked, when the order has the book itself as well") {
+                storySpec {
+                    wholeBookToo()
+                    everyStoryIsHeard()
+                    ending { it.next?.bookId == tales.value }
+
+                    viewModel.markBookFinished()
+                    ending { it.next?.bookId == afterTales.value }.book shouldBe PartEndedBook.MarkedFinished
+                    viewModel.undoMarkBookFinished()
+                    ending { it.next?.bookId == tales.value }.book shouldBe PartEndedBook.MarkFinished
+
+                    viewModel.markBookFinished()
+                    ending { it.next?.bookId == afterTales.value }
+                    viewModel.playNext()
+                    settle()
+                    rig.session.session.currentBookId shouldBe afterTales
+                    rig.place(tales).isFinished shouldBe true
+                    finishes() shouldBe 1
+                }
+            }
+
+            test("says that the order is complete while the book is marked, when that was the last thing left in it") {
+                storySpec {
+                    wholeBookToo()
+                    rig.db.readingOrderBookDao().upsert(nextBook().copy(deletedAt = 1))
+                    everyStoryIsHeard()
+                    ending { it.next?.bookId == tales.value }.completedOrder.shouldBeNull()
+
+                    viewModel.markBookFinished()
+                    ending { it.next == null }.completedOrder shouldBe "Winter, in order"
+                    viewModel.leaveEnding()
+                    settle()
+                    ending { it.book != PartEndedBook.MarkedFinished }.next.shouldBeNull()
+                }
+            }
+
             test("doesn't ask again once the page was left") {
                 storySpec {
                     orders.markPartFinished(lastStory).shouldBeInstanceOf<AppResult.Success<*>>()
@@ -815,6 +851,22 @@ private class StoryRig(
         settle()
     }
 
+    /** What the order goes on with after the stories: [afterTales], whole. */
+    fun nextBook() =
+        ReadingOrderBookEntity(
+            readingOrderId = "winter",
+            bookId = afterTales.value,
+            syncId = "winter-c",
+            position = 9,
+            createdAt = 1,
+        )
+
+    /** The order has the stories' own book as well, between them and [afterTales]. */
+    suspend fun wholeBookToo() {
+        rig.db.readingOrderBookDao().upsert(nextBook().copy(bookId = tales.value, syncId = "winter-tales-whole", position = 5))
+        settle()
+    }
+
     /** The first story ends, the last one of the book that was left to hear. */
     suspend fun everyStoryIsHeard() {
         orders.markPartFinished(lastStory).shouldBeInstanceOf<AppResult.Success<*>>()
@@ -848,15 +900,7 @@ private class StoryRig(
                 updatedAt = 1,
             ),
         )
-        rig.db.readingOrderBookDao().upsert(
-            ReadingOrderBookEntity(
-                readingOrderId = "winter",
-                bookId = afterTales.value,
-                syncId = "winter-c",
-                position = 9,
-                createdAt = 1,
-            ),
-        )
+        rig.db.readingOrderBookDao().upsert(nextBook())
         if (isFollowed) {
             orders
                 .choose(SeriesId("winter-tales"), ReadingOrderChoice.UserMade(ReadingOrderId("winter")))

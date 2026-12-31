@@ -104,15 +104,18 @@ internal fun nextAfter(
     partStates: Map<ReadingOrderEntryId, BookReadingState> = emptyMap(),
 ): UpNext? {
     val holding = followed.filter { order -> order.places.any { it.bookId == finished } }
-    // Its own finish may not be saved yet, and finishes its parts too. When it was doesn't matter here.
-    val parts = holding.flatMap { it.places }.filter { it.bookId == finished && it.part != null }
+    // Its own finish may not be saved yet.
     return holding.next(
         ReadingStates(
-            states + (finished to JUST_FINISHED),
-            partStates + parts.associate { it.entryId to JUST_FINISHED },
+            books = states + (finished to JUST_FINISHED),
+            parts = partStates + holding.partsFinishedWith(finished),
         ),
     )
 }
+
+/** The states that the parts of [book] in these orders have once the whole of it is finished: it finishes them too. */
+internal fun List<FollowedOrder>.partsFinishedWith(book: BookId): Map<ReadingOrderEntryId, BookReadingState> =
+    flatMap { it.places }.filter { it.bookId == book && it.part != null }.associate { it.entryId to JUST_FINISHED }
 
 /** The entry to go on to after the part [finished] of a book, in the order that holds it, as [nextAfter] picks one. */
 internal fun nextAfterPart(
@@ -140,7 +143,8 @@ internal fun orderCompletedByPart(
         ?.run { order.name }
 }
 
-private val JUST_FINISHED = BookReadingState.Finished(atMs = 0)
+/** Finished a moment ago, wherever nothing hangs on when that was. */
+internal val JUST_FINISHED = BookReadingState.Finished(atMs = 0)
 
 /** Where the reader is with whole books, and with parts of them, which have a state of their own. */
 private class ReadingStates(

@@ -23,10 +23,10 @@ class PartEndingUseCaseTest :
         test("the next entry is the one its order goes on with, a part or a book") {
             withStories {
                 follow("cosmere", "mixed")
-                ending("a").next?.part?.id shouldBe ReadingOrderEntryId("b")
+                ending("a").onward.next?.part?.id shouldBe ReadingOrderEntryId("b")
                 finishPart("a")
                 // The followed orders are shared: their first value may still be from before a was finished.
-                val afterLast = ending("b") { it.next?.bookId == BookId("alloy") }.next.shouldNotBeNull()
+                val afterLast = ending("b") { it.onward.next?.bookId == BookId("alloy") }.onward.next.shouldNotBeNull()
                 afterLast.part.shouldBeNull()
             }
         }
@@ -34,7 +34,7 @@ class PartEndingUseCaseTest :
         test("an order that isn't followed names no next entry, but its parts still cover the book") {
             withStories {
                 finishPart("b")
-                ending("a") shouldBe PartEnding(next = null, book = PartEndingOffer.MarkBookFinished)
+                ending("a") shouldBe PartEnding(Onward(), Onward(), PartEndingOffer.MarkBookFinished)
             }
         }
 
@@ -60,15 +60,15 @@ class PartEndingUseCaseTest :
             withUpNextRig {
                 twoStories()
                 follow("cosmere", "mixed")
-                ending("b").completed.shouldBeNull()
+                ending("b").onward.completed.shouldBeNull()
                 finishPart("a")
                 // As above, the first value may still be from before a was finished.
-                ending("b") { it.completed != null }.completed shouldBe "mixed"
+                ending("b") { it.onward.completed != null }.onward.completed shouldBe "mixed"
             }
             withUpNextRig {
                 twoStories()
                 finishPart("a")
-                ending("b").completed.shouldBeNull()
+                ending("b").onward.completed.shouldBeNull()
             }
         }
 
