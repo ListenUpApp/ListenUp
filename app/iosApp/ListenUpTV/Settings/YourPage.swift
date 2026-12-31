@@ -28,7 +28,7 @@ struct YourPage: View {
     @State private var observer = TelevisionSettingsObserver()
     @FocusState private var focused: Row?
     @State private var asksToSignOut = false
-    @State private var signingOut = SignOutObserver(IosProfiles.shared.screens.signingOut)
+    @State private var signingOut = SignOutObserver { IosProfiles.shared.screens.signingOut }
     /// Switching stops the book, so it asks while one plays.
     @State private var asksToSwitch = false
 
@@ -56,7 +56,8 @@ struct YourPage: View {
         } message: {
             Text(signOutText)
         }
-        .asksAboutUnsentChanges(signingOut)
+        // The row says that it is at work, and keeps the focus.
+        .signOutHost(signingOut, coversPage: false)
     }
 
     /// Whose page it is, what the row in focus does, and what this television is connected to.

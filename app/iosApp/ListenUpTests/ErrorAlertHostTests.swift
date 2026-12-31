@@ -96,14 +96,14 @@ struct ErrorAlertHostTests {
     }
 
     /// Every alert on screen, whichever window it is in.
-    private func alerts(in hosted: HostedView) -> [UIAlertController] {
+    func alerts(in hosted: HostedView) -> [UIAlertController] {
         (hosted.window.windowScene?.windows ?? []).filter { !$0.isHidden }.compactMap { window in
             sequence(first: window.rootViewController, next: { $0?.presentedViewController })
                 .prefix { $0 != nil }.compactMap { $0 as? UIAlertController }.first
         }
     }
 
-    private func wait(until isDone: () -> Bool) async throws {
+    func wait(until isDone: () -> Bool) async throws {
         for _ in 0..<100 where !isDone() { try await Task.sleep(for: .milliseconds(50)) }
     }
 }
