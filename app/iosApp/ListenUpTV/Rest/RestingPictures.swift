@@ -37,12 +37,12 @@ enum RestingPainter {
     /// - Parameter before: What is behind the book before it, and stays when `book` isn't in it.
     static func paint(_ book: BookRow, before: RestingPictures.Behind? = nil) async -> RestingPictures {
         let cover = await coverImage(of: book, dots: coverWidth * dotsToAPoint, within: coverWaits)
-        let front = await FrontPicture.make(of: cover)
         var behind = before
         switch before {
         case .wall(_, let ids)? where !ids.contains(book.id): break
         default: behind = await wall(behind: book)
         }
+        let front = await FrontPicture.make(of: cover, withGround: behind == nil)
         if behind == nil { behind = front.ground.map { .ground($0) } }
         return RestingPictures(bookId: book.id, cover: front.cover, coverSize: front.size, behind: behind)
     }
@@ -120,7 +120,7 @@ private extension BookRow {
     }
 }
 
-/// The cover in front, and the ground made of its colours.
+/// The cover in front, and the ground made of its colours where one is needed.
 nonisolated private struct FrontPicture {
     let cover: CGImage?
     /// In points.
@@ -137,7 +137,7 @@ nonisolated private struct FrontPicture {
     private static let almostSquare = 1.05
 
     @concurrent
-    static func make(of image: CGImage?) async -> FrontPicture {
+    static func make(of image: CGImage?, withGround needsGround: Bool) async -> FrontPicture {
         guard let image, let dots = CoverDots(image, width: image.width, height: image.height) else {
             return FrontPicture(cover: nil, size: CGSize(width: height, height: height), ground: nil)
         }
@@ -149,7 +149,8 @@ nonisolated private struct FrontPicture {
         )
         context?.scaleBy(x: dotsToAPoint, y: dotsToAPoint)
         context?.drawCover(cut, in: CGRect(origin: .zero, size: size), rounding: rounding, dimming: .front)
-        let seed = CoverDots(cut, width: CoverGround.seedSide, height: CoverGround.seedSide)
+        let seed = needsGround
+            ? CoverDots(cut, width: CoverGround.seedSide, height: CoverGround.seedSide) : nil
         return FrontPicture(
             cover: context?.makeImage(), size: size, ground: seed.flatMap { CoverGround.dots(of: $0).image }
         )
@@ -169,7 +170,7 @@ nonisolated private struct FrontPicture {
 }
 
 /// The covers behind the book, as one picture that repeats in all directions.
-private actor WallPainting {
+actor WallPainting {
     static let places = columns * rows
     private static let columns = 6
     private static let rows = 4
@@ -180,17 +181,26 @@ private actor WallPainting {
     private static let dotsToAPoint = 1 / 1.5
     static let coverDots = (cover * dotsToAPoint).rounded()
 
+    private static let dotsWide = (RestMotion.wall.width * dotsToAPoint).rounded()
+    private static let dotsTall = (RestMotion.wall.height * dotsToAPoint).rounded()
+    /// How many dots of the next copy it has at its right and its foot. The next one lies on them, so that no edge
+    /// between two lets the dark through.
+    private static let overlap = 2.0
+    /// How large the picture is shown, with the overlap: a little more than the wall it repeats after.
+    static let shown = CGSize(
+        width: RestMotion.wall.width * (1 + overlap / dotsWide),
+        height: RestMotion.wall.height * (1 + overlap / dotsTall)
+    )
+
     private let context: CGContext
 
     init?() {
-        let wall = RestMotion.wall
         guard let context = CGContext.dots(
-            width: Int((wall.width * Self.dotsToAPoint).rounded()),
-            height: Int((wall.height * Self.dotsToAPoint).rounded())
+            width: Int(Self.dotsWide + Self.overlap), height: Int(Self.dotsTall + Self.overlap)
         ) else { return nil }
         // From the top left, like the screen.
         context.translateBy(x: 0, y: CGFloat(context.height))
-        context.scaleBy(x: CGFloat(context.width) / wall.width, y: -CGFloat(context.height) / wall.height)
+        context.scaleBy(x: Self.dotsWide / RestMotion.wall.width, y: -Self.dotsTall / RestMotion.wall.height)
         self.context = context
     }
 
@@ -199,12 +209,18 @@ private actor WallPainting {
     func draw(_ image: CGImage?, at places: [Int]) {
         guard let image, let dots = CoverDots(image, width: image.width, height: image.height) else { return }
         let cut = image.cropping(to: dots.withoutBars) ?? image
+        let whole = CGRect(origin: .zero, size: Self.shown)
         for place in places {
             let row = place / Self.columns
             let left = Double(place % Self.columns) * Self.place + (row.isMultiple(of: 2) ? 0 : Self.place / 2)
-            // What reaches past the right edge comes in again at the left one.
-            for x in [left, left - RestMotion.wall.width] {
-                let square = CGRect(x: x, y: Double(row) * Self.place, width: Self.cover, height: Self.cover)
+            let top = Double(row) * Self.place
+            // What reaches past an edge comes in again at the one across, and what stands at one shows in the overlap.
+            let squares = [top, top + RestMotion.wall.height].flatMap { y -> [CGRect] in
+                [left - RestMotion.wall.width, left, left + RestMotion.wall.width].map { x -> CGRect in
+                    CGRect(x: x, y: y, width: Self.cover, height: Self.cover)
+                }
+            }
+            for square in squares where square.intersects(whole) {
                 context.saveGState()
                 context.translateBy(x: square.minX, y: square.maxY)
                 context.scaleBy(x: 1, y: -1)

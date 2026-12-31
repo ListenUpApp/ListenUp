@@ -16,8 +16,12 @@ struct RestingScreen: View {
             case .dark: EmptyView()
             case .library: Library(began: stage.began)
             }
-            TimelineView(.animation) { time in
-                Color.black.opacity(stage.curtain.at(stage.seconds(at: time.date)))
+            if stage.isCurtainMoving {
+                TimelineView(.animation) { time in
+                    Color.black.opacity(stage.curtain.at(stage.seconds(at: time.date)))
+                }
+            } else {
+                Color.black.opacity(stage.curtain.to)
             }
         }
         .ignoresSafeArea()
@@ -26,9 +30,9 @@ struct RestingScreen: View {
         .onChange(of: isLastMinute, initial: true) { stage.hear(isListening: isListening, isLastMinute: isLastMinute) }
         .onChange(of: isListening) { stage.hear(isListening: isListening, isLastMinute: isLastMinute) }
         .onChange(of: words, initial: true) { _, words in stage.say(words) }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(words?.title ?? "")
-        .accessibilityHidden(words == nil)
+        .onAppear { ScreenRest.shared.letGoOfPictures() }
+        // It would speak over the book.
+        .accessibilityHidden(true)
     }
 
     private var player: TelevisionPlayer? { TelevisionPlayer.holdingBook }
@@ -91,6 +95,7 @@ final class RestStage {
     private(set) var pictures: RestingPictures?
     private(set) var words: RestWords?
     private(set) var curtain = RestFade(from: 0, to: 0)
+    private(set) var isCurtainMoving = false
     private(set) var light = RestLight(mood: .playing)
     private(set) var isAsleep = false
     private(set) var stays: Bool
@@ -112,8 +117,7 @@ final class RestStage {
 
     func go(to next: Showing) async {
         if next != shown || !hasPictures(for: next) {
-            curtain = curtain.turned(to: 1, at: now, lasts: Self.closesIn)
-            try? await Task.sleep(for: .seconds(Self.closesIn))
+            await moveCurtain(to: 1, lasts: Self.closesIn)
             guard !Task.isCancelled else { return }
             let before = pictures?.behind
             pictures = nil
@@ -126,7 +130,20 @@ final class RestStage {
                 words = TelevisionPlayer.holdingBook.map(RestWords.init)
             }
         }
-        if next != .dark { curtain = curtain.turned(to: 0, at: now, lasts: Self.opensIn) }
+        if next == .dark {
+            // It has nothing to hide, and may have been stopped half way.
+            isCurtainMoving = false
+        } else {
+            await moveCurtain(to: 0, lasts: Self.opensIn)
+        }
+    }
+
+    /// Stopped by the next that moves it, which goes on from where it is.
+    private func moveCurtain(to next: Double, lasts: Double) async {
+        curtain = curtain.turned(to: next, at: now, lasts: lasts)
+        isCurtainMoving = true
+        try? await Task.sleep(for: .seconds(lasts))
+        if !Task.isCancelled { isCurtainMoving = false }
     }
 
     private func hasPictures(for next: Showing) -> Bool {

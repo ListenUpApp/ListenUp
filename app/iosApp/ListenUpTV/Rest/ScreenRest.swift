@@ -22,6 +22,9 @@ final class ScreenRest {
     /// Had the focus when the screen went dark: the library, or an alert over it.
     @ObservationIgnored private weak var focused: UIWindow?
 
+    /// The screen has them now, and lets them go with the book they are of.
+    func letGoOfPictures() { pictures = nil }
+
     func touched() { touches += 1 }
 
     /// Watches the window's touches and presses, without taking any.

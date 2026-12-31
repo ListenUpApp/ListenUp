@@ -26,36 +26,43 @@ struct RestingPlayer: View {
     }
 
     var body: some View {
-        let behind = BehindView(behind: pictures.behind)
-        let front = FrontCover(pictures: pictures)
-        let lines = RestingWords(words: words)
-            .frame(width: Self.wide, alignment: .topLeading)
-            .environment(\.layoutDirection, layoutDirection)
-        TimelineView(.animation) { time in
-            let seconds = stage.seconds(at: time.date)
-            let still = reducesMotion ? RestMotion.still(at: seconds) : nil
-            let place = still.map { RestMotion.frontStill(turn: $0.turn, size: size) }
-                ?? RestMotion.front(at: seconds, size: size)
-            let shows = still?.frontShows ?? 1
-            ZStack(alignment: .topLeading) {
-                behind.moved(to: still?.behind ?? seconds)
-                if let still { behind.moved(to: still.over).opacity(still.overShows) }
-                front
-                    .environment(\.layoutDirection, layoutDirection)
-                    .opacity(shows)
-                    .offset(place)
-                // Over the picture instead of fading it, which would take a second picture as large as the screen.
-                Color.black.opacity(stage.light.sheet(at: seconds))
-                lines
-                    .opacity(shows * stage.light.words(at: seconds))
-                    .offset(place)
-                    .offset(y: pictures.coverSize.height + Self.wordsBelowCover)
+        Group {
+            if reducesMotion {
+                TimelineView(StandingStillSchedule(began: stage.began, lightSettles: stage.light.settles)) { time in
+                    drawn(at: stage.seconds(at: time.date))
+                }
+            } else {
+                TimelineView(.animation) { time in drawn(at: stage.seconds(at: time.date)) }
             }
-            .frame(width: RestMotion.screen.width, height: RestMotion.screen.height, alignment: .topLeading)
-            .clipped()
         }
         // Places on the screen count from the left, whichever way the words run.
         .environment(\.layoutDirection, .leftToRight)
+    }
+
+    private func drawn(at seconds: Double) -> some View {
+        let behind = BehindView(behind: pictures.behind)
+        let still = reducesMotion ? RestMotion.still(at: seconds) : nil
+        let place = still.map { RestMotion.frontStill(turn: $0.turn, size: size) }
+            ?? RestMotion.front(at: seconds, size: size)
+        let shows = still?.frontShows ?? 1
+        return ZStack(alignment: .topLeading) {
+            behind.moved(to: still?.behind ?? seconds)
+            if let still { behind.moved(to: still.over).opacity(still.overShows) }
+            FrontCover(pictures: pictures)
+                .environment(\.layoutDirection, layoutDirection)
+                .opacity(shows)
+                .offset(place)
+            // Over the picture instead of fading it, which would take a second picture as large as the screen.
+            Color.black.opacity(stage.light.sheet(at: seconds))
+            RestingWords(words: words)
+                .frame(width: Self.wide, alignment: .topLeading)
+                .environment(\.layoutDirection, layoutDirection)
+                .opacity(shows * stage.light.words(at: seconds))
+                .offset(place)
+                .offset(y: pictures.coverSize.height + Self.wordsBelowCover)
+        }
+        .frame(width: RestMotion.screen.width, height: RestMotion.screen.height, alignment: .topLeading)
+        .clipped()
     }
 }
 
@@ -66,15 +73,21 @@ private struct BehindView: View {
     @ViewBuilder func moved(to seconds: Double) -> some View {
         switch behind {
         case .wall(let picture, _):
-            let across = CGFloat(picture.width) / RestMotion.wall.width
-            // The picture's dots are not quite square: it repeats after a whole number of them.
-            let stretched = RestMotion.wall.height / (CGFloat(picture.height) / across)
-            Image(decorative: picture, scale: across)
-                .resizable(resizingMode: .tile)
-                .frame(width: RestMotion.wallShown.width, height: RestMotion.wallShown.height)
-                .scaleEffect(x: 1, y: stretched, anchor: .topLeading)
-                .rotationEffect(.degrees(RestMotion.wallTilt), anchor: .topLeading)
-                .offset(RestMotion.wall(at: seconds))
+            // Copies beside and below each other share the one picture. A single view that repeats it could be drawn
+            // into a picture of its own, as large as all of them.
+            ZStack(alignment: .topLeading) {
+                ForEach(0..<(RestMotion.wallsShown * RestMotion.wallsShown), id: \.self) { copy in
+                    Image(decorative: picture, scale: 1)
+                        .resizable()
+                        .frame(width: WallPainting.shown.width, height: WallPainting.shown.height)
+                        .offset(
+                            x: CGFloat(copy % RestMotion.wallsShown) * RestMotion.wall.width,
+                            y: CGFloat(copy / RestMotion.wallsShown) * RestMotion.wall.height
+                        )
+                }
+            }
+            .rotationEffect(.degrees(RestMotion.wallTilt), anchor: .topLeading)
+            .offset(RestMotion.wall(at: seconds))
         case .ground(let picture):
             Image(decorative: picture, scale: 1)
                 .resizable()

@@ -70,6 +70,31 @@ struct RestMotionTests {
         expect(RestMotion.frontStill(turn: 0, size: front), 650, 164.6667)
     }
 
+    @Test func withoutMotionFramesAreAskedForOnlyWhileSomethingChanges() {
+        let settled = 3.0
+        #expect(RestMotion.nextFrame(after: 1, lightSettles: settled) == 1 + 1.0 / 60)
+        #expect(RestMotion.nextFrame(after: 3, lightSettles: settled) == 60)
+        #expect(RestMotion.nextFrame(after: 60, lightSettles: settled) == 60 + 1.0 / 60)
+        #expect(RestMotion.nextFrame(after: 66, lightSettles: settled) == 126)
+        #expect(RestLight(mood: .playing).turned(to: .lastMinute, at: 100).settles == 160)
+        let schedule = StandingStillSchedule(began: .distantPast, lightSettles: 0)
+        let frames = schedule.entries(from: .distantPast, mode: .normal).prefix(2).map { $0 }
+        #expect(frames == [.distantPast, .distantPast.addingTimeInterval(60)])
+    }
+
+    @Test func fourCopiesOfTheWallCoverTheScreen() {
+        let tilt = -RestMotion.wallTilt * .pi / 180
+        for second in stride(from: 0.0, through: 28_800, by: 7) {
+            let corner = RestMotion.wall(at: second)
+            for (x, y) in [(0.0, 0.0), (1920, 0), (0, 1080), (1920, 1080)] {
+                let along = cos(tilt) * (x - corner.x) - sin(tilt) * (y - corner.y)
+                let down = sin(tilt) * (x - corner.x) + cos(tilt) * (y - corner.y)
+                #expect((0...(2 * RestMotion.wall.width)).contains(along))
+                #expect((0...(2 * RestMotion.wall.height)).contains(down))
+            }
+        }
+    }
+
     @Test func theLastMinuteGoesDarkWithoutAStep() {
         let light = RestLight(mood: .playing).turned(to: .lastMinute, at: 100)
         #expect(light.sheet(at: 100) == 0)

@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import SwiftUI
 
 /// Where everything stands on a screen that rests over a playing book, by the seconds since it began to.
 ///
@@ -53,8 +54,8 @@ nonisolated enum RestMotion {
 
     /// After how far the wall of covers repeats.
     static let wall = CGSize(width: 2460, height: 1640)
-    /// How much of the repeated wall covers the screen wherever it stands.
-    static let wallShown = CGSize(width: 4800, height: 3080)
+    /// So many of it, across and down, cover the screen wherever it stands.
+    static let wallsShown = 2
     /// The wall is tilted about its top left corner.
     static let wallTilt = -8.0
     private static let alongRows = 14.0
@@ -106,6 +107,20 @@ nonisolated enum RestMotion {
         )
     }
 
+    /// From when on the picture melts into the next, looked at after `seconds`: no later than that while it does.
+    static func meltsFrom(_ seconds: Double) -> Double {
+        max((max(seconds, 0) / (stays + melts)).rounded(.down) * (stays + melts) + stays, seconds)
+    }
+
+    /// When a picture that holds still has to be drawn again, once it was after `seconds`.
+    ///
+    /// - Parameter lightSettles: Until when the light over it changes.
+    static func nextFrame(after seconds: Double, lightSettles: Double) -> Double {
+        let melting = meltsFrom(seconds)
+        guard melting <= seconds || seconds < lightSettles else { return melting }
+        return seconds + 1 / 60
+    }
+
     private static func taken(_ turn: Int) -> Double { Double(turn) * 97 + 20 }
 
     /// Where something of this `size` stands in front the `turn`th time.
@@ -115,6 +130,21 @@ nonisolated enum RestMotion {
             x: safe.width + place.x * max(screen.width - 2 * safe.width - size.width, 0),
             y: safe.height + place.y * max(screen.height - 2 * safe.height - size.height, 0)
         )
+    }
+}
+
+/// The frames of a picture that holds still: every one while it melts into the next or its light changes, else none.
+nonisolated struct StandingStillSchedule: TimelineSchedule {
+    let began: Date
+    /// Until when the light changes, in seconds since `began`.
+    let lightSettles: Double
+
+    func entries(from startDate: Date, mode: TimelineScheduleMode) -> UnfoldFirstSequence<Date> {
+        sequence(first: startDate) { last in
+            began.addingTimeInterval(
+                RestMotion.nextFrame(after: last.timeIntervalSince(began), lightSettles: lightSettles)
+            )
+        }
     }
 }
 
@@ -173,6 +203,9 @@ nonisolated struct RestLight: Equatable {
         next.wordsBefore = words(at: seconds)
         return next
     }
+
+    /// Until when it changes.
+    var settles: Double { since + (mood == .lastMinute ? Self.dimsFor + Self.goesOutIn : mood.settlesIn) }
 
     private func settled(_ before: Double, _ after: Double, at seconds: Double) -> Double {
         before + (after - before) * RestRules.eased((seconds - since) / mood.settlesIn)
