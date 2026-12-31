@@ -1070,8 +1070,9 @@ jobs:
   test-apple-tv:
     name: Test (Apple TV)
     runs-on: xcode-27
-    # Two cold Kotlin/Native compiles are the bulk of it, as in Build (iOS).
-    timeout-minutes: 45
+    # Two cold Kotlin/Native compiles are the bulk of it, as in Build (iOS). The build and the tests have their own
+    # limits, so that a build that stands still fails as a step and leaves the tests' time out of it.
+    timeout-minutes: 80
     needs: [changes, lint, test-jvm-client]
     if: needs.changes.outputs.apple_tv == 'true'
 
@@ -1136,10 +1137,11 @@ jobs:
             exit 1
           fi
           echo "device=$DEVICE" >> "$GITHUB_OUTPUT"
-          # It starts up while the app builds.
-          xcrun simctl boot "$DEVICE" || true
 
+      # 14 to 23 minutes as a rule. The simulator starts only afterwards: next to it, builds stood still in the Kotlin
+      # compile until the job ran out of time, most likely for want of memory.
       - name: Build the Apple TV app
+        timeout-minutes: 45
         working-directory: app/iosApp
         run: |
           xcodebuild build-for-testing \
