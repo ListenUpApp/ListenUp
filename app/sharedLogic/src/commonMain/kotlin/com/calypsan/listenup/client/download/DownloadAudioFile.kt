@@ -10,7 +10,9 @@ import com.calypsan.listenup.client.domain.repository.DownloadRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackPrepareRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeoutConfig
 import io.ktor.client.plugins.ResponseException
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
@@ -165,6 +167,9 @@ private suspend fun fetchToTemp(
 ): Long =
     httpClient
         .prepareGet(url) {
+            // A file takes as long as it takes. The client's own limit on a quiet connection still stands, and counts
+            // only while bytes are waited for, so [yieldToPlayback] never runs into it.
+            timeout { requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS }
             if (startByte > 0) {
                 header(HttpHeaders.Range, "bytes=$startByte-")
                 logger.debug { "Resuming download from byte $startByte" }
