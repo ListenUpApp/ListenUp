@@ -20,6 +20,7 @@ import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.domain.repository.LocalPreferences
 import com.calypsan.listenup.client.download.DownloadService
+import com.calypsan.listenup.client.test.db.closeAfterCancelling
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.client.test.fake.FakePlaybackBandwidthCoordinator
 import com.calypsan.listenup.client.test.fake.FakePlayer
@@ -180,10 +181,11 @@ class PlaybackManagerPositionTransitionTest :
 
         test("updatePositionFromMediaItem converts a late-file offset to a book-relative position") {
             val db = createInMemoryTestDatabase()
+            val scope = CoroutineScope(Job())
             try {
                 runTest {
                     seedBook(db, fileCount = 3, fileDurationMs = 3_600_000L)
-                    val manager = createManager(db, CoroutineScope(Job()), audioFileIds = arrayOf("af-0", "af-1", "af-2"))
+                    val manager = createManager(db, scope, audioFileIds = arrayOf("af-0", "af-1", "af-2"))
 
                     val prepared = manager.prepareForPlayback(BookId("book-1"), start = PlaybackStart.Resume).getOrNull()
                     checkNotNull(prepared) { "prepareForPlayback must succeed" }
@@ -196,21 +198,22 @@ class PlaybackManagerPositionTransitionTest :
                     manager.currentPositionMs.value shouldBe 7_800_000L
                 }
             } finally {
-                db.close()
+                db.closeAfterCancelling(scope)
             }
         }
 
         test("updatePositionFromMediaItem falls back to the raw offset when no timeline is active") {
             val db = createInMemoryTestDatabase()
+            val scope = CoroutineScope(Job())
             try {
                 runTest {
-                    val manager = createManager(db, CoroutineScope(Job()))
+                    val manager = createManager(db, scope)
                     // No prepareForPlayback → currentTimeline is null.
                     manager.updatePositionFromMediaItem(mediaItemIndex = 3, positionInItemMs = 12_345L)
                     manager.currentPositionMs.value shouldBe 12_345L
                 }
             } finally {
-                db.close()
+                db.closeAfterCancelling(scope)
             }
         }
 

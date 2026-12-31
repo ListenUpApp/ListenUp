@@ -49,7 +49,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -59,6 +58,8 @@ import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import java.nio.file.Files
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
 
 private const val SECRET = "secret-book"
 private const val SHARED = "shared-book"
@@ -287,8 +288,9 @@ private suspend fun onOneDevice(
         try {
             turns.block()
         } finally {
+            // The device follows whose library is open, in the database that is about to close.
+            scope.coroutineContext.job.cancelAndJoin()
             turns.close()
-            scope.cancel()
         }
     }
 }

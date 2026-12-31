@@ -21,6 +21,7 @@ import com.calypsan.listenup.client.domain.repository.PlaybackPreferences
 import com.calypsan.listenup.client.domain.repository.PlaybackPrepareRepository
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.download.DownloadService
+import com.calypsan.listenup.client.test.db.closeAfterCancelling
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.FolderId
@@ -52,7 +53,8 @@ class PlaybackPreparerBatchedLocalPathsTest :
     FunSpec({
 
         val db: ListenUpDatabase = createInMemoryTestDatabase()
-        afterSpec { db.close() }
+        val scope = CoroutineScope(Job())
+        afterSpec { db.closeAfterCancelling(scope) }
 
         val bookId = BookId("book-batched-1")
         val serverUrl = "https://server.test"
@@ -143,7 +145,7 @@ class PlaybackPreparerBatchedLocalPathsTest :
                 downloadService = downloadService,
                 prepareRepository = prepareRepository,
                 channel = RpcChannel.forTest(mock<BookService>()),
-                scope = CoroutineScope(Job()),
+                scope = scope,
                 bookSyncDomainHandler = mock<SyncDomainHandler<BookSyncPayload>>(),
                 localPreferences = localPreferences,
             )

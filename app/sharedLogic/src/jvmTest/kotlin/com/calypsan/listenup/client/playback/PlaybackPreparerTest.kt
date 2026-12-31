@@ -44,6 +44,7 @@ import com.calypsan.listenup.client.domain.repository.PlaybackPreferences
 import com.calypsan.listenup.client.domain.repository.PlaybackPrepareRepository
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.download.DownloadService
+import com.calypsan.listenup.client.test.db.closeAfterCancelling
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
 import com.calypsan.listenup.client.test.fake.FakePlaybackPositionRepository
@@ -85,8 +86,9 @@ class PlaybackPreparerTest :
     FunSpec({
 
         val db: ListenUpDatabase = createInMemoryTestDatabase()
+        val scope = CoroutineScope(Job())
 
-        afterSpec { db.close() }
+        afterSpec { db.closeAfterCancelling(scope) }
 
         // ── shared constants ───────────────────────────────────────────────────────────
 
@@ -207,7 +209,7 @@ class PlaybackPreparerTest :
                 downloadService = downloadService,
                 prepareRepository = prepareRepository,
                 channel = RpcChannel.forTest(mock<BookService>()),
-                scope = CoroutineScope(Job()),
+                scope = scope,
                 bookSyncDomainHandler = mock<SyncDomainHandler<BookSyncPayload>>(),
                 localPreferences = localPreferences,
                 nowMillis = nowMillis,

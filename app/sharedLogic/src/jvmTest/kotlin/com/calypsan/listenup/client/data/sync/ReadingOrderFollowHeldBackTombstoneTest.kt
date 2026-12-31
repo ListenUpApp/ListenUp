@@ -20,6 +20,7 @@ import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
 import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.data.remote.forTest
 import com.calypsan.listenup.client.data.sync.testing.registerTestSyncDomains
+import com.calypsan.listenup.client.test.db.closeAfterCancelling
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.client.test.db.realReadingOrderRepository
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
@@ -167,10 +168,11 @@ private fun follow(
 private fun withServer(block: suspend (ListenUpDatabase, OneFollowServer) -> Unit) =
     runBlocking {
         val db = createInMemoryTestDatabase()
+        val server = OneFollowServer()
         try {
-            block(db, OneFollowServer())
+            block(db, server)
         } finally {
-            db.close()
+            db.closeAfterCancelling(server.devices)
         }
     }
 
@@ -194,7 +196,7 @@ private class Device(
             offlineEditor = OfflineEditor(queue, RoomTransactionRunner(db), authSession),
             authSession = authSession,
             channel = RpcChannel.forTest(mock<ReadingOrderService>()),
-            appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            appScope = server.devices,
         )
 
     init {
@@ -230,6 +232,9 @@ private class Device(
 
 /** A server whose only row is the follow [row]. */
 private class OneFollowServer : FakeSyncStreamService() {
+    /** What the devices syncing with it start on their own, ended with the test. */
+    val devices = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     var row: ReadingOrderFollowSyncPayload? = null
     var isReachable = true
     var onChoice: suspend () -> AppResult<Unit> = { AppResult.Success(Unit) }

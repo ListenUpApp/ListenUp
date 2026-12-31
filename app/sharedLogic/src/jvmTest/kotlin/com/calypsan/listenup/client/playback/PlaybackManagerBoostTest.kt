@@ -41,7 +41,6 @@ import io.kotest.matchers.floats.shouldBeExactly
 import io.kotest.matchers.nulls.shouldNotBeNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -74,8 +73,8 @@ class PlaybackManagerBoostTest :
         fun createPlaybackManager(
             db: ListenUpDatabase,
             playbackPreferences: PlaybackPreferences = defaultPlaybackPreferences(),
-            progressTracker: ProgressTracker = buildProgressTracker(scope = CoroutineScope(Job())),
-            scope: CoroutineScope = CoroutineScope(Job()),
+            progressTracker: ProgressTracker,
+            scope: CoroutineScope,
         ): PlaybackManager {
             val tokenProvider: AudioTokenProvider = mock()
             everySuspend { tokenProvider.prepareForPlayback() } returns Unit
