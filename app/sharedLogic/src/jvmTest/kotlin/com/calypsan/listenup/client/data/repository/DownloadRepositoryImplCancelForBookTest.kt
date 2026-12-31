@@ -283,6 +283,8 @@ private class NoopBookRepository : BookRepository {
 
     override fun observeBookListItems(ids: List<String>): Flow<List<BookListItem>> = flowOf([])
 
+    override fun observeBookListItemsWithDeleted(ids: List<String>): Flow<List<BookListItem>> = observeBookListItems(ids)
+
     override suspend fun getBookListItem(id: String): BookListItem? = null
 
     override suspend fun getBookListItems(ids: List<String>): List<BookListItem> = []

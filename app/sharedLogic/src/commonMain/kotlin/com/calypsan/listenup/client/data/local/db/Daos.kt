@@ -70,21 +70,27 @@ internal interface SeriesDao {
     fun observeByBookId(bookId: String): Flow<SeriesEntity?>
 
     /**
-     * Get all book IDs that belong to a specific series.
+     * Get all book IDs that belong to a specific series, deleted books left out.
      *
      * @param seriesId The series ID
      * @return List of book IDs in this series
      */
-    @Query("SELECT bookId FROM book_series WHERE seriesId = :seriesId")
+    @Query(
+        "SELECT bookId FROM book_series WHERE seriesId = :seriesId " +
+            "AND bookId NOT IN (SELECT id FROM books WHERE deletedAt IS NOT NULL)",
+    )
     suspend fun getBookIdsForSeries(seriesId: String): List<String>
 
     /**
-     * Observe all book IDs that belong to a specific series reactively.
+     * Observe all book IDs that belong to a specific series reactively, deleted books left out.
      *
      * @param seriesId The series ID
      * @return Flow emitting list of book IDs in this series
      */
-    @Query("SELECT bookId FROM book_series WHERE seriesId = :seriesId")
+    @Query(
+        "SELECT bookId FROM book_series WHERE seriesId = :seriesId " +
+            "AND bookId NOT IN (SELECT id FROM books WHERE deletedAt IS NOT NULL)",
+    )
     fun observeBookIdsForSeries(seriesId: String): Flow<List<String>>
 
     /**
@@ -372,7 +378,7 @@ internal interface ContributorDao {
     /**
      * Get all book IDs for a specific contributor.
      *
-     * Held books are excluded — its one caller is Android Auto's author shelf, a browse surface.
+     * Held and deleted books are excluded — its one caller is Android Auto's author shelf, a browse surface.
      *
      * @param contributorId The contributor ID
      * @return List of book IDs
@@ -381,17 +387,21 @@ internal interface ContributorDao {
         """
         SELECT DISTINCT bookId FROM book_contributors
         WHERE contributorId = :contributorId AND bookId NOT IN ($HELD_BOOK_IDS_SQL)
+            AND bookId NOT IN (SELECT id FROM books WHERE deletedAt IS NOT NULL)
     """,
     )
     suspend fun getBookIdsForContributor(contributorId: String): List<String>
 
     /**
-     * Observe all book IDs for a specific contributor reactively.
+     * Observe all book IDs for a specific contributor reactively, deleted books left out.
      *
      * @param contributorId The contributor ID
      * @return Flow emitting list of book IDs
      */
-    @Query("SELECT DISTINCT bookId FROM book_contributors WHERE contributorId = :contributorId")
+    @Query(
+        "SELECT DISTINCT bookId FROM book_contributors WHERE contributorId = :contributorId " +
+            "AND bookId NOT IN (SELECT id FROM books WHERE deletedAt IS NOT NULL)",
+    )
     fun observeBookIdsForContributor(contributorId: String): Flow<List<String>>
 }
 

@@ -15,6 +15,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 
@@ -32,6 +33,8 @@ class FakeBookRepository(
     initialChapters: Map<String, List<Chapter>> = emptyMap(),
 ) : BookRepository {
     private val books = MutableStateFlow(initialBooks)
+    private val deleted = MutableStateFlow(emptySet<BookId>())
+    private val liveBooks = combine(books, deleted) { list, gone -> list.filterNot { it.id in gone } }
     private val chaptersByBookId = initialChapters.toMutableMap()
     private var _refreshCount = 0
 
@@ -80,9 +83,14 @@ class FakeBookRepository(
 
     override fun observeMatchRecord(bookId: String): Flow<BookMatchRecord?> = matchRecords.map { it[bookId] }
 
-    /** A book is "live" in this fake when it is present in the current [books] list. */
+    /** A book is "live" in this fake when it is present in the current [books] list and not [markDeleted]. */
     override fun observeIsBookLive(id: String): Flow<Boolean> =
-        books.asStateFlow().map { list -> list.any { it.id == BookId(id) } }
+        liveBooks.map { list -> list.any { it.id == BookId(id) } }
+
+    /** Test helper: [id] is deleted, or out of the listener's reach. Its row stays, as it does in Room. */
+    fun markDeleted(id: String) {
+        deleted.value += BookId(id)
+    }
 
     override fun observeRandomUnstartedBooks(limit: Int): Flow<List<DiscoveryPick>> =
         books.asStateFlow().map { list -> list.take(limit).map(::toDiscoveryPick) }
@@ -92,9 +100,14 @@ class FakeBookRepository(
             list.sortedByDescending { it.addedAt.epochMillis }.take(limit).map(::toDiscoveryBook)
         }
 
-    override fun observeBookListItems(): Flow<List<BookListItem>> = books.asStateFlow()
+    override fun observeBookListItems(): Flow<List<BookListItem>> = liveBooks
 
     override fun observeBookListItems(ids: List<String>): Flow<List<BookListItem>> {
+        val wanted = ids.map(::BookId).toSet()
+        return liveBooks.map { list -> list.filter { it.id in wanted } }
+    }
+
+    override fun observeBookListItemsWithDeleted(ids: List<String>): Flow<List<BookListItem>> {
         val wanted = ids.map(::BookId).toSet()
         return books.asStateFlow().map { list -> list.filter { it.id in wanted } }
     }
