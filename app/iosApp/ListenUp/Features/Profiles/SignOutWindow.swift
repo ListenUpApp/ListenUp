@@ -105,6 +105,9 @@ private struct SignOutHost: ViewModifier {
             .onChange(of: signingOut.isBusy) { _, isBusy in
                 if isBusy, isFrontWindow { VoiceOverAnnouncement.post(String(localized: "profiles.checking")) }
             }
+            // The page goes when the sign-out succeeds, and SwiftUI may hold on to its state for a while. The window
+            // would lie over the sign-in page until then and take every touch.
+            .onDisappear { window.show(nil, for: signingOut, in: nil) }
     }
 
     private var shown: SignOutWindow.Shown? {

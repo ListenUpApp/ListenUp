@@ -140,6 +140,21 @@ extension ErrorAlertHostTests {
         #expect(covers(in: hosted).isEmpty)
     }
 
+    /// The sign-out succeeded: its page is gone before anything says that it is over.
+    @Test func theCoverLeavesWithThePageThatShowedIt() async throws {
+        let signOut = FakeSignOut()
+        let page = SignOutPage(SignOutObserver { signOut })
+        let hosted = await HostedView(page.view)
+        defer { hosted.close() }
+        page.observer.start()
+        try await wait { !covers(in: hosted).isEmpty }
+        try #require(!covers(in: hosted).isEmpty)
+
+        page.model.isSignedIn = false
+        try await wait { covers(in: hosted).isEmpty }
+        #expect(covers(in: hosted).isEmpty)
+    }
+
     /// What lies over the page without asking anything.
     private func covers(in hosted: HostedView) -> [UIWindow] {
         (hosted.window.windowScene?.windows ?? []).filter { window in
@@ -172,6 +187,7 @@ private struct SignOutPage {
     @Observable
     final class Model {
         var isConfirming = false
+        var isSignedIn = true
     }
 
     let model = Model()
@@ -186,11 +202,15 @@ private struct SignOutPage {
         let observer: SignOutObserver
 
         var body: some View {
-            Text(verbatim: "Settings")
-                .confirmationDialog(Text(verbatim: "Sign Out?"), isPresented: $model.isConfirming) {
-                    Button(role: .destructive) {} label: { Text(verbatim: "Sign Out") }
-                }
-                .signOutHost(observer, coversPage: true)
+            if model.isSignedIn {
+                Text(verbatim: "Settings")
+                    .confirmationDialog(Text(verbatim: "Sign Out?"), isPresented: $model.isConfirming) {
+                        Button(role: .destructive) {} label: { Text(verbatim: "Sign Out") }
+                    }
+                    .signOutHost(observer, coversPage: true)
+            } else {
+                Text(verbatim: "Sign In")
+            }
         }
     }
 }
