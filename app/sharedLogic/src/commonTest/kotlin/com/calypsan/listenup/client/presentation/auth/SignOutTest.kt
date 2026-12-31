@@ -104,6 +104,25 @@ class SignOutTest :
             }
         }
 
+        test("a question nobody saw never keeps them from signing out: starting again tries again, and asks again") {
+            runTest {
+                val account = Account(this, hasUnsent = true)
+                account.signOut.start()
+                runCurrent()
+
+                account.signOut.start()
+                account.signOut.step.value shouldBe SignOutStep.Working
+                runCurrent()
+                account.signOut.step.value shouldBe SignOutStep.Asking
+                account.attempts shouldContainExactly [false, false]
+
+                account.hasUnsent = false
+                account.signOut.start()
+                runCurrent()
+                account.isSignedOut shouldBe true
+            }
+        }
+
         test("nothing but its question can be answered") {
             runTest {
                 val account = Account(this)

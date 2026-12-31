@@ -7,6 +7,7 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
 
 private val logger = KotlinLogging.logger {}
@@ -41,7 +42,7 @@ sealed interface SignOutStep {
 
 /**
  * Signing out as every screen does it: what the server doesn't have yet is sent first, and what can't be sent is asked
- * about before it is lost. The screens draw [step] and call back. A second tap does nothing.
+ * about before it is lost. The screens draw [step] and call back. A second tap while it is at work does nothing.
  *
  * @param scope Outlives the screen that asked, which goes away with the session.
  * @param attempt Signs out, or leaves everything as it is and returns false when that would lose something. Told to
@@ -54,14 +55,17 @@ class SignOut(
     val step: StateFlow<SignOutStep>
         field = MutableStateFlow<SignOutStep>(SignOutStep.Idle)
 
-    /** Signs out, or asks first when that would lose something. */
+    /**
+     * Signs out, or asks first when that would lose something. While its question stands this tries again: one that
+     * nobody got to see must not keep them signed in.
+     */
     fun start() {
-        go(from = SignOutStep.Idle, to = SignOutStep.Working)
+        go(to = SignOutStep.Working) { it == SignOutStep.Idle || it == SignOutStep.Asking }
     }
 
     /** "Sign out anyway". */
     fun goAhead() {
-        go(from = SignOutStep.Asking, to = SignOutStep.GoingAhead)
+        go(to = SignOutStep.GoingAhead) { it == SignOutStep.Asking }
     }
 
     /** Cancel: they stay signed in, and their changes go on waiting. */
@@ -70,10 +74,10 @@ class SignOut(
     }
 
     private fun go(
-        from: SignOutStep,
         to: SignOutStep,
+        isDueFrom: (SignOutStep) -> Boolean,
     ) {
-        if (!step.compareAndSet(from, to)) return
+        if (!isDueFrom(step.getAndUpdate { if (isDueFrom(it)) to else it })) return
         val _ =
             scope.launch {
                 var next: SignOutStep = SignOutStep.Idle
