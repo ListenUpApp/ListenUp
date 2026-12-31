@@ -4,7 +4,6 @@ import com.calypsan.listenup.api.dto.image.ImageFrame
 import com.calypsan.listenup.client.domain.repository.ProfileEditRepository
 import com.calypsan.listenup.client.presentation.auth.ForgotPasswordViewModel
 import com.calypsan.listenup.client.presentation.auth.ForgotPasswordUiState
-import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
 import com.calypsan.listenup.client.data.profile.newPinRecord
 import com.calypsan.listenup.client.data.sync.MAX_RETRYABLE_ATTEMPTS
 import com.calypsan.listenup.api.dto.profile.SetPinRequest
@@ -87,7 +86,6 @@ import java.awt.Color
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
-import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -424,11 +422,28 @@ class SharedDeviceE2ETest :
                 url = UNREACHABLE
                 device.open(ben, "2222") shouldBe DeviceAnswer.Done
                 current.changeTagline("Written on a train")
-                current.failedJustNow()
+                current.editsFailed(times = MAX_RETRYABLE_ATTEMPTS)
                 device.showList()
 
                 url = server.url
                 device.remove(ben) shouldBe DeviceAnswer.Done
+            }
+        }
+
+        test("removing someone asks first when the server never took an edit of theirs, however often it was sent") {
+            onSharedDevice(server.url) {
+                val ben = annaAndBenOn(server.url)
+                url = UNREACHABLE
+                device.open(ben, "2222") shouldBe DeviceAnswer.Done
+                current.changeTagline("Written on a train")
+                current.editsFailed(times = MAX_RETRYABLE_ATTEMPTS + 1)
+                device.showList()
+
+                url = server.url
+                device.remove(ben) shouldBe DeviceAnswer.UnsentChanges
+                registry.profiles().size shouldBe 2
+                device.remove(ben, evenIfUnsent = true) shouldBe DeviceAnswer.Done
+                registry.profiles().size shouldBe 1
             }
         }
 
@@ -584,13 +599,6 @@ private suspend fun KoinApplication.answersAt(url: String) {
 
 /** What every way to a server ends in when it refuses the session's tokens. */
 private suspend fun KoinApplication.isRefused() = koin.get<AuthSession>().clearSessionCredentials()
-
-/** Leaves every waiting edit as a server error does that came a moment ago. */
-private suspend fun KoinApplication.failedJustNow() {
-    val edits = koin.get<ListenUpDatabase>().pendingOperationV2Dao()
-    val now = Clock.System.now().toEpochMilliseconds()
-    edits.nextDispatchable().forEach { edits.update(it.copy(failureCount = MAX_RETRYABLE_ATTEMPTS, lastAttemptAt = now)) }
-}
 
 private fun KoinApplication.state() = koin.get<AuthSession>().authState.value
 

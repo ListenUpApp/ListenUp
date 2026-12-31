@@ -185,7 +185,8 @@ internal interface PendingOperationV2Dao {
      * One-shot dead-letter count — the same predicate as [observeDeadLetterCount] read directly.
      * A plain suspend `SELECT` sees a committed write immediately, without waiting on Room's
      * [androidx.room3.InvalidationTracker] to notify the reactive Flow; tests use it to confirm a
-     * write landed deterministically, decoupled from invalidation-propagation latency.
+     * write landed deterministically, decoupled from invalidation-propagation latency. Removing a profile asks it
+     * whether the server lacks anything of theirs.
      */
     @Query(
         "SELECT COUNT(*) FROM pending_operation WHERE failureCount > :maxAttempts AND failureCount != $SET_ASIDE",
