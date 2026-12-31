@@ -120,6 +120,7 @@ class EditsOutlastServerErrorsTest :
                 device.server.names[TAG_ID] shouldBe BEFORE
 
                 device.comeBackToApp()
+                val _ = device.namesShownFor(1.seconds)
 
                 device.server.names[TAG_ID] shouldBe EDITED
             }
@@ -192,6 +193,25 @@ class EditsOutlastServerErrorsTest :
                 }
 
                 device.server.tries shouldBe triesBefore + 1
+            }
+        }
+
+        test("coming back to the app brings what is new without waiting for an edit the server is slow to take") {
+            withDevice { device ->
+                device.launchApp()
+                device.server.isSlow = true
+                device.rename(TAG_ID, EDITED)
+                val _ = device.namesShownFor(1.seconds)
+                device.server.isAnswering shouldBe true
+                val pullsBefore = device.server.pulls
+
+                device.server.names[OTHER_TAG_ID] = "Sea stories"
+                val comingBack = device.isComingBack()
+                device.namesShownFor(1.seconds) shouldBe setOf(EDITED)
+
+                device.server.pulls shouldBe pullsBefore + 1
+                device.nameOf(OTHER_TAG_ID) shouldBe "Sea stories"
+                comingBack.cancelAndJoin()
             }
         }
 
@@ -290,15 +310,23 @@ private class TroubledServer(
         fetch: TargetedFetch,
     ): AppResult<Set<String>> {
         val found = names.filterKeys { it in (fetch as TargetedFetch.ByIds).ids }
-        for ([id, name] in found) {
-            @Suppress("UNCHECKED_CAST")
-            val _ = handler.onCatchUpItem(tag(id, name) as T, isTombstone = false)
-        }
+        for ([id, name] in found) apply(handler, id, name)
         return AppResult.Success(found.keys)
+    }
+
+    private suspend fun <T : Any> apply(
+        handler: SyncDomainHandler<T>,
+        id: String,
+        name: String,
+    ) {
+        @Suppress("UNCHECKED_CAST")
+        val _ = handler.onCatchUpItem(tag(id, name) as T, isTombstone = false)
     }
 
     override suspend fun catchUpAll(registry: ClientSyncDomainRegistry): AppResult<Unit> {
         pulls++
+        val tags = registry.lookup("tags") as SyncDomainHandler<*>
+        for ([id, name] in names) apply(tags, id, name)
         return AppResult.Success(Unit)
     }
 
@@ -419,12 +447,14 @@ private class EditingDevice(
         val _ = queue.enqueue(OutboxChannels.Tags, id, OpKind.Update, payload, ownerUserId = "u1")
     }
 
+    suspend fun nameOf(id: String): String? = db.tagDao().getById(id)?.name
+
     /** Every name the tag [TAG_ID] had on this device, looked at once a second for [duration]. */
     suspend fun namesShownFor(duration: Duration): Set<String?> {
         val shown = mutableSetOf<String?>()
         repeat(duration.inWholeSeconds.toInt()) {
             test.advanceTimeBy(1.seconds)
-            shown += db.tagDao().getById(TAG_ID)?.name
+            shown += nameOf(TAG_ID)
         }
         return shown
     }

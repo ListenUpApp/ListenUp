@@ -44,6 +44,7 @@ private val GAP_BETWEEN_EARLY_TRIES = 30.seconds
  *  3. The server said what it supports ([serverAnswers]), which lets go the edits held back until it did.
  *  4. An op the server answered with an error is due again ([PendingOperationQueue.observeNextRetry]).
  *  5. The server can be reached again, which makes up for whatever fell due while it couldn't.
+ *  6. The person asks for it: see [sendAllSoon].
  *
  * None of them gets past [canReachServer].
  */
@@ -57,6 +58,7 @@ internal class OutboxDrainer(
     private val scope: CoroutineScope,
 ) {
     private var job: Job? = null
+    private val requests = Channel<Unit>(Channel.CONFLATED)
 
     /**
      * Whether a drain can get anywhere: the device is online and has a usable session, whatever the sync firehose is
@@ -83,12 +85,18 @@ internal class OutboxDrainer(
                     launch { serverAnswers.collect { drain() } }
                     launch { drainOnEnqueues(hearsEnqueues) }
                     launch { drainOnRetries() }
+                    launch { for (request in requests) drain(ignoringWaits = true) }
                     launch { drainOnReachable(hearsReachability) }
                 }
             }
         hearsConnections.await()
         hearsEnqueues.await()
         hearsReachability.await()
+    }
+
+    /** Has every op tried, those waiting out a failure included, and returns at once: a slow server may take long. */
+    fun sendAllSoon() {
+        requests.trySend(Unit)
     }
 
     /** Stop following what it drains on, handing back the job so the caller can cancel it. */
