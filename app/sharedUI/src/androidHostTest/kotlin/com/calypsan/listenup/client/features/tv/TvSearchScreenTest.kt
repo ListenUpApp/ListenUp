@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.SoftwareKeyboardController
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -21,7 +22,6 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import com.calypsan.listenup.client.features.devicesignin.RoomTheme
-import com.calypsan.listenup.client.presentation.search.SearchResultCaps
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.comparables.shouldBeGreaterThanOrEqualTo
@@ -35,6 +35,9 @@ import org.robolectric.annotation.Config
 
 private const val FIELD = "Search books, authors, series…"
 private const val MICROPHONE = "Search by voice"
+
+/** How many books are whole on the screen before anything scrolls. */
+private const val BOOKS_IN_VIEW = 4
 
 /** Search on a television, worked with nothing but a remote's keys. */
 @RunWith(RobolectricTestRunner::class)
@@ -316,7 +319,7 @@ class TvSearchScreenTest {
     private fun assertBooksFit() {
         val screen = composeRule.onNode(isRoot()).getUnclippedBoundsInRoot()
         val covers =
-            (1..SearchResultCaps.BOOK).map { number ->
+            (1..BOOKS_IN_VIEW).map { number ->
                 val book = composeRule.onNodeWithContentDescription("Book $number.", substring = true)
                 val whole = book.getUnclippedBoundsInRoot()
                 // What is cut off by what is around it has smaller bounds than it was laid out with.
@@ -330,9 +333,9 @@ class TvSearchScreenTest {
     }
 
     @Test
-    fun `as many books as are ever found fit beside the other kinds`() {
+    fun `four books fit beside the other kinds`() {
         show(startWith = "holmes")
-        settle { content = found(books = SearchResultCaps.BOOK) }
+        settle { content = found(books = BOOKS_IN_VIEW) }
         assertBooksFit()
         press("Right", "Right", "Right")
         assertOn("Book 4.")
@@ -343,7 +346,7 @@ class TvSearchScreenTest {
     @Test
     fun `they fit while somebody types, too`() {
         show(hasMicrophone = false)
-        settle { content = found(books = SearchResultCaps.BOOK) }
+        settle { content = found(books = BOOKS_IN_VIEW) }
         assertBooksFit()
     }
 
@@ -351,10 +354,76 @@ class TvSearchScreenTest {
     @Config(fontScale = 2f)
     fun `they fit with the largest words, too`() {
         show(startWith = "holmes")
-        settle { content = found(books = SearchResultCaps.BOOK) }
+        settle { content = found(books = BOOKS_IN_VIEW) }
         assertBooksFit()
         press("Right", "Right", "Right")
         assertOn("Book 4.")
+    }
+
+    @Test
+    fun `every book can be reached, however many there are`() {
+        show(startWith = "holmes")
+        settle { content = found(books = 30) }
+        press(*Array(29) { "Right" })
+        assertOn("Book 30.")
+        press("Right")
+        assertOnText("Series 1.")
+        press("Left")
+        assertOn("Book 30.")
+    }
+
+    @Test
+    fun `down from any book are the other kinds, and all of them can be reached`() {
+        show(startWith = "holmes")
+        settle { content = found(books = 30, series = 12, people = 12) }
+        press("Right", "Down")
+        assertOnText("Series 1.")
+        press(*Array(23) { "Down" })
+        assertOnText("Person 12.")
+        composeRule.onNode(hasText("Person 12.") and isFocused()).assertIsDisplayed()
+    }
+
+    @Test
+    fun `other words are looked at from the first book again`() {
+        show(startWith = "holmes")
+        settle { content = found(books = 30) }
+        press(*Array(12) { "Right" })
+        settle {
+            val books = found(books = 30).books
+            content = found().copy(books = books.takeLast(1) + books.dropLast(1))
+        }
+        composeRule.onNodeWithContentDescription("Book 30.", substring = true).assertIsDisplayed()
+    }
+
+    /** The keyboard goes away while the last letters are still to be searched for. */
+    private fun assertLateAnswerLeadsToItsFirst(books: Int) {
+        show()
+        settle { content = found(books = books) }
+        settle { isKeyboardUp = false }
+        assertOn("Book 1.")
+
+        settle { content = found(books = books).run { copy(books = this.books.reversed()) } }
+
+        assertOn("Book $books.")
+        composeRule.onNodeWithContentDescription("Book $books.", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `an answer that comes after the keyboard went has the focus on its first book`() = assertLateAnswerLeadsToItsFirst(books = 2)
+
+    @Test
+    fun `it does so when the book that had the focus is far down the row now`() = assertLateAnswerLeadsToItsFirst(books = 30)
+
+    @Test
+    fun `another answer is gone into at its first book, wherever they were in the last`() {
+        show(startWith = "holmes")
+        settle { content = found(books = 5) }
+        press("Right", "Right", "Up")
+        assertOn(FIELD)
+        settle { content = found(books = 5).run { copy(books = this.books.reversed()) } }
+        assertOn(FIELD)
+        press("Down")
+        assertOn("Book 5.")
     }
 
     @Test

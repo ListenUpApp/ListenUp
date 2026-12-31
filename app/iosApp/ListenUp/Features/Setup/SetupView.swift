@@ -1,12 +1,22 @@
 import SwiftUI
-import Shared
+@preconcurrency import Shared
 
 /// Create-admin-account screen shown once when the server has no users yet.
 ///
 /// Navigation is fully automatic — on success `SetupViewModel` persists tokens,
 /// flipping `AuthState` to `.authenticated`, and `RootView` transitions to
-/// `MainTabView`. No back button; setup is a one-way first-run gate.
+/// `MainTabView`. Servers leads back to choosing another server, as on the sign-in screen.
 struct SetupView: View {
+
+    // MARK: - Configuration
+
+    /// False for someone joining a device others already use: their server is given, and the screen around this one
+    /// leads back to the others.
+    let canChangeServer: Bool
+
+    // MARK: - Environment
+
+    @Environment(\.dependencies) private var dependencies
 
     // MARK: - State
 
@@ -20,7 +30,8 @@ struct SetupView: View {
 
     // MARK: - Initialization
 
-    init() {
+    init(canChangeServer: Bool = true) {
+        self.canChangeServer = canChangeServer
         _viewModel = State(initialValue: SetupViewModelWrapper(
             viewModel: Dependencies.shared.makeSetupViewModel()
         ))
@@ -29,7 +40,11 @@ struct SetupView: View {
     // MARK: - Body
 
     var body: some View {
-        AuthScaffold {
+        AuthScaffold(
+            leadingAction: canChangeServer
+                ? AuthNav(label: String(localized: "connect.servers")) { changeServer() }
+                : nil
+        ) {
             header
             if let error = viewModel.generalError {
                 ErrorBanner(message: error)
@@ -155,6 +170,12 @@ struct SetupView: View {
         FormFocus.advance(from: field, focus: $focusedField) {
             if isFormReady, !viewModel.isLoading { submit() }
         }
+    }
+
+    /// Not while the account is being created: it would open the library over the servers.
+    private func changeServer() {
+        guard !viewModel.isLoading else { return }
+        dependencies.serverChoice.begin()
     }
 
     private func submit() {

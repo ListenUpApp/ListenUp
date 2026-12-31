@@ -121,7 +121,7 @@ internal fun EnterPinScreen(
         onPin = onPin,
         onBack = onBack,
         header = { onColor ->
-            NamedAvatar(state.face.userId, state.face.name)
+            NamedAvatar(state.face)
             Spacer(Modifier.height(Spacing.md))
             PinTitle(
                 title = state.face.name.ifBlank { stringResource(Res.string.profiles_list_unnamed) },
@@ -512,7 +512,7 @@ internal fun ProfileMessage(
                 verticalArrangement = Arrangement.spacedBy(Spacing.lg),
             ) {
                 if (face != null) {
-                    Box(Modifier.size(96.dp)) { NamedAvatar(face.userId, face.name) }
+                    Box(Modifier.size(96.dp)) { NamedAvatar(face) }
                 }
                 header?.invoke()
                 Text(

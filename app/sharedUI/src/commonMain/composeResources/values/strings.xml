@@ -363,7 +363,6 @@
     <string name="auth_approved">Approved!</string>
     <string name="auth_cancel_registration">Cancel registration</string>
     <string name="auth_change_server">Change server</string>
-    <string name="auth_change_server_failed">This device's secure storage isn't available right now. Try again in a moment.</string>
     <string name="auth_check_status">Check status</string>
     <string name="auth_checking_automatically">Checking automatically</string>
     <string name="auth_confirm_password">Confirm password</string>
@@ -1529,6 +1528,7 @@ One beautiful library.</string>
     <string name="error_reading_order_invalid_name">Reading order names need 1 to 80 characters.</string>
     <string name="error_reading_order_name_exists">This series already has a reading order with that name.</string>
     <string name="error_server_connect_local_network_permission_denied">ListenUp needs local network access to find and connect to servers on your network.</string>
+    <string name="error_server_connect_others_use_another_server">This device already uses a different server. To switch, remove everyone from it first.</string>
     <string name="error_server_connect_tls_failure">Couldn't establish a secure connection to the server.</string>
     <string name="error_server_reference">Something went wrong on the server. Reference %1$s.</string>
     <string name="error_sync_not_found">The requested item could not be found.</string>
@@ -2858,7 +2858,7 @@ One beautiful library.</string>
     <string name="profiles_password_label">Your ListenUp password</string>
     <string name="profiles_password_locked_text">Enter %1$s’s ListenUp password, then choose a new PIN.</string>
     <string name="profiles_password_locked_title">Too many tries</string>
-    <string name="profiles_password_no_pin_text">Soon more than one person will share this %2$s, so each of you needs a PIN. Enter %1$s’s ListenUp password, then choose one.</string>
+    <string name="profiles_password_no_pin_text">More than one person uses this %2$s, so each of you needs a PIN. Enter %1$s’s ListenUp password, then choose one.</string>
     <string name="profiles_password_no_pin_title">First, a PIN for %1$s</string>
     <string name="profiles_password_no_server">ListenUp can’t reach your server. Try again in a moment.</string>
     <string name="profiles_password_too_many">Too many tries. Wait a few minutes, then try again.</string>
@@ -3488,9 +3488,12 @@ One beautiful library.</string>
     <string name="tv_loading_a11y">Loading Home</string>
     <string name="tv_loading_books_a11y">Loading</string>
     <string name="tv_look_not_play">Can't reach your server. You can look, but not play.</string>
+    <string name="tv_looking_for_server">Looking for your server</string>
     <string name="tv_more">More</string>
     <string name="tv_narrated_and_length">Narrated by %1$s · %2$s</string>
     <string name="tv_new_text">Books you haven't started, first in their series</string>
+    <string name="tv_no_library">Finish setting up on a computer</string>
+    <string name="tv_no_library_text">This server doesn't have a library yet. Open it in a browser and choose the folders your audiobooks are in. Then come back here.</string>
     <string name="tv_no_microphone">ListenUp can't use the microphone</string>
     <string name="tv_no_microphone_text">You can allow it in the TV's settings, under Apps. Typing always works.</string>
     <string name="tv_none_finished">Books you finish will be here.</string>

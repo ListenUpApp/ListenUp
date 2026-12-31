@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client
 
+import com.calypsan.listenup.client.design.LocalDeviceContext
 import com.calypsan.listenup.client.features.rest.ScreenRest
 import com.calypsan.listenup.client.features.rest.ProvideScreenRest
 import androidx.compose.ui.platform.LocalContext
@@ -48,7 +49,6 @@ import com.calypsan.listenup.client.design.theme.ListenUpTheme
 import com.calypsan.listenup.client.device.DeviceContext
 import com.calypsan.listenup.client.di.activatePlaybackController
 import com.calypsan.listenup.client.di.openProfileGraph
-import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.model.ThemeMode
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.InstanceRepository
@@ -73,7 +73,6 @@ import com.calypsan.listenup.client.shortcuts.ShortcutActions
 import com.calypsan.listenup.core.BookId
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.android.awaitFrame
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.get
 import org.koin.android.ext.android.getKoin
@@ -181,9 +180,7 @@ class MainActivity : ComponentActivity() {
         // teardown half lives in the same window — see SyncLifecyclePolicy for why
         // onPause was the wrong signal for it.
         val syncLifecycle =
-            SyncLifecyclePolicy(syncRepository) {
-                authSession.authState.map { it is AuthState.Authenticated }
-            }
+            SyncLifecyclePolicy(syncRepository) { authSession.authState }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { syncLifecycle.runWhileStarted() }
         }
@@ -487,9 +484,12 @@ fun ListenUpApp(localPreferences: LocalPreferences = koinInject()) {
                 color = MaterialTheme.colorScheme.surface,
             ) {
                 AskOpenProfilesServer {
-                    ListenUpNavigation(
-                        deviceScreens = (LocalContext.current.applicationContext as ListenUp).profiles.screens,
-                    )
+                    // For the pages before the library too, which must know that a remote works them.
+                    CompositionLocalProvider(LocalDeviceContext provides koinInject<DeviceContext>()) {
+                        ListenUpNavigation(
+                            deviceScreens = (LocalContext.current.applicationContext as ListenUp).profiles.screens,
+                        )
+                    }
                 }
             }
         }

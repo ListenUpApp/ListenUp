@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.data.connection
 
 import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.data.auth.SessionParking
 import com.calypsan.listenup.client.data.sync.ConnectionState
 import com.calypsan.listenup.client.data.sync.SyncStreamClient
 import com.calypsan.listenup.client.data.sync.SyncEngineState
@@ -9,6 +10,7 @@ import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.domain.repository.ServerConfig
+import com.calypsan.listenup.core.ServerUrl
 import com.calypsan.listenup.core.error.ErrorBus
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
@@ -31,8 +33,9 @@ private val logger = KotlinLogging.logger {}
  * firehose is not connected, it periodically (1) re-resolves the live server URL ([reevaluate] →
  * mDNS relocation + remote fallback), (2) probes the resolved active URL with the unauthenticated
  * [InstanceRepository.verifyServer], and (3) either kicks an immediate reconnect
- * ([SyncStreamClient.reconnectNow]) when it's the same instance, or triggers a clean re-auth when
- * the server's instanceId changed. A wedged same-URL socket needs no dedicated rebuild seam here:
+ * ([SyncStreamClient.reconnectNow]) when it's the same instance, or parks the session while a server
+ * with another instanceId answers, and goes on with it once its own is back. The library stays either way.
+ * A wedged same-URL socket needs no dedicated rebuild seam here:
  * the RPC channel's generation invalidation dials a fresh connection on reconnect.
  *
  * Offline-first / never-stranded: never blocks, never clears the configured URL; the manual
@@ -44,8 +47,7 @@ private val logger = KotlinLogging.logger {}
  *
  * @param reevaluate re-points the active URL at a reachable address (wired to
  *   `ConnectionCoordinator.reevaluate`); a lambda so this stays unit-testable.
- * @param onServerReplaced adopts a DIFFERENT server found at the active URL — wired to
- *   [com.calypsan.listenup.client.domain.usecase.auth.AdoptServerUseCase].
+ * @param parking keeps the session from a DIFFERENT server found at the active URL.
  * @param reportProbe reports probe reachability into the health store's oracle; a lambda to stay
  *   unit-testable.
  */
@@ -56,7 +58,7 @@ internal class ReconnectionSupervisor(
     private val syncStreamClient: SyncStreamClient,
     private val authSession: AuthSession,
     private val errorBus: ErrorBus,
-    private val onServerReplaced: suspend (url: String, instanceId: String) -> Unit,
+    private val parking: SessionParking,
     private val reevaluate: suspend () -> Unit,
     private val scope: CoroutineScope,
     private val probeIntervalMillis: Long = DEFAULT_PROBE_INTERVAL_MS,
@@ -87,6 +89,29 @@ internal class ReconnectionSupervisor(
         }
     }
 
+    /** Parks the session if the server at [active] isn't the library's own, or goes on with it. True for another. */
+    private suspend fun heedIdentity(
+        active: ServerUrl,
+        serverId: String,
+    ): Boolean {
+        val ownId = serverConfig.getLibraryServerId() ?: serverConfig.getConnectedServerId() ?: return false
+        // Somebody may have chosen another server while this one was being asked.
+        if (serverConfig.getActiveUrl() != active) return false
+        if (serverId == ownId) {
+            // Storage knows whether one is parked. The state may have been decided before that was read.
+            if (authSession.authState.value !is AuthState.Authenticated) parking.unpark()
+            return false
+        }
+        if (authSession.authState.value is AuthState.Authenticated) {
+            logger.info { "Another server answers ($ownId -> $serverId); re-auth required" }
+            // It may be somebody else's, on their network, so nothing is cleared here. That takes a sign-in to it,
+            // which is their yes.
+            parking.park()
+            errorBus.emit(AuthError.ServerInstanceChanged())
+        }
+        return true
+    }
+
     private suspend fun recoveryLoop() {
         var interval = probeIntervalMillis
         while (currentCoroutineContext().isActive) {
@@ -100,19 +125,8 @@ internal class ReconnectionSupervisor(
                 when (val probe = instanceRepository.verifyServer(active.value)) {
                     is AppResult.Success -> {
                         reportProbe(true)
-                        val connectedId = serverConfig.getConnectedServerId()
-                        val serverId = probe.data.serverInfo.instanceId
-                        if (connectedId != null && serverId != connectedId) {
-                            logger.info { "Server instance changed ($connectedId -> $serverId); re-auth required" }
-                            // Adopt it the way any connect path does: a local sign-out (clean library,
-                            // downloads kept) and the new identity recorded. Clearing only the tokens
-                            // left the old server's library under the new one, and re-flagged the
-                            // "change" after every sign-in.
-                            onServerReplaced(active.value, serverId)
-                            errorBus.emit(AuthError.ServerInstanceChanged())
-                            return // stop hammering a server we can't use this session against
-                        }
-                        if (authSession.authState.value is AuthState.SessionLapsed) {
+                        val isAnother = heedIdentity(active, serverId = probe.data.serverInfo.instanceId)
+                        if (isAnother || authSession.authState.value is AuthState.SessionLapsed) {
                             // A lapsed session can't ride reconnectNow() to recovery — the resubscribe
                             // would only surface the same auth failure again (this call was the spam
                             // amplifier, resetting the stream backoff on every successful

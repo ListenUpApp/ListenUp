@@ -14,6 +14,7 @@ import com.calypsan.listenup.client.domain.repository.InviteRepository
 import com.calypsan.listenup.client.domain.repository.LocalNetworkAccess
 import com.calypsan.listenup.client.domain.repository.PasswordResetRepository
 import com.calypsan.listenup.client.domain.repository.RegistrationStatusStream
+import com.calypsan.listenup.client.domain.repository.ServerChoice
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.domain.repository.ServerRepository
 import com.calypsan.listenup.client.domain.usecase.auth.LoginUseCase
@@ -62,6 +63,7 @@ class AuthPresentationModuleVerifyTest :
                 extraTypes =
                     [
                         ServerRepository::class,
+                        ServerChoice::class,
                         ServerConfig::class,
                         InstanceRepository::class,
                         LocalNetworkAccess::class,

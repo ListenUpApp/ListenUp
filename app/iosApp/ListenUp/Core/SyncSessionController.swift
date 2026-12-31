@@ -25,14 +25,17 @@ final class SyncSessionController {
 
     /// The awaitable work: open the realtime sync connection (initial pull + SSE firehose), then
     /// resume any interrupted downloads. Separated from `activate()` so tests can await it.
-    func connectAndResume() async {
+    /// While signed out nothing is synced or downloaded; connecting only lets the session go on
+    /// when its own server is back at this address.
+    func connectAndResume(isSignedOut: Bool = false) async {
         await connectRealtime()
+        guard !isSignedOut else { return }
         await resumeDownloads()
     }
 
     /// Fire-and-forget entry point for the SwiftUI lifecycle (auth becomes authenticated; scene
     /// becomes active). Idempotent — safe to call repeatedly.
-    func activate() {
-        Task { await connectAndResume() }
+    func activate(isSignedOut: Bool = false) {
+        Task { await connectAndResume(isSignedOut: isSignedOut) }
     }
 }

@@ -5,11 +5,15 @@ struct PeopleView: View {
     let people: PeopleValue
     let actions: PeopleActions
     let onForgot: (_ id: String) -> Void
+    /// Whether Add Profile was the last thing they chose here, which is where Back returns them to.
+    @Binding var isAdding: Bool
 
     @State private var asksWhoForgot = false
     @FocusState private var focused: String?
     @Environment(\.scenePhase) private var scenePhase
 
+    /// Add Profile among the faces, which go by their ids.
+    private static let add = "add"
     private static let noticeStays: Duration = .seconds(6)
 
     var body: some View {
@@ -27,12 +31,14 @@ struct PeopleView: View {
             buttons
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .defaultFocus($focused, people.lastId ?? people.faces.first?.id)
+        .defaultFocus($focused, start)
         // The default is passed over when the page arrives while the app is coming back.
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             try? await Task.sleep(for: .milliseconds(100))
-            focused = people.lastId ?? people.faces.first?.id
+            guard !Task.isCancelled else { return }
+            focused = start
+            isAdding = false
         }
         .peopleQuestion(people.question, actions: actions)
         .confirmationDialog(
@@ -51,6 +57,8 @@ struct PeopleView: View {
             if !Task.isCancelled { actions.noticeShown() }
         }
     }
+
+    private var start: String? { isAdding ? Self.add : people.lastId ?? people.faces.first?.id }
 
     private var faces: some View {
         ScrollView(.horizontal) { row }
@@ -95,9 +103,13 @@ struct PeopleView: View {
 
     private var buttons: some View {
         HStack(spacing: 40) {
-            Button { actions.add(false) } label: {
+            Button {
+                isAdding = true
+                actions.add(false)
+            } label: {
                 Label(String(localized: "profiles.menu_add").titleStyled, systemImage: "plus")
             }
+            .focused($focused, equals: Self.add)
             if people.asksForPins {
                 Button(String(localized: "profiles.pin_forgot")) {
                     if let only = people.faces.first, people.faces.count == 1 {

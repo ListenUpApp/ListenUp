@@ -40,6 +40,11 @@ struct EnterPinView: View {
     let onTryAgain: () -> Void
     let onBack: () -> Void
 
+    private struct Answer: Equatable {
+        let isChecking: Bool
+        let problem: PinProblemValue?
+    }
+
     @State private var round = 0
 
     var body: some View {
@@ -60,8 +65,10 @@ struct EnterPinView: View {
             }
         }
         .onExitCommand(perform: onBack)
-        // Checked, and still here: it was wrong.
-        .onChange(of: pin.isChecking) { _, isChecking in if !isChecking { round += 1 } }
+        // Checked, and still here: it was wrong. A quick answer may leave no checking to be seen, only fewer tries left.
+        .onChange(of: Answer(isChecking: pin.isChecking, problem: pin.problem)) { _, now in
+            if !now.isChecking { round += 1 }
+        }
         .onChange(of: pin.problemText) { _, text in if let text { VoiceOverAnnouncement.post(text) } }
     }
 }
@@ -98,10 +105,89 @@ struct ChoosePinView: View {
     }
 }
 
-/// Someone new signed in with their phone and has no PIN. They make one there, and this screen carries on by itself.
+/// Someone new signed in with their phone and has no PIN. They make one there, and this screen carries on by itself, or
+/// they type their password here and make it on the television.
 struct MakePinView: View {
     let face: ProfileFaceValue
     let onLook: () -> Void
+    let onBack: () -> Void
+
+    @State private var isTypingPassword = false
+
+    var body: some View {
+        if isTypingPassword {
+            MakePinHereView(face: face) { isMade in
+                isTypingPassword = false
+                if isMade { onLook() }
+            }
+        } else {
+            PinOnPhoneView(face: face, onLook: onLook, onPassword: { isTypingPassword = true }, onBack: onBack)
+        }
+    }
+}
+
+/// Their password, then the new PIN twice.
+private struct MakePinHereView: View {
+    let face: ProfileFaceValue
+    let onEnd: (_ isMade: Bool) -> Void
+
+    @State private var slot = ObserverSlot<String, PinSetupObserver>()
+    /// Tells `ProfileHost` when this is gone: the graph it reads closes then, or becomes a library.
+    @State private var screens = ProfileHost.shared.openScreens()
+
+    private var observer: PinSetupObserver { slot.resolve(id: face.id) { PinSetupObserver() } }
+
+    var body: some View {
+        content
+            .onAppear { observer.start(addingSomeone: false) }
+            .onChange(of: observer.state) { _, state in if let isMade = state.hasPin { onEnd(isMade) } }
+            .onDisappear {
+                observer.close()
+                screens.wentAway()
+            }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch observer.state {
+        case .enterPassword(let step):
+            EnterPasswordView(
+                password: EnterPasswordValue(
+                    face: face, reason: step.reason, isOnline: step.isOnline, isChecking: step.isSaving,
+                    problem: step.problem
+                ),
+                backTitle: String(localized: "common.back"), onPassword: observer.enterPassword, onBack: observer.back
+            )
+        case .choosePin(let isSecondTime, let isSaving, let problem):
+            ChoosePinView(
+                pin: ChoosePinValue(
+                    firstName: face.firstName, isNewPerson: true, isSecondTime: isSecondTime, isSaving: isSaving,
+                    problem: problem
+                ),
+                onPin: observer.choosePin, onKeepAdding: {}, onStopAdding: {}, onBack: observer.back
+            )
+        case .closed, .starting, .resetPassword, .enterCurrentPin, .handOver, .readyToAdd, .saved:
+            OpeningLibraryView(face: nil)
+        }
+    }
+}
+
+extension PinSetupValue {
+    /// Whether they have a PIN now, once that is settled: made here, or on their phone meanwhile. False where they left.
+    var hasPin: Bool? {
+        switch self {
+        case .saved, .enterCurrentPin: true
+        case .closed: false
+        case .starting, .enterPassword, .resetPassword, .choosePin, .handOver, .readyToAdd: nil
+        }
+    }
+}
+
+/// How to make a PIN on their phone. It looks again by itself.
+private struct PinOnPhoneView: View {
+    let face: ProfileFaceValue
+    let onLook: () -> Void
+    let onPassword: () -> Void
     let onBack: () -> Void
 
     private static let lookAgainAfter: Duration = .seconds(5)
@@ -119,7 +205,10 @@ struct MakePinView: View {
                 Text(verbatim: "2. \(String(localized: "device_sign_in.tv_pin_step_add"))")
             }
             Text(String(localized: "device_sign_in.tv_pin_waits")).foregroundStyle(.secondary)
-            Button(String(localized: "profiles.back_to_list").titleStyled, action: onBack)
+            HStack(spacing: 32) {
+                Button(String(localized: .deviceSignInTvPinPassword(face.firstName)), action: onPassword)
+                Button(String(localized: "profiles.back_to_list").titleStyled, action: onBack)
+            }
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: 1100)

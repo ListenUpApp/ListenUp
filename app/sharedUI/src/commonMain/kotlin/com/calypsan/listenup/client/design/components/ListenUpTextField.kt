@@ -1,5 +1,10 @@
 package com.calypsan.listenup.client.design.components
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import com.calypsan.listenup.client.design.LocalDeviceContext
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
@@ -151,22 +156,27 @@ fun ListenUpTextField(
             }
         }
     val supportingSlot: (@Composable () -> Unit)? = supportingText?.let { { Text(it) } }
-    val leadingSlot: (@Composable () -> Unit)? = leadingIcon?.let { icon -> { Icon(icon, contentDescription = null) } }
+    val leadingSlot: (@Composable () -> Unit)? =
+        leadingIcon?.let { icon ->
+            { FieldIconRoom { Icon(icon, contentDescription = null) } }
+        }
     val trailingSlot: (@Composable () -> Unit)? =
         trailingContent
             ?: trailingIcon?.let { icon ->
                 {
-                    if (onTrailingClick != null) {
-                        // The trailing affordance is a button (reveal password, clear, …), not
-                        // text entry — so it answers back even though the field itself must not.
-                        IconButton(
-                            onClick = {
-                                haptics.press()
-                                onTrailingClick()
-                            },
-                        ) { Icon(icon, contentDescription = trailingIconContentDescription) }
-                    } else {
-                        Icon(icon, contentDescription = null)
+                    FieldIconRoom {
+                        if (onTrailingClick != null) {
+                            // The trailing affordance is a button (reveal password, clear, …), not
+                            // text entry — so it answers back even though the field itself must not.
+                            IconButton(
+                                onClick = {
+                                    haptics.press()
+                                    onTrailingClick()
+                                },
+                            ) { Icon(icon, contentDescription = trailingIconContentDescription) }
+                        } else {
+                            Icon(icon, contentDescription = null)
+                        }
                     }
                 }
             }
@@ -182,6 +192,9 @@ fun ListenUpTextField(
             } else {
                 OutlinedTextFieldDefaults.colors()
             }
+    // A television's keyboard hides the page, so it waits for OK on the field.
+    val isLeanback = LocalDeviceContext.current.isLeanback
+    val keyboard = if (isLeanback) keyboardOptions.copy(showKeyboardOnFocus = false) else keyboardOptions
     val actionHandler = onKeyboardAction?.let { action -> KeyboardActionHandler { action() } }
     val fieldShape = shape ?: MaterialTheme.shapes.medium
     val fieldModifier = modifier.fillMaxWidth()
@@ -197,7 +210,7 @@ fun ListenUpTextField(
             enabled = enabled,
             isError = isError,
             supportingText = supportingSlot,
-            keyboardOptions = keyboardOptions,
+            keyboardOptions = keyboard,
             onKeyboardAction = actionHandler,
             leadingIcon = leadingSlot,
             trailingIcon = trailingSlot,
@@ -215,7 +228,7 @@ fun ListenUpTextField(
             enabled = enabled,
             isError = isError,
             supportingText = supportingSlot,
-            keyboardOptions = keyboardOptions,
+            keyboardOptions = keyboard,
             onKeyboardAction = actionHandler,
             leadingIcon = leadingSlot,
             trailingIcon = trailingSlot,
@@ -225,6 +238,15 @@ fun ListenUpTextField(
             modifier = fieldModifier,
         )
     }
+}
+
+/**
+ * The room a finger needs around a field's [icon]. It sets the icon in from the field's edge, so it stays where touch
+ * targets are switched off for a remote.
+ */
+@Composable
+private fun FieldIconRoom(icon: @Composable () -> Unit) {
+    Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) { icon() }
 }
 
 /**

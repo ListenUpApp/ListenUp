@@ -4,6 +4,8 @@ package com.calypsan.listenup.client.domain.repository
 
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.api.result.AppResult
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 /**
  * Platform-agnostic interface for storing and retrieving images locally.
@@ -239,6 +241,12 @@ interface ImageStorage {
      * @return Result indicating success or failure
      */
     suspend fun deleteUserAvatar(userId: String): AppResult<Unit>
+
+    /**
+     * Emits at once, and again after each save of [userId]'s avatar: its path stays the same, so nothing else tells
+     * that there is a new picture in it. Never again where no files are kept.
+     */
+    fun observeUserAvatarSaves(userId: String): Flow<Int> = flowOf(0)
 
     // ========== Series Cover Staging Methods ==========
 

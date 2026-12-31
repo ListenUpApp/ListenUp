@@ -97,6 +97,8 @@ class FakeAuthSession(
 
     override suspend fun checkServerStatus(): AuthState = authState.value
 
+    override suspend fun askAgainIfNotSetUp() = Unit
+
     override suspend fun refreshOpenRegistration() = Unit
 
     override suspend fun savePendingRegistration(

@@ -19,6 +19,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 
@@ -38,7 +39,13 @@ class ContinueListeningOneListTest :
             val db: ListenUpDatabase,
         ) {
             val books = FakeBookRepository()
-            val home = homeRepositoryOf(bookRepository = books, playbackPositionDao = db.playbackPositionDao())
+            val firstCatchUpRunning = MutableStateFlow(true)
+            val home =
+                homeRepositoryOf(
+                    bookRepository = books,
+                    playbackPositionDao = db.playbackPositionDao(),
+                    firstCatchUpRunning = firstCatchUpRunning,
+                )
 
             /** A one-hour book in Room, and its position, last played at [lastPlayedAt]. */
             suspend fun listened(
@@ -130,6 +137,20 @@ class ContinueListeningOneListTest :
                 shelf shouldContainExactly ["newest", "middle", "loading:syncing", "oldest"]
                 oneShotIds(limit = 10) shouldContainExactly shelf.filterNot { it.startsWith("loading:") }
                 oneShotIds(limit = 2) shouldContainExactly ["newest", "middle"]
+            }
+        }
+
+        test("once the library has arrived, a place whose book is gone is off the list, and back with the book") {
+            withRig {
+                listened("in-progress", positionMs = 600_000L, lastPlayedAt = 1_000L)
+                listened("deleted", positionMs = 600_000L, lastPlayedAt = 2_000L, inRoom = false)
+                firstCatchUpRunning.value = false
+
+                shelfIds(limit = 5) shouldContainExactly ["in-progress"]
+                oneShotIds(limit = 5) shouldContainExactly ["in-progress"]
+
+                books.setBooks(books.currentBooks() + TestData.bookListItem(id = "deleted", duration = ONE_HOUR_MS))
+                shelfIds(limit = 5) shouldContainExactly ["deleted", "in-progress"]
             }
         }
 

@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.data.repository
 
 import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.api.dto.image.ImageFrame
+import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.client.domain.repository.ServerSupport
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.api.result.AppResult
@@ -14,6 +15,9 @@ import com.calypsan.listenup.client.domain.repository.ImageStorage
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 private val logger = KotlinLogging.logger {}
 
@@ -47,23 +51,43 @@ internal class ImageRepositoryImpl(
     // Fire-and-forget cache warms: one that fails is asked for again by whatever shows the image next.
 
     override fun ensureBookCoverCached(bookId: BookId) =
-        fetches.ask("book ${bookId.value}") { val _ = imageDownloader.downloadCover(bookId) }
+        fetch("book ${bookId.value}", COVER_LIMIT) { imageDownloader.downloadCover(bookId) }
 
     override suspend fun awaitBookCoverCached(bookId: BookId): Boolean {
         if (!bookCoverExists(bookId)) {
-            fetches.askLast("book ${bookId.value}") { val _ = imageDownloader.downloadCover(bookId) }
+            val image = "book ${bookId.value}"
+            fetches.askLast(image) { download(image, COVER_LIMIT) { imageDownloader.downloadCover(bookId) } }
         }
         return bookCoverExists(bookId)
     }
 
     override fun ensureContributorImageCached(contributorId: String) =
-        fetches.ask("contributor $contributorId") { val _ = imageDownloader.downloadContributorImage(contributorId) }
+        fetch("contributor $contributorId", PHOTO_LIMIT) { imageDownloader.downloadContributorImage(contributorId) }
 
     override fun ensureSeriesCoverCached(seriesId: String) =
-        fetches.ask("series $seriesId") { val _ = imageDownloader.downloadSeriesCover(seriesId) }
+        fetch("series $seriesId", COVER_LIMIT) { imageDownloader.downloadSeriesCover(seriesId) }
 
     override fun ensureUserAvatarCached(userId: String) =
-        fetches.ask("user $userId") { val _ = imageDownloader.downloadUserAvatar(userId, forceRefresh = false) }
+        fetch("user $userId", PHOTO_LIMIT) { imageDownloader.downloadUserAvatar(userId, forceRefresh = false) }
+
+    private fun fetch(
+        image: String,
+        limit: Duration,
+        from: suspend () -> AppResult<Boolean>,
+    ) = fetches.ask(image) { download(image, limit, from) }
+
+    private suspend fun download(
+        image: String,
+        limit: Duration,
+        from: suspend () -> AppResult<Boolean>,
+    ) {
+        val result =
+            withTimeoutOrNull(limit) { from() }
+                ?: AppResult.Failure(TransportError.Timeout(debugInfo = "Not there after $limit"))
+        if (result is AppResult.Failure) {
+            logger.warn { "Fetching $image failed: [${result.error.code}] ${result.error.debugInfo.orEmpty()}" }
+        }
+    }
 
     override suspend fun saveBookCoverStaging(
         bookId: BookId,
@@ -214,5 +238,13 @@ internal class ImageRepositoryImpl(
 
     private companion object {
         const val FETCHES_AT_ONCE = 3
+
+        /*
+         * How long one image may keep its place, all its tries included; without a limit a server that stops answering
+         * holds every place for minutes. Each is long enough for one request to use all the time it has, and too short
+         * for a second one after that: a line too slow for the first is too slow for the second.
+         */
+        val COVER_LIMIT = 65.seconds
+        val PHOTO_LIMIT = 35.seconds
     }
 }

@@ -43,7 +43,11 @@ struct ServerSelectView: View {
     // MARK: - Body
 
     var body: some View {
-        AuthScaffold {
+        AuthScaffold(
+            leadingAction: viewModel.canTurnBack
+                ? AuthNav(label: String(localized: "common.back")) { viewModel.turnBack() }
+                : nil
+        ) {
             VStack(alignment: .center, spacing: 16) {
                 BrandLockup()
                 Text(String(localized: "connect.choose_server"))

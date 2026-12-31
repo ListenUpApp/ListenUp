@@ -152,15 +152,12 @@ private class FakePendingOperationV2Dao : PendingOperationV2Dao {
             .filter { it.enqueuedAt < before && it.failureCount <= maxAttempts }
             .map { it.payload }
 
-    override suspend fun deleteQueuedOps(
+    override suspend fun deleteOpsInSlot(
         domainName: String,
         entityId: String,
         opType: String,
-        maxAttempts: Int,
     ) {
-        inserted.removeAll {
-            it.domainName == domainName && it.entityId == entityId && it.opType == opType && it.failureCount <= maxAttempts
-        }
+        inserted.removeAll { it.domainName == domainName && it.entityId == entityId && it.opType == opType }
     }
 
     override fun observePending(

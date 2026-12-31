@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.data.sync
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.onFailure
+import com.calypsan.listenup.api.sync.DomainDigest
 import com.calypsan.listenup.core.currentEpochMilliseconds
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.async
@@ -36,6 +37,15 @@ internal class SyncReconciler(
 ) {
     // Set from the frame collector, read under the engine's paging lock: a thread-safe flag, not a plain var.
     private val unbackedRepullRequested = MutableStateFlow(false)
+
+    /**
+     * Per domain, how many of the server's rows were still missing after everything had been read again: rows this
+     * version can't read, say. Being short of those is no reason to read it all once more, until [startOver].
+     */
+    private val outOfReach = mutableMapOf<String, Int>()
+
+    /** Forgets what an earlier listener or server could not send. */
+    fun startOver() = outOfReach.clear()
 
     /**
      * Asks the next [reconcileAll] to re-read every domain that has no digest from zero. Called when
@@ -75,7 +85,36 @@ internal class SyncReconciler(
                 logger.warn(e) { "Repair failed for ${handler.domainName}; skipping" }
             }
         }
-        if (unbackedRepullRequested.compareAndSet(expect = true, update = false)) repullUnbacked(handlers)
+        if (unbackedRepullRequested.compareAndSet(expect = true, update = false)) {
+            repullUnbacked(handlers)
+        } else {
+            repullMissing(handlers, max)
+        }
+    }
+
+    /**
+     * Reads every domain that has fewer live rows than the server, but no digest to say which, again from zero. The
+     * comparison is the only state that matters: a re-read that was cut off is still short at the next pass, and one
+     * that finished no longer is, but for what is [outOfReach].
+     */
+    private suspend fun repullMissing(
+        handlers: List<SyncDomainHandler<*>>,
+        max: Long,
+    ) {
+        for (handler in handlers) {
+            val here = handler.localLiveCount() ?: continue
+            val onServer = fetchDigest(handler.domainName, max)?.count ?: continue
+            val missing = (onServer - here).coerceAtLeast(0)
+            if (missing <= (outOfReach[handler.domainName] ?: 0)) {
+                // What has come after all excuses no later loss.
+                outOfReach[handler.domainName] = missing
+                continue
+            }
+            logger.info { "${handler.domainName}: $here rows here, $onServer on the server; re-reading from 0" }
+            if (repullFromZero(handler)) {
+                outOfReach[handler.domainName] = (onServer - (handler.localLiveCount() ?: 0)).coerceAtLeast(0)
+            }
+        }
     }
 
     /**
@@ -97,7 +136,6 @@ internal class SyncReconciler(
         @Suppress("UNCHECKED_CAST")
         val typed = handler as SyncDomainHandler<Any>
         return try {
-            logger.info { "Re-reading ${typed.domainName} from 0 (data written without live events)" }
             catchUp.catchUpFromZero(typed) is AppResult.Success
         } catch (e: kotlin.coroutines.cancellation.CancellationException) {
             throw e
@@ -124,18 +162,7 @@ internal class SyncReconciler(
         try {
             val rows = handler.localDigestRows(max) ?: return false // null = opted out
             val local = DigestComputer.compute(max, rows)
-            val remote =
-                when (val r = digestClient.fetch(handler.domainName, max)) {
-                    is AppResult.Success -> {
-                        r.data
-                    }
-
-                    is AppResult.Failure -> {
-                        logger.warn { "Digest fetch failed for ${handler.domainName}: ${r.error.code}" }
-                        reportConnectionIssue(r.error)
-                        return false
-                    }
-                }
+            val remote = fetchDigest(handler.domainName, max) ?: return false
             return local.count != remote.count || local.hash != remote.hash
         } catch (e: kotlin.coroutines.cancellation.CancellationException) {
             throw e
@@ -144,6 +171,23 @@ internal class SyncReconciler(
             return false
         }
     }
+
+    /** The server's digest of [domainName] at [max]; null, logged and reported, when it could not be had. */
+    private suspend fun fetchDigest(
+        domainName: String,
+        max: Long,
+    ): DomainDigest? =
+        when (val fetched = digestClient.fetch(domainName, max)) {
+            is AppResult.Success -> {
+                fetched.data
+            }
+
+            is AppResult.Failure -> {
+                logger.warn { "Digest fetch failed for $domainName: ${fetched.error.code}" }
+                reportConnectionIssue(fetched.error)
+                null
+            }
+        }
 
     /**
      * Repair a drifted domain. For an [AccessFilteredSyncHandler] a plain upsert-only re-pull cannot

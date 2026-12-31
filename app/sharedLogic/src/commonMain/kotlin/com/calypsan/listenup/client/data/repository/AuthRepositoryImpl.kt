@@ -14,6 +14,7 @@ import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.error.UnexpectedClientError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.onSuccess
+import com.calypsan.listenup.client.data.connection.ServerHere
 import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.domain.repository.AuthRepository
 import com.calypsan.listenup.client.domain.repository.AuthSession as ClientAuthSession
@@ -63,6 +64,9 @@ private val logger = KotlinLogging.logger {}
  *
  * Every refresh reports [clientVersion], the app version this device runs now, so the server's
  * record of the session follows the device through app updates instead of freezing at sign-in.
+ *
+ * [serverHere] says whose server answers at this device's address. The refresh token is shown to none but the one that
+ * issued it, and while nobody says, the refresh fails like any other without a connection.
  */
 internal class AuthRepositoryImpl(
     private val authPublicChannel: RpcChannel<AuthServicePublic>,
@@ -72,6 +76,7 @@ internal class AuthRepositoryImpl(
     private val clientVersion: String,
     private val timeSource: TimeSource = TimeSource.Monotonic,
     private val onPasswordAccepted: (password: String) -> Unit = {},
+    private val serverHere: suspend () -> ServerHere = { ServerHere.Own },
 ) : AuthRepository {
     override suspend fun login(request: LoginRequest): AppResult<AuthSession> =
         authPublicChannel.call { it.login(request) }.onSuccess { onPasswordAccepted(request.password) }
@@ -212,7 +217,14 @@ internal class AuthRepositoryImpl(
         val epoch = authSession.currentAuthEpoch()
         val token =
             try {
-                authSession.getRefreshToken()
+                authSession.getRefreshToken()?.takeUnless {
+                    val here = serverHere()
+                    if (here == ServerHere.Unknown) {
+                        val reason = "Nobody says whose server this is"
+                        return AppResult.Failure(TransportError.NetworkUnavailable(debugInfo = reason))
+                    }
+                    here is ServerHere.Another
+                }
             } catch (e: SecureStorageUnavailableException) {
                 // Stored but unreadable this instant. Not SessionExpired: that lapses the session, and
                 // the token is still on disk for the next attempt to read.

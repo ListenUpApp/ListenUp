@@ -26,4 +26,11 @@ struct PlaceTests {
     @Test func theGreetingHoldsBackNothingButTheLibrary() {
         #expect(Place(.needsServerUrl, isWelcoming: true) == .server)
     }
+
+    /// Somebody stuck on the way into their library mustn't keep the others out of theirs.
+    @Test(arguments: [Place.opening, .server, .serverNotSetUp, .signIn, .waitingForApproval, .library])
+    func everyPageOfASharedTelevisionClosesOnLeaving(place: Place) {
+        #expect(place.closesOnLeaving(isShared: true))
+        #expect(place.closesOnLeaving(isShared: false) == (place == .library))
+    }
 }

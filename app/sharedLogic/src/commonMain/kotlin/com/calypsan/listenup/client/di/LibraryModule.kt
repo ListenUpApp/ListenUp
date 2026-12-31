@@ -22,6 +22,9 @@ import com.calypsan.listenup.client.domain.repository.PendingOperationRepository
 import com.calypsan.listenup.client.domain.repository.SyncRepository
 import com.calypsan.listenup.client.domain.repository.SyncStatusRepository
 import com.calypsan.listenup.client.domain.repository.UserPreferencesRepository
+import com.calypsan.listenup.client.data.sync.SyncEngineState
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import org.koin.core.module.Module
 import org.koin.core.qualifier.named
 import org.koin.dsl.bind
@@ -78,6 +81,11 @@ internal val libraryModule: Module =
                 bookRepository = get(),
                 playbackPositionDao = get(),
                 downloadRepository = get(),
+                firstCatchUpRunning =
+                    get<SyncEngineState>()
+                        .observe()
+                        .map { engine -> engine.isFirstCatchUp }
+                        .distinctUntilChanged(),
                 readingOrderParts = get(),
             )
         }

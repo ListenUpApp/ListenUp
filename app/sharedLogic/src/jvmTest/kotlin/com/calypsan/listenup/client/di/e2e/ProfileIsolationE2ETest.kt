@@ -16,6 +16,7 @@ import com.calypsan.listenup.client.data.profile.ProfileEraser
 import com.calypsan.listenup.client.data.profile.ProfileGraphs
 import com.calypsan.listenup.client.data.profile.ProfileHome
 import com.calypsan.listenup.client.data.profile.ProfileId
+import com.calypsan.listenup.client.data.profile.ProfilePhotos
 import com.calypsan.listenup.client.data.profile.ProfileRegistry
 import com.calypsan.listenup.client.data.profile.ProfileUi
 import com.calypsan.listenup.client.data.profile.SharedDevice
@@ -236,9 +237,11 @@ private class Turns(
 
     private val folder = Path(Files.createTempDirectory("turns-").toString())
 
+    private val registry = ProfileRegistry(folder).apply { add(ben) }
+
     private val sharedDevice =
         SharedDevice(
-            registry = ProfileRegistry(folder).apply { add(ben) },
+            registry = registry,
             graphs = this,
             ui =
                 object : ProfileUi {
@@ -248,6 +251,7 @@ private class Turns(
                 },
             storage = device.keychain,
             eraser = ProfileEraser(folder, device.keychain, Path(folder, "listenup.db")),
+            photos = ProfilePhotos(folder, registry),
             scope = scope,
             openAtStart = ProfileHome.Original,
         )

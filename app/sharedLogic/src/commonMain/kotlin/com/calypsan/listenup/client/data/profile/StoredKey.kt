@@ -25,6 +25,9 @@ internal enum class StoredKey(
     REFRESH_TOKEN("refresh_token", PROFILE),
     SESSION_ID("session_id", PROFILE),
     USER_ID("user_id", PROFILE),
+    PARKED_ACCESS_TOKEN("parked_access_token", PROFILE),
+    PARKED_REFRESH_TOKEN("parked_refresh_token", PROFILE),
+    PARKED_SESSION_ID("parked_session_id", PROFILE),
 
     // The PIN, checked before the profile's database opens
     PIN_RECORD("pin_record", PROFILE),

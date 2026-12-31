@@ -60,6 +60,9 @@ class DeviceScreens internal constructor(
     /** While someone is removed the list stays up. */
     private var isRemoving = false
 
+    /** Whether the password is asked for only so that someone else can be added, not to let its person in. */
+    private var isPasswordToAdd = false
+
     /** The new PIN as typed the first time. */
     private var firstPin: String? = null
 
@@ -145,9 +148,31 @@ class DeviceScreens internal constructor(
         when {
             face.needsSignIn -> screen.value = people(PeopleQuestion.SignInAgain(face))
             device.opensWithoutPin(home) -> openOnlyPerson(home, face)
-            else -> screen.value = DeviceScreen.EnterPin(face)
+            else -> act { askToLetIn(home, face) }
         }
     }
+
+    /** The keypad, or the password straight away where no PIN would be taken any more. */
+    private suspend fun askToLetIn(
+        home: ProfileHome,
+        face: ProfileFace,
+        isAlreadyHere: Boolean = false,
+    ) {
+        val reason = whyNoPinHelps(home)
+        if (reason == null) {
+            screen.value = DeviceScreen.EnterPin(face, isAlreadyHere = isAlreadyHere)
+        } else {
+            askPassword(home, reason)
+        }
+    }
+
+    /** Null while a PIN opens [home]. */
+    private suspend fun whyNoPinHelps(home: ProfileHome): PasswordReason? =
+        when {
+            device.needsPassword(home) -> PasswordReason.TOO_MANY_TRIES
+            device.lacksPin(home) -> PasswordReason.NO_PIN_YET
+            else -> null
+        }
 
     private fun openOnlyPerson(
         home: ProfileHome,
@@ -164,7 +189,7 @@ class DeviceScreens internal constructor(
         act {
             if (screen.value !is DeviceScreen.People) return@act
             when (val answer = startAdding(withNewAccount)) {
-                is DeviceAnswer.PinNeeded -> askPassword(answer.home, PasswordReason.NO_PIN_YET)
+                is DeviceAnswer.PinNeeded -> askPassword(answer.home, PasswordReason.NO_PIN_YET, isToAdd = true)
 
                 DeviceAnswer.CantTell -> screen.value = people(PeopleNotice.CantAddNow)
 
@@ -230,13 +255,16 @@ class DeviceScreens internal constructor(
                     askPassword(home, PasswordReason.TOO_MANY_TRIES)
                 }
 
+                is DeviceAnswer.PinNeeded -> {
+                    askPassword(home, PasswordReason.NO_PIN_YET)
+                }
+
                 DeviceAnswer.WontOpen -> {
                     screen.value = people(PeopleNotice.CouldNotOpen(asked.face.firstName))
                 }
 
                 DeviceAnswer.Done -> {}
 
-                is DeviceAnswer.PinNeeded,
                 is DeviceAnswer.AlreadyHere,
                 DeviceAnswer.UnsentChanges,
                 is DeviceAnswer.Failed,
@@ -256,8 +284,17 @@ class DeviceScreens internal constructor(
     fun forgotPin() {
         val asked = screen.value as? DeviceScreen.EnterPin ?: return
         if (isActing) return
+        isPasswordToAdd = false
         screen.value =
             DeviceScreen.EnterPassword(asked.face, PasswordReason.FORGOT_PIN, isOnline = online.value)
+    }
+
+    /** [forgotPin] of the person with [id], from the list, for a keypad with no room to ask it. */
+    fun forgotPinOf(id: String) {
+        val face = shownFace(id) ?: return
+        val home = homeOf(id) ?: return
+        if (face.needsSignIn || device.opensWithoutPin(home)) return choose(id)
+        act { askPassword(home, whyNoPinHelps(home) ?: PasswordReason.FORGOT_PIN) }
     }
 
     fun enterPassword(password: String) {
@@ -374,7 +411,7 @@ class DeviceScreens internal constructor(
 
             is DeviceScreen.EnterPassword -> {
                 if (now.face.id != id) return
-                if (now.reason == PasswordReason.NO_PIN_YET) {
+                if (isPasswordToAdd) {
                     screen.value = people()
                     addSomeone()
                 } else {
@@ -422,7 +459,7 @@ class DeviceScreens internal constructor(
                 }
 
                 is DeviceAnswer.AlreadyHere -> {
-                    faceOf(answer.home)?.let { screen.value = DeviceScreen.EnterPin(it, isAlreadyHere = true) }
+                    faceOf(answer.home)?.let { askToLetIn(answer.home, it, isAlreadyHere = true) }
                 }
 
                 is DeviceAnswer.Failed -> {
@@ -624,7 +661,9 @@ class DeviceScreens internal constructor(
     private fun askPassword(
         home: ProfileHome,
         reason: PasswordReason,
+        isToAdd: Boolean = false,
     ) {
+        isPasswordToAdd = isToAdd
         faceOf(home)?.let { screen.value = DeviceScreen.EnterPassword(it, reason, isOnline = online.value) }
     }
 
@@ -651,8 +690,11 @@ class DeviceScreens internal constructor(
                 .eachCount()
                 .filterValues { it > 1 }
                 .keys
-        return listed.map { it.asFace(sharedNames) }
+        return listed.map { it.asFace(sharedNames, photoOf(it)) }
     }
+
+    private fun photoOf(listed: ListedProfile): FacePhoto? =
+        device.photoOf(listed)?.let { FacePhoto(path = it.toString(), frame = listed.photo?.frame) }
 
     private fun faceOf(home: ProfileHome) = faces().firstOrNull { it.id == home.faceId }
 
@@ -709,14 +751,17 @@ private val DeviceScreen.pinWait: PinWait?
             -> null
         }
 
-private fun ListedProfile.asFace(sharedNames: Set<String>) =
-    ProfileFace(
-        id = home.faceId,
-        name = person?.name.orEmpty(),
-        userId = person?.userId.orEmpty(),
-        email = person?.takeIf { firstNameOf(it.name).lowercase() in sharedNames }?.email,
-        needsSignIn = isBroken,
-    )
+private fun ListedProfile.asFace(
+    sharedNames: Set<String>,
+    photo: FacePhoto?,
+) = ProfileFace(
+    id = home.faceId,
+    name = person?.name.orEmpty(),
+    userId = person?.userId.orEmpty(),
+    email = person?.takeIf { firstNameOf(it.name).lowercase() in sharedNames }?.email,
+    needsSignIn = isBroken,
+    photo = photo,
+)
 
 private val ProfileHome.faceId: String
     get() =

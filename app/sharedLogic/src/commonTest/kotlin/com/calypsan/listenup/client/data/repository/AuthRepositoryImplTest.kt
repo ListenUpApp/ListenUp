@@ -14,6 +14,7 @@ import com.calypsan.listenup.api.dto.auth.UserStatus
 import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.data.connection.ServerHere
 import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.data.remote.RpcPolicy
 import com.calypsan.listenup.client.data.remote.forTest
@@ -180,6 +181,7 @@ class AuthRepositoryImplTest :
             epoch: () -> Long = { 7L },
             storedToken: () -> RefreshToken? = { null },
             beforeAnswer: suspend () -> Unit = {},
+            serverHere: suspend () -> ServerHere = { ServerHere.Own },
         ): Triple<AuthRepositoryImpl, ClientAuthSession, MutableList<RefreshToken>> {
             val presented = mutableListOf<RefreshToken>()
             // The session store as the app has it: it hands back whatever refresh token was saved
@@ -205,8 +207,46 @@ class AuthRepositoryImplTest :
                     scope = scope,
                     clientVersion = "test",
                     timeSource = timeSource,
+                    serverHere = serverHere,
                 )
             return Triple(repo, authSession, presented)
+        }
+
+        test("another server never sees the refresh token") {
+            runTest {
+                val [repo, _, presented] =
+                    refreshRig(
+                        backgroundScope,
+                        [AppResult.Success(rotated("rt-1"))],
+                        serverHere = { ServerHere.Another("server-b") },
+                    )
+
+                repo
+                    .refreshAccessToken()
+                    .shouldBeInstanceOf<AppResult.Failure>()
+                    .error
+                    .shouldBeInstanceOf<AuthError.SessionExpired>()
+
+                presented shouldBe []
+            }
+        }
+
+        test("while nobody says whose server it is, the refresh token waits and the session stands") {
+            runTest {
+                var here: ServerHere = ServerHere.Unknown
+                val [repo, _, presented] =
+                    refreshRig(backgroundScope, [AppResult.Success(rotated("rt-1"))], serverHere = { here })
+
+                repo
+                    .refreshAccessToken()
+                    .shouldBeInstanceOf<AppResult.Failure>()
+                    .error
+                    .shouldBeInstanceOf<TransportError.NetworkUnavailable>()
+                presented shouldBe []
+
+                here = ServerHere.Own
+                repo.refreshAccessToken().shouldBeInstanceOf<AppResult.Success<ContractAuthSession>>()
+            }
         }
 
         // 2026-09-25: after a wake, the audio-token refresh rotated the session and then the reconnecting

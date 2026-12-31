@@ -19,6 +19,7 @@ import com.calypsan.listenup.server.librarywrite.LibraryWriteBroker
 import com.calypsan.listenup.server.librarywrite.LibraryWriteStatus
 import com.calypsan.listenup.server.mdns.MdnsAdvertiser
 import com.calypsan.listenup.server.mdns.launchMdnsRefreshOnServerInfoChange
+import com.calypsan.listenup.server.mdns.mdnsEnabled
 import com.calypsan.listenup.server.ratings.ExternalRatingsBackfill
 import com.calypsan.listenup.server.ratings.RatingSourceSettings
 import com.calypsan.listenup.server.ratings.triggerExternalRatingsBackfillOn
@@ -224,12 +225,9 @@ internal fun Application.startBackgroundTasks(
 
     // mDNS advertisement — best-effort, non-fatal. Resolve the persistent instance id, then start the
     // advertiser; register its stop on shutdown. A failure here must never break startup — manual
-    // server-URL entry is the Never-Stranded fallback. Gated by `mdns.enabled` (default true) so the
-    // test harness can opt out — no test should bind multicast sockets or run a receive loop.
-    if (environment.config
-            .propertyOrNull("mdns.enabled")
-            ?.run { getString().toBooleanStrictOrNull() } != false
-    ) {
+    // server-URL entry is the Never-Stranded fallback. Gated by `mdns.enabled`, which a
+    // test's own config leaves out: no test should bind multicast sockets or run a receive loop.
+    if (environment.config.mdnsEnabled()) {
         scope.launch {
             runCatchingCancellable {
                 val advertiser = koinGet<MdnsAdvertiser>()

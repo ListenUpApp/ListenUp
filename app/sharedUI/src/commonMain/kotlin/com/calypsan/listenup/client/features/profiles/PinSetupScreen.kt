@@ -338,7 +338,7 @@ private fun HandOverStep(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                NamedAvatar(face.userId, face.name, size = AvatarSize.Tile)
+                NamedAvatar(face, size = AvatarSize.Tile)
                 Icon(ListenUpIcons.ArrowForward, contentDescription = null)
                 NewPersonFace()
             }
@@ -358,7 +358,7 @@ private fun WhoseTurn(face: ProfileFace) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Turn(face.firstName, stringResource(Res.string.profiles_add_step_you)) {
-            NamedAvatar(face.userId, face.name, size = AvatarSize.Tile)
+            NamedAvatar(face, size = AvatarSize.Tile)
         }
         HorizontalDivider(Modifier.width(48.dp))
         Turn(

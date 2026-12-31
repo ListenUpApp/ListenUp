@@ -6,6 +6,7 @@ import kotlinx.atomicfu.locks.withLock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 private val logger = KotlinLogging.logger {}
@@ -87,7 +88,10 @@ internal class NewestFirstQueue(
         }
     }
 
-    /** The newest that waits, or else what comes after all. With none left the worker counts as gone, so that whatever is asked next starts another. */
+    /**
+     * The newest that waits, or else what comes after all. With none left the worker counts as gone, so that whatever is
+     * asked next starts another.
+     */
     private fun next(): Pair<String, suspend () -> Unit>? =
         lock.withLock {
             val key = waiting.keys.lastOrNull()
@@ -97,7 +101,26 @@ internal class NewestFirstQueue(
             next
         }
 
+    /**
+     * Runs [work] as a child of the worker. An HTTP client that is replaced cancels the requests it had, and that must
+     * end the one piece of work and not the worker; only [scope] ending ends that.
+     */
     private suspend fun run(
+        key: String,
+        work: suspend () -> Unit,
+    ) {
+        try {
+            coroutineScope {
+                val job = launch { attempt(key, work) }
+                job.join()
+                if (job.isCancelled) logger.warn { "Background work was cut off for $key; whoever asks next retries" }
+            }
+        } finally {
+            lock.withLock { running -= key }
+        }
+    }
+
+    private suspend fun attempt(
         key: String,
         work: suspend () -> Unit,
     ) {
@@ -107,8 +130,6 @@ internal class NewestFirstQueue(
             throw e
         } catch (e: Exception) {
             logger.warn(e) { "Background work failed for $key; whoever asks next retries" }
-        } finally {
-            lock.withLock { running -= key }
         }
     }
 }

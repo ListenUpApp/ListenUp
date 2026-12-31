@@ -6,7 +6,7 @@ import SwiftUI
 /// Navigation is handled by AuthState changes:
 /// - On success: AuthState → .authenticated → App shows MainView
 /// - Register: Environment action → AuthFlowCoordinator handles it
-/// - Change server: Calls disconnectFromServer → AuthState → .needsServerUrl
+/// - Change server: `ServerChoice.begin` → AuthState → .needsServerUrl, and back again from there
 ///
 /// No callbacks. State drives everything.
 struct LoginView: View {
@@ -33,7 +33,6 @@ struct LoginView: View {
     @State private var email = ""
     @State private var password = ""
     @State private var showingClaimInvite = false
-    @State private var changeServerError: String?
     @FocusState private var focusedField: LoginFocusField?
 
     // MARK: - Initialization
@@ -62,7 +61,7 @@ struct LoginView: View {
         AuthScaffold(
             deep: true,
             leadingAction: joining.map { AuthNav(label: String(localized: "common.cancel"), action: $0.onCancel) }
-                ?? AuthNav(label: String(localized: "connect.servers")) { changeServer() }
+                ?? AuthNav(label: String(localized: "connect.servers")) { dependencies.serverChoice.begin() }
         ) {
             AuthIntro(title: joining?.title ?? String(localized: "auth.sign_in"), subtitle: joining?.subtitle)
 
@@ -70,7 +69,7 @@ struct LoginView: View {
             // accessor (only async getServerUrl/getActiveUrl). Pending a follow-up to
             // wire async host display.
 
-            if let error = changeServerError ?? viewModel.generalError {
+            if let error = viewModel.generalError {
                 ErrorBanner(message: error)
             }
             fields
@@ -120,21 +119,7 @@ struct LoginView: View {
 
     private var canSignIn: Bool { !email.isEmpty && !password.isEmpty && !viewModel.isLoading }
 
-    /// Nothing has been forgotten when this fails, so the listener can simply try again.
-    private func changeServer() {
-        changeServerError = nil
-        Task {
-            do {
-                try await dependencies.serverConfig.disconnectFromServer()
-            } catch {
-                Log.error("Change server failed", error: error)
-                changeServerError = String(localized: "auth.change_server_failed")
-            }
-        }
-    }
-
     private func signIn() {
-        changeServerError = nil
         viewModel.login(email: email, password: password)
     }
 

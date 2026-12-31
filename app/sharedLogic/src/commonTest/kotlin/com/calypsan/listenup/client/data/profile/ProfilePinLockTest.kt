@@ -40,6 +40,23 @@ class ProfilePinLockTest :
             }
         }
 
+        test("it says that only the password helps before anyone types a PIN") {
+            runTest {
+                val storage = InMemorySecureStorage()
+                val lock = ProfilePinLock(storage)
+                lock.needsPassword() shouldBe false
+                lock.keep(record)
+
+                repeat(2) { lock.tryPin(WRONG) }
+                lock.needsPassword() shouldBe false
+                lock.tryPin(WRONG) shouldBe PinAnswer.PasswordNeeded
+                ProfilePinLock(storage).needsPassword() shouldBe true
+
+                lock.keep(newPinRecord("2222"))
+                lock.needsPassword() shouldBe false
+            }
+        }
+
         test("wrong tries survive a restart, and the right PIN clears them") {
             runTest {
                 val storage = InMemorySecureStorage()

@@ -3,6 +3,9 @@ import SwiftUI
 
 /// Their own shelves, to look at. Making and naming them is for a phone or the web.
 struct AllShelvesView: View {
+    /// Whether the sign-in has lapsed. The library stays; new things wait.
+    let isSignedOut: Bool
+
     @State private var observer = AllShelvesObserver()
     @Environment(LibraryPlaces.self) private var places
     @FocusState private var focused: String?
@@ -19,6 +22,8 @@ struct AllShelvesView: View {
     private var content: some View {
         switch observer.page {
         case .loading: ProgressView().accessibilityLabel(String(localized: "tv.loading_books_a11y")).focusable()
+        case .failed where isSignedOut: SignedOutPage()
+        case .shelves(let shelves) where shelves.isEmpty && isSignedOut: SignedOutPage()
         case .failed:
             MessageView(
                 title: String(localized: "home.couldnt_load_shelves"), text: String(localized: "tv.failed_text")
@@ -34,6 +39,7 @@ struct AllShelvesView: View {
             .focusable()
         case .shelves(let shelves):
             ScrollView {
+                SignInAgain(isSignedOut: isSignedOut) {}
                 LazyVGrid(columns: .television(4), spacing: 48) {
                     ForEach(shelves) { shelf in
                         HomeShelfView(shelf: shelf) { places.open(.shelf(shelf.id)) }

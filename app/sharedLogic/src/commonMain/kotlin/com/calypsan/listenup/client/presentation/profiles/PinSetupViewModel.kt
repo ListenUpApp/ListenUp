@@ -132,6 +132,9 @@ class PinSetupViewModel internal constructor(
     private var goal = PinGoal.OWN_PIN
     private var firstName = ""
 
+    /** Why the password was asked for last. After too many tries it doesn't lead back to the keypad. */
+    private var passwordReason = PasswordReason.NO_PIN_YET
+
     /** What proves the new PIN: one or the other. */
     private var password: String? = null
     private var currentPin: String? = null
@@ -169,7 +172,8 @@ class PinSetupViewModel internal constructor(
             // It may have been set or changed on another device since. Without the server the copy here has to do.
             val _ = pins.refresh()
             hadPin = isPinHere()
-            if (state.value == PinSetupUiState.Starting) state.value = firstStep()
+            val step = firstStep()
+            if (state.value == PinSetupUiState.Starting) state.value = step
         }
     }
 
@@ -192,7 +196,7 @@ class PinSetupViewModel internal constructor(
                     now.isSaving -> Unit
                     now.isSecondTime -> chooseAgain(problem = null)
                     currentPin != null -> askCurrentPin()
-                    else -> askPassword(reasonForPassword())
+                    else -> askPassword(passwordReason)
                 }
             }
 
@@ -372,10 +376,11 @@ class PinSetupViewModel internal constructor(
         }
     }
 
-    private fun firstStep(): PinSetupUiState =
+    private suspend fun firstStep(): PinSetupUiState =
         when {
             !hadPin -> passwordStep(PasswordReason.NO_PIN_YET)
             goal == PinGoal.ADD_SOMEONE -> PinSetupUiState.ReadyToAdd
+            isLocked() -> passwordStep(PasswordReason.TOO_MANY_TRIES)
             else -> PinSetupUiState.EnterCurrentPin(isOnline = network.isOnline())
         }
 
@@ -422,7 +427,7 @@ class PinSetupViewModel internal constructor(
 
             currentPin == null && passwordProblem != PasswordProblem.OTHER -> {
                 // With the PIN kept, only the password has to be typed again, or the same one sent again.
-                state.value = passwordStep(reasonForPassword()).copy(problem = passwordProblem)
+                state.value = passwordStep(passwordReason).copy(problem = passwordProblem)
             }
 
             else -> {
@@ -447,16 +452,15 @@ class PinSetupViewModel internal constructor(
         state.value = passwordStep(reason)
     }
 
-    private fun passwordStep(reason: PasswordReason) =
-        PinSetupUiState.EnterPassword(
+    private fun passwordStep(reason: PasswordReason): PinSetupUiState.EnterPassword {
+        passwordReason = reason
+        return PinSetupUiState.EnterPassword(
             firstName = firstName,
             reason = reason,
             goal = goal,
             isOnline = network.isOnline(),
         )
-
-    /** Someone with a PIN gets as far as a password only by not knowing it. */
-    private fun reasonForPassword() = if (hadPin) PasswordReason.FORGOT_PIN else PasswordReason.NO_PIN_YET
+    }
 
     private fun forgetTyped() {
         password = null
@@ -470,6 +474,13 @@ class PinSetupViewModel internal constructor(
     private suspend fun isPinHere(): Boolean =
         try {
             lock.isSet()
+        } catch (_: SecureStorageUnavailableException) {
+            false
+        }
+
+    private suspend fun isLocked(): Boolean =
+        try {
+            lock.needsPassword()
         } catch (_: SecureStorageUnavailableException) {
             false
         }

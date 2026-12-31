@@ -17,12 +17,14 @@ internal sealed interface DigestParticipation {
     ) : DigestParticipation
 
     /**
-     * The domain cannot be fingerprinted client-side; the reconciler skips it.
-     * [reason] is load-bearing documentation — it states exactly what structural fact
-     * prevents participation.
+     * The domain cannot be fingerprinted client-side, so the reconciler compares only how many live rows each side
+     * has: [liveCount] here, the digest's count on the server. Fewer here means rows are missing, and the domain is
+     * read again from zero. [reason] is load-bearing documentation — it states exactly what structural fact prevents
+     * participation.
      */
     data class OptOut(
         val reason: String,
+        val liveCount: suspend () -> Int,
     ) : DigestParticipation
 }
 

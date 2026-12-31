@@ -61,4 +61,7 @@ interface InstanceRepository {
      * @return [VerifiedServer] with the [ServerInfo] and the working URL on success.
      */
     suspend fun verifyServer(baseUrl: String): AppResult<VerifiedServer>
+
+    /** [verifyServer], never answered from a moment ago: another server may have taken the address since. */
+    suspend fun verifyServerNow(baseUrl: String): AppResult<VerifiedServer> = verifyServer(baseUrl)
 }

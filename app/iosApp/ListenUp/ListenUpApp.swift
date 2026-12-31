@@ -161,7 +161,7 @@ private struct RootView: View {
                     // graph before a session exists.
                     GlobalErrorObserver.activate()
                 }
-                activateSyncIfAuthenticated()
+                activateSync()
                 updateQuickActions(for: newState)
             }
             // A quick action tapped while the app is running arrives with the auth state unchanged.
@@ -179,7 +179,7 @@ private struct RootView: View {
                     // Reconnect realtime sync on every foreground (single-flight, so safe), and
                     // re-run the library-setup check if we were backgrounded long enough that the
                     // cached readiness could be stale (mirrors Android's MainActivity.onResume).
-                    activateSyncIfAuthenticated()
+                    activateSync()
                     readiness.onAppForegrounded()
                     return
                 }
@@ -238,12 +238,16 @@ private struct RootView: View {
         }
     }
 
-    /// Connect realtime sync + resume downloads when authenticated, through the process's one
+    /// Connect realtime sync + resume downloads when authenticated, and with a lapsed session wait
+    /// for its own server to come back, through the process's one
     /// sync session — every window asks the same controller, so a second iPad window adds no
     /// second session.
-    private func activateSyncIfAuthenticated() {
-        guard auth.state == .authenticated else { return }
-        SyncSessionController.shared.activate()
+    private func activateSync() {
+        switch auth.state {
+        case .authenticated: SyncSessionController.shared.activate()
+        case .sessionLapsed: SyncSessionController.shared.activate(isSignedOut: true)
+        default: break
+        }
     }
 
     @ViewBuilder

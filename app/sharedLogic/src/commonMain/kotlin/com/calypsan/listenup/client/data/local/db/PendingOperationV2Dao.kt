@@ -185,7 +185,8 @@ internal interface PendingOperationV2Dao {
      * One-shot dead-letter count — the same predicate as [observeDeadLetterCount] read directly.
      * A plain suspend `SELECT` sees a committed write immediately, without waiting on Room's
      * [androidx.room3.InvalidationTracker] to notify the reactive Flow; tests use it to confirm a
-     * write landed deterministically, decoupled from invalidation-propagation latency.
+     * write landed deterministically, decoupled from invalidation-propagation latency. Removing a profile asks it
+     * whether the server lacks anything of theirs.
      */
     @Query(
         "SELECT COUNT(*) FROM pending_operation WHERE failureCount > :maxAttempts AND failureCount != $SET_ASIDE",
@@ -304,10 +305,8 @@ internal interface PendingOperationV2Dao {
     ): List<String>
 
     /**
-     * Delete still-queued (within retry budget) ops for one (domain, entity, opType) slot.
-     * Backs replace-on-enqueue coalescing; terminally-failed rows (failureCount > [maxAttempts])
-     * are preserved — diagnostic state for the failed-operation surface, not superseded work. Ops [SET_ASIDE] do
-     * go: a retry would send them, and bring back what the replacing op replaced.
+     * Delete the ops of one (domain, entity, opType) slot, whose place a newer one takes. Those given up and those
+     * [SET_ASIDE] go too: a retry would send them, and bring back what the newer op replaced.
      */
     @Query(
         """
@@ -315,19 +314,17 @@ internal interface PendingOperationV2Dao {
          WHERE domainName = :domainName
            AND entityId = :entityId
            AND opType = :opType
-           AND (failureCount <= :maxAttempts OR failureCount = $SET_ASIDE)
         """,
     )
-    suspend fun deleteQueuedOps(
+    suspend fun deleteOpsInSlot(
         domainName: String,
         entityId: String,
         opType: String,
-        maxAttempts: Int = MAX_RETRYABLE_ATTEMPTS,
     )
 
     /**
-     * The payload of the newest still-queued (within retry budget) op in one (domain, entity, opType)
-     * slot — what a coalescing enqueue into that slot is about to replace — or null when none is queued.
+     * The payload of the newest op in one (domain, entity, opType) slot that failed at most [maxAttempts] times, by
+     * default one still queued, or null when there is none.
      */
     @Query(
         """

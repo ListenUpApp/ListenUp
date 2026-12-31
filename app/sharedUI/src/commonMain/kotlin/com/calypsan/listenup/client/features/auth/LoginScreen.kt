@@ -1,12 +1,14 @@
 package com.calypsan.listenup.client.features.auth
 
+import androidx.compose.ui.focus.focusRequester
+import com.calypsan.listenup.client.features.auth.components.rememberFormSending
+import com.calypsan.listenup.client.features.devicesignin.remoteFocusRing
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.text.input.TextFieldState
 import com.calypsan.listenup.client.design.components.ForwardEdits
-import com.calypsan.listenup.client.core.suspendRunCatching
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import com.calypsan.listenup.client.design.components.ListenUpAlertDialog
@@ -14,16 +16,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -44,7 +41,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.api.result.AppResult
-import com.calypsan.listenup.api.result.onFailure
 import com.calypsan.listenup.client.design.components.ListenUpButton
 import com.calypsan.listenup.client.design.components.ListenUpTextField
 import com.calypsan.listenup.client.design.components.passwordVisibilityDescription
@@ -52,8 +48,8 @@ import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.domain.repository.PasswordResetRepository
 import com.calypsan.listenup.client.features.auth.components.AuthScaffold
+import com.calypsan.listenup.client.features.auth.components.ChangeServerButton
 import com.calypsan.listenup.client.presentation.auth.LoginErrorType
-import com.calypsan.listenup.client.presentation.error.localizedString
 import com.calypsan.listenup.client.presentation.auth.LoginField
 import com.calypsan.listenup.client.presentation.auth.LoginUiState
 import com.calypsan.listenup.client.presentation.auth.LoginViewModel
@@ -62,7 +58,6 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import listenup.composeapp.generated.resources.Res
-import listenup.composeapp.generated.resources.auth_change_server
 import listenup.composeapp.generated.resources.auth_create_account
 import listenup.composeapp.generated.resources.auth_forgot_password
 import listenup.composeapp.generated.resources.auth_forgot_password_complete
@@ -88,7 +83,7 @@ import listenup.composeapp.generated.resources.invite_have_invite_prompt
  * navigation proceeds without screen-side routing.
  *
  * @param openRegistration Whether the "Create Account" link is shown.
- * @param onChangeServer Disconnects and returns to server selection. A failure shows in the snackbar.
+ * @param onChangeServer Shows the servers there are. This one stays until another is chosen.
  * @param onRegister Opens the account-request screen (only when [openRegistration]).
  * @param onForgotPassword Opens the admin-approval password-reset flow.
  * @param onClaimInvite Opens invite-code entry against the connected server; null where claiming
@@ -98,7 +93,7 @@ import listenup.composeapp.generated.resources.invite_have_invite_prompt
 @Composable
 fun LoginScreen(
     // Null where the server is given: someone joining a device others already use signs in to theirs.
-    onChangeServer: (suspend () -> Unit)?,
+    onChangeServer: (() -> Unit)?,
     modifier: Modifier = Modifier,
     title: String = stringResource(Res.string.auth_sign_in),
     subtitle: String = stringResource(Res.string.auth_sign_in_to_access_your),
@@ -120,7 +115,6 @@ fun LoginScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var showRootReset by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
 
     LaunchedEffect(state) {
         val current = state
@@ -154,15 +148,7 @@ fun LoginScreen(
             LoginFooter(
                 openRegistration = openRegistration,
                 onRegister = onRegister,
-                onChangeServer =
-                    onChangeServer?.let { change ->
-                        {
-                            scope.launch {
-                                suspendRunCatching { change() }
-                                    .onFailure { snackbarHostState.showSnackbar(it.localizedString()) }
-                            }
-                        }
-                    },
+                onChangeServer = onChangeServer,
                 showRootReset = showRootResetEntry,
                 onResetRoot = { showRootReset = true },
                 onClaimInvite = onClaimInvite,
@@ -199,16 +185,18 @@ internal fun LoginFields(
     var passwordVisible by remember { mutableStateOf(false) }
 
     val focusManager = LocalFocusManager.current
+    val sending = rememberFormSending()
     val isLoading = state is LoginUiState.Loading
     val validationField = ((state as? LoginUiState.Error)?.type as? LoginErrorType.ValidationError)?.field
 
     fun submit() {
-        focusManager.clearFocus()
+        sending.leaveFields()
         if (!isLoading) onSubmit(email.text.toString(), password.text.toString())
     }
 
     ListenUpTextField(
         state = email,
+        modifier = Modifier.remoteFocusRing(corner = 20.dp),
         label = stringResource(Res.string.common_email),
         enabled = !isLoading,
         isError = validationField == LoginField.EMAIL,
@@ -219,6 +207,7 @@ internal fun LoginFields(
 
     ListenUpTextField(
         state = password,
+        modifier = Modifier.remoteFocusRing(corner = 20.dp),
         label = stringResource(Res.string.auth_password_label),
         enabled = !isLoading,
         isError = validationField == LoginField.PASSWORD,
@@ -238,6 +227,7 @@ internal fun LoginFields(
                 haptics.press()
                 onForgotPassword()
             },
+            modifier = Modifier.remoteFocusRing(corner = 20.dp),
         ) {
             Text(stringResource(Res.string.auth_forgot_password))
         }
@@ -245,9 +235,9 @@ internal fun LoginFields(
 
     ListenUpButton(
         onClick = { submit() },
+        modifier = Modifier.focusRequester(sending.button).remoteFocusRing(corner = 28.dp),
         text = stringResource(Res.string.auth_sign_in),
         leadingIcon = ListenUpIcons.Login,
-        enabled = !isLoading,
         isLoading = isLoading,
     )
 }
@@ -278,6 +268,7 @@ internal fun LoginFooter(
                     haptics.press()
                     onRegister()
                 },
+                modifier = Modifier.remoteFocusRing(corner = 20.dp),
             ) {
                 Text(stringResource(Res.string.auth_create_account))
             }
@@ -301,25 +292,14 @@ internal fun LoginFooter(
                     haptics.press()
                     onClaimInvite()
                 },
+                modifier = Modifier.remoteFocusRing(corner = 20.dp),
             ) {
                 Text(stringResource(Res.string.invite_enter_code))
             }
         }
     }
 
-    if (onChangeServer != null) {
-        FilledTonalButton(
-            onClick = {
-                haptics.press()
-                onChangeServer()
-            },
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) {
-            Icon(ListenUpIcons.Dns, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(Res.string.auth_change_server))
-        }
-    }
+    if (onChangeServer != null) ChangeServerButton(onChangeServer)
 
     // Only while the server reports the LISTENUP_ROOT_RESET hatch armed: the operator who just
     // armed it sees the entry for their 15-minute window; everyone else never sees it at all.
@@ -333,6 +313,7 @@ internal fun LoginFooter(
                     haptics.press()
                     onResetRoot()
                 },
+                modifier = Modifier.remoteFocusRing(corner = 20.dp),
             ) {
                 Text(
                     text = stringResource(Res.string.auth_reset_root),
@@ -350,9 +331,7 @@ internal fun LoginFooter(
  *
  * Deliberately self-contained rather than backed by a dedicated ViewModel: it is a single
  * fire-and-forget mutation with no state to survive process death, so a locally `remember`ed
- * submission state is sufficient — mirroring how [com.calypsan.listenup.client.navigation
- * .LoginNavigation] already calls `ServerConfig.disconnectFromServer()` directly from a
- * composable rather than through a ViewModel.
+ * submission state is sufficient.
  */
 @Composable
 internal fun RootResetDialog(

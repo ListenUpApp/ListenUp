@@ -277,8 +277,7 @@ private fun FaceAndWords(
     BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha() }) {
         val faceTop: Dp = maxHeight * FACE_AT - FaceSize / 2
         NamedAvatar(
-            userId = face.userId,
-            name = face.name,
+            face = face,
             size = AvatarSize.Hero,
             modifier = Modifier.align(Alignment.TopCenter).offset(y = faceTop),
         )

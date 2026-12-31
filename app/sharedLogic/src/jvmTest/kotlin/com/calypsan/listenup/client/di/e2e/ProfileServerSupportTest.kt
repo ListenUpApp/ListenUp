@@ -158,6 +158,19 @@ class ProfileServerSupportTest :
 
             device.use(ben, UNREACHABLE) { queued() shouldBe 0 }
         }
+
+        test("closing tries an edit that is waiting out a server error") {
+            device.use(anna, annasServer.url) {
+                comeBack()
+                // The send on connecting has to be over, or it takes the edit before the close does.
+                delay(300.milliseconds)
+                queue(FASTER)
+                editsFailed(times = 1)
+                queued() shouldBe 1
+            }
+
+            device.use(anna, UNREACHABLE) { queued() shouldBe 0 }
+        }
     })
 
 /** The server at [url] as one from before Bedtime would answer; [isSilent], it doesn't say what it supports at all. */

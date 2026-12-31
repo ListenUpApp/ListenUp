@@ -62,6 +62,9 @@ sealed interface ServerSelectUiEvent {
     /** User wants to enter a server address manually. */
     data object ManualEntryClicked : ServerSelectUiEvent
 
+    /** User wants to stay on the server this device has, where [ServerSelectViewModel.canTurnBack]. */
+    data object BackClicked : ServerSelectUiEvent
+
     /** User wants to refresh discovery. */
     data object RefreshClicked : ServerSelectUiEvent
 
