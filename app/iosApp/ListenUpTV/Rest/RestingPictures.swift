@@ -58,7 +58,7 @@ enum RestingPainter {
                 isLocalFirst: true
             )
             guard !Task.isCancelled else { return nil }
-            await painting.draw(cover, at: places.indices.filter { places[$0].id == other.id })
+            await painting.hang(cover, at: places.indices.filter { places[$0].id == other.id })
         }
         return await painting.picture.map { .wall($0, bookIds: Set(places.map(\.id))) }
     }
@@ -206,7 +206,7 @@ actor WallPainting {
 
     var picture: CGImage? { context.makeImage() }
 
-    func draw(_ image: CGImage?, at places: [Int]) {
+    func hang(_ image: CGImage?, at places: [Int]) {
         guard let image, let dots = CoverDots(image, width: image.width, height: image.height) else { return }
         let cut = image.cropping(to: dots.withoutBars) ?? image
         let whole = CGRect(origin: .zero, size: Self.shown)
