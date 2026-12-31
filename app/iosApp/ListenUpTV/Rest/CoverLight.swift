@@ -128,7 +128,7 @@ nonisolated enum CoverGround {
     /// - Parameter seed: The cover as `seedSide` by `seedSide` dots.
     static func dots(of seed: CoverDots) -> CoverDots {
         let cells = (0..<seedSide).map { Bell(at: Double($0), blur: 5, reach: 15) }
-        var channels = (0..<3).map { channel in
+        var channels = (0..<3).map { channel -> [Double] in
             let one = stride(from: channel, to: seed.bytes.count, by: 4).map { Double(seed.bytes[$0]) }
             return stretchedAcross(stretchedDown(one, rows: cells), columns: cells)
         }
@@ -169,8 +169,8 @@ nonisolated enum CoverGround {
     static func bell(_ place: Double) -> Double { exp(-place * place / 2) }
 
     private static func stretchedDown(_ channel: [Double], rows: [Bell]) -> [Double] {
-        rows.flatMap { row in
-            (0..<seedSide).map { column in
+        rows.flatMap { row -> [Double] in
+            (0..<seedSide).map { column -> Double in
                 var sum = 0.0
                 for at in row.cells.indices { sum += channel[row.cells[at] * seedSide + column] * row.shares[at] }
                 return sum
@@ -179,8 +179,8 @@ nonisolated enum CoverGround {
     }
 
     private static func stretchedAcross(_ channel: [Double], columns: [Bell]) -> [Double] {
-        stride(from: 0, to: channel.count, by: seedSide).flatMap { row in
-            columns.map { column in
+        stride(from: 0, to: channel.count, by: seedSide).flatMap { row -> [Double] in
+            columns.map { column -> Double in
                 var sum = 0.0
                 for at in column.cells.indices { sum += channel[row + column.cells[at]] * column.shares[at] }
                 return sum

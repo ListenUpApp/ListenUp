@@ -73,7 +73,8 @@ final class ScreenRest {
         isResting = false
         pictures = nil
         guard let window = darkness else { return }
-        // The picture that is on its way in goes back from where it is.
+        // The picture that is on its way in goes back from where it is. The window keeps the presses until it is gone:
+        // a finger touches the remote before it presses it, and that press must not reach the page underneath either.
         UIView.animate(
             withDuration: Self.goesIn, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState]
         ) {
@@ -81,9 +82,10 @@ final class ScreenRest {
         } completion: { [weak self] _ in
             window.isHidden = true
             window.rootViewController = nil
-            if self?.darkness === window { self?.darkness = nil }
+            guard let self, darkness === window else { return }
+            darkness = nil
+            (focused ?? lit)?.makeKeyAndVisible()
         }
-        (focused ?? lit)?.makeKeyAndVisible()
     }
 }
 

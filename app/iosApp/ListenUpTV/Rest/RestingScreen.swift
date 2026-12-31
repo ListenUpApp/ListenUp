@@ -96,9 +96,10 @@ final class RestStage {
     private(set) var stays: Bool
 
     init() {
-        pictures = ScreenRest.shared.pictures
-        stays = pictures != nil
-        if pictures != nil, let player = TelevisionPlayer.holdingBook {
+        let made = ScreenRest.shared.pictures
+        pictures = made
+        stays = made != nil
+        if made != nil, let player = TelevisionPlayer.holdingBook {
             shown = .book(player.observer.loadedBook)
         } else {
             shown = .library

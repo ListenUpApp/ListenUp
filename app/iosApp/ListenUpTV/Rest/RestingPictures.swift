@@ -54,7 +54,8 @@ enum RestingPainter {
         let deadline = ContinuousClock.now + wallWaits
         for (number, other) in places.enumerated() where places.firstIndex(where: { $0.id == other.id }) == number {
             let cover = await coverImage(
-                of: other, dots: WallPainting.coverDots, within: deadline - .now, isLocalFirst: true
+                of: other, dots: WallPainting.coverDots, within: ContinuousClock.now.duration(to: deadline),
+                isLocalFirst: true
             )
             guard !Task.isCancelled else { return nil }
             await painting.draw(cover, at: places.indices.filter { places[$0].id == other.id })

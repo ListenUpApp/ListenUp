@@ -102,7 +102,7 @@ private struct FrontCover: View {
     private static let bellEnds = 2.97
 
     /// From the middle out, as a bell curve that ends at nothing: there is no edge to see.
-    private static let stops = (0...10).map { step in
+    private static let stops = (0...10).map { step -> Gradient.Stop in
         let share = Double(step) / 10
         let end = CoverGround.bell(bellEnds)
         let dark = (CoverGround.bell(share * bellEnds) - end) / (1 - end)
