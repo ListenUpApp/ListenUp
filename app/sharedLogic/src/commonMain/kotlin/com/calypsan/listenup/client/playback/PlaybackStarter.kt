@@ -61,7 +61,7 @@ class PlaybackStarter(
      * no failure, so it answers [StartEnding.TakenOver], at once. Their Play of the same book is not one: the answer is
      * still whether it plays.
      *
-     * A book this device does not have answers [BookError.NotFound], and one held for review
+     * A book this device does not have, or no longer has, answers [BookError.NotFound], and one held for review
      * [BookError.HeldForReview]; neither touches the player, so whatever is playing goes on. A start still not
      * playing after [within] is called off and answers [PlaybackError.CouldNotStart]; one whose caller is cancelled
      * first is called off too. With no time at all to wait ([within] not positive), nothing is started and the answer
@@ -170,7 +170,7 @@ class PlaybackStarter(
     /** Why [bookId] can't be started at all, asked before the player is touched, or null. */
     private suspend fun refusal(bookId: BookId): AppError? =
         when {
-            bookRepository.getBookListItem(bookId.value) == null -> {
+            bookRepository.getBookListItem(bookId.value) == null || isDeletedAndUnloaded(bookId) -> {
                 BookError.NotFound(debugInfo = "bookId=${bookId.value}")
             }
 
@@ -182,6 +182,10 @@ class PlaybackStarter(
                 null
             }
         }
+
+    /** Whether [bookId] was deleted. Not asked of the loaded book: the player itself decides whether that plays on. */
+    private suspend fun isDeletedAndUnloaded(bookId: BookId): Boolean =
+        !bookRepository.observeIsBookLive(bookId.value).first() && loadedBooks.loadedBookId() != bookId
 }
 
 /** How a start [PlaybackStarter.playAndAwait] waited for ended, when nothing went wrong with it. */

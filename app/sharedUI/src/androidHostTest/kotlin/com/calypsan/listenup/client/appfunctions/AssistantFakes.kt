@@ -29,6 +29,7 @@ import com.calypsan.listenup.core.Timestamp
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 
 /**
  * A [T] that fails loudly on any call: a fake delegates to it (`: T by unexpected()`) and overrides only the members
@@ -63,6 +64,8 @@ internal class FakeBooks(
     override suspend fun getBookListItem(id: String): BookListItem? = byId[id]
 
     override suspend fun getBookListItems(ids: List<String>): List<BookListItem> = ids.mapNotNull(byId::get).reversed()
+
+    override fun observeIsBookLive(id: String): Flow<Boolean> = flowOf(id in byId)
 }
 
 /** Saved positions, by book. */

@@ -238,6 +238,38 @@ class PlaybackStarterTest :
             }
         }
 
+        test("a deleted book answers NotFound, and the book playing keeps playing") {
+            runTest {
+                withRig { rig, starter ->
+                    rig.withBook("x")
+                    rig.withBook("deleted")
+                    rig.books.markDeleted("deleted")
+                    runCurrent()
+                    starter.playAndAwait(BookId("x"))
+
+                    starter
+                        .playAndAwait(BookId("deleted"))
+                        .shouldBeInstanceOf<AppResult.Failure>()
+                        .error
+                        .shouldBeInstanceOf<BookError.NotFound>()
+                    rig.loaded shouldBe xPlaying
+                    rig.engine.loads.map { it.first } shouldBe [BookId("x")]
+                }
+            }
+        }
+
+        test("a deleted book the player still holds is not refused: downloaded and partway through, it may play on") {
+            runTest {
+                withRig(storedBookId = "loaded") { rig, starter ->
+                    rig.withBook("loaded")
+                    rig.books.markDeleted("loaded")
+                    runCurrent()
+
+                    starter.playAndAwait(BookId("loaded")) shouldBe playing("loaded")
+                }
+            }
+        }
+
         test("a book held for review answers HeldForReview, and the book playing keeps playing") {
             runTest {
                 withRig { rig, starter ->
