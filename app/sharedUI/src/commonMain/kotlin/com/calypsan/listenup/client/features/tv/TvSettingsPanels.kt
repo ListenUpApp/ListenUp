@@ -3,6 +3,10 @@ package com.calypsan.listenup.client.features.tv
 import com.calypsan.listenup.client.presentation.auth.SignOut
 import com.calypsan.listenup.client.presentation.auth.SignOutStep
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import org.jetbrains.compose.resources.StringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import listenup.composeapp.generated.resources.profiles_checking
 import listenup.composeapp.generated.resources.common_sign_out_unsent_title
@@ -213,22 +217,18 @@ private fun SignOutPanel(
             PadKey(
                 text = stringResource(Res.string.profiles_sign_out_switch),
                 onClick = {
-                    if (!isBusy) {
-                        onClose()
-                        actions.switchProfile()
-                    }
+                    onClose()
+                    actions.switchProfile()
                 },
+                enabled = !isBusy,
                 modifier = Modifier.fillMaxWidth().focusRequester(gentler),
             )
         }
-        PadKey(
-            text = stringResource(if (isBusy) Res.string.profiles_checking else Res.string.common_sign_out),
-            onClick = actions.signingOut::start,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        SignOutKey(Res.string.common_sign_out, isBusy, onClick = actions.signingOut::start)
         PadKey(
             text = stringResource(Res.string.common_cancel),
             onClick = close,
+            enabled = !isBusy,
             modifier = Modifier.fillMaxWidth().then(if (isShared) Modifier else Modifier.focusRequester(gentler)),
         )
     }
@@ -260,15 +260,22 @@ private fun UnsentChangesPanel(
         PadKey(
             text = stringResource(Res.string.common_cancel),
             onClick = cancel,
+            enabled = !isBusy,
             modifier = Modifier.fillMaxWidth().focusRequester(safe),
         )
-        PadKey(
-            text =
-                stringResource(
-                    if (isBusy) Res.string.profiles_checking else Res.string.common_sign_out_unsent_confirm,
-                ),
-            onClick = signingOut::goAhead,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        SignOutKey(Res.string.common_sign_out_unsent_confirm, isBusy, onClick = signingOut::goAhead)
     }
 }
+
+/** Signs out. It says aloud that it is at work: the focus stays on it, so nothing else would. */
+@Composable
+private fun SignOutKey(
+    text: StringResource,
+    isBusy: Boolean,
+    onClick: () -> Unit,
+) = PadKey(
+    text = stringResource(if (isBusy) Res.string.profiles_checking else text),
+    onClick = onClick,
+    enabled = !isBusy,
+    modifier = Modifier.fillMaxWidth().semantics { if (isBusy) liveRegion = LiveRegionMode.Polite },
+)

@@ -13,7 +13,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher.Companion.expectValue
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -97,6 +102,7 @@ class SignOutConfirmationTest {
         composeRule.onNodeWithText(SIGN_OUT_BODY).assertIsDisplayed()
         composeRule.onNodeWithText("Cancel").assertIsNotEnabled()
         signOutButton().assertDoesNotExist()
+        assertSaysItIsChecking()
 
         answer.complete(Unit)
         composeRule.waitForIdle()
@@ -118,7 +124,12 @@ class SignOutConfirmationTest {
         composeRule.onNodeWithText(UNSENT_TEXT).assertIsDisplayed()
         person.signOuts shouldBe 0
 
+        val answer = CompletableDeferred<Unit>()
+        person.answer = answer
         composeRule.onNodeWithText(SIGN_OUT_ANYWAY).performClick()
+        assertSaysItIsChecking()
+
+        answer.complete(Unit)
         composeRule.waitForIdle()
         person.signOuts shouldBe 1
         composeRule.onNodeWithText(UNSENT_TITLE).assertDoesNotExist()
@@ -146,6 +157,14 @@ class SignOutConfirmationTest {
         setShell()
 
         composeRule.onNodeWithText(UNSENT_TITLE).assertIsDisplayed()
+    }
+
+    /** To a screen reader, which can't see the indicator turn. */
+    private fun assertSaysItIsChecking() {
+        composeRule
+            .onNode(hasContentDescription("Checking…") and hasClickAction())
+            .assertIsNotEnabled()
+            .assert(expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
     }
 
     private fun signOutButton() = composeRule.onNode(hasText("Sign out") and hasClickAction())

@@ -13,7 +13,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher.Companion.expectValue
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -170,6 +175,14 @@ class TvSettingsScreenTest {
         assertOn("Sign out of this TV")
     }
 
+    /** The key they pressed keeps the focus, says what it is doing, and can't be used meanwhile. */
+    private fun assertSaysItIsChecking() {
+        composeRule
+            .onNode(hasText("Checking…") and isFocused())
+            .assertIsNotEnabled()
+            .assert(expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+    }
+
     private fun askToSignOut() {
         press("Right", "Down", "OK")
         press("Down", "OK")
@@ -188,7 +201,14 @@ class TvSettingsScreenTest {
 
         press("Down")
         assertOn(SIGN_OUT_ANYWAY)
+        val answer = CompletableDeferred<Unit>()
+        person.answer = answer
         press("OK")
+        assertSaysItIsChecking()
+        composeRule.onNodeWithText("Cancel").assertIsNotEnabled()
+
+        answer.complete(Unit)
+        composeRule.waitForIdle()
         calls shouldContainExactly ["sign out"]
     }
 
@@ -215,7 +235,8 @@ class TvSettingsScreenTest {
         person.answer = answer
         show()
         askToSignOut()
-        assertOn("Checking…")
+        assertSaysItIsChecking()
+        for (other in ["Switch profile instead", "Cancel"]) composeRule.onNodeWithText(other).assertIsNotEnabled()
         press("OK", "Up", "OK", "Down", "Down", "OK")
         back()
         composeRule.onNodeWithText("Sign out Ines?").assertIsDisplayed()

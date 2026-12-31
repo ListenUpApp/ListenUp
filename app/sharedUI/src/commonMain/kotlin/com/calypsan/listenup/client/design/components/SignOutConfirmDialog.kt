@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import listenup.composeapp.generated.resources.profiles_checking
 import listenup.composeapp.generated.resources.common_sign_out_unsent_title
 import listenup.composeapp.generated.resources.common_sign_out_unsent_text
 import listenup.composeapp.generated.resources.common_sign_out_unsent_confirm
@@ -78,6 +79,7 @@ fun SignOutConfirmDialog(
         onConfirm = signOut,
         confirmColor = MaterialTheme.colorScheme.error,
         confirmBusy = isBusy,
+        confirmBusyText = stringResource(Res.string.profiles_checking),
         dismissText = stringResource(Res.string.common_cancel),
         onDismiss = dismiss,
         dismissEnabled = !isBusy,
@@ -99,6 +101,7 @@ private fun SharedSignOutDialog(
         onConfirm = onConfirm,
         confirmColor = MaterialTheme.colorScheme.error,
         confirmBusy = isBusy,
+        confirmBusyText = stringResource(Res.string.profiles_checking),
         dismissText = stringResource(Res.string.common_cancel),
         onDismiss = onDismiss,
         dismissEnabled = !isBusy,
@@ -140,6 +143,7 @@ fun UnsentChangesDialog(signingOut: SignOut) {
         onConfirm = signingOut::goAhead,
         confirmColor = MaterialTheme.colorScheme.error,
         confirmBusy = step.isBusy,
+        confirmBusyText = stringResource(Res.string.profiles_checking),
         dismissText = stringResource(Res.string.common_cancel),
         onDismiss = signingOut::cancel,
         dismissEnabled = !step.isBusy,
