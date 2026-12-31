@@ -1227,6 +1227,7 @@ UnexpectedClientError
 UnexpectedClientError_SealedType
 UnknownError
 UnknownError_SealedType
+UnsentEdits
 UpNextCard
 UploadBooksUiState
 UploadBooksUiState_SealedType
