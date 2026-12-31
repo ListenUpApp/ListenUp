@@ -9,12 +9,14 @@ import com.calypsan.listenup.client.domain.repository.UserPreferencesRepository
 import com.calypsan.listenup.client.playback.BedtimeDismissalStore
 import com.calypsan.listenup.client.playback.BedtimeSettings
 import com.calypsan.listenup.client.playback.BedtimeSleep
+import com.calypsan.listenup.client.playback.BookStartOver
 import com.calypsan.listenup.client.playback.LoadedBookPlayhead
 import com.calypsan.listenup.client.playback.LoadedBookRetry
 import com.calypsan.listenup.client.playback.PlaceJump
 import com.calypsan.listenup.client.playback.PlaybackStarter
 import com.calypsan.listenup.client.playback.PlayerEngine
 import com.calypsan.listenup.client.playback.PlayerSession
+import com.calypsan.listenup.client.playback.PlayerStartOver
 import com.calypsan.listenup.client.playback.ProgressTracker
 import com.calypsan.listenup.client.playback.SleepTimerManager
 import com.calypsan.listenup.client.playback.WhatPlays
@@ -105,6 +107,8 @@ internal val playerModule =
                 partsOnRecord = get(),
             )
         }
+        // Starts a book over from Book Detail, the player with it.
+        single<BookStartOver> { PlayerStartOver(session = get(), progressTracker = get(), positions = get()) }
         // Starts a book for an assistant's function, which has no screen, and answers once it plays.
         single {
             PlaybackStarter(

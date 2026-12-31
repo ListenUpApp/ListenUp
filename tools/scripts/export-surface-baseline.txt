@@ -211,6 +211,7 @@ BookSeries
 BookSeriesInput
 BookSeriesPath
 BookShelved
+BookStartOver
 BookStatusCounts
 BookStatusFilter
 BookSummaryFields

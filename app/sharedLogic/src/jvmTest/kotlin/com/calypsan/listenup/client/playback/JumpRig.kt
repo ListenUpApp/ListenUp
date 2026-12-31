@@ -66,6 +66,8 @@ internal const val PLACE_ON_TABLET = 1_900_000L
 /** When another device last played a book that nothing here can be newer than. */
 internal const val NEWEST = Long.MAX_VALUE / 2
 
+private val REFUSED = AppResult.Failure(PlaybackError.ConnectionLost())
+
 private val bookA = BookId("book-a")
 private val bookB = BookId("book-b")
 private val bookC = BookId("book-c")
@@ -245,6 +247,9 @@ internal class JumpRig(
     /** Whether marking a book as finished can't be saved. */
     var refusesFinishes = false
 
+    /** Whether starting a book over from its page can't be saved. */
+    var refusesStartsOver = false
+
     /** Every place and setting the player saved, in order. */
     val saves = mutableListOf<PlaybackUpdate>()
     val positions: PlaybackPositionRepository =
@@ -259,6 +264,12 @@ internal class JumpRig(
                 saves += update
                 return storedPositions.savePlaybackState(bookId, update)
             }
+
+            override suspend fun restartBook(bookId: BookId): AppResult<Unit> =
+                if (refusesStartsOver) REFUSED else storedPositions.restartBook(bookId)
+
+            override suspend fun discardProgress(bookId: BookId): AppResult<Unit> =
+                if (refusesStartsOver) REFUSED else storedPositions.discardProgress(bookId)
 
             override suspend fun markComplete(
                 bookId: BookId,

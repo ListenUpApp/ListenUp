@@ -17,8 +17,10 @@ import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.update
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -351,8 +353,7 @@ internal class PlaceGuard(
         isTheirs: () -> Boolean = { true },
     ) {
         val bookId = before.bookId
-        putBacks.update { it + (bookId to (it[bookId] ?: 0) + 1) }
-        if (!keepsPlaying) setAside.update { it + bookId }
+        dropReports(bookId, keepsPlaying)
         jumpedFrom.update { if (it[bookId]?.origin === before.origin) it - bookId else it }
         inTurnLater {
             if (!isTheirs()) return@inTurnLater
@@ -362,6 +363,32 @@ internal class PlaceGuard(
                 errorBus.emit(put.error)
             }
         }
+    }
+
+    /**
+     * The listener starts [bookId] over, which [write] saves. Whatever the player reported so far is no longer saved, and
+     * unless it [keepsPlaying] the book from its new place, nor is anything it still reports until the book next starts.
+     * Saved whatever becomes of the caller. When it can't be, the player's reports are saved again from then on.
+     */
+    fun startOver(
+        bookId: BookId,
+        keepsPlaying: Boolean,
+        write: suspend () -> AppResult<Unit>,
+    ): Deferred<AppResult<Unit>> {
+        dropReports(bookId, keepsPlaying)
+        return scope
+            .async(turns) {
+                turn.withLock { write() }.also { if (it is AppResult.Failure) started(bookId) }
+            }.also(::keepTrackOf)
+    }
+
+    /** What the player reported of [bookId] so far is not saved, nor what it reports next unless it [keepsPlaying] it. */
+    private fun dropReports(
+        bookId: BookId,
+        keepsPlaying: Boolean,
+    ) {
+        putBacks.update { it + (bookId to (it[bookId] ?: 0) + 1) }
+        if (!keepsPlaying) setAside.update { it + bookId }
     }
 
     private suspend fun write(
