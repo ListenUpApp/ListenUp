@@ -105,6 +105,29 @@ class RecentBooksImplTest :
                 covers.last() shouldBe true
             }
         }
+
+        test("a book that comes back to the library is offered again, though its place never changed") {
+            recentBooksSpec {
+                place(harbour, 5 * MIN)
+                place(tales, 10 * MIN)
+                loaded(tales)
+                goes(harbour)
+                comesBack(harbour)
+                shown shouldBe [["tales", "harbour"], ["tales"], ["tales", "harbour"]]
+            }
+        }
+
+        test("a book that comes back is offered again to someone with stories") {
+            recentBooksSpec {
+                story("snow", "The Snow Queen")
+                place(harbour, 5 * MIN)
+                place(tales, 10 * MIN, "snow")
+                loaded(tales)
+                goes(harbour)
+                comesBack(harbour)
+                shown shouldBe [["The Snow Queen", "harbour"], ["The Snow Queen"], ["The Snow Queen", "harbour"]]
+            }
+        }
     })
 
 private fun recentBooksSpec(block: suspend RecentBooksRig.() -> Unit) =
@@ -145,6 +168,7 @@ private class RecentBooksRig(
                         realReadingOrderRepository(db, FakeAuthSession(userId = "u1"), testScope.backgroundScope),
                 ),
             bookRepository = books,
+            bookDao = db.bookDao(),
             positionDao = db.playbackPositionDao(),
             partDao = db.readingOrderPartDao(),
             partMarkDao = db.readingOrderPartMarkDao(),
@@ -211,6 +235,17 @@ private class RecentBooksRig(
                 readingOrderEntryId = entryId,
             ),
         )
+        settle()
+    }
+
+    /** [bookId] leaves the library, and its place stays. */
+    suspend fun goes(bookId: BookId) {
+        db.bookDao().softDelete(bookId, deletedAt = 10, revision = 2)
+        settle()
+    }
+
+    suspend fun comesBack(bookId: BookId) {
+        seedPlayableBook(db, bookId, "af-${bookId.value}")
         settle()
     }
 

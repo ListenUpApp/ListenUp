@@ -123,6 +123,7 @@ internal val playerModule =
                 playerStates = get<PlayerSession>().state,
                 homeRepository = get(),
                 bookRepository = get(),
+                bookDao = get(),
                 positionDao = get(),
                 partDao = get(),
                 partMarkDao = get(),

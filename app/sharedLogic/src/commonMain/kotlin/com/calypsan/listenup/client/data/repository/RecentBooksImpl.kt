@@ -4,6 +4,7 @@ package com.calypsan.listenup.client.data.repository
 
 import com.calypsan.listenup.api.result.valueOrNull
 import com.calypsan.listenup.client.core.resubscribeOnFailure
+import com.calypsan.listenup.client.data.local.db.BookDao
 import com.calypsan.listenup.client.data.local.db.PlaybackPositionDao
 import com.calypsan.listenup.client.data.local.db.ReadingOrderPartDao
 import com.calypsan.listenup.client.data.local.db.ReadingOrderPartMarkDao
@@ -13,6 +14,7 @@ import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.domain.repository.RecentBooks
 import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.playback.PlayerSessionState
+import com.calypsan.listenup.core.BookId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -28,19 +30,21 @@ import kotlinx.coroutines.flow.mapNotNull
 
 /**
  * [RecentBooks] that reads [HomeRepository.getContinueListening] when the answer can have changed, and not at every
- * place the player saves. What is loaded says so by itself. Only once a reading order has a part of a book do the places
- * themselves count too, without how far they are.
+ * place the player saves. What is loaded says so by itself, and so does a book that arrives or goes. Only once a
+ * reading order has a part of a book do the places themselves count too, without how far they are.
  */
 internal class RecentBooksImpl(
     private val playerStates: Flow<PlayerSessionState>,
     private val homeRepository: HomeRepository,
     private val bookRepository: BookRepository,
+    private val bookDao: BookDao,
     private val positionDao: PlaybackPositionDao,
     private val partDao: ReadingOrderPartDao,
     private val partMarkDao: ReadingOrderPartMarkDao,
 ) : RecentBooks {
     override fun observe(limit: Int): Flow<List<ContinueListeningBook>> =
         changes()
+            .flatMapLatest { booksHere() }
             .flatMapLatest { booksWithTheirLooks(limit) }
             .distinctUntilChangedBy { books -> books.map { it.shownTitle to it.looks() } }
             .resubscribeOnFailure("recentBooks")
@@ -74,6 +78,12 @@ internal class RecentBooksImpl(
 
     private fun loadedAndOver(state: PlayerSessionState): Any? =
         (state as? PlayerSessionState.Loaded)?.let { it.bookId to (it.phase == PlayerPhase.Finished) }
+
+    /** Which of the books with a place are in the library: a place outlives its book, so it can't say. */
+    private fun booksHere(): Flow<Set<BookId>> =
+        flow { emitAll(bookDao.observeLiveAmong(positionDao.booksWithAPlace())) }
+            .map { it.toSet() }
+            .distinctUntilChanged()
 
     /** The books now, and again when one of them is called something else or gets its cover. None after a failed read. */
     private fun booksWithTheirLooks(limit: Int): Flow<List<ContinueListeningBook>> =

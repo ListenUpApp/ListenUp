@@ -220,7 +220,9 @@ internal interface PlaybackPositionDao {
      * Every position that could be on Continue Listening, most recently played first, re-emitting on any row change:
      * started (`positionMs > 0`), not flagged finished unless a part of the book was played since, not tombstoned (see [getLive]) and not a book held for
      * review ([HELD_BOOK_IDS_SQL]) — a held book is triage-only, so it is not offered to resume; its row is untouched
-     * and reappears with the book. `COALESCE(lastPlayedAt, updatedAt)` orders legacy rows that have no last play.
+     * and reappears with the book. So does the place of a deleted or unreachable book. One whose book was never here
+     * is among them: the book may be on its way. `COALESCE(lastPlayedAt, updatedAt)` orders legacy rows that have no
+     * last play.
      *
      * The only Continue Listening query. It has no limit on purpose: the end-credits half of the finished rule needs the
      * book's duration, so it runs in [com.calypsan.listenup.client.data.repository.HomeRepositoryImpl] after this, and
@@ -232,9 +234,14 @@ internal interface PlaybackPositionDao {
         "SELECT * FROM playback_positions " +
             "WHERE positionMs > 0 AND (isFinished = 0 OR readingOrderEntryId IS NOT NULL) AND deletedAt IS NULL " +
             "AND bookId NOT IN ($HELD_BOOK_IDS_SQL) " +
+            "AND bookId NOT IN (SELECT id FROM books WHERE deletedAt IS NOT NULL) " +
             "ORDER BY COALESCE(lastPlayedAt, updatedAt) DESC",
     )
     fun observeContinueListeningCandidates(): Flow<List<PlaybackPositionEntity>>
+
+    /** The books that have a place, here or not. */
+    @Query("SELECT bookId FROM playback_positions WHERE deletedAt IS NULL")
+    suspend fun booksWithAPlace(): List<BookId>
 
     /**
      * Observe all playback positions, EXCLUDING soft-deleted (tombstoned) rows (C-C04) and those of a book that is

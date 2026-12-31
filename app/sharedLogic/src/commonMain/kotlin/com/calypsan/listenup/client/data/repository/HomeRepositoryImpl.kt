@@ -25,6 +25,7 @@ import com.calypsan.listenup.core.ReadingOrderEntryId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -103,6 +104,8 @@ internal class HomeRepositoryImpl(
     private fun continueListeningItems(): Flow<List<ContinueListeningItem>> =
         playbackPositionDao
             .observeContinueListeningCandidates()
+            // The query runs again at every change of a book.
+            .distinctUntilChanged()
             .flatMapLatest { positions ->
                 if (positions.isEmpty()) {
                     flowOf([])
