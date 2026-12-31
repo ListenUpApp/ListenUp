@@ -1,11 +1,13 @@
 package com.calypsan.listenup.client.playback
 
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
 import com.calypsan.listenup.core.BookId
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.core.spec.style.scopes.FunSpecContainerScope
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runCurrent
@@ -34,17 +36,50 @@ private suspend fun JumpRig.markNotStarted(bookId: BookId): AppResult<Unit> = st
 private val JumpRig.startOver: BookStartOver
     get() = PlayerStartOver(session = session.session, progressTracker = tracker, positions = positions)
 
+private suspend fun JumpRig.succeeds(startOver: suspend () -> AppResult<Unit>) {
+    val answer = session.scope.async { startOver() }
+    testScope.runCurrent()
+    answer.await().shouldBeInstanceOf<AppResult.Success<Unit>>()
+    settle()
+}
+
+private fun JumpRig.finishes(bookId: BookId) {
+    playing(bookId, BOOK_MS - 1_000)
+    player.advancePosition(BOOK_MS)
+    player.emitState(PlaybackState.Ended)
+    testScope.runCurrent()
+}
+
+/** Plays [bookId] over a stream so slow that it is loaded at its start, but nothing has sounded. */
+private suspend fun JumpRig.startsSlowly(
+    bookId: BookId,
+    savedAt: Long,
+) {
+    savePlace(bookId, savedAt)
+    player.isSlow = true
+    session.session.playBook(bookId, null)
+    testScope.runCurrent()
+}
+
+/** The player has reported [positionMs] in [bookId], but its save only goes on once the answer is completed. */
+private fun JumpRig.reportsLate(
+    bookId: BookId,
+    positionMs: Long,
+): CompletableDeferred<Unit> {
+    val goesOn = CompletableDeferred<Unit>()
+    tracker.places.later(bookId) {
+        goesOn.await()
+        val _ = tracker.places.save(bookId, PlaybackUpdate.PeriodicUpdate(positionMs, speed = 1f))
+    }
+    return goesOn
+}
+
 private suspend fun FunSpecContainerScope.startsOver(startOver: suspend JumpRig.(BookId) -> AppResult<Unit>) {
     // Android's service saves the places there; on the web the manager does.
     for (serviceSaves in [false, true]) {
         val wiring = if (serviceSaves) "with a playback service" else "without a playback service"
 
-        suspend fun JumpRig.startsOver(bookId: BookId) {
-            val answer = session.scope.async { startOver(bookId) }
-            testScope.runCurrent()
-            answer.await().shouldBeInstanceOf<AppResult.Success<Unit>>()
-            settle()
-        }
+        suspend fun JumpRig.startsOver(bookId: BookId) = succeeds { startOver(bookId) }
 
         suspend fun spec(
             name: String,
@@ -142,19 +177,18 @@ private suspend fun FunSpecContainerScope.startsOver(startOver: suspend JumpRig.
 
         spec("a place the player had reported but not saved yet does not come back") {
             playing(bookA, PLACE_IN_A)
-            tracker.onPositionUpdate(bookA, PLACE_IN_A, speed = 1f)
+            val report = reportsLate(bookA, PLACE_IN_A)
 
             startsOver(bookA)
+            report.complete(Unit)
+            testScope.runCurrent()
 
             place(bookA).positionMs shouldBe 0L
             queued(bookA).positionMs shouldBe 0L
         }
 
         spec("a finished book in the player is no longer finished, and rests at the beginning") {
-            playing(bookA, BOOK_MS - 1_000)
-            player.advancePosition(BOOK_MS)
-            player.emitState(PlaybackState.Ended)
-            testScope.runCurrent()
+            finishes(bookA)
             place(bookA).isFinished shouldBe true
 
             startsOver(bookA)
@@ -180,14 +214,15 @@ private suspend fun FunSpecContainerScope.startsOver(startOver: suspend JumpRig.
             place(bookA).positionMs shouldBe 0L
         }
 
-        spec("a start that was rewound a little is forgotten", autoRewinds = true) {
-            savePlace(bookA, 9_000L)
-            session.session.playBook(bookA, null)
-            testScope.runCurrent()
+        spec("a start that was rewound a little and has not sounded yet is forgotten", autoRewinds = true) {
+            startsSlowly(bookA, savedAt = 4_000L)
+            session.session.positionMs.value shouldBe 0L
 
             startsOver(bookA)
-            pause()
+            player.emitState(PlaybackState.Playing)
+            testScope.runCurrent()
 
+            session.loaded.phase shouldBe PlayerPhase.Playing
             place(bookA).positionMs shouldBe 0L
         }
 
