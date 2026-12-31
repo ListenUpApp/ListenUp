@@ -746,12 +746,11 @@ private class CountingDao(
         maxAttempts: Int,
     ) = delegate.queuedPayloadsBefore(domainName, opType, before, ownerUserId, maxAttempts)
 
-    override suspend fun deleteQueuedOps(
+    override suspend fun deleteOpsInSlot(
         domainName: String,
         entityId: String,
         opType: String,
-        maxAttempts: Int,
-    ) = delegate.deleteQueuedOps(domainName, entityId, opType, maxAttempts)
+    ) = delegate.deleteOpsInSlot(domainName, entityId, opType)
 
     override suspend fun latestQueuedPayload(
         domainName: String,

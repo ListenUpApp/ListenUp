@@ -450,12 +450,11 @@ internal class PendingOperationQueue(
      * [OutboxChannel.ops] — the single validation choke point ensuring a queued op can never drift
      * from what the channel declared.
      *
-     * @param coalesce When true, deletes any still-queued (within retry budget) op for the same
-     *   (channel, entityId, op) slot before inserting — so rapid successive writes for one
+     * @param coalesce When true, deletes any op for the same
+     *   (channel, entityId, op) slot before inserting, a given-up one included — so rapid successive writes for one
      *   entity collapse to the latest snapshot instead of piling up. Valid only for domains where
      *   the payload is a last-write-wins snapshot of current state (e.g. playback positions);
-     *   event/entity-PATCH domains keep the default `false` so every op is replayed. Terminally
-     *   failed rows are never coalesced away — see [PendingOperationV2Dao.deleteQueuedOps]. The
+     *   event/entity-PATCH domains keep the default `false` so every op is replayed. The
      *   delete and the insert commit together through [TransactionRunner], so a failure between
      *   them rolls the delete back rather than dropping the user's queued write with no trace and
      *   no retry. Racing a concurrent drain remains benign (Room `@Update`/`@Delete` on an
@@ -491,7 +490,7 @@ internal class PendingOperationQueue(
         // under an outer atomically { } — the `signal = false` callers enqueue from inside one.
         transactionRunner.atomically {
             if (coalesce) {
-                dao.deleteQueuedOps(channel.name, entityId, op.wire)
+                dao.deleteOpsInSlot(channel.name, entityId, op.wire)
             }
             val lastEnqueuedAt =
                 if (inSequence) {
@@ -528,16 +527,23 @@ internal class PendingOperationQueue(
         return opId
     }
 
-    /**
-     * The payload of the still-queued op a `coalesce = true` [enqueue] into ([channel], [entityId], [op])
-     * would replace, or null when none is queued — so a caller can carry forward what the superseded
-     * snapshot held and the new one cannot.
-     */
+    /** The payload of the newest op still queued for ([channel], [entityId], [op]), or null when none is. */
     suspend fun queuedPayload(
         channel: OutboxChannel<*>,
         entityId: String,
         op: OpKind,
     ): String? = dao.latestQueuedPayload(channel.name, entityId, op.wire)
+
+    /**
+     * The payload of the op a `coalesce = true` [enqueue] into ([channel], [entityId], [op]) would replace, a
+     * given-up one included, or null when there is none — so a caller can carry forward what the superseded
+     * snapshot held and the new one cannot.
+     */
+    suspend fun payloadToReplace(
+        channel: OutboxChannel<*>,
+        entityId: String,
+        op: OpKind,
+    ): String? = dao.latestQueuedPayload(channel.name, entityId, op.wire, maxAttempts = SET_ASIDE)
 
     /**
      * Takes back the [op] for ([channel], [entityId]) if the server never accepted it, running [alongside]

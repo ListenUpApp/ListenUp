@@ -62,6 +62,20 @@ class FailingEditNeighboursTest :
             }
         }
 
+        test("a newer place takes a given-up one off the list, so nobody can send the old one over it") {
+            withTroubledEdit { rig ->
+                rig.queue("failing", OutboxChannels.Positions, OpKind.Upsert, coalesce = true)
+                val _ = rig.drainUntilDone()
+                rig.givenUp() shouldContainExactly ["failing"]
+
+                rig.queue("newer place", OutboxChannels.Positions, OpKind.Upsert, coalesce = true)
+                rig.outbox.drain()
+
+                rig.taken shouldContainExactly ["newer place"]
+                rig.givenUp().shouldBeEmpty()
+            }
+        }
+
         test("an edit that was given up stays in the list across restarts of the app, for thirty days") {
             withTroubledEdit { rig ->
                 rig.queue("failing", OutboxChannels.Books, OpKind.Update)
