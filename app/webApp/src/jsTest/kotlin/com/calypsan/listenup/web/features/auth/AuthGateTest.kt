@@ -846,6 +846,26 @@ class AuthGateTest :
             host.querySelector("dialog.dlg") shouldBe null
         }
 
+        test("while it is at work it says so, over a page that can't be changed any more") {
+            val graph = FakeAuthGraph(authenticated())
+            val answer = CompletableDeferred<Unit>()
+            graph.signOutAnswer = answer
+            val host = mountGate(graph)
+
+            host.chooseSignOut()
+
+            val wait = host.querySelector("dialog.dlg").shouldNotBeNull()
+            wait.matches(":modal") shouldBe true
+            wait.querySelector(".dlg-t")?.textContent shouldBe "Signing out…"
+            wait.contains(document.activeElement) shouldBe true
+
+            answer.complete(Unit)
+            awaitFrame()
+            awaitFrame()
+            graph.signOutCalls shouldBe 1
+            host.querySelector("dialog.dlg") shouldBe null
+        }
+
         test("changes that can't be sent are asked about before they are lost, and Cancel keeps everything") {
             val graph = FakeAuthGraph(authenticated())
             graph.hasUnsent = true
@@ -881,6 +901,7 @@ class AuthGateTest :
             question.button("Cancel").click()
             awaitFrame()
             host.querySelectorAll("dialog.dlg").length shouldBe 1
+            host.querySelector(".dlg-t")?.textContent shouldBe "Signing out…"
 
             answer.complete(Unit)
             awaitFrame()

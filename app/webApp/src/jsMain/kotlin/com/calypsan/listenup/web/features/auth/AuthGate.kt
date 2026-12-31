@@ -2,6 +2,7 @@ package com.calypsan.listenup.web.features.auth
 
 import com.calypsan.listenup.client.presentation.auth.SignOutStep
 import com.calypsan.listenup.web.design.ConfirmDialog
+import com.calypsan.listenup.web.design.ModalDialog
 import com.calypsan.listenup.web.nav.rememberSession
 import com.calypsan.listenup.web.WebGraph
 import com.calypsan.listenup.web.features.admin.OpenAdmin
@@ -222,17 +223,17 @@ fun AuthGate(
                             onToast = { message -> toasts.show(message, ToastTone.Notice) },
                             onActionToast = toasts::showAction,
                             onSignOut = signingOut::start,
-                            isSigningOut = signOutStep != SignOutStep.Idle,
                         )
                     }
+                    // Over the whole page until it is done: what changes meanwhile the server would never hear of.
+                    ModalDialog(open = signOutStep.isBusy, title = "Signing out…", onDismiss = {}) {}
                     ConfirmDialog(
-                        open = signOutStep.isQuestion,
+                        open = signOutStep == SignOutStep.Asking,
                         title = "Sign out anyway?",
                         body = "Some of your changes haven’t reached your server yet. Signing out now loses them.",
                         confirmLabel = "Sign out anyway",
                         onConfirm = signingOut::goAhead,
                         onDismiss = signingOut::cancel,
-                        busy = signOutStep.isBusy,
                     )
                 }
             }

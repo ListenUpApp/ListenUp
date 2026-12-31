@@ -52,18 +52,6 @@ class AccountMenuTest :
             awaitFrame()
             host.querySelectorAll(".menu").length shouldBe 0
         }
-        test("while they are being signed out the menu says so, and doesn't start a second one") {
-            var signOuts = 0
-            val host = mount { AccountMenu(onSignOut = { signOuts++ }, isSigningOut = true) }
-            (host.querySelector(".btn-icon") as HTMLElement).click()
-            awaitFrame()
-
-            val item = host.querySelector(".menu-i") as HTMLElement
-            item.textContent.orEmpty() shouldContain "Signing out…"
-            item.click()
-            signOuts shouldBe 0
-        }
-
         test("the trigger says it opens a menu, and whether it is open") {
             val host = mount { AccountMenu(onSignOut = {}) }
             val trigger = host.querySelector(".btn-icon") as HTMLElement

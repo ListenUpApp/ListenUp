@@ -20,8 +20,6 @@ import com.calypsan.listenup.web.design.WebIcon
 @Composable
 fun AccountMenu(
     onSignOut: () -> Unit,
-    /** They are being signed out, which sends first what the server doesn't have. The menu says so. */
-    isSigningOut: Boolean = false,
     /**
      * Opens the signed-in listener's own profile, or null while the app does not yet know who that
      * is. Null renders no entry at all rather than a disabled one: the gap lasts a frame or two on
@@ -43,14 +41,7 @@ fun AccountMenu(
         buildList {
             onOpenProfile?.let { openProfile -> add(MenuAction("Your profile", WebIcon.Person, openProfile)) }
             addAll(destinations)
-            add(
-                MenuAction(
-                    label = if (isSigningOut) "Signing out…" else "Sign out",
-                    icon = WebIcon.LogOut,
-                    onSelect = onSignOut,
-                    enabled = !isSigningOut,
-                ),
-            )
+            add(MenuAction("Sign out", WebIcon.LogOut, onSignOut))
         }
 
     PopupMenu(
