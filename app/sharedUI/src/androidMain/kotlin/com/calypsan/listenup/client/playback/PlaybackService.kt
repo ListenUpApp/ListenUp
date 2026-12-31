@@ -176,7 +176,7 @@ class PlaybackService :
         )
     }
 
-    private val castPlaybackListener: Player.Listener by profile.held { CastPlaybackListener(bookkeeper) }
+    private val castPlaybackListener: Player.Listener by profile.held { CastPlaybackListener(bookkeeper, partEnd) }
 
     private val castHandoff: CastHandoffCoordinator by profile.held {
         CastHandoffCoordinator(

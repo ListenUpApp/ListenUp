@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.playback
 
+import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
@@ -124,6 +125,22 @@ class PlaybackBookkeeperTest {
             pauses()
 
             positions.row.positionMs shouldBe first.stopMs
+        }
+
+    @Test
+    fun `a part paused on a cast device and moved to its end is there`() =
+        withRig {
+            val first = part(startMs = 0, endMs = LATER_PLACE_MS)
+            playingPart = first
+            castsTo()
+            plays(cast)
+            isPlayWanted = false
+            soundStops(Player.STATE_READY, cast)
+
+            jumpsOnCast(toMs = LATER_PLACE_MS)
+
+            movedAtRestTo shouldBe [first.stopMs]
+            shownPositionMs shouldBe first.stopMs
         }
 
     @Test
@@ -549,6 +566,9 @@ private class BookkeeperRig(
     var seeks = 0
         private set
 
+    /** Where a paused player was said to have been moved to. */
+    val movedAtRestTo = mutableListOf<Long>()
+
     /** Where the app was told the player is, when a part ended. */
     var shownPositionMs: Long? = null
         private set
@@ -628,7 +648,7 @@ private class BookkeeperRig(
             },
             wakeAt = { _, _, _ -> {} },
             publish = { shownPositionMs = it },
-            movedAtRest = { _, _ -> },
+            movedAtRest = { _, ms -> movedAtRestTo += ms },
         )
 
     private val errorHandler = PlaybackErrorHandler(progressTracker, tokenProvider = NoTokens)
@@ -648,7 +668,7 @@ private class BookkeeperRig(
             endPart = { partEnd.end() },
             onSeek = { _, _ -> },
         )
-    val cast: Player.Listener = CastPlaybackListener(bookkeeper)
+    val cast: Player.Listener = CastPlaybackListener(bookkeeper, partEnd)
 
     /** What the hand-off to a cast device does with the listen. */
     fun castsTo() {
@@ -667,6 +687,15 @@ private class BookkeeperRig(
         soundStops(Player.STATE_BUFFERING)
         soundReturns()
     }
+
+    /** The app moves the cast player, whatever that is doing. */
+    fun jumpsOnCast(toMs: Long) {
+        val from = positionInfo(playerPositionMs)
+        playerPositionMs = toMs
+        cast.onPositionDiscontinuity(from, positionInfo(toMs), Player.DISCONTINUITY_REASON_SEEK)
+    }
+
+    private fun positionInfo(ms: Long) = Player.PositionInfo(null, 0, null, null, 0, ms, ms, C.INDEX_UNSET, C.INDEX_UNSET)
 
     /** The listener pauses the playing book: the player tells of the pause before the stop it causes. */
     fun pauses() {
