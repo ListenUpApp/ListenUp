@@ -176,6 +176,23 @@ class PlaybackService :
         )
     }
 
+    private val partEnd: PartEnd by profile.held {
+        PartEnd(
+            transport = this,
+            timeline = { playbackManager.currentTimeline.value },
+            wakeAt = { index, positionMs, onReached -> player?.wakeAt(index, positionMs, onReached) ?: {} },
+            publish = playbackManager::updatePosition,
+            movedAtRest = { part, positionMs ->
+                progressTracker.onSeek(
+                    bookId = part.bookId,
+                    positionMs = positionMs,
+                    speed = playbackManager.playbackSpeed.value,
+                    durationMs = part.bookDurationMs,
+                )
+            },
+        )
+    }
+
     private val castPlaybackListener: Player.Listener by profile.held { CastPlaybackListener(bookkeeper, partEnd) }
 
     private val castHandoff: CastHandoffCoordinator by profile.held {
@@ -209,23 +226,6 @@ class PlaybackService :
     override fun activeTransportPlayer(): Player? = if (casting) castSessionController?.castPlayer else player
 
     override fun localPlayer(): ExoPlayer? = player
-
-    private val partEnd: PartEnd by profile.held {
-        PartEnd(
-            transport = this,
-            timeline = { playbackManager.currentTimeline.value },
-            wakeAt = { index, positionMs, onReached -> player?.wakeAt(index, positionMs, onReached) ?: {} },
-            publish = playbackManager::updatePosition,
-            movedAtRest = { part, positionMs ->
-                progressTracker.onSeek(
-                    bookId = part.bookId,
-                    positionMs = positionMs,
-                    speed = playbackManager.playbackSpeed.value,
-                    durationMs = part.bookDurationMs,
-                )
-            },
-        )
-    }
 
     override fun checkPartEnd() {
         partEnd.check()
