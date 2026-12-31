@@ -11,11 +11,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
@@ -33,6 +35,9 @@ private val logger = KotlinLogging.logger {}
  *  2. A new op is enqueued, connected or not: see [canReachServer].
  *  3. The server said what it supports ([serverAnswers]), which lets go the edits held back until it did.
  *  4. An op the server answered with an error is due again ([PendingOperationQueue.observeNextRetry]).
+ *  5. The server can be reached again, which makes up for whatever fell due while it couldn't.
+ *
+ * None of them gets past [canReachServer].
  */
 internal class OutboxDrainer(
     private val queue: PendingOperationQueue,
@@ -52,26 +57,29 @@ internal class OutboxDrainer(
      * outage). With a lapsed session every op would be refused, and another server may be answering at the address:
      * the ops stay queued until the session goes on.
      */
-    fun canReachServer(): Boolean = networkMonitor.isOnline() && authState.value is AuthState.Authenticated
+    private fun canReachServer(): Boolean = networkMonitor.isOnline() && authState.value is AuthState.Authenticated
 
     /**
-     * Follows what the class says it drains on, unless it does already. Suspends until it hears connections and
-     * enqueues, so an op enqueued right after this returns is reliably sent.
+     * Follows what the class says it drains on, unless it does already. Suspends until it hears connections,
+     * enqueues and reachability, so an op enqueued right after this returns is reliably sent.
      */
     suspend fun ensureRunning() {
         if (job?.isActive == true) return
         val hearsConnections = CompletableDeferred<Unit>()
         val hearsEnqueues = CompletableDeferred<Unit>()
+        val hearsReachability = CompletableDeferred<Unit>()
         job =
             scope.launch {
                 supervisorScope {
                     launch { drainOnConnections(hearsConnections) }
                     launch { drainOnEnqueues(hearsEnqueues) }
                     launch { drainOnRetries() }
+                    launch { drainOnReachable(hearsReachability) }
                 }
             }
         hearsConnections.await()
         hearsEnqueues.await()
+        hearsReachability.await()
     }
 
     /** Stop following what it drains on, handing back the job so the caller can cancel it. */
@@ -89,8 +97,7 @@ internal class OutboxDrainer(
                 .map { it.connection is ConnectionState.Connected }
                 .distinctUntilChanged()
                 .filter { it }
-        val answered = serverAnswers.filter { canReachServer() }
-        merge(connected.map { true }, answered.map { false }).collect { drain(ignoringWaits = it) }
+        merge(connected.map { true }, serverAnswers.map { false }).collect { drain(ignoringWaits = it) }
     }
 
     private suspend fun drainOnEnqueues(isListening: CompletableDeferred<Unit>) {
@@ -98,7 +105,6 @@ internal class OutboxDrainer(
             .observeEnqueueSignal()
             .onSubscription { isListening.complete(Unit) }
             .drop(1) // the replayed current value: only enqueues from now on count
-            .filter { canReachServer() }
             .collect { drain() }
     }
 
@@ -111,6 +117,16 @@ internal class OutboxDrainer(
                 scope.launch { drain() }
             }
         }
+    }
+
+    /** The drain sets the retry timer anew, so one that ran out in vain costs an op no more than the outage did. */
+    private suspend fun drainOnReachable(isListening: CompletableDeferred<Unit>) {
+        combine(networkMonitor.onlineFlow, authState) { _, _ -> canReachServer() }
+            .distinctUntilChanged()
+            .onEach { isListening.complete(Unit) }
+            .drop(1) // what holds already: a new connection or op drains then
+            .filter { it }
+            .collect { drain() }
     }
 
     /**
@@ -131,11 +147,13 @@ internal class OutboxDrainer(
      *    connection-up edge re-drives drain the instant the server is back.
      *  Non-retryable failures stay flagged past `MAX_RETRYABLE_ATTEMPTS` and are silently skipped.
      *
+     * Does nothing while [canReachServer] says no, asked again before each wave.
+     *
      * @param ignoringWaits try the ops that are waiting out a failure too, once: see [PendingOperationQueue.drain].
      */
     suspend fun drain(ignoringWaits: Boolean = false) {
         var isFirstWave = true
-        while (true) {
+        while (canReachServer()) {
             val outcome =
                 try {
                     queue.drain(ignoringWaits = ignoringWaits && isFirstWave)

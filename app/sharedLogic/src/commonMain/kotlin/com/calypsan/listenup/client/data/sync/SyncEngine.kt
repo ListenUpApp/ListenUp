@@ -447,7 +447,7 @@ internal class SyncEngine(
         if (state.value.connection !is ConnectionState.Connected) {
             logger.info { "recoverRealtime: firehose is ${state.value.connection}; re-opening" }
             reconnect()
-        } else if (outbox.canReachServer()) {
+        } else {
             outbox.drain(ignoringWaits = true)
         }
         lifecycleReconcile(force = forceReconcile)
@@ -585,10 +585,10 @@ internal class SyncEngine(
         // stream stays up, no Connected edge ever fires (the only other drain trigger besides a fresh
         // enqueue), and pull-to-refresh — the one manual action the user is given — never drained it.
         // Draining here makes every foreground and every pull-to-refresh also drive parked ops, so
-        // "N pending" can't sit forever. Gated on device reachability + a usable session exactly like
-        // the enqueue trigger (see OutboxDrainer); queue.drain() single-flights on its own
+        // "N pending" can't sit forever. OutboxDrainer gates it on device reachability + a usable
+        // session like every other trigger; queue.drain() single-flights on its own
         // mutex, so this can't race the connection-up / enqueue drains.
-        if (outbox.canReachServer()) outbox.drain()
+        outbox.drain()
     }
 
     /**

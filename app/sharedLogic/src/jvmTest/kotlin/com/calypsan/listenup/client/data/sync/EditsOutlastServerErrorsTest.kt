@@ -17,6 +17,7 @@ import com.calypsan.listenup.client.data.sync.domains.OutboxInFlightQuery
 import com.calypsan.listenup.client.data.sync.domains.tagsDomain
 import com.calypsan.listenup.client.data.sync.domains.toHandler
 import com.calypsan.listenup.client.domain.model.AuthState
+import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.test.db.closeAfterCancelling
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import io.kotest.core.spec.style.FunSpec
@@ -27,7 +28,9 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,6 +39,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -141,14 +145,33 @@ class EditsOutlastServerErrorsTest :
                 device.server.wellAt = 1.seconds.inWholeMilliseconds
                 device.launchApp()
                 device.rename(TAG_ID, EDITED)
+                val _ = device.namesShownFor(1.seconds)
+                device.failuresOf(TAG_ID) shouldBe 1
 
                 // Another server may be answering at the address, and this edit isn't for it.
                 device.session.value = AuthState.SessionLapsed(UserId("u1"))
                 device.namesShownFor(5.minutes) shouldBe setOf(EDITED)
-                device.server.names[TAG_ID] shouldBe BEFORE
+                device.server.tries shouldBe 1
 
                 device.session.value = SIGNED_IN
                 device.namesShownFor(5.seconds) shouldBe setOf(EDITED)
+                device.server.names[TAG_ID] shouldBe EDITED
+            }
+        }
+
+        test("an edit that falls due while the device is offline is sent once it is online again") {
+            withDevice { device ->
+                device.server.wellAt = 1.seconds.inWholeMilliseconds
+                device.launchApp()
+                device.rename(TAG_ID, EDITED)
+                val _ = device.namesShownFor(1.seconds)
+
+                device.online.value = false
+                val _ = device.namesShownFor(5.minutes)
+                device.server.tries shouldBe 1
+
+                device.online.value = true
+                val _ = device.namesShownFor(1.seconds)
                 device.server.names[TAG_ID] shouldBe EDITED
             }
         }
@@ -192,7 +215,31 @@ private class TroubledServer(
     var refusedName: String? = null
     val names = mutableMapOf(TAG_ID to BEFORE)
 
-    fun answer(op: PendingOperation): AppResult<Unit> {
+    /** Whether it takes every write and never says what became of it. */
+    var isSlow = false
+
+    /** Whether a write is with it now. */
+    var isAnswering = false
+        private set
+
+    /** How many writes it was sent. */
+    var tries = 0
+        private set
+
+    /** How often it was asked for everything new. */
+    var pulls = 0
+        private set
+
+    suspend fun answer(op: PendingOperation): AppResult<Unit> {
+        tries++
+        if (isSlow) {
+            isAnswering = true
+            try {
+                awaitCancellation()
+            } finally {
+                isAnswering = false
+            }
+        }
         if (nowMillis() < wellAt && op.entityId != takesOnly) return AppResult.Failure(TransportError.Server5xx(statusCode = 503))
         val mutation = contractJson.decodeFromString(TagMutation.serializer(), op.payload)
         if (mutation == refusedName?.let(TagMutation::Rename)) return AppResult.Failure(TransportError.Server5xx(statusCode = 500))
@@ -215,7 +262,10 @@ private class TroubledServer(
         return AppResult.Success(found.keys)
     }
 
-    override suspend fun catchUpAll(registry: ClientSyncDomainRegistry): AppResult<Unit> = AppResult.Success(Unit)
+    override suspend fun catchUpAll(registry: ClientSyncDomainRegistry): AppResult<Unit> {
+        pulls++
+        return AppResult.Success(Unit)
+    }
 
     override suspend fun <T : Any> catchUp(handler: SyncDomainHandler<T>): AppResult<Unit> = AppResult.Success(Unit)
 
@@ -239,11 +289,20 @@ private class EditingDevice(
 ) {
     val server = TroubledServer { test.currentTime }
     val session = MutableStateFlow(SIGNED_IN)
+    val online = MutableStateFlow(true)
     lateinit var queue: PendingOperationQueue
         private set
     private lateinit var engine: SyncEngine
     private lateinit var state: SyncEngineState
     private var scope = newScope()
+    private val network =
+        object : NetworkMonitor {
+            override fun isOnline(): Boolean = online.value
+
+            override val onlineFlow = online
+            override val onUnmeteredNetworkFlow = online
+            override val onLocalNetworkFlow = online
+        }
 
     private fun newScope() = CoroutineScope(SupervisorJob() + StandardTestDispatcher(test.testScheduler))
 
@@ -277,6 +336,7 @@ private class EditingDevice(
                 dispatcher = SyncEventDispatcher(registry = registry, state = state, cursorAdvance = liveFrameCursorAdvance(store)),
                 presenceRefreshSignal = PresenceRefreshSignal(),
                 authState = session,
+                networkMonitor = network,
                 scope = scope,
             )
         engine.start(currentUserId = "u1")
@@ -300,6 +360,11 @@ private class EditingDevice(
     }
 
     suspend fun comeBackToApp() = engine.recoverRealtime()
+
+    /** [comeBackToApp], for a server that may never answer. */
+    fun isComingBack(): Job = scope.launch { engine.recoverRealtime(forceReconcile = true) }
+
+    suspend fun stopSync() = engine.stopAndJoin()
 
     suspend fun failuresOf(entityId: String): Int? =
         db
