@@ -57,10 +57,8 @@ internal data class OnTheShelf(
     fun shows(place: OrderPlace): Boolean {
         if (place.bookId != bookId) return false
         val part = place.part?.stretch
-        return when {
-            part == null || stretch != null -> part == stretch
-            else -> positionMs == null || positionMs in part.startMs..<part.endMs
-        }
+        if (part == null || stretch != null) return part == stretch
+        return positionMs == null || positionMs in part.startMs..<part.endMs
     }
 }
 
@@ -181,7 +179,7 @@ private fun FollowedOrder.offShelf(
 ): UpNext? {
     val inProgress = places.filter { states.of(it) is BookReadingState.InProgress }
     return when {
-        inProgress.isEmpty() -> if (lastFinishedAt(states) == null) null else next(states)
+        inProgress.isEmpty() -> lastFinishedAt(states)?.let { next(states) }
         inProgress.any { place -> shelf.any { it.shows(place) } } -> null
         else -> inProgress.firstOrNull { !loaded.holds(it) }?.let(::upNextAt)
     }

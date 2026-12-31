@@ -146,8 +146,11 @@ class PlayingPartViewModel internal constructor(
                 }
             }.combine(question) { ending, question -> AnsweredEnding(ending, question) }
             .distinctUntilChanged()
-            .flatMapLatest { answered -> answered.onward.next.withBook().map { answered to it } }
-            .let { endings ->
+            .flatMapLatest { answered ->
+                answered.onward.next
+                    .withBook()
+                    .map { answered to it }
+            }.let { endings ->
                 combine(
                     flow = endings,
                     flow2 = session.partEndedWithTimer,
@@ -468,7 +471,8 @@ private data class AnsweredEnding(
     /** What comes next. Their word that the book is finished counts before it is saved, and until that has been read. */
     val onward: Onward
         get() {
-            val isBookFinished = question is BookQuestion.Marked || (question as? BookQuestion.Left)?.isBookFinished == true
+            val isBookFinished =
+                question is BookQuestion.Marked || (question as? BookQuestion.Left)?.isBookFinished == true
             return if (isBookFinished) ending.onwardFromBook else ending.onward
         }
 }

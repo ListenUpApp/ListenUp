@@ -108,12 +108,13 @@ private suspend fun UpNextRoomRig.seedStories() {
 }
 
 private suspend fun UpNextRoomRig.shelf(): List<String> =
-    home.getContinueListening(10).shouldBeInstanceOf<AppResult.Success<List<ContinueListeningBook>>>().data.map { book ->
-        book.part?.part?.name ?: book.bookId
-    }
+    home
+        .getContinueListening(10)
+        .shouldBeInstanceOf<AppResult.Success<List<ContinueListeningBook>>>()
+        .data
+        .map { it.part?.run { part.name } ?: it.bookId }
 
-private suspend fun UpNextRoomRig.upNext(): List<String> =
-    upNextOver(freshReading())().first().map { it.part?.name ?: it.bookId }
+private suspend fun UpNextRoomRig.upNext(): List<String> = upNextOver(freshReading())().first().map { it.part?.name ?: it.bookId }
 
 /** Ten minutes of `warbreaker`, in [order]. */
 private suspend fun UpNextRoomRig.part(

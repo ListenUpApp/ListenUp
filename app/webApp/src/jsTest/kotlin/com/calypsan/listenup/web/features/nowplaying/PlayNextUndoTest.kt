@@ -112,8 +112,7 @@ class PlayNextUndoTest :
                     onActionToast = queue::showAction,
                 )
 
-            fun jump(text: String?) =
-                UndoableJump(text, { true }, { true }, { awaitCancellation() }, letGo = { letGo++ }, undo = {})
+            fun jump(text: String?) = UndoableJump(text, { true }, { true }, { awaitCancellation() }, letGo = { letGo++ }, undo = {})
             try {
                 awaitFrame()
                 val _ = jumps.trySend(jump(WORDS))

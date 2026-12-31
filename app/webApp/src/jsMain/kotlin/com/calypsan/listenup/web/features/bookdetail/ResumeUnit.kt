@@ -63,7 +63,12 @@ internal fun ResumeUnit(ready: BookDetailUiState.Ready) {
 internal fun finishedSpanText(span: FinishedSpan): String {
     val finished = calendarDay(span.finishedAtMs, withYear = true)
     val started = span.startedAtMs?.takeIf { calendarDay(it, withYear = true) != finished }
-    return listOfNotNull(started?.let { calendarDay(it, withYear = false) }, finished).joinToString(" – ", prefix = "Finished · ")
+    return listOfNotNull(
+        started?.let {
+            calendarDay(it, withYear = false)
+        },
+        finished,
+    ).joinToString(" – ", prefix = "Finished · ")
 }
 
 /** A calendar day in the reader's own locale ("12 Feb 2026", or "Feb 12, 2026" in the US). */

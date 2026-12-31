@@ -28,7 +28,10 @@ internal fun PartStarterMessages(events: Flow<PartStarterEvent>) {
                 is PartStarterEvent.Started -> {
                     val left = event.left
                     standing.offerJumpUndo(
-                        message = left?.let { suspend { getString(Res.string.part_playing, event.name, placeMessage(it)) } },
+                        message =
+                            left?.let {
+                                suspend { getString(Res.string.part_playing, event.name, placeMessage(it)) }
+                            },
                         messages = messages,
                         awaitPlaying = event.undo::awaitPlaying,
                         canUndo = event.undo::canUndo,
