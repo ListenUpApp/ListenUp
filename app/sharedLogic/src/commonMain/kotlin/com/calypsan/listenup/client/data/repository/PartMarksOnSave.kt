@@ -8,6 +8,7 @@ import com.calypsan.listenup.client.data.local.db.PlaybackPositionEntity
 import com.calypsan.listenup.client.data.local.db.ReadingOrderPartDao
 import com.calypsan.listenup.client.data.local.db.ReadingOrderPartMarkDao
 import com.calypsan.listenup.client.data.local.db.ReadingOrderPartMarkEntity
+import com.calypsan.listenup.client.data.sync.SentPartMarks
 import com.calypsan.listenup.client.domain.readingorder.BookListening
 import com.calypsan.listenup.client.domain.readingorder.BookStretch
 import com.calypsan.listenup.client.domain.readingorder.PartProgress
@@ -33,6 +34,7 @@ internal class PartMarksOnSave(
     private val bookDao: BookDao,
     private val positionDao: PlaybackPositionDao,
     private val listeningEventDao: ListeningEventDao,
+    private val sentMarks: SentPartMarks,
 ) {
     /**
      * Marks the part as finished if [update], stored already, says that its listener [userId] got to the end of it, and
@@ -44,7 +46,7 @@ internal class PartMarksOnSave(
         before: PlaybackPositionEntity?,
         userId: String,
         now: Long,
-    ): ReadingOrderPartMarkEntity? {
+    ): PartFinish? {
         val entryId = update.readingOrderEntryId?.takeIf { update.reachesPartEnd } ?: return null
         val part = partDao.findById(entryId)?.takeIf { it.deletedAt == null } ?: return null
         val wasThere = before?.readingOrderEntryId == entryId && before.positionMs == update.positionMs
@@ -66,20 +68,26 @@ internal class PartMarksOnSave(
                 mark = mark,
             )
         if (progress is PartProgress.Finished) return null
-        return stored
-            .saying(mark = mark.markedFinished(now), id = id, entryId = entryId, now = now)
-            .also { markDao.upsert(it) }
+        val finished = stored.saying(mark = mark.markedFinished(now), id = id, entryId = entryId, now = now)
+        markDao.upsert(finished)
+        return PartFinish(mark = finished, saidBeforeMs = stored?.updatedAt ?: 0)
     }
 
-    /** Takes back [finishes] that [finishAtItsEnd] made, unless the reader has said something else since. */
-    suspend fun takeBack(
-        finishes: List<ReadingOrderPartMarkEntity>,
-        now: Long,
-    ): List<ReadingOrderPartMarkEntity> =
+    /**
+     * Takes back [finishes] that [finishAtItsEnd] made, unless something else has been said since, here or on another
+     * device. The marks are as old again as what they say, so whatever another device said after that wins over them.
+     */
+    suspend fun takeBack(finishes: List<PartFinish>): List<ReadingOrderPartMarkEntity> =
         finishes
-            .mapNotNull { finish -> markDao.findById(finish.id)?.takeIf { it.saysTheSameAs(finish) } }
-            .map { it.copy(finishedAt = null, updatedAt = now) }
-            .onEach { markDao.upsert(it) }
+            .mapNotNull { finish ->
+                val mark = markDao.findById(finish.mark.id)?.takeIf { it.isStill(finish.mark) }
+                mark?.copy(finishedAt = null, updatedAt = finish.saidBeforeMs)
+            }.onEach { markDao.upsert(it) }
+
+    /** Whether this mark is [finish], as this device made it or as the server has given it back. */
+    private fun ReadingOrderPartMarkEntity.isStill(finish: ReadingOrderPartMarkEntity): Boolean =
+        deletedAt == null &&
+            (finishedAt == finish.finishedAt || sentMarks.isServersCopy(row = this, finish = finish))
 
     /**
      * Lets everything count again if [update] finished [bookId], whose place was [before]. Returns the marks the
@@ -108,6 +116,17 @@ internal class PartMarksOnSave(
         return marks.map { it.copy(countsFrom = null) }
     }
 }
+
+/**
+ * A part finished only because the listener got to its end.
+ *
+ * @property mark what says so.
+ * @property saidBeforeMs when the reader last said something about the part before that, 0 if never.
+ */
+internal data class PartFinish(
+    val mark: ReadingOrderPartMarkEntity,
+    val saidBeforeMs: Long,
+)
 
 /**
  * When the reader finished the book, if this update does that to a place that was [before]: the moment they acted,
@@ -142,10 +161,6 @@ internal fun PlaybackUpdate.finishMadeAt(
         is PlaybackUpdate.PutBack,
         -> null
     }
-
-/** Whether this mark still stands as [finish] made it. */
-private fun ReadingOrderPartMarkEntity.saysTheSameAs(finish: ReadingOrderPartMarkEntity): Boolean =
-    deletedAt == null && finishedAt == finish.finishedAt
 
 /** This mark as it is sent. */
 internal fun ReadingOrderPartMarkEntity.toMutation() =

@@ -27,37 +27,81 @@ internal class PartMarkSender(
     private val markDao: ReadingOrderPartMarkDao,
     private val partDao: ReadingOrderPartDao,
     private val positionDao: PlaybackPositionDao,
+    private val sentMarks: SentPartMarks,
 ) {
-    /** The last mark sent for each part since the app started: the server's copy of it is not another device's. */
-    private val lastSent = mutableMapOf<String, ReadingOrderPartMarkMutation>()
-
     /** Sends [mutation], the mark with [id]. Success when the server has it, or something newer. */
     suspend fun send(
         id: String,
         mutation: ReadingOrderPartMarkMutation,
     ): AppResult<Unit> {
-        val mine = markDao.findById(id) ?: return tell(id, mutation)
-        return when (val theirs = changedSince(mine)) {
-            is AppResult.Failure -> theirs
-            is AppResult.Success -> if (theirs.data?.standsAgainst(mine, mutation) == true) DONE else tell(id, mutation)
+        val mine = markDao.findById(id) ?: return tell(mutation)
+        val last = sentMarks.last(id)
+        val theirs =
+            when (val found = changedSince(mine)) {
+                is AppResult.Failure -> return found
+                is AppResult.Success -> found.data?.takeUnless { last?.isStoredAs(it) == true }
+            }
+        val next =
+            when {
+                theirs == null -> last.followedBy(mine, mutation)
+                theirs.standsAgainst(mine, mutation) -> return DONE
+                else -> SentPartMark(mutation, saidAt = mutation.saidAt(mine), replaced = theirs)
+            }
+        sentMarks.note(id, next)
+        return when (val told = tell(next.mutation)) {
+            is AppResult.Failure -> told
+            is AppResult.Success -> noteStored(mine, next)
         }
     }
 
-    private suspend fun tell(
-        id: String,
+    /**
+     * What to send for [mutation], the row [mine], when the server has heard of nothing since this mark. An undo of this
+     * one brings back what another device had said before, unless the reader has said something themselves after that.
+     */
+    private suspend fun SentPartMark?.followedBy(
+        mine: ReadingOrderPartMarkEntity,
         mutation: ReadingOrderPartMarkMutation,
-    ): AppResult<Unit> {
-        lastSent[id] = mutation
-        return readingOrders.call { service ->
+    ): SentPartMark {
+        if (this == null || mine.updatedAt > saidAt) {
+            return SentPartMark(mutation, saidAt = mutation.saidAt(mine))
+        }
+        val isUndone = mine.updatedAt < saidAt
+        val back = replaced?.takeIf { isUndone && it.isMadeAfter(mine) }
+        return SentPartMark(mutation = back?.toMutation() ?: mutation, saidAt = saidAt, replaced = replaced)
+    }
+
+    private suspend fun tell(mutation: ReadingOrderPartMarkMutation): AppResult<Unit> =
+        readingOrders.call { service ->
             service.markReadingOrderPart(
                 entryId = ReadingOrderEntryId(mutation.entryId),
                 finishedAt = mutation.finishedAt,
                 countsFrom = mutation.countsFrom,
             )
         }
-    }
 
-    /** The server's live mark, if another device has changed it since this one last heard of [mine]. */
+    /** Notes the server's copy of [sent], which it has taken: the time it gives a mark can be its own. */
+    private suspend fun noteStored(
+        mine: ReadingOrderPartMarkEntity,
+        sent: SentPartMark,
+    ): AppResult<Unit> =
+        when (val found = changedSince(mine)) {
+            // Asked again with the mark, which the server can take twice.
+            is AppResult.Failure -> {
+                found
+            }
+
+            is AppResult.Success -> {
+                val stored = found.data
+                // The server takes the start of counting away by itself once the whole book is finished.
+                val countsFrom = stored?.countsFrom ?: sent.mutation.countsFrom
+                if (stored?.copy(countsFrom = countsFrom)?.isCopyOf(sent.mutation) == true) {
+                    sentMarks.note(mine.id, sent.copy(stored = stored))
+                }
+                DONE
+            }
+        }
+
+    /** The server's live mark, if it has changed since this device last heard of [mine]. */
     private suspend fun changedSince(mine: ReadingOrderPartMarkEntity): AppResult<ReadingOrderPartMarkSyncPayload?> {
         var since = mine.revision
         while (true) {
@@ -71,18 +115,15 @@ internal class PartMarkSender(
                     is AppResult.Failure -> return pulled
                     is AppResult.Success -> pulled.data.toDecodedPage(ReadingOrderPartMarkSyncPayload.serializer())
                 }
-            val theirs = page.decoded.firstOrNull { it.id == mine.id }
-            if (theirs != null) return AppResult.Success(theirs.takeIf { it.deletedAt == null && !it.isFromHere() })
+            val found = page.decoded.firstOrNull { it.id == mine.id }
+            if (found != null) return AppResult.Success(found.takeIf { it.deletedAt == null })
             since = page.nextCursor?.takeIf { page.hasMore && it > since } ?: return AppResult.Success(null)
         }
     }
 
-    private fun ReadingOrderPartMarkSyncPayload.isFromHere(): Boolean =
-        lastSent[id]?.let { it.finishedAt == finishedAt && it.countsFrom == countsFrom } == true
-
     /**
-     * Whether this mark of another device's stays: it was made after [mine], or both only say that the part is finished,
-     * which it has been since the first of the two.
+     * Whether this mark of another device's stays. When both only say that the part is finished, it has been since the
+     * first of the two. Else the one made last stays.
      */
     private suspend fun ReadingOrderPartMarkSyncPayload.standsAgainst(
         mine: ReadingOrderPartMarkEntity,
@@ -90,9 +131,8 @@ internal class PartMarkSender(
     ): Boolean {
         val theirFinish = finishedAt
         val myFinish = mutation.finishedAt
-        val isFirstFinish =
-            theirFinish != null && myFinish != null && theirFinish <= myFinish && countsFrom == mutation.countsFrom
-        return isFirstFinish || isMadeAfter(mine)
+        val areBothFinishes = theirFinish != null && myFinish != null && countsFrom == mutation.countsFrom
+        return if (areBothFinishes) theirFinish <= myFinish else isMadeAfter(mine)
     }
 
     /**
@@ -109,6 +149,13 @@ internal class PartMarkSender(
         val bookId = partDao.findById(entryId)?.bookId ?: return false
         return positionDao.get(BookId(bookId))?.isFinished == true
     }
+
+    private fun ReadingOrderPartMarkSyncPayload.toMutation() =
+        ReadingOrderPartMarkMutation(entryId = entryId, finishedAt = finishedAt, countsFrom = countsFrom)
+
+    /** When the reader said this. The row [mine] can be older already: they may have undone it while it was being sent. */
+    private fun ReadingOrderPartMarkMutation.saidAt(mine: ReadingOrderPartMarkEntity): Long =
+        maxOf(mine.updatedAt, finishedAt ?: 0, countsFrom ?: 0)
 
     private companion object {
         val DONE: AppResult<Unit> = AppResult.Success(Unit)

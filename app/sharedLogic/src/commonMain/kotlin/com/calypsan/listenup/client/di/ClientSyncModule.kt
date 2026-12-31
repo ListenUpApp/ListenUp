@@ -30,6 +30,7 @@ import com.calypsan.listenup.client.data.sync.PendingOperationSender
 import com.calypsan.listenup.client.data.sync.PermissionRefusalWatcher
 import com.calypsan.listenup.client.data.sync.PresenceRefreshSignal
 import com.calypsan.listenup.client.data.sync.RpcSyncStreamClient
+import com.calypsan.listenup.client.data.sync.SentPartMarks
 import com.calypsan.listenup.client.data.sync.ServerOutboxEditFitter
 import com.calypsan.listenup.client.data.sync.SyncCatchUpClient
 import com.calypsan.listenup.client.data.sync.SyncCursorStore
@@ -83,6 +84,8 @@ private const val APP_SCOPE = "appScope"
  */
 internal val clientSyncModule =
     module {
+        // What this device told the server about parts: the sender notes it, and an undo asks.
+        single { SentPartMarks() }
         // DAOs needed by the sync engine. Mirrors the `repositoryModule`
         // DAO-exposure pattern so Koin's `verify()` can see them as direct deps.
         single { get<ListenUpDatabase>().syncCursorDao() }
@@ -189,6 +192,7 @@ internal val clientSyncModule =
                                 markDao = get(),
                                 partDao = get(),
                                 positionDao = get(),
+                                sentMarks = get(),
                             ),
                     )
             outboxSender(bindings.toMap())

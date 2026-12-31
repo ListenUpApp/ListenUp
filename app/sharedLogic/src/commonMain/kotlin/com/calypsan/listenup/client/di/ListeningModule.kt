@@ -67,6 +67,7 @@ internal val listeningModule: Module =
                         bookDao = get(),
                         positionDao = get(),
                         listeningEventDao = get(),
+                        sentMarks = get(),
                     ),
                 transactionRunner = get(),
                 pendingQueue = get(),

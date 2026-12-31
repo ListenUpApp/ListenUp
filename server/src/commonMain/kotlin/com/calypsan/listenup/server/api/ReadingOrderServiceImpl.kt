@@ -379,6 +379,7 @@ fun createReadingOrderService(
     seriesRepo: SeriesRepository,
     sqlDb: ListenUpDatabase,
     accessPolicy: BookAccessPolicy,
+    clock: Clock = Clock.System,
 ): ReadingOrderService =
     ReadingOrderServiceImpl(
         orders = orders,
@@ -391,6 +392,7 @@ fun createReadingOrderService(
         accessPolicy = accessPolicy,
         permissionPolicy = PermissionPolicy(sqlDb),
         principal = PrincipalProvider.None,
+        clock = clock,
     )
 
 /** Scopes a [ReadingOrderService] built by [createReadingOrderService] to [principal] for one request. */

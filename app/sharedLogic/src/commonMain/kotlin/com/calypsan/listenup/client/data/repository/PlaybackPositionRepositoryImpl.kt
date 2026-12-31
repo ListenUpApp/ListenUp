@@ -146,7 +146,7 @@ internal class PlaybackPositionRepositoryImpl(
                     // is inbound-only and NewerWins shields the local row, so a lost enqueue would never
                     // reach the server). The drain SIGNAL is deferred to after commit: ticking it inside
                     // the transaction races the drain collector against pre-commit state (see OfflineEditor).
-                    var finished: ReadingOrderPartMarkEntity? = null
+                    var finished: PartFinish? = null
                     val sent =
                         transactionRunner.atomically {
                             val before = dao.get(bookId)
@@ -156,7 +156,9 @@ internal class PlaybackPositionRepositoryImpl(
                                 val cleared =
                                     partMarks.clear(bookId = bookId, update = update, before = before, now = now)
                                 finished = finishPartAtItsEnd(update = update, before = before, now = now)
-                                sendPartMarks(cleared + listOfNotNull(finished) + takeBackFinishes(update, writes, now))
+                                sendPartMarks(
+                                    cleared + listOfNotNull(finished?.mark) + takeBackFinishes(update, writes),
+                                )
                                 enqueueIfPositionMoving(
                                     bookId = bookId,
                                     update = update,
@@ -281,7 +283,7 @@ internal class PlaybackPositionRepositoryImpl(
         update: PlaybackUpdate,
         before: PlaybackPositionEntity?,
         now: Long,
-    ): ReadingOrderPartMarkEntity? {
+    ): PartFinish? {
         if (update !is PlaybackUpdate.PeriodicUpdate || !update.reachesPartEnd) return null
         if (!serverSupport.supports(ServerFeature.READING_ORDER_PARTS)) return null
         val userId = authSession.getUserId() ?: return null
@@ -292,10 +294,9 @@ internal class PlaybackPositionRepositoryImpl(
     private suspend fun takeBackFinishes(
         update: PlaybackUpdate,
         writes: BookWrites,
-        now: Long,
     ): List<ReadingOrderPartMarkEntity> {
         val jumpedAt = (update as? PlaybackUpdate.PutBack)?.jumpedAtMs ?: return []
-        return partMarks.takeBack(finishes = writes.partsFinishedSince(jumpedAt), now = now)
+        return partMarks.takeBack(writes.partsFinishedSince(jumpedAt))
     }
 
     // ----- Outbox enqueue -------------------------------------------------------------------
@@ -964,8 +965,8 @@ private class BookWrites {
     /** The `lastPlayedAt`s this device came up with itself, the latest last. */
     private val ownStamps = ArrayDeque<Long>()
 
-    /** The parts finished only because the listener got to their ends, by entry, with the mark that says so. */
-    private val finishedParts = mutableMapOf<String, ReadingOrderPartMarkEntity>()
+    /** The parts finished only because the listener got to their ends, by entry. */
+    private val finishedParts = mutableMapOf<String, PartFinish>()
     private var storedAt: Long? = null
     private var newestHeardElsewhereAt: Long? = null
 
@@ -987,14 +988,14 @@ private class BookWrites {
         if (ownStamps.size > OWN_STAMPS) ownStamps.removeFirst()
     }
 
-    /** [mark] was made because the listener got to the end of its part. */
-    fun notePartFinished(mark: ReadingOrderPartMarkEntity) {
-        finishedParts[mark.entryId] = mark
+    /** [finish] was made because the listener got to the end of the part. */
+    fun notePartFinished(finish: PartFinish) {
+        finishedParts[finish.mark.entryId] = finish
     }
 
-    /** The marks of [notePartFinished] made at [sinceMs] or later. */
-    fun partsFinishedSince(sinceMs: Long): List<ReadingOrderPartMarkEntity> =
-        finishedParts.values.filter { it.updatedAt >= sinceMs }
+    /** What [notePartFinished] was told at [sinceMs] or later. */
+    fun partsFinishedSince(sinceMs: Long): List<PartFinish> =
+        finishedParts.values.filter { it.mark.updatedAt >= sinceMs }
 
     /** Whether another device played the book after [atMs]. Anything not known to be from here counts as that. */
     fun wasHeardElsewhereAfter(atMs: Long): Boolean = newestHeardElsewhereAt.let { it != null && it > atMs }

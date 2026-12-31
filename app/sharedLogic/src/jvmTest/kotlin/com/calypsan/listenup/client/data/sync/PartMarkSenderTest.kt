@@ -42,7 +42,6 @@ class PartMarkSenderTest :
         }
 
         [
-            "marked as finished" to Said(finishedAt = 200),
             "marked as not finished, after it was heard" to Said(countsFrom = 200),
             "marked as not finished, with nothing heard" to Said(),
         ].forEach { [what, theirs] ->
@@ -108,6 +107,114 @@ class PartMarkSenderTest :
             }
         }
 
+        test("a finish made offline before another device's is sent, for the first day counts") {
+            markSpec {
+                saysHere(at = 100, finishedAt = 100)
+                server.stands(Said(finishedAt = 200), storedAt = 200)
+
+                send() shouldBe AppResult.Success(Unit)
+                server.told shouldContainExactly [Said(finishedAt = 100)]
+            }
+        }
+
+        test("two devices that finished a part tell the server once each, and then agree") {
+            markSpec {
+                server.now = 1_000
+                saysHere(at = 100, finishedAt = 100)
+                val _ = send()
+                val phone = checkNotNull(db.readingOrderPartMarkDao().findById(STORY))
+
+                saysHere(at = 200, finishedAt = 200)
+                anotherAppStarts()
+                val _ = send()
+                server.told shouldContainExactly [Said(finishedAt = 100)]
+
+                db.readingOrderPartMarkDao().upsert(phone)
+                anotherAppStarts()
+                val _ = send()
+                server.told shouldContainExactly [Said(finishedAt = 100)]
+            }
+        }
+
+        context("a finish the server gave a time of its own, for its clock is behind") {
+            test("is taken back by an undo sent right after it") {
+                markSpec {
+                    server.now = 95
+                    server.storesAfterMs = 20
+                    saysHere(at = 100, finishedAt = 100)
+                    val _ = send()
+
+                    saysHere(at = 0, finishedAt = null)
+                    val _ = send()
+                    server.told shouldContainExactly [Said(finishedAt = 100), Said()]
+                }
+            }
+
+            test("is known again when its answer was lost, and sent once more") {
+                markSpec {
+                    server.now = 95
+                    server.losesAnswer = true
+                    saysHere(at = 100, finishedAt = 100)
+                    send().shouldBeInstanceOf<AppResult.Failure>()
+
+                    saysHere(at = 0, finishedAt = null)
+                    send() shouldBe AppResult.Success(Unit)
+                    server.told shouldContainExactly [Said(finishedAt = 100), Said()]
+                }
+            }
+
+            test("is left to another device that has marked the part since, by an undo that comes later") {
+                markSpec {
+                    server.now = 95
+                    saysHere(at = 100, finishedAt = 100)
+                    val _ = send()
+                    server.stands(Said(finishedAt = 98), storedAt = 98)
+
+                    saysHere(at = 0, finishedAt = null)
+                    val _ = send()
+                    server.told shouldContainExactly [Said(finishedAt = 100)]
+                }
+            }
+        }
+
+        test("an undo brings back the finish of another device that the undone one had replaced") {
+            markSpec {
+                server.now = 1_000
+                server.stands(Said(finishedAt = 200), storedAt = 200)
+                saysHere(at = 100, finishedAt = 100)
+                val _ = send()
+
+                saysHere(at = 0, finishedAt = null)
+                val _ = send()
+                server.told shouldContainExactly [Said(finishedAt = 100), Said(finishedAt = 200)]
+            }
+        }
+
+        test("an undo made while the finish was being sent does so too") {
+            markSpec {
+                server.now = 1_000
+                server.stands(Said(finishedAt = 200), storedAt = 200)
+                saysHere(at = 0, finishedAt = null)
+                send(Said(finishedAt = 100)) shouldBe AppResult.Success(Unit)
+
+                val _ = send()
+                server.told shouldContainExactly [Said(finishedAt = 100), Said(finishedAt = 200)]
+            }
+        }
+
+        test("a finish that replaced another device's is gone once the reader says so themselves") {
+            markSpec {
+                server.now = 1_000
+                server.stands(Said(finishedAt = 200), storedAt = 200)
+                saysHere(at = 100, finishedAt = 100)
+                val _ = send()
+
+                saysHere(at = 300, finishedAt = null)
+                val _ = send()
+                server.told shouldContainExactly [Said(finishedAt = 100), Said()]
+            }
+        }
+
         test("another device's mark is found behind a page of others") {
             markSpec {
                 saysHere(at = 100, finishedAt = 100)
@@ -151,12 +258,19 @@ private class MarkRig(
     val db: ListenUpDatabase,
 ) {
     val server = MarkServer()
-    private val sender =
+    private var sender = newSender()
+
+    private fun newSender() =
         partMarkSender(
             readingOrders = RpcChannel.forTest(server.readingOrders),
             syncStream = RpcChannel.forTest(server),
             db = db,
         )
+
+    /** What was sent so far is another device's from here on, or this one's from before it started again. */
+    fun anotherAppStarts() {
+        sender = newSender()
+    }
 
     /** The reader said this on this device, which has not heard from the server about the mark before. */
     suspend fun saysHere(
@@ -176,14 +290,26 @@ private class MarkRig(
 
     suspend fun send(): AppResult<Unit> {
         val mark = checkNotNull(db.readingOrderPartMarkDao().findById(STORY))
-        return sender.send(STORY, ReadingOrderPartMarkMutation("story", mark.finishedAt, mark.countsFrom))
+        return send(Said(mark.finishedAt, mark.countsFrom))
     }
+
+    /** Sends what was queued, whatever this device says by now. */
+    suspend fun send(queued: Said): AppResult<Unit> =
+        sender.send(STORY, ReadingOrderPartMarkMutation("story", queued.finishedAt, queued.countsFrom))
 }
 
 /** A server with one mark at most on the part, and one on another part. */
 private class MarkServer : FakeSyncStreamService() {
     val told = mutableListOf<Said>()
     private var mark: ReadingOrderPartMarkSyncPayload? = null
+    private var revision = 8L
+
+    /** What time the server makes it, once it is to keep what it is told. */
+    var now: Long? = null
+
+    /** How much later than that it stores a mark. */
+    var storesAfterMs = 0L
+    var losesAnswer = false
     var isPaged = false
     var isSilent = false
 
@@ -192,7 +318,13 @@ private class MarkServer : FakeSyncStreamService() {
             everySuspend { markReadingOrderPart(any(), any(), any()) } calls
                 { [_: ReadingOrderEntryId, finishedAt: Long?, countsFrom: Long?] ->
                     told += Said(finishedAt, countsFrom)
-                    AppResult.Success(Unit)
+                    keep(finishedAt, countsFrom)
+                    if (losesAnswer) {
+                        losesAnswer = false
+                        AppResult.Failure(TransportError.NetworkUnavailable())
+                    } else {
+                        AppResult.Success(Unit)
+                    }
                 }
         }
 
@@ -200,7 +332,16 @@ private class MarkServer : FakeSyncStreamService() {
         said: Said,
         storedAt: Long,
     ) {
-        mark = payload(STORY, said, storedAt, revision = 8)
+        mark = payload(STORY, said, storedAt, revision = ++revision)
+    }
+
+    /** As the server does: no mark is later than its own clock. */
+    private fun keep(
+        finishedAt: Long?,
+        countsFrom: Long?,
+    ) {
+        val limit = now ?: return
+        stands(Said(finishedAt?.coerceAtMost(limit), countsFrom?.coerceAtMost(limit)), storedAt = limit + storesAfterMs)
     }
 
     override suspend fun pullDomain(

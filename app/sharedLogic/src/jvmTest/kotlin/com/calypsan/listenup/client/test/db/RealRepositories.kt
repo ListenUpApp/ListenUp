@@ -30,6 +30,7 @@ import com.calypsan.listenup.client.data.sync.ClientSyncDomainRegistry
 import com.calypsan.listenup.client.data.sync.OfflineEditor
 import com.calypsan.listenup.client.data.sync.PendingOperationQueue
 import com.calypsan.listenup.client.data.sync.PendingOperationSender
+import com.calypsan.listenup.client.data.sync.SentPartMarks
 import com.calypsan.listenup.client.data.sync.SyncDomainHandler
 import com.calypsan.listenup.client.data.sync.domains.booksDomain
 import com.calypsan.listenup.client.data.sync.domains.toHandler
@@ -183,11 +184,14 @@ internal fun realReadingOrderRepository(
 }
 
 /** What saving a place does to the marks on the parts of its book, on [db]. */
-internal fun partMarksOnSave(db: ListenUpDatabase) =
-    PartMarksOnSave(
-        markDao = db.readingOrderPartMarkDao(),
-        partDao = db.readingOrderPartDao(),
-        bookDao = db.bookDao(),
-        positionDao = db.playbackPositionDao(),
-        listeningEventDao = db.listeningEventDao(),
-    )
+internal fun partMarksOnSave(
+    db: ListenUpDatabase,
+    sentMarks: SentPartMarks = SentPartMarks(),
+) = PartMarksOnSave(
+    markDao = db.readingOrderPartMarkDao(),
+    partDao = db.readingOrderPartDao(),
+    bookDao = db.bookDao(),
+    positionDao = db.playbackPositionDao(),
+    listeningEventDao = db.listeningEventDao(),
+    sentMarks = sentMarks,
+)
