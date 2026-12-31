@@ -67,7 +67,7 @@ class AssistantIntents(
      */
     suspend fun playableBooks(bookIds: List<String>): List<BookListItem> {
         val held = inbox.observeHeldBookIds().first()
-        val byId = books.getBookListItems(bookIds).associateBy { it.id.value }
+        val byId = books.observeBookListItems(bookIds).first().associateBy { it.id.value }
         return bookIds.mapNotNull(byId::get).filterNot { it.id in held }
     }
 

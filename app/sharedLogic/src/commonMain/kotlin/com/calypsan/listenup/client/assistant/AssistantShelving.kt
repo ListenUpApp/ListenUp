@@ -41,7 +41,7 @@ class AssistantShelving(
         val shelf =
             ownShelves(listener).firstOrNull { it.id == shelfToAddTo }
                 ?: return AppResult.Failure(ShelfError.NotFound(debugInfo = "shelfId=$shelfId"))
-        if (books.getBookListItem(book.value) == null) {
+        if (!books.observeIsBookLive(book.value).first()) {
             return AppResult.Failure(BookError.NotFound(debugInfo = "bookId=$bookId"))
         }
         val added = shelves.addBooksToShelf(shelf.id, [book]).getOrElse { return AppResult.Failure(it) }

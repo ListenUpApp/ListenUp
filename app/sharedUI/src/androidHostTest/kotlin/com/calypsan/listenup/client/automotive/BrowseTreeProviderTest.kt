@@ -28,6 +28,7 @@ import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.domain.repository.InboxRepository
 import com.calypsan.listenup.client.domain.repository.SeriesRepository
 import com.calypsan.listenup.client.localization.SystemStringsHolder
+import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.every
 import dev.mokkery.everySuspend
@@ -206,6 +207,22 @@ class BrowseTreeProviderTest {
             children shouldHaveSize 1
             children[0].mediaId shouldBe BrowseTree.bookId("book-dl")
             children[0].mediaMetadata.isPlayable shouldBe true
+        }
+
+    @Test
+    fun `getChildren LIBRARY_DOWNLOADED leaves out a deleted book, whose download only storage still lists`(): Unit =
+        runBlocking {
+            val provider =
+                makeProvider(
+                    downloadedBooks =
+                        [
+                            makeDownloadedBookSummary("book-deleted", "Deleted Book"),
+                            makeDownloadedBookSummary("book-here", "Here Book"),
+                        ],
+                    deletedBookIds = setOf("book-deleted"),
+                )
+            val children = provider.getChildren(BrowseTree.LIBRARY_DOWNLOADED)
+            children.map { it.mediaId } shouldBe [BrowseTree.bookId("book-here")]
         }
 
     // ──────────────────────────────────────────────────────────────────────────────
@@ -496,6 +513,7 @@ class BrowseTreeProviderTest {
         continueListeningFails: Boolean = false,
         downloadedBooks: List<DownloadedBookSummary> = [],
         heldBookIds: Set<String> = [],
+        deletedBookIds: Set<String> = [],
         allSeries: List<Series> = [],
         seriesWithBooksById: Map<String, SeriesWithBooks> = emptyMap(),
         allContributors: List<Contributor> = [],
@@ -505,6 +523,7 @@ class BrowseTreeProviderTest {
     ): BrowseTreeProvider {
         val bookRepository = mock<BookRepository>()
         everySuspend { bookRepository.getBookListItem(any()) } returns null
+        every { bookRepository.observeIsBookLive(any()) } calls { [id: String] -> flowOf(id !in deletedBookIds) }
         booksById.forEach { [id, book] ->
             everySuspend { bookRepository.getBookListItem(id) } returns book
         }

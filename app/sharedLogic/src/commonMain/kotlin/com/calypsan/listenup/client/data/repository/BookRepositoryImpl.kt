@@ -10,6 +10,7 @@ import com.calypsan.listenup.client.core.suspendRunCatching
 import com.calypsan.listenup.client.data.local.db.AudioFileDao
 import com.calypsan.listenup.client.data.local.db.AudioFileEntity
 import com.calypsan.listenup.client.data.local.db.BookDao
+import com.calypsan.listenup.client.data.local.db.BookWithContributors
 import com.calypsan.listenup.client.data.local.db.BookEntity
 import com.calypsan.listenup.client.data.local.db.ChapterDao
 import com.calypsan.listenup.client.data.local.db.ChapterEntity
@@ -259,20 +260,28 @@ internal class BookRepositoryImpl(
     override fun observeIsBookLive(id: String): Flow<Boolean> = bookDao.observeIsLive(BookId(id))
 
     /**
-     * The books for [ids], in Room's order, leaving out any held for review. A held book is
+     * The books for [ids], in Room's order, leaving out any held for review and any deleted. A held book is
      * triage-only — it is reached through the inbox and search, not through Continue Listening,
      * browsing or Hardcover — so no consumer of this list should ever see one. The exclusion lives
      * here rather than in [BookDao.observeByIdsWithContributors] because the admin inbox hydrates
-     * held books through that query.
+     * held books through that query, and [observeBookListItemsWithDeleted] deleted ones.
      */
-    override fun observeBookListItems(ids: List<String>): Flow<List<BookListItem>> {
+    override fun observeBookListItems(ids: List<String>): Flow<List<BookListItem>> =
+        observeUnheld(ids).map { rows ->
+            rows.filter { it.book.deletedAt == null }.map { it.toListItem(imageStorage) }
+        }
+
+    override fun observeBookListItemsWithDeleted(ids: List<String>): Flow<List<BookListItem>> =
+        observeUnheld(ids).map { rows -> rows.map { it.toListItem(imageStorage) } }
+
+    private fun observeUnheld(ids: List<String>): Flow<List<BookWithContributors>> {
         if (ids.isEmpty()) return kotlinx.coroutines.flow.flowOf([])
         return combine(
             bookDao.observeByIdsWithContributors(ids.map { BookId(it) }),
             collectionBookDao.observeHeldBookIds(),
         ) { rows, heldIds ->
             val heldSet = heldIds.toSet()
-            rows.filterNot { it.book.id.value in heldSet }.map { it.toListItem(imageStorage) }
+            rows.filterNot { it.book.id.value in heldSet }
         }
     }
 

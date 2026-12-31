@@ -63,6 +63,9 @@ internal class FakeBookRepository(
 
     override fun observeBookListItems(ids: List<String>): Flow<List<BookListItem>> = flowOf([])
 
+    override fun observeBookListItemsWithDeleted(ids: List<String>): Flow<List<BookListItem>> =
+        observeBookListItems(ids)
+
     override fun search(query: String): Flow<List<BookListItem>> = flowOf([])
 
     override suspend fun deleteBook(id: BookId): AppResult<Unit> = AppResult.Success(Unit)

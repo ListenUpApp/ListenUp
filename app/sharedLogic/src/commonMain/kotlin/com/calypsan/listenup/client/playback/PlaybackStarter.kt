@@ -61,7 +61,7 @@ class PlaybackStarter(
      * no failure, so it answers [StartEnding.TakenOver], at once. Their Play of the same book is not one: the answer is
      * still whether it plays.
      *
-     * A book this device does not have answers [BookError.NotFound], and one held for review
+     * A book this device does not have, or no longer has, answers [BookError.NotFound], and one held for review
      * [BookError.HeldForReview]; neither touches the player, so whatever is playing goes on. A start still not
      * playing after [within] is called off and answers [PlaybackError.CouldNotStart]; one whose caller is cancelled
      * first is called off too. With no time at all to wait ([within] not positive), nothing is started and the answer
@@ -170,7 +170,7 @@ class PlaybackStarter(
     /** Why [bookId] can't be started at all, asked before the player is touched, or null. */
     private suspend fun refusal(bookId: BookId): AppError? =
         when {
-            bookRepository.getBookListItem(bookId.value) == null -> {
+            bookRepository.getBookListItem(bookId.value) == null || isDeletedAndOver(bookId) -> {
                 BookError.NotFound(debugInfo = "bookId=${bookId.value}")
             }
 
@@ -182,6 +182,21 @@ class PlaybackStarter(
                 null
             }
         }
+
+    /**
+     * Whether [bookId] was deleted and may not play on. The loaded book may, downloaded and partway through: the player
+     * decides that, and says so by giving the book up ([PlaybackError.NoLongerAvailable]) or keeping it.
+     */
+    private suspend fun isDeletedAndOver(bookId: BookId): Boolean {
+        if (bookRepository.observeIsBookLive(bookId.value).first()) return false
+        return loadedBooks.loadedBookId() != bookId || session.state.value.hasGivenUp(bookId)
+    }
+}
+
+/** Whether the player still holds [bookId] only to say it has left the library. */
+private fun PlayerSessionState.hasGivenUp(bookId: BookId): Boolean {
+    val phase = (this as? PlayerSessionState.Loaded)?.takeIf { it.bookId == bookId }?.phase
+    return phase is PlayerPhase.Unavailable && phase.reason is PlaybackError.NoLongerAvailable
 }
 
 /** How a start [PlaybackStarter.playAndAwait] waited for ended, when nothing went wrong with it. */

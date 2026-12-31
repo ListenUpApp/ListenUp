@@ -173,6 +173,9 @@ class FakeBookRepository : BookRepository {
     override fun observeBookListItems(ids: List<String>): Flow<List<BookListItem>> =
         MutableStateFlow(ids.mapNotNull { books[it] })
 
+    override fun observeBookListItemsWithDeleted(ids: List<String>): Flow<List<BookListItem>> =
+        observeBookListItems(ids)
+
     override suspend fun getBookListItem(id: String): BookListItem? = books[id]
 
     override suspend fun getBookListItems(ids: List<String>): List<BookListItem> = ids.mapNotNull { books[it] }

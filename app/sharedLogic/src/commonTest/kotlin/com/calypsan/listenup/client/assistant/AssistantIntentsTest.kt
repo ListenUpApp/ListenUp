@@ -184,6 +184,16 @@ class AssistantIntentsTest :
                 .shouldBeInstanceOf<BookError.HeldForReview>()
         }
 
+        intentsTest("a deleted book is not found either, and nothing is written") { rig ->
+            rig.books.markDeleted("b1")
+
+            rig.intents
+                .addToShelf("b1", "s1")
+                .refusal
+                .shouldBeInstanceOf<BookError.NotFound>()
+            rig.shelves.writes.shouldBeEmpty()
+        }
+
         intentsTest("blank ids are refused before anything is read") { rig ->
             rig.intents
                 .addToShelf(" ", "s1")
@@ -440,9 +450,10 @@ class AssistantIntentsTest :
 
         intentsTest("the books a shortcut kept are found again, never a held one and never one that's gone") { rig ->
             rig.inbox.held.value = setOf(BookId("b2"))
+            rig.books.markDeleted("b4")
 
             rig.intents
-                .playableBooks(["b3", "b2", "gone", "b1"])
+                .playableBooks(["b3", "b2", "gone", "b4", "b1"])
                 .map { it.id.value } shouldBe ["b3", "b1"]
         }
 
