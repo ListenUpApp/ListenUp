@@ -523,10 +523,6 @@ class SettingsViewModel(
     }
 
     // endregion
-
-    // region Account Actions
-
-    // endregion
 }
 
 /** The Settings → Account → Hardcover row, when it shows (a null row state hides it). */
