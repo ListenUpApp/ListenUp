@@ -6,6 +6,7 @@ import com.calypsan.listenup.client.test.fake.FakeFeatureAvailabilities
 import com.calypsan.listenup.client.domain.model.User
 import com.calypsan.listenup.client.domain.model.LoadedBook
 import kotlinx.coroutines.flow.emptyFlow
+import com.calypsan.listenup.client.test.fake.FakeBookStartOver
 import com.calypsan.listenup.client.test.fake.FakeLoadedBookRepository
 import com.calypsan.listenup.client.test.fake.FakeLoadedBookPlayhead
 import com.calypsan.listenup.client.test.fake.FakeLoadedBookRetry
@@ -247,6 +248,7 @@ internal class BookDetailFixture {
             loadedBookRepository = FakeLoadedBookRepository(loadedBookId, loaded),
             playhead = FakeLoadedBookPlayhead(playhead),
             loadedBookRetry = loadedBookRetry,
+            startOver = FakeBookStartOver(playbackPositionRepository),
             observeBookOrders = { id -> ordersOf(id).onStart { delay(ordersDelayMs) } },
             availabilities = availabilities,
         )

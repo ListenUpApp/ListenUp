@@ -149,6 +149,9 @@ open class ProgressTracker(
         positionMs: Long,
     ) = stillFinishedAt.note(bookId, positionMs)
 
+    /** [bookId] starts over, so a rewound start noted for it says nothing any more. */
+    internal fun forgetStartOffset(bookId: BookId) = rewoundStarts.note(bookId, startMs = 0L, resumedFromMs = 0L)
+
     /** Forgets every rewound start: playback was torn down, so no start is pending. */
     internal fun forgetStartOffsets() = rewoundStarts.forget()
 
