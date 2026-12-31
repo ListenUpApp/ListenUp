@@ -26,9 +26,15 @@ private val bookB = BookId("book-b")
 @OptIn(ExperimentalCoroutinesApi::class)
 class BookStartOverTest :
     FunSpec({
-        context("Restart from the beginning") { startsOver { restart(it) } }
+        context("Restart from the beginning") {
+            startsOver { restart(it) }
+            leavesStories { restart(it) }
+        }
 
-        context("Mark as not started") { startsOver { markNotStarted(it) } }
+        context("Mark as not started") {
+            startsOver { markNotStarted(it) }
+            leavesStories { markNotStarted(it) }
+        }
     })
 
 private suspend fun JumpRig.restart(bookId: BookId): AppResult<Unit> = startOver.restart(bookId)
@@ -81,7 +87,7 @@ private fun JumpRig.reportsLate(
 private suspend fun FunSpecContainerScope.startsOver(startOver: suspend JumpRig.(BookId) -> AppResult<Unit>) {
     // Android's service saves the places there; on the web the manager does.
     for (serviceSaves in [false, true]) {
-        val wiring = if (serviceSaves) "with a playback service" else "without a playback service"
+        val wiring = wiring(serviceSaves)
 
         suspend fun JumpRig.startsOver(bookId: BookId) = succeeds { startOver(bookId) }
 
@@ -90,10 +96,7 @@ private suspend fun FunSpecContainerScope.startsOver(startOver: suspend JumpRig.
             autoRewinds: Boolean = false,
             block: suspend JumpRig.() -> Unit,
         ) = test("$name, $wiring") {
-            jumpSpec(serviceSaves = serviceSaves, autoRewinds = autoRewinds) {
-                if (serviceSaves) startService()
-                block()
-            }
+            startOverSpec(serviceSaves, autoRewinds, block)
         }
 
         spec("a playing book plays on from the beginning") {
@@ -150,46 +153,6 @@ private suspend fun FunSpecContainerScope.startsOver(startOver: suspend JumpRig.
             pause()
             place(tales).positionMs shouldBe 5_000L
             place(tales).readingOrderEntryId shouldBe null
-        }
-
-        for ([story, heardTo] in [firstStory to 30 * MIN, lastStory to STORY_ENDS + 5 * MIN]) {
-            spec("the ${story.value} story that played is not finished by it, nor by skipping on past it in the book") {
-                bothStories()
-                hears(story, to = heardTo)
-
-                startsOver(tales)
-                markOf(firstStory) shouldBe null
-                markOf(lastStory) shouldBe null
-
-                session.session.seekTo(STORY_ENDS + 10 * MIN)
-                testScope.runCurrent()
-                pause()
-                markOf(firstStory) shouldBe null
-                markOf(lastStory) shouldBe null
-            }
-        }
-
-        for ([story, endMs] in [firstStory to STORY_ENDS, lastStory to TALES_MS]) {
-            spec("the ${story.value} story that rests at its end keeps what is said of it, and the book is at its beginning") {
-                bothStories()
-                hears(story, to = endMs - 5 * MIN)
-                session.session.seekTo(endMs)
-                testScope.runCurrent()
-                val finish = markOf(story).shouldNotBeNull()
-                finish.finishedAt.shouldNotBeNull()
-                // The reader takes it back by hand, and the player still rests at the end.
-                val taken = finish.copy(finishedAt = null)
-                db.readingOrderPartMarkDao().upsert(taken)
-
-                startsOver(tales)
-                testScope.runCurrent()
-
-                markOf(story) shouldBe taken
-                place(tales).positionMs shouldBe 0L
-                place(tales).readingOrderEntryId shouldBe null
-                session.session.playingPart.value shouldBe null
-                session.session.positionMs.value shouldBe 0L
-            }
         }
 
         spec("a place that can't be saved is said, and the player goes on saving") {
@@ -280,6 +243,68 @@ private suspend fun FunSpecContainerScope.startsOver(startOver: suspend JumpRig.
             session.loaded.bookId shouldBe bookA
             session.loaded.phase shouldBe PlayerPhase.Playing
             session.session.positionMs.value shouldBe PLACE_IN_A
+        }
+    }
+}
+
+private fun wiring(serviceSaves: Boolean) = if (serviceSaves) "with a playback service" else "without a playback service"
+
+private fun startOverSpec(
+    serviceSaves: Boolean,
+    autoRewinds: Boolean = false,
+    block: suspend JumpRig.() -> Unit,
+) = jumpSpec(serviceSaves = serviceSaves, autoRewinds = autoRewinds) {
+    if (serviceSaves) startService()
+    block()
+}
+
+/** What is said of the stories of a book that starts over from its page. */
+private suspend fun FunSpecContainerScope.leavesStories(startOver: suspend JumpRig.(BookId) -> AppResult<Unit>) {
+    for (serviceSaves in [false, true]) {
+        val wiring = wiring(serviceSaves)
+
+        for ([story, heardTo] in [firstStory to 30 * MIN, lastStory to STORY_ENDS + 5 * MIN]) {
+            test("the ${story.value} story that played is not finished by it, nor by skipping past it, $wiring") {
+                startOverSpec(serviceSaves) {
+                    bothStories()
+                    hears(story, to = heardTo)
+
+                    succeeds { startOver(tales) }
+                    markOf(firstStory) shouldBe null
+                    markOf(lastStory) shouldBe null
+
+                    session.session.seekTo(STORY_ENDS + 10 * MIN)
+                    testScope.runCurrent()
+                    pause()
+                    markOf(firstStory) shouldBe null
+                    markOf(lastStory) shouldBe null
+                }
+            }
+        }
+
+        for ([story, endMs] in [firstStory to STORY_ENDS, lastStory to TALES_MS]) {
+            test("the ${story.value} story that rests at its end keeps what is said of it, $wiring") {
+                startOverSpec(serviceSaves) {
+                    bothStories()
+                    hears(story, to = endMs - 5 * MIN)
+                    session.session.seekTo(endMs)
+                    testScope.runCurrent()
+                    val finish = markOf(story).shouldNotBeNull()
+                    finish.finishedAt.shouldNotBeNull()
+                    // The reader takes it back by hand, and the player still rests at the end.
+                    val taken = finish.copy(finishedAt = null)
+                    db.readingOrderPartMarkDao().upsert(taken)
+
+                    succeeds { startOver(tales) }
+                    testScope.runCurrent()
+
+                    markOf(story) shouldBe taken
+                    place(tales).positionMs shouldBe 0L
+                    place(tales).readingOrderEntryId shouldBe null
+                    session.session.playingPart.value shouldBe null
+                    session.session.positionMs.value shouldBe 0L
+                }
+            }
         }
     }
 }
