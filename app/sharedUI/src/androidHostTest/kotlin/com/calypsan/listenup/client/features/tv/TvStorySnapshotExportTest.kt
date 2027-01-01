@@ -24,9 +24,6 @@ import com.calypsan.listenup.client.domain.model.BookPartInProgress
 import com.calypsan.listenup.client.features.devicesignin.RoomTheme
 import com.calypsan.listenup.client.features.home.homeReady
 import com.calypsan.listenup.client.features.home.readyItem
-import com.calypsan.listenup.client.features.nowplaying.NO_COVER
-import com.calypsan.listenup.client.features.rest.RestingBook
-import com.calypsan.listenup.client.features.rest.RestingScreen
 import com.calypsan.listenup.client.features.serversupport.savePicture
 import com.calypsan.listenup.client.presentation.bookdetail.PrimaryAction
 import com.calypsan.listenup.client.presentation.discover.RecentlyAddedUiState
@@ -41,7 +38,6 @@ import com.calypsan.listenup.client.presentation.player.PlayerUiState
 import com.calypsan.listenup.client.presentation.player.PlayingPartUiState
 import com.calypsan.listenup.core.BookId
 import java.io.File
-import kotlin.time.Duration.Companion.minutes
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -235,25 +231,6 @@ class TvStorySnapshotExportTest(
         picture("25-player-stepped-back", then = {
             composeRule.mainClock.advanceTimeBy(12_000)
         }) { Player(PlayingPartUiState.Playing(story()), collection(), PlayerOverlay.None) }
-
-    @Test
-    fun screensaver() {
-        composeRule.mainClock.autoAdvance = false
-        picture("26-screensaver", then = { composeRule.mainClock.advanceTimeBy(5_000) }) {
-            RestingScreen(
-                book =
-                    RestingBook(
-                        id = "low-water",
-                        title = "Low Water and Other Stories",
-                        coverPath = NO_COVER,
-                        coverHash = null,
-                        timeLeft = { 99.minutes },
-                        part = "The Ferryman's Bell",
-                    ),
-                onWake = {},
-            )
-        }
-    }
 
     /** It is parsed in the background, which the rule doesn't wait for, and only its pixels say that it is there. */
     private fun waitForTheDescription() {

@@ -53,6 +53,14 @@ internal class ImageRepositoryImpl(
     override fun ensureBookCoverCached(bookId: BookId) =
         fetch("book ${bookId.value}", COVER_LIMIT) { imageDownloader.downloadCover(bookId) }
 
+    override suspend fun awaitBookCoverCached(bookId: BookId): Boolean {
+        if (!bookCoverExists(bookId)) {
+            val image = "book ${bookId.value}"
+            fetches.askLast(image) { download(image, COVER_LIMIT) { imageDownloader.downloadCover(bookId) } }
+        }
+        return bookCoverExists(bookId)
+    }
+
     override fun ensureContributorImageCached(contributorId: String) =
         fetch("contributor $contributorId", PHOTO_LIMIT) { imageDownloader.downloadContributorImage(contributorId) }
 
@@ -65,10 +73,16 @@ internal class ImageRepositoryImpl(
     private fun fetch(
         image: String,
         limit: Duration,
-        download: suspend () -> AppResult<Boolean>,
-    ) = fetches.ask(image) {
+        from: suspend () -> AppResult<Boolean>,
+    ) = fetches.ask(image) { download(image, limit, from) }
+
+    private suspend fun download(
+        image: String,
+        limit: Duration,
+        from: suspend () -> AppResult<Boolean>,
+    ) {
         val result =
-            withTimeoutOrNull(limit) { download() }
+            withTimeoutOrNull(limit) { from() }
                 ?: AppResult.Failure(TransportError.Timeout(debugInfo = "Not there after $limit"))
         if (result is AppResult.Failure) {
             logger.warn { "Fetching $image failed: [${result.error.code}] ${result.error.debugInfo.orEmpty()}" }

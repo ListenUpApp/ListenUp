@@ -3,25 +3,9 @@ import Foundation
 
 /// When a screen that nobody touches goes dark, and where its picture stands then. A picture that stands still for hours
 /// leaves its mark on an OLED screen.
-enum RestRules {
+nonisolated enum RestRules {
     /// Sooner over a book, which plays on for hours.
     static func wait(isListening: Bool) -> Duration { isListening ? .seconds(120) : .seconds(300) }
-
-    /// Points a second.
-    static let driftAcross = 11.0
-    /// Slower down than across by the golden ratio, the number furthest from any fraction, so the path takes days to
-    /// come round to where it began.
-    static let driftDown = driftAcross / 1.618
-
-    /// Where something that drifts stands after so far, in the room it has to move. It turns round at the edges and
-    /// keeps its pace there: lingering would light them longer than the rest.
-    ///
-    /// - Parameter start: Where on its way, there and back, it begins: from 0 to 1.
-    static func drifted(_ travelled: Double, room: Double, start: Double) -> Double {
-        guard room > 0 else { return 0 }
-        let way = (start + travelled / (2 * room)).truncatingRemainder(dividingBy: 1)
-        return room * (way < 0.5 ? 2 * way : 2 - 2 * way)
-    }
 
     /// Where the picture stands the `turn`th time, from 0 to 1 across and down. It jumps about, yet covers the screen
     /// evenly: a Halton sequence in bases 2 and 3 (https://en.wikipedia.org/wiki/Halton_sequence).
@@ -78,7 +62,8 @@ enum RestRules {
         }
     }
 
-    private static func eased(_ share: Double) -> Double {
+    /// From 0 to 1, gently at both ends.
+    static func eased(_ share: Double) -> Double {
         let share = min(max(share, 0), 1)
         return share * share * (3 - 2 * share)
     }

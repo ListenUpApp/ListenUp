@@ -1,32 +1,5 @@
 package com.calypsan.listenup.client.features.rest
 
-/** How fast a resting picture moves, in dp a second. */
-internal const val DRIFT_ACROSS = 5.5f
-
-/**
- * Slower down than across by the golden ratio, the number furthest from any fraction, so the path takes days to come
- * round to where it began.
- */
-internal const val DRIFT_DOWN = DRIFT_ACROSS / 1.618f
-
-private const val HALFWAY = 0.5f
-
-/**
- * Where something that drifts stands after [travelled], in [room] to move, both in the same unit. It turns round at
- * the edges and keeps its pace there: lingering would light them longer than the rest.
- *
- * @param start Where on its way, there and back, it begins: from 0 to 1.
- */
-internal fun driftedTo(
-    travelled: Float,
-    room: Float,
-    start: Float,
-): Float {
-    if (room <= 0f) return 0f
-    val way = (start + travelled / (2 * room)) % 1f
-    return room * if (way < HALFWAY) 2 * way else 2 - 2 * way
-}
-
 /** One cover among those that come and go while nothing plays. */
 internal data class PassingCover(
     /** Counts up from 0 as they come. */

@@ -6,6 +6,7 @@ import com.calypsan.listenup.client.data.connection.ConnectionCoordinator
 import com.calypsan.listenup.client.data.remote.rpcChannel
 import com.calypsan.listenup.client.data.repository.HomeRepositoryImpl
 import com.calypsan.listenup.client.data.repository.LibraryRepositoryImpl
+import com.calypsan.listenup.client.data.repository.LibraryWallRepositoryImpl
 import com.calypsan.listenup.client.data.repository.PendingOperationRepositoryImpl
 import com.calypsan.listenup.client.data.repository.SyncRepositoryImpl
 import com.calypsan.listenup.client.data.repository.SyncStatusRepositoryImpl
@@ -16,6 +17,7 @@ import com.calypsan.listenup.client.data.sync.domains.OutboxInFlightQuery
 import com.calypsan.listenup.client.domain.repository.LibraryResetHelper
 import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.domain.repository.LibraryRepository
+import com.calypsan.listenup.client.domain.repository.LibraryWallRepository
 import com.calypsan.listenup.client.domain.repository.PendingOperationRepository
 import com.calypsan.listenup.client.domain.repository.SyncRepository
 import com.calypsan.listenup.client.domain.repository.SyncStatusRepository
@@ -50,6 +52,7 @@ private const val APP_SCOPE = "appScope"
  *  - [com.calypsan.listenup.client.data.local.db.LibraryFolderDao] — `persistenceModule`
  *  - [kotlinx.coroutines.CoroutineScope] (named `"appScope"`) — `appCoreModule`
  *  - [com.calypsan.listenup.client.domain.repository.BookRepository] — `bookModule`
+ *  - [com.calypsan.listenup.client.domain.repository.ImageStorage] — platform storage module
  *  - [com.calypsan.listenup.client.data.local.db.ListenUpDatabase] — `platformDatabaseModule`
  *  - [com.calypsan.listenup.client.data.local.db.TransactionRunner] — `persistenceModule`
  *  - [com.calypsan.listenup.client.domain.repository.LibrarySync] — `settingsModule`
@@ -86,6 +89,9 @@ internal val libraryModule: Module =
                 readingOrderParts = get(),
             )
         }
+
+        // The covers behind the playing book on a resting television
+        single<LibraryWallRepository> { LibraryWallRepositoryImpl(bookDao = get(), imageStorage = get()) }
 
         // SyncRepository for library sync operations (SOLID: interface in domain, impl in data)
         single<SyncRepository> {

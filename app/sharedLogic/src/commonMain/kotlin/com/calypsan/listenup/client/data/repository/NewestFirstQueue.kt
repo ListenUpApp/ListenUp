@@ -4,6 +4,7 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.atomicfu.locks.reentrantLock
 import kotlinx.atomicfu.locks.withLock
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -14,6 +15,8 @@ private val logger = KotlinLogging.logger {}
  * Does what it is asked in the background, [atOnce] things at a time, the newest first: what somebody is looking at now
  * comes before what they have scrolled past. Everything asked for gets its turn in the end.
  *
+ * [askLast] is for what nobody looks at yet.
+ *
  * Something asked for again while it runs is not run twice, and while it waits it moves to the front.
  */
 internal class NewestFirstQueue(
@@ -23,6 +26,7 @@ internal class NewestFirstQueue(
     // Never held across a suspension point.
     private val lock = reentrantLock()
     private val waiting = linkedMapOf<String, suspend () -> Unit>()
+    private val afterAll = ArrayDeque<Pair<String, suspend () -> Unit>>()
     private val running = mutableSetOf<String>()
     private var workers = 0
 
@@ -41,6 +45,36 @@ internal class NewestFirstQueue(
         if (needsWorker) scope.launch { workUntilEmpty() }
     }
 
+    /**
+     * Runs [work] once nothing asked for with [ask] waits any more, and returns when it is over, however it went. Whoever
+     * stops waiting takes it back, unless it runs already.
+     */
+    suspend fun askLast(
+        key: String,
+        work: suspend () -> Unit,
+    ) {
+        val over = CompletableDeferred<Unit>()
+        val heard: suspend () -> Unit = {
+            try {
+                work()
+            } finally {
+                val _ = over.complete(Unit)
+            }
+        }
+        val errand = key to heard
+        val needsWorker =
+            lock.withLock {
+                afterAll.addLast(errand)
+                (workers < atOnce).also { if (it) workers++ }
+            }
+        if (needsWorker) scope.launch { workUntilEmpty() }
+        try {
+            over.await()
+        } finally {
+            lock.withLock { afterAll.remove(errand) }
+        }
+    }
+
     private suspend fun workUntilEmpty() {
         var isDone = false
         try {
@@ -54,18 +88,17 @@ internal class NewestFirstQueue(
         }
     }
 
-    /** The newest that waits. With none left the worker counts as gone, so that whatever is asked next starts another. */
+    /**
+     * The newest that waits, or else what comes after all. With none left the worker counts as gone, so that whatever is
+     * asked next starts another.
+     */
     private fun next(): Pair<String, suspend () -> Unit>? =
         lock.withLock {
             val key = waiting.keys.lastOrNull()
             val work = key?.let(waiting::remove)
-            if (key == null || work == null) {
-                workers--
-                null
-            } else {
-                running += key
-                key to work
-            }
+            val next = if (key == null || work == null) afterAll.removeFirstOrNull() else key to work
+            if (next == null) workers-- else running += next.first
+            next
         }
 
     /**

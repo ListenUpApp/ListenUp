@@ -19,10 +19,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** What a remote's keys do to a screen that rests. */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w960dp-h540dp-land-television-notouch-dpad")
 class RestingScreenTest {
     @get:Rule
@@ -32,7 +34,7 @@ class RestingScreenTest {
 
     private fun show(book: RestingBook? = null) {
         composeRule.mainClock.autoAdvance = false
-        composeRule.setContent { ThemedFor(rtl = false) { RestingScreen(book = book, onWake = { woken++ }) } }
+        composeRule.setContent { ThemedFor(rtl = false) { RestingScreen(book = book, onWake = { woken++ }, painter = PlainPainter()) } }
         composeRule.mainClock.advanceTimeBy(100)
     }
 
@@ -58,7 +60,9 @@ class RestingScreenTest {
         val rest = ScreenRest()
         composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
-            ThemedFor(rtl = false) { CompositionLocalProvider(LocalOpenOverlays provides overlays) { ScreenRestHost(rest) } }
+            ThemedFor(rtl = false) {
+                CompositionLocalProvider(LocalOpenOverlays provides overlays) { ScreenRestHost(rest, PlainPainter()) }
+            }
         }
         composeRule.mainClock.advanceTimeBy(RestsElsewhere.inWholeMilliseconds - 1_000)
         overlays.isAnyOpen shouldBe false
@@ -66,8 +70,13 @@ class RestingScreenTest {
         composeRule.mainClock.advanceTimeBy(2_000)
         overlays.isAnyOpen shouldBe true
 
+        // The window is up once the main thread has had its turn.
+        composeRule.waitForIdle()
         rest.wake()
-        composeRule.mainClock.advanceTimeBy(100)
+        repeat(4) {
+            composeRule.mainClock.advanceTimeBy(100)
+            composeRule.waitForIdle()
+        }
         overlays.isAnyOpen shouldBe false
     }
 
@@ -77,12 +86,14 @@ class RestingScreenTest {
             RestingBook(
                 id = "low-water",
                 title = "Low Water and Other Stories",
+                author = "Ines Marlowe",
                 coverPath = NO_COVER,
                 coverHash = null,
                 timeLeft = { 99.minutes },
                 part = "The Ferryman's Bell",
             )
         show(story)
+        composeRule.mainClock.advanceTimeBy(2_000)
         composeRule.onNodeWithText("The Ferryman's Bell", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithText("1h 39m left", useUnmergedTree = true).assertExists()
     }

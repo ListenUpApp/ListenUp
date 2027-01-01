@@ -45,6 +45,13 @@ final class TelevisionPlayer {
     /// Whether a book plays, or is about to. Asking makes no player.
     static var isListening: Bool { open?.observer.isPlaybackActive ?? false }
 
+    /// The player, while a book plays in it or is paused. Asking makes none.
+    static var holdingBook: TelevisionPlayer? {
+        guard let open, open.observer.currentBookId != nil else { return nil }
+        let state = open.observer.snapshot
+        return state.isFinished || state.isErrored ? nil : open
+    }
+
     /// Home's card of the book in the player, while there is something of it to go on with. Asking makes no player.
     static var loadedCard: HomeCard? {
         guard let open, open.observer.currentBookId != nil else { return nil }
