@@ -28,13 +28,13 @@ struct DevicesView: View {
                 .navigationTitle(String(localized: "devices.title"))
                 .navigationBarTitleDisplayMode(.large)
                 .confirmationDialog(
-                    String(localized: "devices.sign_out_all_others"),
+                    String(localized: "devices.sign_out_all_others").titleStyled,
                     isPresented: $showSignOutAllConfirmation,
                     titleVisibility: .visible
                 ) {
                     // This device stays signed in, so there is nothing to tear down here — the list
                     // re-fetches and only this device's row remains.
-                    Button(String(localized: "devices.sign_out_all_others"), role: .destructive) {
+                    Button(String(localized: "devices.sign_out_all_others").titleStyled, role: .destructive) {
                         observer.signOutOtherDevices()
                     }
                     Button(String(localized: "common.cancel"), role: .cancel) {}
@@ -117,12 +117,12 @@ struct DevicesView: View {
         .listStyle(.insetGrouped)
         .readableListWidth()
         .confirmationDialog(
-            String(localized: "devices.sign_out_device"),
+            String(localized: "devices.sign_out_device").titleStyled,
             isPresented: revokeConfirmationPresented,
             titleVisibility: .visible,
             presenting: pendingRevoke
         ) { target in
-            Button(String(localized: "devices.sign_out"), role: .destructive) {
+            Button(String(localized: "devices.sign_out").titleStyled, role: .destructive) {
                 observer.revokeDevice(target.sessionId)
                 pendingRevoke = nil
             }
@@ -143,7 +143,7 @@ struct DevicesView: View {
                         Text(String(localized: "devices.signing_out_others"))
                     }
                 } else {
-                    Label(String(localized: "devices.sign_out_all_others"), systemImage: "iphone.slash")
+                    Label(String(localized: "devices.sign_out_all_others").titleStyled, systemImage: "iphone.slash")
                         .destructiveInkWhileHighlighted()
                 }
             }
@@ -229,14 +229,14 @@ struct DevicesView: View {
             Button(role: .destructive) {
                 pendingRevoke = target
             } label: {
-                Label(String(localized: "devices.sign_out"), systemImage: "iphone.slash")
+                Label(String(localized: "devices.sign_out").titleStyled, systemImage: "iphone.slash")
             }
         }
         .contextMenu {
             Button(role: .destructive) {
                 pendingRevoke = target
             } label: {
-                Label(String(localized: "devices.sign_out"), systemImage: "iphone.slash")
+                Label(String(localized: "devices.sign_out").titleStyled, systemImage: "iphone.slash")
             }
         }
     }
