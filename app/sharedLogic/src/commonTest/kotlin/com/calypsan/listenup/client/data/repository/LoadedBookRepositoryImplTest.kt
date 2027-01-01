@@ -124,6 +124,34 @@ class LoadedBookRepositoryImplTest :
                 }
             }
 
+            test("gives way to what is in progress once the part has ended") {
+                runTest {
+                    val last = playingPart(BookId("b1"), startMs = 200_000, endMs = 300_000, bookDurationMs = 300_000)
+                    // The last part of a book rests at its beginning.
+                    [part to part.stopMs, last to last.startMs].forEach { [ended, restsAt] ->
+                        val rig = Rig(stored = "b1", onRecord = KnownParts(ended, finished = setOf(ended.entryId)))
+                        rig.positions.setPosition(left(ended.entryId.value).copy(positionMs = restsAt))
+                        rig.home.continueListeningBooks = [testContinueListeningBook(bookId = "next")]
+                        rig.repository.loadedBookId() shouldBe BookId("next")
+                        rig.parts.of(BookId("b1")) shouldBe null
+                        rig.store.stored shouldBe "next"
+                    }
+                }
+            }
+
+            test("is restored where they are in a part they had finished before, or have only just begun") {
+                runTest {
+                    val again = Rig(stored = "b1", onRecord = KnownParts(part, finished = setOf(part.entryId)))
+                    again.positions.setPosition(left(part.entryId.value))
+                    again.repository.loadedBookId() shouldBe BookId("b1")
+
+                    val last = playingPart(BookId("b1"), startMs = 200_000, endMs = 300_000, bookDurationMs = 300_000)
+                    val begun = Rig(stored = "b1", onRecord = KnownParts(last))
+                    begun.positions.setPosition(left(last.entryId.value).copy(positionMs = last.startMs))
+                    begun.repository.loadedBookId() shouldBe BookId("b1")
+                }
+            }
+
             test("leaves alone what the listener chose before it was read") {
                 runTest {
                     val rig = Rig(stored = "b1", onRecord = KnownParts(part))

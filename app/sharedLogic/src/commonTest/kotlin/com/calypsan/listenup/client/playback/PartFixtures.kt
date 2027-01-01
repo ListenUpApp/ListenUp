@@ -29,9 +29,10 @@ internal fun playingPart(
 /** No book has parts. */
 internal object NoPartsOnRecord : PartsOnRecord by KnownParts()
 
-/** The reading orders hold [parts], none of them started. */
+/** The reading orders hold [parts], of which the listener is done with the [finished] ones and hasn't started the others. */
 internal class KnownParts(
     private vararg val parts: PlayingPart,
+    private val finished: Set<ReadingOrderEntryId> = emptySet(),
 ) : PartsOnRecord {
     override fun observeAll(): Flow<Map<ReadingOrderEntryId, PlayingPart>> = flowOf(parts.associateBy { it.entryId })
 
@@ -41,6 +42,8 @@ internal class KnownParts(
         part: PlayingPart,
         saved: SavedPlace?,
     ): Long? = null
+
+    override suspend fun isFinished(part: PlayingPart): Boolean = part.entryId in finished
 
     override fun observeLastHeard(part: PlayingPart): Flow<HeardWhen?> = flowOf(null)
 }

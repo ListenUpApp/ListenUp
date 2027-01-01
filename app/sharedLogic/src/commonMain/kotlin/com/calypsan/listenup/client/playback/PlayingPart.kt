@@ -88,6 +88,13 @@ data class PlayingPart(
             else -> stopMs
         }
 
+    /**
+     * Whether [placeMs] is where a listener who got to the end is kept ([placeToSave]). For a part that ends in the end
+     * credits that is its start, where one who has only begun it is too: [PartsOnRecord.isFinished] tells them apart.
+     */
+    internal fun mayHaveEndedAt(placeMs: Long): Boolean =
+        placeMs >= stopMs - AT_THE_END_MS || placeMs == placeToSave(stopMs)
+
     /** Whether the book itself can play on from [positionMs]: further on it would be finished a moment later. */
     internal fun canGoOnAsTheBook(positionMs: Long): Boolean = positionMs <= lastUnfinishedMs
 

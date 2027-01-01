@@ -1,7 +1,11 @@
 package com.calypsan.listenup.client.playback
 
 import com.calypsan.listenup.api.error.PlaybackError
+import com.calypsan.listenup.client.data.repository.LoadedBookRepositoryImpl
+import com.calypsan.listenup.client.test.fake.FakeHomeRepository
+import com.calypsan.listenup.client.test.fake.FakeLoadedBookStore
 import com.calypsan.listenup.client.test.fake.FakePlayer
+import com.calypsan.listenup.client.test.fake.FakePlayerEngine
 import com.calypsan.listenup.core.BookId
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldBeNull
@@ -29,6 +33,26 @@ class PartEndsTest :
                         pause()
                         place(tales).isFinished shouldBe false
                         queued(tales).finished shouldBe false
+                    }
+                }
+
+                test("the next launch doesn't bring back a part that has ended, and does one they were in") {
+                    partSpec(serviceSaves = serviceSaves, keepsHistory = true) {
+                        if (serviceSaves) startService()
+                        hears(firstStory, to = 30 * MIN)
+                        pause()
+                        loadedAtNextLaunch() shouldBe tales
+                        hears(firstStory, to = 59 * MIN)
+                        heard(2 * MIN)
+                        loadedAtNextLaunch().shouldBeNull()
+                        hears(lastStory, to = 119 * MIN)
+                        pause()
+                        loadedAtNextLaunch() shouldBe tales
+                        session.session.playPause()
+                        testScope.runCurrent()
+                        heard(2 * MIN)
+                        restsUnfinishedAt(STORY_ENDS)
+                        loadedAtNextLaunch().shouldBeNull()
                     }
                 }
 
@@ -397,3 +421,15 @@ private suspend fun JumpRig.restsUnfinishedAt(positionMs: Long) {
     queued(tales).positionMs shouldBe positionMs
     queued(tales).finished shouldBe false
 }
+
+/** The book the player holds once the app has been closed and opened again, with nothing else in progress. */
+private suspend fun JumpRig.loadedAtNextLaunch(): BookId? =
+    LoadedBookRepositoryImpl(
+        store = FakeLoadedBookStore(session.store.stored),
+        bookRepository = session.books,
+        positionRepository = positions,
+        homeRepository = FakeHomeRepository(),
+        engine = FakePlayerEngine(),
+        parts = PlayingParts(),
+        partsOnRecord = realPartsOnRecord(db),
+    ).loadedBookId()

@@ -23,6 +23,9 @@ internal interface PartsOnRecord {
         saved: SavedPlace?,
     ): Long?
 
+    /** Whether the listener is done with [part]. It stays so while they hear it again. */
+    suspend fun isFinished(part: PlayingPart): Boolean
+
     /** When the listener last heard [part], live, or null while they haven't finished it or nothing they heard of it counts. */
     fun observeLastHeard(part: PlayingPart): Flow<HeardWhen?>
 }

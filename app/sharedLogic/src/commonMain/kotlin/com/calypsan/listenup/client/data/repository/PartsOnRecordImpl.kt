@@ -9,8 +9,10 @@ import com.calypsan.listenup.client.data.local.db.ReadingOrderPartMarkDao
 import com.calypsan.listenup.client.domain.readingorder.BookListening
 import com.calypsan.listenup.client.domain.readingorder.BookStretch
 import com.calypsan.listenup.client.domain.readingorder.HeardWhen
+import com.calypsan.listenup.client.domain.readingorder.PartProgress
 import com.calypsan.listenup.client.domain.readingorder.SavedPlace
 import com.calypsan.listenup.client.domain.readingorder.lastHeard
+import com.calypsan.listenup.client.domain.readingorder.partProgressOf
 import com.calypsan.listenup.client.domain.readingorder.placeToGoOnFrom
 import com.calypsan.listenup.client.playback.PartsOnRecord
 import com.calypsan.listenup.client.playback.PlayingPart
@@ -46,19 +48,26 @@ internal class PartsOnRecordImpl(
     override suspend fun lastPlaceIn(
         part: PlayingPart,
         saved: SavedPlace?,
-    ): Long? {
-        val listening =
-            listeningByBook(
-                spans = listeningEventDao.heardSpans([part.bookId]),
-                places = playbackPositionDao.readingProgress([part.bookId]),
-            )[part.bookId] ?: BookListening()
-        return placeToGoOnFrom(
+    ): Long? =
+        placeToGoOnFrom(
             part = BookStretch(part.startMs, part.endMs),
-            book = listening.copy(place = saved),
+            book = listeningTo(part.bookId).copy(place = saved),
             mark = markDao.liveForEntry(part.entryId.value).toMark(),
             entryId = part.entryId,
         )
-    }
+
+    override suspend fun isFinished(part: PlayingPart): Boolean =
+        partProgressOf(
+            part = BookStretch(part.startMs, part.endMs),
+            book = listeningTo(part.bookId),
+            mark = markDao.liveForEntry(part.entryId.value).toMark(),
+        ) is PartProgress.Finished
+
+    private suspend fun listeningTo(bookId: BookId): BookListening =
+        listeningByBook(
+            spans = listeningEventDao.heardSpans([bookId]),
+            places = playbackPositionDao.readingProgress([bookId]),
+        )[bookId] ?: BookListening()
 
     override fun observeLastHeard(part: PlayingPart): Flow<HeardWhen?> =
         combine(

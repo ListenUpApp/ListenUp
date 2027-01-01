@@ -94,15 +94,16 @@ internal class LoadedBookRepositoryImpl(
      * - The first read after the upgrade that introduced the key: an install from before it has none, and its
      *   listener expects the book they were on to still be there (the bar, the system's resume card). The flag
      *   is what keeps a later Close book closed — it is set whatever the seed finds, and never cleared.
-     * - A remembered book that is finished: finishing keeps a book loaded for the rest of the session ("Listen
-     *   again"), but the next launch moves on to what is in progress, or to nothing.
+     * - A remembered book that is finished, or that was left at the end of a part of it: finishing keeps a book loaded
+     *   for the rest of the session ("Listen again"), but the next launch moves on to what is in progress, or to
+     *   nothing.
      *
      * A history that cannot be read loads nothing now and leaves the decision to the next launch.
      */
     private suspend fun readOrSeed(): BookId? {
         val stored = store.readLoadedBookId()?.let(::BookId)
         val needsSeed = !store.readLoadedBookMigrated()
-        if (stored != null && (!isFinished(stored) || partLeft(stored) != null)) {
+        if (stored != null && !isOver(stored)) {
             if (needsSeed) store.saveLoadedBookMigrated()
             return stored
         }
@@ -145,9 +146,22 @@ internal class LoadedBookRepositoryImpl(
         }
     }
 
-    /** Whether [bookId]'s position row says it is finished; a row that cannot be read counts as not finished. */
-    private suspend fun isFinished(bookId: BookId): Boolean =
-        (positionRepository.get(bookId) as? AppResult.Success)?.data?.isFinished == true
+    /**
+     * Whether nothing is left to go on with in [bookId] as it was left: in a part, whether that has ended, and else
+     * whether its position row says it is finished. What cannot be read counts as not over.
+     */
+    private suspend fun isOver(bookId: BookId): Boolean {
+        val place = (positionRepository.get(bookId) as? AppResult.Success)?.data ?: return false
+        return try {
+            val part = partLeft(bookId) ?: return place.isFinished
+            part.mayHaveEndedAt(place.positionMs) && partsOnRecord.isFinished(part)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.warn(e) { "Could not read the part ${bookId.value} was left in; going by the book" }
+            place.isFinished
+        }
+    }
 
     override suspend fun loadedBookId(): BookId? = ensureRead()
 
