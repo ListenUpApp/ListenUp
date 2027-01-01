@@ -32,6 +32,7 @@ import dev.mokkery.matcher.matches
 import com.calypsan.listenup.api.BookService
 import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.data.remote.forTest
+import com.calypsan.listenup.client.test.db.closeAfterCancelling
 import dev.mokkery.mock
 import dev.mokkery.verify
 import dev.mokkery.verify.VerifyMode
@@ -76,8 +77,8 @@ class PlaybackManagerSpeedTest :
         fun createPlaybackManager(
             db: ListenUpDatabase,
             playbackPreferences: PlaybackPreferences = defaultPlaybackPreferences(),
-            progressTracker: ProgressTracker = buildProgressTracker(scope = CoroutineScope(Job())),
-            scope: CoroutineScope = CoroutineScope(Job()),
+            scope: CoroutineScope,
+            progressTracker: ProgressTracker = buildProgressTracker(scope = scope),
         ): PlaybackManager {
             val tokenProvider: AudioTokenProvider = mock()
             everySuspend { tokenProvider.prepareForPlayback() } returns Unit
@@ -240,6 +241,7 @@ class PlaybackManagerSpeedTest :
 
         test("startPlayback with effective speed 1_0f calls audioPlayer setSpeed 1_0f") {
             val db = createInMemoryTestDatabase()
+            val scope = CoroutineScope(Job())
             try {
                 runTest {
                     seedBookAndAudioFiles(db)
@@ -254,7 +256,7 @@ class PlaybackManagerSpeedTest :
                             playbackPreferences = playbackPreferences,
                             // Use a detached scope so the positionMs.collect launch does not
                             // keep the TestScope alive and block runTest completion.
-                            scope = CoroutineScope(Job()),
+                            scope = scope,
                         )
 
                     val result = manager.prepareForPlayback(BookId("book-1"), start = PlaybackStart.Resume).getOrNull()
@@ -277,7 +279,7 @@ class PlaybackManagerSpeedTest :
                     verify(VerifyMode.exactly(1)) { audioPlayer.setSpeed(1.0f) }
                 }
             } finally {
-                db.close()
+                db.closeAfterCancelling(scope)
             }
         }
 
@@ -322,13 +324,14 @@ class PlaybackManagerSpeedTest :
 
         test("a book shows its own speed from the start, also when the player it lands in already runs at it") {
             val db = createInMemoryTestDatabase()
+            val scope = CoroutineScope(Job())
             try {
                 runTest {
                     seedBookAndAudioFiles(db)
                     val playbackPreferences: PlaybackPreferences = mock()
                     everySuspend { playbackPreferences.getDefaultPlaybackSpeed() } returns 1.5f
                     everySuspend { playbackPreferences.getDefaultVolumeBoostDb() } returns 0.0f
-                    val manager = createPlaybackManager(db = db, playbackPreferences = playbackPreferences)
+                    val manager = createPlaybackManager(db = db, playbackPreferences = playbackPreferences, scope = scope)
 
                     // Android's player keeps its speed when it is emptied, and only ever reports a change of it.
                     repeat(2) {
@@ -340,7 +343,7 @@ class PlaybackManagerSpeedTest :
                     }
                 }
             } finally {
-                db.close()
+                db.closeAfterCancelling(scope)
             }
         }
     })

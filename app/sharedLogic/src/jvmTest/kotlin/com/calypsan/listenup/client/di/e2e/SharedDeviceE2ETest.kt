@@ -91,6 +91,8 @@ import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
 
 private const val PASSWORD = "correct-horse-battery"
 private const val NEW_PASSWORD = "staple-horse-battery"
@@ -894,8 +896,9 @@ private suspend fun onSharedDevice(
         try {
             app.block()
         } finally {
+            // The device follows whose library is open, in the database that is about to close.
+            scope.coroutineContext.job.cancelAndJoin()
             if (app.device.stage.value != DeviceStage.List) app.close()
-            scope.cancel()
         }
     }
 }

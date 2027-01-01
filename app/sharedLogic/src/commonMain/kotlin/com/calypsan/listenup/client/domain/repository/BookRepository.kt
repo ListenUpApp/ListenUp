@@ -110,8 +110,8 @@ interface BookRepository {
      * Uses a SQL IN clause to batch-load. Results are unordered — callers that
      * need a specific order should re-sort on the returned list.
      *
-     * Deliberately does NOT leave out books held for review: Downloads lists what is on the device,
-     * held or not. Its reactive counterpart [observeBookListItems] does leave them out.
+     * Deliberately does NOT leave out books held for review or deleted: Downloads lists what is on the device,
+     * whatever became of the book. Its reactive counterpart [observeBookListItems] does leave them out.
      *
      * @param ids Book IDs to fetch. Empty input returns an empty list.
      * @return List-shaped projections for the books that exist. May be smaller
@@ -129,14 +129,22 @@ interface BookRepository {
      * Room without an explicit re-subscription.
      *
      * Leaves out books held for review (triage-only, admin devices): every consumer is a surface a
-     * held book leaves. It re-emits when a book is held or released. Unlike [getBookListItems], which
-     * keeps them.
+     * held book leaves. It re-emits when a book is held or released. Leaves out deleted books and those the
+     * listener may no longer see just the same, and takes them back when they return. Unlike [getBookListItems],
+     * which keeps them all.
      *
      * @param ids Book IDs to observe. Empty input emits an empty list immediately.
      * @return Flow emitting the current set of matching, unheld [BookListItem]s; re-emits on any row
      *   change or hold/release.
      */
     fun observeBookListItems(ids: List<String>): Flow<List<BookListItem>>
+
+    /**
+     * [observeBookListItems], with deleted books and those the listener may no longer see kept in. For the storage
+     * screen, because their downloads are still on the device to be removed, and for the book in the player, which may
+     * play on after it was deleted.
+     */
+    fun observeBookListItemsWithDeleted(ids: List<String>): Flow<List<BookListItem>>
 
     /**
      * Observe a single book's [BookDetail] reactively.

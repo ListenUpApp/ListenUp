@@ -21,6 +21,7 @@ import com.calypsan.listenup.client.domain.repository.CollectionRepository
 import com.calypsan.listenup.client.domain.repository.DocumentRepository
 import com.calypsan.listenup.client.domain.repository.InboxRepository
 import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
+import com.calypsan.listenup.client.playback.BookStartOver
 import com.calypsan.listenup.client.playback.LoadedBookPlayhead
 import com.calypsan.listenup.client.playback.LoadedBookRetry
 import com.calypsan.listenup.client.domain.repository.PermissionsRepository
@@ -97,6 +98,7 @@ class BookDetailViewModel(
     loadedBookRepository: LoadedBookRepository,
     private val playhead: LoadedBookPlayhead,
     private val loadedBookRetry: LoadedBookRetry,
+    private val startOver: BookStartOver,
     observeBookOrders: (bookId: String) -> Flow<BookOrders>,
     availabilities: FeatureAvailabilities,
 ) : ViewModel() {
@@ -422,7 +424,7 @@ class BookDetailViewModel(
         val bookId = visit.bookId
         viewModelScope.launch {
             updateOverlay(visit) { it.copy(isDiscardingProgress = true) }
-            when (val result = playbackPositionRepository.discardProgress(BookId(bookId))) {
+            when (val result = startOver.markNotStarted(BookId(bookId))) {
                 is AppResult.Success -> {
                     updateOverlay(
                         visit,
@@ -447,7 +449,7 @@ class BookDetailViewModel(
         val bookId = visit.bookId
         viewModelScope.launch {
             updateOverlay(visit) { it.copy(isRestarting = true) }
-            when (val result = playbackPositionRepository.restartBook(BookId(bookId))) {
+            when (val result = startOver.restart(BookId(bookId))) {
                 is AppResult.Success -> {
                     updateOverlay(
                         visit,

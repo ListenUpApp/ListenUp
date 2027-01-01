@@ -33,6 +33,7 @@ import dev.mokkery.matcher.any
 import com.calypsan.listenup.api.BookService
 import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.data.remote.forTest
+import com.calypsan.listenup.client.test.db.closeAfterCancelling
 import dev.mokkery.mock
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
@@ -97,7 +98,7 @@ class PlaybackManagerPrepareTest :
 
         fun createPlaybackManager(
             db: ListenUpDatabase,
-            scope: CoroutineScope = CoroutineScope(Job()),
+            scope: CoroutineScope,
             prepareRepository: PlaybackPrepareRepository = testPlaybackPrepareRepository("af-0", "af-1", "af-2"),
         ): PlaybackManager {
             val tokenProvider: AudioTokenProvider = mock()
@@ -161,11 +162,12 @@ class PlaybackManagerPrepareTest :
 
         test("prepareForPlayback builds timeline from junction rows in index order") {
             val db = createInMemoryTestDatabase()
+            val scope = CoroutineScope(Job())
             try {
                 runTest {
                     seedBookAndAudioFiles(db)
 
-                    val playbackManager = createPlaybackManager(db)
+                    val playbackManager = createPlaybackManager(db, scope)
 
                     val result =
                         playbackManager
@@ -182,16 +184,17 @@ class PlaybackManagerPrepareTest :
                     result.timeline.files[2].audioFileId shouldBe "af-2"
                 }
             } finally {
-                db.close()
+                db.closeAfterCancelling(scope)
             }
         }
 
         test("prepareForPlayback hands a start position through as the resume position") {
             val db = createInMemoryTestDatabase()
+            val scope = CoroutineScope(Job())
             try {
                 runTest {
                     seedBookAndAudioFiles(db)
-                    val playbackManager = createPlaybackManager(db)
+                    val playbackManager = createPlaybackManager(db, scope)
 
                     val result =
                         playbackManager.prepareForPlayback(BookId("book-1"), start = PlaybackStart.At(1_234L)).getOrNull().shouldNotBeNull()
@@ -199,7 +202,7 @@ class PlaybackManagerPrepareTest :
                     result.resumePositionMs shouldBe 1_234L
                 }
             } finally {
-                db.close()
+                db.closeAfterCancelling(scope)
             }
         }
 
@@ -207,6 +210,7 @@ class PlaybackManagerPrepareTest :
         // was cut off must not put its book's timeline over the one that replaced it.
         test("a prepare cancelled as the server's answer arrives leaves the timeline alone") {
             val db = createInMemoryTestDatabase()
+            val scope = CoroutineScope(Job())
             try {
                 runTest {
                     seedBookAndAudioFiles(db)
@@ -225,7 +229,7 @@ class PlaybackManagerPrepareTest :
                                 return server.prepare(bookId, forceTranscode, purpose)
                             }
                         }
-                    val playbackManager = createPlaybackManager(db, prepareRepository = slowServer)
+                    val playbackManager = createPlaybackManager(db, scope, prepareRepository = slowServer)
                     val prepare = launch { val _ = playbackManager.prepareForPlayback(BookId("book-1"), PlaybackStart.Resume) }
                     asked.await()
 
@@ -235,7 +239,7 @@ class PlaybackManagerPrepareTest :
                     playbackManager.currentTimeline.value.shouldBeNull()
                 }
             } finally {
-                db.close()
+                db.closeAfterCancelling(scope)
             }
         }
 

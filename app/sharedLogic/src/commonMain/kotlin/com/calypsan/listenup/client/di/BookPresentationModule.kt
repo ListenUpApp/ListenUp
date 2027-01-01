@@ -48,6 +48,7 @@ internal val bookPresentationModule =
                 loadedBookRepository = get(),
                 playhead = get(),
                 loadedBookRetry = get(),
+                startOver = get(),
                 observeBookOrders = get<ObserveBookOrdersUseCase>()::invoke,
                 availabilities = get(),
             )

@@ -1070,8 +1070,9 @@ jobs:
   test-apple-tv:
     name: Test (Apple TV)
     runs-on: xcode-27
-    # Two cold Kotlin/Native compiles are the bulk of it, as in Build (iOS).
-    timeout-minutes: 45
+    # Two cold Kotlin/Native compiles are the bulk of it, as in Build (iOS). The build and the tests have their own
+    # limits, so that a build that stands still fails as a step and leaves the tests' time out of it.
+    timeout-minutes: 80
     needs: [changes, lint, test-jvm-client]
     if: needs.changes.outputs.apple_tv == 'true'
 
@@ -1136,16 +1137,22 @@ jobs:
             exit 1
           fi
           echo "device=$DEVICE" >> "$GITHUB_OUTPUT"
-          # It starts up while the app builds.
-          xcrun simctl boot "$DEVICE" || true
 
+      # 14 to 23 minutes as a rule. The simulator starts only afterwards: next to it, builds stood still in the Kotlin
+      # compile until the job ran out of time, most likely for want of memory.
       - name: Build the Apple TV app
+        timeout-minutes: 45
         working-directory: app/iosApp
         run: |
           xcodebuild build-for-testing \
             -scheme ListenUpTV \
             -destination "platform=tvOS Simulator,id=${{ steps.sim.outputs.device }}" \
             -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm-packages"
+
+      # The daemon may hold 8 of the Mac's 16 GB, and the tests don't need it. In one run they stood still beside it,
+      # and so did the steps after them.
+      - name: Stop the Gradle daemon
+        run: ./gradlew --stop
 
       # A simulator can hang while it starts, and xcodebuild waits for it without a limit: one run
       # stood still for 32 minutes, another until the job ran out of time.

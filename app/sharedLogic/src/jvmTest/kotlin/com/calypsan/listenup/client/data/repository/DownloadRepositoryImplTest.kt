@@ -742,6 +742,8 @@ private class FakeBookRepository : BookRepository {
     override fun observeBookListItems(ids: List<String>): Flow<List<BookListItem>> =
         booksFlow.map { all -> all.filter { it.id.value in ids } }
 
+    override fun observeBookListItemsWithDeleted(ids: List<String>): Flow<List<BookListItem>> = observeBookListItems(ids)
+
     override suspend fun getBookListItem(id: String): BookListItem? = books.firstOrNull { it.id.value == id }
 
     override suspend fun getBookListItems(ids: List<String>): List<BookListItem> = books.filter { it.id.value in ids }

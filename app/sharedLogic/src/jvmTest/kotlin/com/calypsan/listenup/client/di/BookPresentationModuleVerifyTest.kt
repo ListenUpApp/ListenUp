@@ -18,6 +18,7 @@ import com.calypsan.listenup.client.domain.repository.DocumentRepository
 import com.calypsan.listenup.client.domain.repository.InboxRepository
 import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
 import com.calypsan.listenup.client.playback.LoadedBookPlayhead
+import com.calypsan.listenup.client.playback.BookStartOver
 import com.calypsan.listenup.client.playback.LoadedBookRetry
 import com.calypsan.listenup.client.domain.repository.GenreRepository
 import com.calypsan.listenup.client.domain.repository.HardcoverRepository
@@ -137,6 +138,7 @@ class BookPresentationModuleVerifyTest :
                         LoadedBookPlayhead::class,
                         // The player's Retry: Book Detail's Retry on the player's stopped book is the player's own.
                         LoadedBookRetry::class,
+                        BookStartOver::class,
                         // The orders that hold a book: a lambda built in the same definition from the use case.
                         ObserveBookOrdersUseCase::class,
                         Function1::class,
