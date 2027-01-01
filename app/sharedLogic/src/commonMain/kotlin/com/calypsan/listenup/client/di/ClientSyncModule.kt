@@ -37,6 +37,8 @@ import com.calypsan.listenup.client.data.sync.SyncCursorStore
 import com.calypsan.listenup.client.data.sync.SyncDomainHandler
 import com.calypsan.listenup.client.data.sync.SyncEngine
 import com.calypsan.listenup.client.data.sync.SyncEngineState
+import com.calypsan.listenup.client.data.sync.OutboxUnsentEdits
+import com.calypsan.listenup.client.domain.repository.UnsentEdits
 import com.calypsan.listenup.client.data.sync.SyncEventDispatcher
 import com.calypsan.listenup.client.data.sync.SyncFrameApplier
 import com.calypsan.listenup.client.data.sync.SyncReconciler
@@ -209,6 +211,17 @@ internal val clientSyncModule =
                         publicProfileDao = get(),
                         positionDao = get(),
                     ),
+            )
+        }
+        // Asked by whatever is about to delete what the server doesn't have: signing out, and removing a profile.
+        factory<UnsentEdits> {
+            val koin = getKoin()
+            OutboxUnsentEdits(
+                queue = get(),
+                edits = get(),
+                state = get(),
+                authState = get<AuthSession>().authState,
+                saveWhatIsHeld = { saveWhatIsHeld(koin) },
             )
         }
         single { OfflineEditor(pendingQueue = get(), transactionRunner = get(), authSession = get()) }

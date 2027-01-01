@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.presentation.profiles
 import com.calypsan.listenup.api.dto.image.ImageFrame
 import com.calypsan.listenup.client.data.profile.DeviceStage
 import com.calypsan.listenup.client.data.profile.FakeDevice
+import com.calypsan.listenup.client.presentation.auth.SignOutStep
 import com.calypsan.listenup.client.data.profile.DEVICE_PASSWORD
 import com.calypsan.listenup.client.data.profile.DEVICE_PIN
 import com.calypsan.listenup.client.data.profile.LibraryPhoto
@@ -674,10 +675,48 @@ class DeviceScreensTest :
                 }
             }
 
+            test("signing out asks before it loses anything, and Cancel leaves the library as it was") {
+                onScreens {
+                    val seen = mutableListOf<DeviceScreen>()
+                    test.backgroundScope.launch { screens.screen.collect { seen += it } }
+                    app.accounts.getValue("anna").unsent = true
+
+                    screens.signingOut.start()
+                    settle()
+                    screens.signingOut.step.value shouldBe SignOutStep.Asking
+                    screens.signingOut.cancel()
+                    settle()
+
+                    seen shouldContainExactly [DeviceScreen.Library]
+                    screens.isShared shouldBe true
+
+                    screens.signingOut.start()
+                    settle()
+                    screens.signingOut.goAhead()
+                    settle()
+                    screens.signingOut.step.value shouldBe SignOutStep.Idle
+                    people().notice shouldBe PeopleNotice.SignedOut("Anna")
+                    people().faces.map { it.name } shouldContainExactly ["Ben"]
+                }
+            }
+
+            test("the question goes with the library it is about") {
+                onScreens {
+                    app.accounts.getValue("anna").unsent = true
+                    screens.signingOut.start()
+                    settle()
+                    screens.switchProfile()
+                    settle()
+
+                    people().faces.size shouldBe 2
+                    screens.signingOut.step.value shouldBe SignOutStep.Idle
+                }
+            }
+
             test("signing out names who left; the last one leaves a device ready for anyone") {
                 onScreens {
                     screens.isShared shouldBe true
-                    screens.signOut()
+                    screens.signingOut.start()
                     settle()
                     people().notice shouldBe PeopleNotice.SignedOut("Anna")
 

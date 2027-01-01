@@ -1,5 +1,17 @@
 package com.calypsan.listenup.client.features.tv
 
+import com.calypsan.listenup.client.presentation.auth.SignOut
+import com.calypsan.listenup.client.presentation.auth.SignOutStep
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import org.jetbrains.compose.resources.StringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import listenup.composeapp.generated.resources.profiles_checking
+import listenup.composeapp.generated.resources.common_sign_out_unsent_title
+import listenup.composeapp.generated.resources.common_sign_out_unsent_text
+import listenup.composeapp.generated.resources.common_sign_out_unsent_confirm
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -160,7 +172,10 @@ private fun UsualSleepPanel(
     }
 }
 
-/** Signing out takes a library off this television, so the gentler way has the focus. */
+/**
+ * Signing out takes a library off this television, so the gentler way has the focus. It stays while what is waiting is
+ * sent, and [UnsentChangesPanel] takes over when that isn't enough.
+ */
 @Composable
 private fun SignOutPanel(
     isOpen: Boolean,
@@ -168,15 +183,24 @@ private fun SignOutPanel(
     actions: TvSettingsActions,
     onClose: () -> Unit,
 ) {
+    val step by actions.signingOut.step.collectAsStateWithLifecycle()
+    val isBusy = step == SignOutStep.Working
+    val close = { if (!isBusy) onClose() }
+    UnsentChangesPanel(
+        isOpen = isOpen && step.isQuestion,
+        signingOut = actions.signingOut,
+        step = step,
+        onClose = onClose,
+    )
     TvPanel(
-        isOpen = isOpen,
+        isOpen = isOpen && !step.isQuestion,
         title =
             if (name.isBlank()) {
                 stringResource(Res.string.tv_sign_out_of)
             } else {
                 stringResource(Res.string.profiles_sign_out_title, name)
             },
-        onClose = onClose,
+        onClose = close,
     ) {
         val gentler = remember { FocusRequester() }
         LaunchedEffect(Unit) { gentler.requestFocus() }
@@ -196,21 +220,62 @@ private fun SignOutPanel(
                     onClose()
                     actions.switchProfile()
                 },
+                enabled = !isBusy,
                 modifier = Modifier.fillMaxWidth().focusRequester(gentler),
             )
         }
-        PadKey(
-            text = stringResource(Res.string.common_sign_out),
-            onClick = {
-                onClose()
-                actions.signOut()
-            },
-            modifier = Modifier.fillMaxWidth(),
-        )
+        SignOutKey(Res.string.common_sign_out, isBusy, onClick = actions.signingOut::start)
         PadKey(
             text = stringResource(Res.string.common_cancel),
-            onClick = onClose,
+            onClick = close,
+            enabled = !isBusy,
             modifier = Modifier.fillMaxWidth().then(if (isShared) Modifier else Modifier.focusRequester(gentler)),
         )
     }
 }
+
+/** Whether to lose what the server hasn't got. The answer that changes nothing has the focus, and Back gives it too. */
+@Composable
+private fun UnsentChangesPanel(
+    isOpen: Boolean,
+    signingOut: SignOut,
+    step: SignOutStep,
+    onClose: () -> Unit,
+) {
+    val isBusy = step.isBusy
+    val cancel = {
+        if (!isBusy) {
+            onClose()
+            signingOut.cancel()
+        }
+    }
+    TvPanel(isOpen = isOpen, title = stringResource(Res.string.common_sign_out_unsent_title), onClose = cancel) {
+        val safe = remember { FocusRequester() }
+        LaunchedEffect(Unit) { safe.requestFocus() }
+        Text(
+            text = stringResource(Res.string.common_sign_out_unsent_text),
+            style = TvText.body,
+            modifier = Modifier.padding(start = 10.dp, bottom = 6.dp),
+        )
+        PadKey(
+            text = stringResource(Res.string.common_cancel),
+            onClick = cancel,
+            enabled = !isBusy,
+            modifier = Modifier.fillMaxWidth().focusRequester(safe),
+        )
+        SignOutKey(Res.string.common_sign_out_unsent_confirm, isBusy, onClick = signingOut::goAhead)
+    }
+}
+
+/** Signs out. It says aloud that it is at work: the focus stays on it, so nothing else would. */
+@Composable
+private fun SignOutKey(
+    text: StringResource,
+    isBusy: Boolean,
+    onClick: () -> Unit,
+) = PadKey(
+    text = stringResource(if (isBusy) Res.string.profiles_checking else text),
+    onClick = onClick,
+    enabled = !isBusy,
+    modifier = Modifier.fillMaxWidth().semantics { if (isBusy) liveRegion = LiveRegionMode.Polite },
+)

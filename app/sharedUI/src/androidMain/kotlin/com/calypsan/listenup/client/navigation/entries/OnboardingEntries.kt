@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.navigation.entries
 
+import com.calypsan.listenup.client.presentation.auth.SignOut
 import com.calypsan.listenup.client.presentation.startup.LibraryReadiness
 import com.calypsan.listenup.client.design.LocalDeviceContext
 import androidx.navigation3.runtime.EntryProviderScope
@@ -22,14 +23,14 @@ internal fun EntryProviderScope<NavKey>.librarySetupEntry(
     readiness: () -> LibraryReadiness,
     onTryAgain: () -> Unit,
     onSetupComplete: () -> Unit,
-    onSignOut: () -> Unit,
+    signingOut: SignOut,
 ) {
     entry<LibrarySetup> {
         if (LocalDeviceContext.current.isLeanback) {
             NoLibraryYet(
                 readiness = readiness(),
                 onTryAgain = onTryAgain,
-                onSignOut = onSignOut,
+                signingOut = signingOut,
             )
             return@entry
         }

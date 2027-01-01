@@ -6,27 +6,40 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.remote.ApiClientFactory
 import com.calypsan.listenup.client.data.remote.DefaultRpcCacheInvalidator
 import com.calypsan.listenup.client.data.remote.RpcCacheInvalidator
+import com.calypsan.listenup.client.di.PLAYER_SCOPE
 import com.calypsan.listenup.client.domain.repository.AuthRepository
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
 import com.calypsan.listenup.client.domain.repository.RegistrationPolicyStream
 import com.calypsan.listenup.client.domain.repository.RegistrationStatusStream
+import com.calypsan.listenup.client.domain.repository.UnsentEdits
 import com.calypsan.listenup.client.playback.PlayerSession
+import com.calypsan.listenup.client.presentation.auth.SignOut
 import com.calypsan.listenup.client.presentation.player.PlayerViewModel
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.string.shouldStartWith
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.matchers.types.shouldBeSameInstanceAs
 import io.kotest.matchers.types.shouldNotBeSameInstanceAs
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
 import org.koin.core.annotation.KoinInternalApi
 import org.koin.core.definition.Kind
+import org.koin.core.qualifier.named
+import org.koin.dsl.module
+import java.util.concurrent.Executors
+import kotlin.time.Duration.Companion.seconds
 
 class ClientKoinGraphE2ETest :
     FunSpec({
@@ -123,6 +136,31 @@ class ClientKoinGraphE2ETest :
             koin.get<PlayerSession>() shouldBeSameInstanceAs koin.get<PlayerSession>()
             koin.get<PlayerViewModel>() shouldNotBeSameInstanceAs koin.get<PlayerViewModel>()
             koin.get<LoadedBookRepository>() shouldBeSameInstanceAs koin.get<LoadedBookRepository>()
+        }
+
+        test("signing out runs on the player's thread, which stopping what plays needs") {
+            val fixture = autoClose(DiWiredClientFixture.start())
+            val koin = fixture.koin.koin
+            val threads = Channel<String>(Channel.UNLIMITED)
+            Executors.newSingleThreadExecutor { Thread(it, "player") }.asCoroutineDispatcher().use { player ->
+                koin.loadModules(
+                    [
+                        module {
+                            single(named(PLAYER_SCOPE)) { CoroutineScope(SupervisorJob() + player) }
+                            factory<UnsentEdits> {
+                                UnsentEdits {
+                                    val _ = threads.trySend(Thread.currentThread().name)
+                                    false
+                                }
+                            }
+                        },
+                    ],
+                )
+
+                koin.get<SignOut>().start()
+
+                withTimeout(10.seconds) { threads.receive() } shouldStartWith "player"
+            }
         }
 
         test("no ViewModel is registered as a Koin singleton") {

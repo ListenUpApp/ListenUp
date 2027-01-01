@@ -319,11 +319,12 @@ private struct RootView: View {
         }
     }
 
-    /// Both the `.authenticated` and `.sessionLapsed` branches render this, so the error alert is
-    /// attached here rather than at either call site — neither can be the one that forgets.
+    /// Both the `.authenticated` and `.sessionLapsed` branches render this, so the error alert and the sign-out's
+    /// question are attached here rather than at either call site — neither can be the one that forgets.
     private var authenticatedContent: some View {
         authenticatedPhase
             .errorAlertHost(.shared, isFrontWindow: frontRoot.isFront(windowID))
+            .signOutHost(.shared, isFrontWindow: frontRoot.isFront(windowID), coversPage: true)
     }
 
     private var authenticatedPhase: some View {

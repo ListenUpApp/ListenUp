@@ -32,6 +32,8 @@ import com.calypsan.listenup.client.domain.repository.PlaybackPreferences
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.domain.repository.UserPreferences
 import com.calypsan.listenup.client.domain.usecase.auth.LogoutUseCase
+import com.calypsan.listenup.client.presentation.auth.SignOutStep
+import com.calypsan.listenup.client.presentation.auth.signOutOfLibrary
 import com.calypsan.listenup.client.domain.repository.UserPreferencesRepository
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
@@ -41,6 +43,7 @@ import dev.mokkery.every
 import dev.mokkery.everySuspend
 import dev.mokkery.mock
 import dev.mokkery.matcher.any
+import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
@@ -81,6 +84,7 @@ class SettingsViewModelTest :
             val instanceRepository: InstanceRepository = mock()
             val serverConfig: ServerConfig = mock()
             val logoutUseCase: LogoutUseCase = mock()
+            var hasUnsent = false
             val errorBus = ErrorBus()
             val hardcoverRepository = FakeHardcoverRepository()
             val permissions = FakePermissionsRepository()
@@ -118,7 +122,13 @@ class SettingsViewModelTest :
                     userPreferencesRepository = syncedPreferences,
                     instanceRepository = instanceRepository,
                     serverConfig = serverConfig,
-                    logoutUseCase = logoutUseCase,
+                    signingOut =
+                        signOutOfLibrary(
+                            scope = appScope,
+                            errorBus = errorBus,
+                            sendUnsent = { !hasUnsent },
+                            logout = { logoutUseCase() },
+                        ),
                     hardcoverRepository = hardcoverRepository,
                     permissionsRepository = permissions,
                     assistantAccess = assistantAccess,
@@ -739,10 +749,27 @@ class SettingsViewModelTest :
                 advanceUntilIdle()
 
                 // When
-                viewModel.signOut()
+                viewModel.signingOut.start()
                 advanceUntilIdle()
 
                 // Then — the whole logout flow runs, server revoke included.
+                verifySuspend { fixture.logoutUseCase.invoke() }
+            }
+        }
+
+        test("signOut asks first when that would lose something") {
+            runTest {
+                val fixture = createFixture()
+                fixture.hasUnsent = true
+                val viewModel = fixture.build()
+
+                viewModel.signingOut.start()
+                advanceUntilIdle()
+                viewModel.signingOut.step.value shouldBe SignOutStep.Asking
+                verifySuspend(VerifyMode.not) { fixture.logoutUseCase.invoke() }
+
+                viewModel.signingOut.goAhead()
+                advanceUntilIdle()
                 verifySuspend { fixture.logoutUseCase.invoke() }
             }
         }
@@ -754,7 +781,7 @@ class SettingsViewModelTest :
                 val viewModel = fixture.build()
 
                 fixture.errorBus.errors.test {
-                    viewModel.signOut()
+                    viewModel.signingOut.start()
                     awaitItem().debugInfo.orEmpty() shouldContain "storage refused"
                 }
             }

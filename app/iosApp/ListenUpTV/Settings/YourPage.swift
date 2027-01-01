@@ -28,6 +28,7 @@ struct YourPage: View {
     @State private var observer = TelevisionSettingsObserver()
     @FocusState private var focused: Row?
     @State private var asksToSignOut = false
+    @State private var signingOut = SignOutObserver { IosProfiles.shared.screens.signingOut }
     /// Switching stops the book, so it asks while one plays.
     @State private var asksToSwitch = false
 
@@ -50,13 +51,13 @@ struct YourPage: View {
             if isShared {
                 Button(String(localized: "profiles.sign_out_switch").titleStyled) { switchProfile() }
             }
-            Button(String(localized: "common.sign_out").titleStyled, role: .destructive) {
-                IosProfiles.shared.screens.signOut()
-            }
+            Button(String(localized: "common.sign_out").titleStyled, role: .destructive) { signingOut.start() }
             Button(String(localized: "common.cancel"), role: .cancel) {}
         } message: {
             Text(signOutText)
         }
+        // The row says that it is at work, and keeps the focus.
+        .signOutHost(signingOut, coversPage: false)
     }
 
     /// Whose page it is, what the row in focus does, and what this television is connected to.
@@ -108,7 +109,10 @@ struct YourPage: View {
                 heading(String(localized: "tv.this_tv"))
                 NavigationLink { LicencesPage() } label: { SettingLabel(title: Row.licences.title) }
                     .focused($focused, equals: .licences)
-                action(.signOut) { asksToSignOut = true }
+                // Still in focus while it is at work, so it says so rather than being disabled.
+                action(.signOut, value: signingOut.isBusy ? String(localized: "profiles.checking") : nil) {
+                    if !signingOut.isBusy { asksToSignOut = true }
+                }
             }
             .padding(.vertical, 40)
         }

@@ -89,10 +89,11 @@ private suspend fun placeSavedWhile(underWay: suspend (PlaybackPositionRepositor
         }
     try {
         val _ = teardown.get(DEADLINE_SECONDS, TimeUnit.SECONDS)
+        val saved = db.playbackPositionDao().getLive(book).shouldNotBeNull()
+        db.closeAfterCancelling(main)
+        return saved.positionMs
     } finally {
+        // Last: what still waits for its turn on this thread never gets it, and closing waits for it to end.
         val _ = mainThread.shutdownNow()
     }
-    val saved = db.playbackPositionDao().getLive(book).shouldNotBeNull()
-    db.closeAfterCancelling(main)
-    return saved.positionMs
 }

@@ -399,7 +399,7 @@ struct SettingsForm: View {
             Button(role: .destructive) {
                 showingSignOutConfirmation = true
             } label: {
-                Text(String(localized: "common.sign_out"))
+                Text(String(localized: "common.sign_out").titleStyled)
                     .frame(maxWidth: .infinity)
                     .destructiveInkWhileHighlighted()
             }

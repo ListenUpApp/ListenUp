@@ -17,6 +17,8 @@ nonisolated enum EngineInstruction: Sendable {
     case setBoost(Float, isReset: Bool)
     case setVolume(Float)
     case stop
+    /// `stop`, answered with `unloaded`: the session ends once the engine has let go.
+    case stopAndReport
 }
 
 /// What the engine is doing, as the coordinator reports it to the shared player.

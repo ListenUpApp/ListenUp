@@ -16,6 +16,7 @@ import com.calypsan.listenup.client.data.discovery.ServerDiscoveryService
 import com.calypsan.listenup.client.data.push.ApnsTokenStore
 import com.calypsan.listenup.client.data.push.PushRegistrar
 import com.calypsan.listenup.client.data.push.PushTokenProvider
+import com.calypsan.listenup.client.presentation.auth.SignOut
 import com.calypsan.listenup.client.presentation.connection.ConnectionHealthViewModel
 import com.calypsan.listenup.client.presentation.contributordetail.ContributorBooksViewModel
 import com.calypsan.listenup.client.presentation.contributordetail.ContributorDetailViewModel
@@ -313,6 +314,9 @@ object KoinHelper {
     fun getErrorBus(): ErrorBus = resolve(ErrorBus::class)
 
     fun getConnectionHealthViewModel(): ConnectionHealthViewModel = resolve(ConnectionHealthViewModel::class)
+
+    /** Signing out whoever is listening: off a shared device, or out of a device of their own. */
+    fun getSigningOut(): SignOut = IosProfiles.screens.run { if (isShared) signingOut else resolve(SignOut::class) }
 
     fun getServerConfig(): ServerConfig = resolve(ServerConfig::class)
 

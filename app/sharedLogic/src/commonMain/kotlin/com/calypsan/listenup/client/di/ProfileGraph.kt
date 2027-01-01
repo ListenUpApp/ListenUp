@@ -10,7 +10,9 @@ import com.calypsan.listenup.client.data.sync.PendingOperationQueue
 import com.calypsan.listenup.client.data.sync.SyncEngineState
 import com.calypsan.listenup.client.domain.repository.SyncRepository
 import com.calypsan.listenup.client.download.DownloadService
+import com.calypsan.listenup.client.playback.PlayerEngine
 import com.calypsan.listenup.client.playback.ProgressTracker
+import com.calypsan.listenup.client.playback.SessionState
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -37,11 +39,7 @@ private val SLOW_CLOSE = 1.seconds
  * Nobody is signed out. The tokens, the library and any unsent edit stay in the profile's own storage for next time.
  */
 internal suspend fun closeProfileGraph(koin: Koin) {
-    // A finish they could still take back, their last places and an Undo may still wait. They are edits to send too.
-    koin.getOrNull<ProgressTracker>()?.run {
-        heldFinish.saveNow()
-        places.awaitWaiting()
-    }
+    saveWhatIsHeld(koin)
     sendUnsentEdits(koin)
     koin.get<SyncRepository>().disconnect()
     val _ = withTimeoutOrNull(REFRESH_TIMEOUT) { (koin.get<AuthRepository>() as? AuthRepositoryImpl)?.awaitRefresh() }
@@ -51,6 +49,29 @@ internal suspend fun closeProfileGraph(koin: Koin) {
     // Again: a job may have opened a connection on its way out.
     koin.get<RpcCacheInvalidator>().invalidateAll()
     koin.get<ListenUpDatabase>().close()
+}
+
+/**
+ * Saves a finish they could still take back and the place of a book that plays, and waits for their last places and an
+ * Undo: edits to send too. What plays goes on playing.
+ */
+internal suspend fun saveWhatIsHeld(koin: Koin) {
+    val tracker = koin.getOrNull<ProgressTracker>() ?: return
+    val engine = koin.getOrNull<PlayerEngine>()
+    tracker.heldFinish.saveNow()
+    if (engine != null) tracker.savePlaceIn(engine)
+    tracker.places.awaitWaiting()
+}
+
+/**
+ * Saves where [engine] is in the book it plays, as the player's own tick does every few seconds: what was heard since the
+ * last one would be lost. A tick never finishes a book, not even in its end credits.
+ */
+private fun ProgressTracker.savePlaceIn(engine: PlayerEngine) {
+    val playing = (sessionState.value as? SessionState.Active)?.bookId ?: return
+    // While another book loads, the place is already in that one.
+    if (engine.loadedBookId.value != playing) return
+    onPositionUpdate(playing, engine.positionMs.value, engine.speed.value)
 }
 
 /** Saves a finish the listener could still take back, and sends it: signing out drops what the server doesn't have. */

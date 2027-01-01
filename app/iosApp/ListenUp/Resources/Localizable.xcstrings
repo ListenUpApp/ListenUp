@@ -12816,6 +12816,39 @@
         }
       }
     },
+    "common.sign_out_unsent_confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign out anyway"
+          }
+        }
+      }
+    },
+    "common.sign_out_unsent_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some of your changes haven’t reached your server yet. Signing out now loses them."
+          }
+        }
+      }
+    },
+    "common.sign_out_unsent_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign out anyway?"
+          }
+        }
+      }
+    },
     "common.something_went_wrong": {
       "extractionState": "manual",
       "localizations": {
@@ -32732,7 +32765,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This removes their library and downloads from this %1$@. Their account and their place in every book stay on your server."
+            "value": "This removes their library and downloads from this %1$@. Their account stays on your server."
           }
         }
       }
@@ -32743,7 +32776,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This removes their library from this %1$@. Their account and their place in every book stay on your server."
+            "value": "This removes their library from this %1$@. Their account stays on your server."
           }
         }
       }
@@ -40113,7 +40146,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This removes your library from this TV. Your places are safe on the server."
+            "value": "This removes your library from this TV. Your books stay on your server."
           }
         }
       }
@@ -40124,7 +40157,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This removes your library from this TV. Your places are safe on the server. Other profiles stay."
+            "value": "This removes your library from this TV. Your books stay on your server. Other profiles stay."
           }
         }
       }

@@ -33,6 +33,7 @@ final class KotlinEngineInstructions: EngineInstructionSource {
         case .setBoostDb(let boost): .setBoost(boost.value.boostDb, isReset: boost.value.isReset)
         case .setVolume(let volume): .setVolume(volume.value.volume)
         case .stop: .stop
+        case .stopAndReport: .stopAndReport
         }
     }
 }

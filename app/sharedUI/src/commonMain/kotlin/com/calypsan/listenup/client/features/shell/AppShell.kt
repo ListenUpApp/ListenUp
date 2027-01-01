@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.shell
 
+import com.calypsan.listenup.client.presentation.auth.SignOut
 import com.calypsan.listenup.client.design.components.ProfileMenuEntry
 import com.calypsan.listenup.client.features.shell.components.NavigationRailWidth
 import com.calypsan.listenup.client.design.components.standingOfferClearance
@@ -84,7 +85,7 @@ import org.koin.compose.viewmodel.koinViewModel
  * @param onAdminClick Callback when administration is clicked (only shown for admin users)
  * @param onSettingsClick Callback when settings is clicked
  * @param onNotificationsClick Callback when the header's notification bell is clicked
- * @param onSignOut Signs out, once the user has confirmed the shell's sign-out question
+ * @param signingOut Signs out, once the user has confirmed the shell's sign-out question
  * @param onUserProfileClick Callback when a user profile is clicked
  * @param homeContent Content composable for Home destination: the insets, the header slot, and the ways to open
  *   Library and Discover
@@ -107,7 +108,7 @@ fun AppShell(
     onAdminClick: (() -> Unit)? = null,
     onSettingsClick: () -> Unit,
     onNotificationsClick: () -> Unit,
-    onSignOut: () -> Unit,
+    signingOut: SignOut,
     onUserProfileClick: (userId: String) -> Unit,
     homeContent: @Composable (
         PaddingValues,
@@ -191,7 +192,7 @@ fun AppShell(
     // Every sign-out in the shell — the rail's Logout and the avatar menu's "Sign out" — asks this
     // one question first; neither signs out directly.
     val signOutConfirmation = rememberSignOutConfirmation()
-    SignOutConfirmationHost(signOutConfirmation, onSignOut = onSignOut)
+    SignOutConfirmationHost(signOutConfirmation, signingOut)
 
     // Adaptive navigation surface for the current window size.
     val navType = shellNavType(currentWindowAdaptiveInfoV2().windowSizeClass)

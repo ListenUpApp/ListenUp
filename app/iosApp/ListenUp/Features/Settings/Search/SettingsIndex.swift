@@ -233,7 +233,7 @@ enum SettingsIndex {
         let section = Section(name: String(localized: "common.account"))
         return [
             section.row(
-                .signOut, String(localized: "common.sign_out"), "rectangle.portrait.and.arrow.right", .red
+                .signOut, String(localized: "common.sign_out").titleStyled, "rectangle.portrait.and.arrow.right", .red
             ),
             section.row(
                 .notifications, String(localized: "notifications.settings_row_title"),
@@ -249,7 +249,8 @@ enum SettingsIndex {
                 detail: String(localized: "device_sign_in.row_text"), .devices, on: .devices
             ),
             section.row(
-                .signOutOtherDevices, String(localized: "devices.sign_out_all_others"), .devices, on: .devices
+                .signOutOtherDevices, String(localized: "devices.sign_out_all_others").titleStyled,
+                .devices, on: .devices
             ),
             section.row(.hardcover, String(localized: "hardcover.row_title"), .hardcover)
         ] + hardcover(section) + [

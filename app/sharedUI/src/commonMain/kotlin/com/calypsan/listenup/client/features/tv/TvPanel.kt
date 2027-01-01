@@ -53,6 +53,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -230,13 +231,17 @@ internal fun Modifier.outdent(): Modifier = offset(x = -RowInset)
 private val RowShape = RoundedCornerShape(16.dp)
 private const val UNDER_ALPHA = 0.72f
 
-/** One key of a pad of choices, like the one a PIN is typed on. [isChosen] keeps a line around the one in use. */
+/**
+ * One key of a pad of choices, like the one a PIN is typed on. [isChosen] keeps a line around the one in use. One that
+ * isn't [enabled] keeps its place and may have the focus, but does nothing.
+ */
 @Composable
 internal fun PadKey(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     isChosen: Boolean = false,
+    enabled: Boolean = true,
 ) {
     val interactions = remember { MutableInteractionSource() }
     val isFocused by interactions.collectIsFocusedAsState()
@@ -253,8 +258,9 @@ internal fun PadKey(
                     interactionSource = interactions,
                     indication = null,
                     role = Role.Button,
-                    onClick = onClick,
-                ).heightIn(min = 50.dp)
+                    onClick = { if (enabled) onClick() },
+                ).semantics { if (!enabled) disabled() }
+                .heightIn(min = 50.dp)
                 .padding(horizontal = 6.dp, vertical = 8.dp),
     ) {
         Text(text = text, style = TvText.label, color = focusedContent(isFocused), textAlign = TextAlign.Center)

@@ -225,6 +225,8 @@
 				Features/Profiles/PinSetupObserver.swift,
 				Features/Profiles/ProfileValues.swift,
 				Features/Profiles/ProfileWords.swift,
+				Features/Profiles/SignOutObserver.swift,
+				Features/Profiles/SignOutWindow.swift,
 				Features/ReadingOrderParts/LostPlaceQuestion.swift,
 				Features/ReadingOrderParts/PartStarterObserver.swift,
 				Features/Search/SearchQueryLength.swift,

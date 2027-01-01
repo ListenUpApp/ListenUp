@@ -639,7 +639,7 @@ class AuthSessionStoreTest :
             }
         }
 
-        test("a delete that is refused doesn't keep the other tokens, and the sign-out reports it") {
+        test("a delete that is refused keeps neither the other tokens nor the library open, and the sign-out reports it") {
             runTest {
                 for (refused in ["access_token", "refresh_token", "session_id", "user_id"]) {
                     val disk = BlippingStorage(mutableMapOf())
@@ -650,11 +650,14 @@ class AuthSessionStoreTest :
                                 disk.delete(key)
                             }
                         }
-                    val store = createStore(storage = storage)
+                    val store = createStore(storage = storage, serverConfig = configuredServer())
+                    store.initializeAuthState()
+                    store.authState.value.shouldBeInstanceOf<AuthState.Authenticated>()
 
                     shouldThrow<SecureStorageUnavailableException> { store.clearAuthTokens() }.key shouldBe refused
 
                     disk.data.keys shouldBe setOf(refused)
+                    store.authState.value.shouldBeInstanceOf<AuthState.NeedsLogin>()
                 }
             }
         }

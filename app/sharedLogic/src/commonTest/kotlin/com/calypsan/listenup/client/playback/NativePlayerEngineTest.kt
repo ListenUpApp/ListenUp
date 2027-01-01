@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.playback
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.currentTime
 import app.cash.turbine.test
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
@@ -10,11 +12,16 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlin.coroutines.CoroutineContext
 
 class NativePlayerEngineTest :
     FunSpec({
@@ -104,6 +111,72 @@ class NativePlayerEngineTest :
                         awaitItem() shouldBe EngineCommand.Stop
                     }
                     engine.loadedBookId.value shouldBe null
+                } finally {
+                    scope.cancel()
+                }
+            }
+        }
+
+        test("a stop that is waited for ends when Swift has let go of the audio") {
+            runTest {
+                val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
+                try {
+                    val engine = NativePlayerEngine(prepare = { id, _ -> AppResult.Success(preparedPlaybackFor(id.value)) }, scope = scope)
+                    engine.load(BookId("a"), start = PlaybackStart.Resume)
+                    engine.commands.test {
+                        awaitItem()
+                        val stopping = async { engine.stopAndWait() }
+                        awaitItem() shouldBe EngineCommand.StopAndReport
+                        runCurrent()
+                        stopping.isActive shouldBe true
+
+                        engine.onUnloaded(generation = 1)
+                        runCurrent()
+                        stopping.isCompleted shouldBe true
+                        engine.loadedBookId.value shouldBe null
+                        cancelAndIgnoreRemainingEvents()
+                    }
+                } finally {
+                    scope.cancel()
+                }
+            }
+        }
+
+        test("a stop that Swift never answers is waited for three seconds, and one with no book not at all") {
+            runTest {
+                val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
+                try {
+                    val engine = NativePlayerEngine(prepare = { id, _ -> AppResult.Success(preparedPlaybackFor(id.value)) }, scope = scope)
+                    engine.stopAndWait()
+                    currentTime shouldBe 0L
+
+                    engine.load(BookId("a"), start = PlaybackStart.Resume)
+                    engine.stopAndWait()
+                    currentTime shouldBe 3_000L
+                    engine.loadedBookId.value shouldBe null
+                } finally {
+                    scope.cancel()
+                }
+            }
+        }
+
+        test("a stop that is waited for lets go of the book on the player's own thread, whoever asks") {
+            runTest {
+                val player = PlayersThread(StandardTestDispatcher(testScheduler))
+                val scope = CoroutineScope(player)
+                try {
+                    val engine = NativePlayerEngine(prepare = { id, _ -> AppResult.Success(preparedPlaybackFor(id.value)) }, scope = scope)
+                    engine.load(BookId("a"), start = PlaybackStart.Resume)
+                    val letGoThere = mutableListOf<Boolean>()
+                    val watching =
+                        launch(Dispatchers.Unconfined) {
+                            engine.loadedBookId.collect { if (it == null) letGoThere += player.isRunning }
+                        }
+
+                    engine.stopAndWait()
+
+                    letGoThere shouldBe [true]
+                    watching.cancel()
                 } finally {
                     scope.cancel()
                 }
@@ -400,3 +473,26 @@ class NativePlayerEngineTest :
             }
         }
     })
+
+/** Runs like [inner], and says whether what asks is running on it. */
+private class PlayersThread(
+    private val inner: CoroutineDispatcher,
+) : CoroutineDispatcher() {
+    var isRunning = false
+        private set
+
+    override fun dispatch(
+        context: CoroutineContext,
+        block: Runnable,
+    ) = inner.dispatch(
+        context,
+        Runnable {
+            isRunning = true
+            try {
+                block.run()
+            } finally {
+                isRunning = false
+            }
+        },
+    )
+}

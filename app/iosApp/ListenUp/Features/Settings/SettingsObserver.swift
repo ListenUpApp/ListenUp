@@ -60,18 +60,9 @@ final class SettingsObserver {
     private let viewModel: SettingsViewModel
     private let bridge = FlowBridge()
 
-    /// Tears down native playback. Injected rather than reaching for `Dependencies` so the
-    /// observer stays free of the player graph; the ordering it participates in is pinned by
-    /// `SignOutSequenceTests`.
-    private let stopPlayback: () async -> Void
-
-    init(
-        viewModel: SettingsViewModel,
-        stopPlayback: @escaping () async -> Void
-    ) {
+    init(viewModel: SettingsViewModel) {
         self.viewModel = viewModel
         bridge.own(viewModel)
-        self.stopPlayback = stopPlayback
         bridge.bind(viewModel.state) { [weak self] in self?.apply($0) }
         bridge.bind(viewModel.hardcoverRow) { [weak self] in self?.hardcoverRow = HardcoverRowValue(from: $0) }
         bridge.bind(viewModel.canCurateLibrary) { [weak self] value in self?.canCurateLibrary = value }
@@ -140,18 +131,6 @@ final class SettingsObserver {
     func setHideSingleBookSeries(_ hide: Bool) { viewModel.setHideSingleBookSeries(hide: hide) }
     func setWifiOnlyDownloads(_ enabled: Bool) { viewModel.setWifiOnlyDownloads(enabled: enabled) }
     func setHapticFeedbackEnabled(_ enabled: Bool) { viewModel.setHapticFeedbackEnabled(enabled: enabled) }
-
-    /// Stops native playback, then runs the shared logout (server revoke + local teardown).
-    ///
-    /// The shared `LogoutUseCase` clears playback through `PlaybackStateProvider` too, but on iOS
-    /// that only queues a Stop for the engine; awaiting the native teardown first is what keeps a
-    /// stream from outliving the session. See [SignOutSequence] for why the order matters.
-    func signOut() async {
-        await SignOutSequence.run(
-            stopPlayback: stopPlayback,
-            clearSession: { self.viewModel.signOut() }
-        )
-    }
 }
 
 // MARK: - Bedtime

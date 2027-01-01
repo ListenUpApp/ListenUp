@@ -38,8 +38,6 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.scene.SceneStrategy
 import androidx.navigation3.ui.NavDisplay
-import com.calypsan.listenup.api.result.onFailure
-import com.calypsan.listenup.client.core.suspendRunCatching
 import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.data.repository.DeepLinkManager
 import com.calypsan.listenup.client.data.repository.ShortcutAction
@@ -54,8 +52,10 @@ import com.calypsan.listenup.client.design.components.ProvideNowPlayingInsets
 import com.calypsan.listenup.client.design.components.ProvideRestrictedBookIds
 import com.calypsan.listenup.client.design.components.StandingOffer
 import com.calypsan.listenup.client.design.components.StandingOfferArea
+import com.calypsan.listenup.client.design.components.UnsentChangesDialog
 import com.calypsan.listenup.client.design.components.isMiniPlayerShown
 import com.calypsan.listenup.client.design.components.latchFootprint
+import com.calypsan.listenup.client.design.signingOutOr
 import com.calypsan.listenup.client.design.transitions.LocalHeroTransitionScope
 import com.calypsan.listenup.client.design.util.LocalUnsavedWorkHolds
 import com.calypsan.listenup.client.design.util.UnsavedWorkHolds
@@ -69,7 +69,6 @@ import com.calypsan.listenup.client.domain.repository.ServerChoice
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.domain.repository.SyncRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
-import com.calypsan.listenup.client.domain.usecase.auth.LogoutUseCase
 import com.calypsan.listenup.client.features.bulkedit.PendingSelectionExit
 import com.calypsan.listenup.client.features.nowplaying.LocalPlayerPart
 import com.calypsan.listenup.client.features.nowplaying.MiniBarHeight
@@ -102,6 +101,7 @@ import com.calypsan.listenup.client.navigation.entries.settingsEntries
 import com.calypsan.listenup.client.navigation.entries.shelfEntries
 import com.calypsan.listenup.client.navigation.entries.shellEntry
 import com.calypsan.listenup.client.navigation.entries.signInAgainEntries
+import com.calypsan.listenup.client.presentation.auth.SignOut
 import com.calypsan.listenup.client.presentation.connection.ConnectionHealthViewModel
 import com.calypsan.listenup.client.presentation.player.PartEdge
 import com.calypsan.listenup.client.presentation.player.PlayerUiState
@@ -112,8 +112,6 @@ import com.calypsan.listenup.client.presentation.startup.AppStartupViewModel
 import com.calypsan.listenup.client.presentation.startup.LibraryReadiness
 import com.calypsan.listenup.client.share.ShareTarget
 import com.calypsan.listenup.core.BookId
-import com.calypsan.listenup.core.error.ErrorBus
-import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import listenup.composeapp.generated.resources.Res
@@ -123,8 +121,6 @@ import listenup.composeapp.generated.resources.profiles_device_tv
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
-
-private val logger = KotlinLogging.logger {}
 
 /**
  * Initial mini-player clearance before the bar reports its first measurement; every bar now reports its own (the
@@ -236,12 +232,18 @@ fun ListenUpNavigation(
 
 private val NavKey?.coversPlayer get() = this is DocumentViewer || this is PinSetup || this is DeviceCode
 
-/** Lets every screen of the library reach the people it shares the device with. */
+/**
+ * Lets every screen of the library reach the people it shares the device with, and asks for all of them before a
+ * sign-out loses something. A television's pages ask in their own way.
+ *
+ * @param alone Signs whoever is listening out of a device of their own.
+ */
 @Composable
 internal fun ProvideDeviceProfiles(
     screens: DeviceScreens,
     users: UserRepository = koinInject(),
     device: DeviceContext = koinInject(),
+    alone: SignOut = koinInject(),
     content: @Composable () -> Unit,
 ) {
     val user by remember(users) { users.observeCurrentUser() }.collectAsStateWithLifecycle(initialValue = null)
@@ -254,11 +256,14 @@ internal fun ProvideDeviceProfiles(
                 firstName = name,
                 device = noun,
                 switchProfile = screens::switchProfile,
-                signOut = screens::signOut,
+                signingOut = screens.signingOut,
                 leaveToAdd = screens::leaveToAdd,
             )
         }
-    CompositionLocalProvider(LocalDeviceProfiles provides profiles, content = content)
+    CompositionLocalProvider(LocalDeviceProfiles provides profiles) {
+        content()
+        if (!device.isLeanback) UnsentChangesDialog(profiles.signingOutOr(alone))
+    }
 }
 
 /** What to call this device in a sentence. */
@@ -271,17 +276,6 @@ internal fun deviceNoun(device: DeviceContext): String =
             else -> Res.string.profiles_device_phone
         },
     )
-
-/** Signs out, as Settings does: a sign-out that can't finish is reported rather than ending the app. */
-internal suspend fun signOut(
-    logoutUseCase: LogoutUseCase,
-    errorBus: ErrorBus,
-) {
-    suspendRunCatching { logoutUseCase() }.onFailure { error ->
-        logger.error { "Sign-out did not finish: $error" }
-        errorBus.emit(error)
-    }
-}
 
 /**
  * What opens search for the words it is given. A television has a page for it, opened over Home once [showHome] has put
@@ -349,13 +343,12 @@ internal fun MutableList<NavKey>.followLibrarySetup(readiness: LibraryReadiness)
 @Composable
 private fun AuthenticatedNavigation(
     authSession: AuthSession,
-    logoutUseCase: LogoutUseCase = koinInject(),
+    signingOut: SignOut = koinInject(),
     syncRepository: SyncRepository = koinInject(),
     shortcutActionManager: ShortcutActionManager = koinInject(),
     homeRepository: HomeRepository = koinInject(),
     serverConfig: ServerConfig = koinInject(),
     serverChoice: ServerChoice = koinInject(),
-    errorBus: ErrorBus = koinInject(),
 ) {
     val scope = rememberCoroutineScope()
 
@@ -424,11 +417,6 @@ private fun AuthenticatedNavigation(
     // consumes it are never composed at the same time.
     val pendingSelectionExit = remember { PendingSelectionExit() }
 
-    // Hoisted sign-out action shared by shell and settings entries. Delegates to LogoutUseCase —
-    // the single sign-out choke point (engine stop, RPC invalidation, library-data + pending-op
-    // clear, token clear, user clear) — so this nav-level action can't drift from what Settings'
-    // own sign-out does.
-
     val openSearch = searchOpener(backStack, searchRequests) { currentShellDestination = ShellDestination.Home }
 
     val shell =
@@ -436,7 +424,7 @@ private fun AuthenticatedNavigation(
             currentDestination = { currentShellDestination },
             onDestinationChange = { currentShellDestination = it },
             readiness = { readiness },
-            onSignOut = { scope.launch { signOut(logoutUseCase, errorBus) } },
+            signingOut = signingOut,
             onOpenSearch = openSearch,
             holdsUnsavedWork = { unsavedWork.isHeld },
         )
@@ -668,7 +656,7 @@ internal data class ShellWiring(
     val currentDestination: () -> ShellDestination,
     val onDestinationChange: (ShellDestination) -> Unit,
     val readiness: () -> LibraryReadiness,
-    val onSignOut: () -> Unit,
+    val signingOut: SignOut,
     val onOpenSearch: (words: String) -> Unit,
     val holdsUnsavedWork: () -> Boolean,
 )
@@ -709,7 +697,7 @@ private fun authenticatedNavEntries(
         readiness = shell.readiness,
         onTryAgain = startupViewModel::retryLibrarySetupCheck,
         onSetupComplete = startupViewModel::onLibrarySetupComplete,
-        onSignOut = shell.onSignOut,
+        signingOut = shell.signingOut,
     )
     destinationEntries(
         backStack = backStack,

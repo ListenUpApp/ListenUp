@@ -36,7 +36,7 @@ enum SettingsFixture {
     }
 
     static func settingsObserver() -> SettingsObserver {
-        SettingsObserver(viewModel: Dependencies.shared.createSettingsViewModel(), stopPlayback: {})
+        SettingsObserver(viewModel: Dependencies.shared.createSettingsViewModel())
     }
 
     /// Settings as saved, with Bedtime on.

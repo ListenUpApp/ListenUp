@@ -20,15 +20,13 @@ import kotlinx.coroutines.flow.Flow
 import com.calypsan.listenup.client.domain.repository.LocalPreferences
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.map
-import com.calypsan.listenup.client.core.endsWithin
 import com.calypsan.listenup.client.core.suspendRunCatching
-import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
 import com.calypsan.listenup.client.data.connection.ServerAbilitiesStore
 import com.calypsan.listenup.client.data.profile.KnownServer
 import com.calypsan.listenup.client.data.profile.ProfileAccount
 import com.calypsan.listenup.client.data.profile.ProfilePerson
 import com.calypsan.listenup.client.data.profile.TypedPassword
-import com.calypsan.listenup.client.data.sync.PendingOperationQueue
+import com.calypsan.listenup.client.domain.repository.UnsentEdits
 import com.calypsan.listenup.client.domain.repository.ProfilePinRepository
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.domain.repository.UserRepository
@@ -38,12 +36,8 @@ import com.calypsan.listenup.client.domain.usecase.auth.LogoutUseCase
 import com.calypsan.listenup.core.SecureStorageUnavailableException
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.koin.core.Koin
-import kotlin.time.Duration.Companion.seconds
 
 private val logger = KotlinLogging.logger {}
-
-/** How long a profile about to be removed tries to send what it still holds. Someone is waiting for the answer. */
-private val LAST_SEND_TIMEOUT = 5.seconds
 
 /** The kind of avatar that is a photo. */
 private const val UPLOADED_AVATAR = "image"
@@ -163,18 +157,7 @@ internal class KoinProfileAccount(
         password: String,
     ): AppResult<Unit> = koin.get<ProfilePinRepository>().setWithPassword(pin, password)
 
-    override suspend fun sendUnsent(): Boolean {
-        val edits = koin.get<ListenUpDatabase>().pendingOperationV2Dao()
-        if (edits.countDispatchable() == 0) return edits.countDeadLetters() == 0
-        val queue = koin.get<PendingOperationQueue>()
-        // One drain sends one edit per book, shelf and so on; keep going while that gets anywhere. This is the last
-        // chance to send, so an edit still waiting after a failure is tried too.
-        val _ =
-            endsWithin(LAST_SEND_TIMEOUT) {
-                while (queue.drain(ignoringWaits = true).sent > 0) logger.debug { "Sent a wave of edits" }
-            }
-        return edits.countDispatchable() == 0 && edits.countDeadLetters() == 0
-    }
+    override suspend fun sendUnsent(): Boolean = koin.get<UnsentEdits>().send()
 
     /** Never fails: the profile's files and keys are erased next, whatever became of this. */
     override suspend fun signOut() {

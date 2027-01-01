@@ -1,11 +1,11 @@
 package com.calypsan.listenup.web.features.auth
 
+import com.calypsan.listenup.client.presentation.auth.SignOut
 import androidx.lifecycle.ViewModelStore
 import com.calypsan.listenup.web.nav.RouteSession
 import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.repository.AuthSession
-import com.calypsan.listenup.client.domain.usecase.auth.LogoutUseCase
 import com.calypsan.listenup.client.presentation.auth.ForgotPasswordUiState
 import com.calypsan.listenup.client.presentation.auth.ForgotPasswordViewModel
 import com.calypsan.listenup.client.presentation.auth.LoginUiState
@@ -46,8 +46,11 @@ interface AuthGraph {
     /** Re-reads whether the server allows open registration, so the "Create account" link is honest. */
     suspend fun refreshOpenRegistration()
 
-    /** Deliberate sign-out: clears tokens and drops [authState] back to `NeedsLogin`. */
-    suspend fun signOut()
+    /**
+     * Deliberate sign-out: clears tokens and drops [authState] back to `NeedsLogin`. It asks first when the server
+     * doesn't have every change yet.
+     */
+    val signingOut: SignOut
 
     fun openLogin(): LoginSession
 
@@ -150,9 +153,7 @@ fun graphAuth(koin: Koin): AuthGraph =
 
         override suspend fun refreshOpenRegistration() = authSession.refreshOpenRegistration()
 
-        override suspend fun signOut() {
-            koin.get<LogoutUseCase>()()
-        }
+        override val signingOut: SignOut get() = koin.get()
 
         override fun openLogin(): LoginSession {
             val viewModel = koin.get<LoginViewModel>()

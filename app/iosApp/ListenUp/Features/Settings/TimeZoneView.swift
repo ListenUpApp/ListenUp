@@ -67,10 +67,7 @@ struct TimeZoneView: View {
 
     var body: some View {
         WithObserver { deps in
-            SettingsObserver(
-                viewModel: deps.createSettingsViewModel(),
-                stopPlayback: { await deps.playerCoordinator.stop() }
-            )
+            SettingsObserver(viewModel: deps.createSettingsViewModel())
         } content: { observer in
             TimeZoneForm(observer: observer, arrival: arrival)
         }

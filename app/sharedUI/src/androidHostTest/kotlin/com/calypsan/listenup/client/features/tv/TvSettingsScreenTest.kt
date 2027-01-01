@@ -1,5 +1,11 @@
 package com.calypsan.listenup.client.features.tv
 
+import kotlinx.coroutines.CompletableDeferred
+import io.kotest.matchers.collections.shouldBeEmpty
+import com.calypsan.listenup.client.design.PersonSigningOut
+import com.calypsan.listenup.client.design.SIGN_OUT_ANYWAY
+import com.calypsan.listenup.client.design.UNSENT_TEXT
+import com.calypsan.listenup.client.design.UNSENT_TITLE
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -7,7 +13,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher.Companion.expectValue
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -29,6 +40,7 @@ class TvSettingsScreenTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val calls = mutableListOf<String>()
+    private val person = PersonSigningOut(onSignedOut = { calls += "sign out" })
     private var settings by mutableStateOf(
         TvSettings(
             skipBackSec = 10,
@@ -64,7 +76,7 @@ class TvSettingsScreenTest {
                                     settings = settings.copy(rewindsOnResume = isOn)
                                 },
                                 openLicenses = { calls += "licenses" },
-                                signOut = { calls += "sign out" },
+                                signingOut = person.signingOut,
                                 switchProfile = if (isShared) switchProfile else null,
                             ),
                         frame = frame,
@@ -161,6 +173,78 @@ class TvSettingsScreenTest {
         assertOn("Cancel")
         press("OK")
         assertOn("Sign out of this TV")
+    }
+
+    /** The key they pressed keeps the focus, says what it is doing, and can't be used meanwhile. */
+    private fun assertSaysItIsChecking() {
+        composeRule
+            .onNode(hasText("Checking…") and isFocused())
+            .assertIsNotEnabled()
+            .assert(expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+    }
+
+    private fun askToSignOut() {
+        press("Right", "Down", "OK")
+        press("Down", "OK")
+    }
+
+    @Test
+    fun `what can't be sent is asked about before it is lost, and starts from the safe answer`() {
+        person.hasUnsent = true
+        show()
+        askToSignOut()
+        composeRule.onNodeWithText(UNSENT_TITLE).assertIsDisplayed()
+        composeRule.onNodeWithText(UNSENT_TEXT).assertIsDisplayed()
+        composeRule.onNodeWithText("Switch profile instead").assertDoesNotExist()
+        assertOn("Cancel")
+        calls.shouldBeEmpty()
+
+        press("Down")
+        assertOn(SIGN_OUT_ANYWAY)
+        val answer = CompletableDeferred<Unit>()
+        person.answer = answer
+        press("OK")
+        assertSaysItIsChecking()
+        composeRule.onNodeWithText("Cancel").assertIsNotEnabled()
+
+        answer.complete(Unit)
+        composeRule.waitForIdle()
+        calls shouldContainExactly ["sign out"]
+    }
+
+    @Test
+    fun `Cancel and Back both keep them signed in, on the setting they came from`() {
+        person.hasUnsent = true
+        show()
+        askToSignOut()
+        press("OK")
+        composeRule.onNodeWithText(UNSENT_TITLE).assertDoesNotExist()
+        assertOn("Sign out of this TV")
+
+        press("OK", "Down", "OK")
+        composeRule.onNodeWithText(UNSENT_TITLE).assertIsDisplayed()
+        back()
+        composeRule.onNodeWithText(UNSENT_TITLE).assertDoesNotExist()
+        assertOn("Sign out of this TV")
+        calls.shouldBeEmpty()
+    }
+
+    @Test
+    fun `while what is waiting is sent it says so, and no key does anything else`() {
+        val answer = CompletableDeferred<Unit>()
+        person.answer = answer
+        show()
+        askToSignOut()
+        assertSaysItIsChecking()
+        for (other in ["Switch profile instead", "Cancel"]) composeRule.onNodeWithText(other).assertIsNotEnabled()
+        press("OK", "Up", "OK", "Down", "Down", "OK")
+        back()
+        composeRule.onNodeWithText("Sign out Ines?").assertIsDisplayed()
+        calls.shouldBeEmpty()
+
+        answer.complete(Unit)
+        composeRule.waitForIdle()
+        calls shouldContainExactly ["sign out"]
     }
 
     @Test
