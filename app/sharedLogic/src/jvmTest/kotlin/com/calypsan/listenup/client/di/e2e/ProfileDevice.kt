@@ -40,6 +40,10 @@ import com.calypsan.listenup.client.playback.ProgressTracker
 import com.calypsan.listenup.client.test.fake.FakePlayerEngine
 import com.calypsan.listenup.client.test.fake.InMemorySecureStorage
 import com.calypsan.listenup.api.sync.BookSyncPayload
+import com.calypsan.listenup.server.services.SeriesRepository
+import com.calypsan.listenup.core.SeriesId
+import com.calypsan.listenup.api.sync.BookChapterPayload
+import com.calypsan.listenup.api.sync.BookSeriesPayload
 import com.calypsan.listenup.api.sync.CollectionBookSyncPayload
 import com.calypsan.listenup.api.sync.LibraryFolderSyncPayload
 import com.calypsan.listenup.core.FolderId
@@ -80,6 +84,9 @@ import kotlin.time.Duration.Companion.seconds
 private const val PLAYBACK_SCOPE = "playbackScope"
 
 private const val PASSWORD = "correct-horse-battery"
+
+/** How long every book of a [ProfileServer] is. */
+internal const val BOOK_MS = 3_600_000L
 
 /** An address nothing listens on, for a profile opened out of reach of its server. */
 internal const val UNREACHABLE = "http://127.0.0.1:1"
@@ -226,6 +233,27 @@ internal class ProfileServer : AutoCloseable {
             .shouldBeInstanceOf<AppResult.Success<*>>()
     }
 
+    /** Puts the book [id] in the library with two stories, a chapter each, in a series, whose id this returns. */
+    suspend fun addStories(
+        id: String,
+        title: String,
+    ): SeriesId {
+        addBook(id, title)
+        val series = koin.get<SeriesRepository>().resolveOrCreate("Winter Tales")
+        val halfMs = BOOK_MS / 2
+        val stories =
+            book(id, title, koin.get<LibraryRegistry>().currentLibrary()).copy(
+                series = [BookSeriesPayload(series.value, "Winter Tales", sequence = 1.0)],
+                chapters =
+                    [
+                        BookChapterPayload("one", "Story One", duration = halfMs, startTime = 0L),
+                        BookChapterPayload("two", "Story Two", duration = halfMs, startTime = halfMs),
+                    ],
+            )
+        koin.get<BookRepository>().upsert(stories).shouldBeInstanceOf<AppResult.Success<*>>()
+        return series
+    }
+
     suspend fun libraryId(): String = koin.get<LibraryRegistry>().currentLibrary().value
 
     val url: String = runBlocking { "http://127.0.0.1:${server.engine.resolvedConnectors().first().port}" }
@@ -255,7 +283,7 @@ private fun book(
     asin = null,
     abridged = false,
     explicit = false,
-    totalDuration = 3_600_000L,
+    totalDuration = BOOK_MS,
     cover = null,
     rootRelPath = "books/$id",
     inode = null,

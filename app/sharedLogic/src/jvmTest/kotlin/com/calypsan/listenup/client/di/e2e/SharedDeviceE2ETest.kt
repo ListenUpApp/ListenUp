@@ -1,5 +1,16 @@
 package com.calypsan.listenup.client.di.e2e
 
+import com.calypsan.listenup.core.SeriesId
+import com.calypsan.listenup.core.ReadingOrderId
+import com.calypsan.listenup.core.ReadingOrderEntryId
+import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.client.playback.ProgressTracker
+import com.calypsan.listenup.client.domain.repository.ReadingOrderRepository
+import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
+import com.calypsan.listenup.client.data.local.db.PlaybackPositionEntity
+import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
+import com.calypsan.listenup.api.dto.readingorder.ReadingOrderPartChapter
+import com.calypsan.listenup.api.dto.readingorder.ReadingOrderPart
 import com.calypsan.listenup.api.dto.image.ImageFrame
 import com.calypsan.listenup.client.domain.repository.ProfileEditRepository
 import com.calypsan.listenup.client.presentation.auth.SignOut
@@ -100,6 +111,10 @@ import com.calypsan.listenup.client.domain.usecase.auth.LoginUseCase
 import com.calypsan.listenup.core.error.ErrorBus
 
 private const val PASSWORD = "correct-horse-battery"
+
+/** A book of two stories. */
+private val TALES = BookId("tales")
+
 private const val NEW_PASSWORD = "staple-horse-battery"
 
 /** Longer than the server trusts an open connection before it checks again that the session still stands. */
@@ -605,6 +620,46 @@ class SharedDeviceE2ETest :
             }
         }
 
+        test("a story heard to its end with no server is asked about first, then sent, and is never the next person's") {
+            OneAddress().use { address ->
+                address.answersWith(server.url)
+                val series = server.addStories(TALES.value, "Tales of Winter")
+                onSharedDevice(url = null) {
+                    current.adopt(address.url)
+                    current.signIn("anna")
+                    val story = current.ordersStories(series)
+                    address.answersWith(null)
+                    current.hearsToTheEnd(story)
+                    current.holdsFinishedByParts()
+                    val signOut = current.koin.get<SignOut>()
+
+                    signOut.start()
+                    signOut.step.first { it == SignOutStep.Asking }
+                    signOut.cancel()
+                    current.storiesHeard() shouldContainExactly [story]
+
+                    address.answersWith(server.url)
+                    current.connect()
+                    signOut.start()
+                    signOut.step.first { it == SignOutStep.Idle }
+                    current.koin.get<AuthSession>().getRefreshToken() shouldBe null
+                    current.storiesHeard() shouldBe []
+
+                    current.signIn("ben")
+                    current.awaitStories()
+                    current.storiesHeard() shouldBe []
+                    current.place(TALES) shouldBe null
+                    signOut.start()
+                    signOut.step.first { it == SignOutStep.Idle }
+
+                    current.signIn("anna")
+                    current.awaitStories()
+                    withTimeout(15.seconds) { while (current.storiesHeard() != listOf(story)) delay(20.milliseconds) }
+                    withTimeout(15.seconds) { while (current.place(TALES)?.isFinished != true) delay(20.milliseconds) }
+                }
+            }
+        }
+
         test("the first person can leave, and nothing of theirs stays") {
             onSharedDevice(server.url) {
                 current.signIn("anna")
@@ -759,6 +814,65 @@ private suspend fun KoinApplication.answersAt(url: String) {
 private suspend fun KoinApplication.isRefused() = koin.get<AuthSession>().clearSessionCredentials()
 
 private fun KoinApplication.state() = koin.get<AuthSession>().authState.value
+
+/** Waits until the book with the stories and its chapters are here. */
+private suspend fun KoinApplication.awaitStories() {
+    val chapters = koin.get<ListenUpDatabase>().chapterDao()
+    withTimeout(15.seconds) { while (chapters.getChaptersForBook(TALES).size < 2) delay(20.milliseconds) }
+}
+
+/** Puts both stories in a reading order of [series], on the server too. Returns the first one's entry. */
+private suspend fun KoinApplication.ordersStories(series: SeriesId): ReadingOrderEntryId {
+    awaitStories()
+    val orders = koin.get<ReadingOrderRepository>()
+    val order = orders.create(series, "By winter").shouldBeInstanceOf<AppResult.Success<ReadingOrderId>>().data
+    val stories =
+        ["Story One", "Story Two"].mapIndexed { index, title ->
+            val only = ReadingOrderPartChapter(number = index + 1, title = title, startMs = index * BOOK_MS / 2)
+            ReadingOrderPart(TALES, name = title, first = only, last = only)
+        }
+    orders.addParts(order, stories).shouldBeInstanceOf<AppResult.Success<*>>()
+    val edits = koin.get<ListenUpDatabase>().pendingOperationV2Dao()
+    withTimeout(15.seconds) { while (edits.countDispatchable() > 0) delay(20.milliseconds) }
+    return orders
+        .observeReadingOrders()
+        .first()
+        .orders
+        .single()
+        .entries
+        .first()
+        .id
+}
+
+/** The player gets to the end of the first story, the entry [story]. */
+private suspend fun KoinApplication.hearsToTheEnd(story: ReadingOrderEntryId) {
+    val end =
+        PlaybackUpdate.PeriodicUpdate(
+            positionMs = BOOK_MS / 2 - 1,
+            speed = 1f,
+            readingOrderEntryId = story.value,
+            reachesPartEnd = true,
+        )
+    koin.get<ProgressTracker>().places.save(TALES, end) shouldBe AppResult.Success(Unit)
+}
+
+/** "Yes, I've finished the whole book", on the page a story ends on, where it can still be taken back. */
+private fun KoinApplication.holdsFinishedByParts() {
+    val finish = PlaybackUpdate.FinishedByParts(System.currentTimeMillis())
+    koin.get<ProgressTracker>().run { heldFinish.hold(TALES) { places.save(TALES, finish) shouldBe AppResult.Success(Unit) } }
+}
+
+/** The stories marked as finished on this device, whoever they are for. */
+private suspend fun KoinApplication.storiesHeard(): List<ReadingOrderEntryId> =
+    koin
+        .get<ListenUpDatabase>()
+        .readingOrderPartMarkDao()
+        .observeLive()
+        .first()
+        .map { ReadingOrderEntryId(it.entryId) }
+
+private suspend fun KoinApplication.place(book: BookId): PlaybackPositionEntity? =
+    koin.get<ListenUpDatabase>().playbackPositionDao().get(book)
 
 /** Anna's PIN is 1111, and Ben, whose home this returns, has 2222 and a shelf. The list shows. */
 private suspend fun OneApp.annaAndBenOn(url: String): ProfileHome {

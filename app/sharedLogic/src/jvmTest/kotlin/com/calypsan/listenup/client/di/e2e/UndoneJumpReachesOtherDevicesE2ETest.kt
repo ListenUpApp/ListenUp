@@ -32,7 +32,6 @@ import org.koin.core.KoinApplication
 import org.koin.core.qualifier.named
 
 private val book = BookId("open-road")
-private const val BOOK_MS = 3_600_000L
 private const val FINISHED_AT_PLACE = 3_500_000L
 private const val JUMPED_TO = 1_200_000L
 

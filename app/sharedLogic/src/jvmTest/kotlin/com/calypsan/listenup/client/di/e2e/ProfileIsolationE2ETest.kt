@@ -64,8 +64,6 @@ import kotlinx.coroutines.job
 private const val SECRET = "secret-book"
 private const val SHARED = "shared-book"
 
-/** As long as [ProfileServer] makes its books. */
-private const val BOOK_MS = 3_600_000L
 private const val ANNAS_PLACE = 600_000L
 private const val BENS_PLACE = 1_800_000L
 private const val JUMPED_TO = 1_200_000L
