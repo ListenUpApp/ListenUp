@@ -1149,6 +1149,11 @@ jobs:
             -destination "platform=tvOS Simulator,id=${{ steps.sim.outputs.device }}" \
             -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm-packages"
 
+      # The daemon may hold 8 of the Mac's 16 GB, and the tests don't need it. In one run they stood still beside it,
+      # and so did the steps after them.
+      - name: Stop the Gradle daemon
+        run: ./gradlew --stop
+
       # A simulator can hang while it starts, and xcodebuild waits for it without a limit: one run
       # stood still for 32 minutes, another until the job ran out of time.
       - name: Wait for the Apple TV simulator
