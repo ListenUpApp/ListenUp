@@ -1,5 +1,8 @@
 package com.calypsan.listenup.client.features.tv
 
+import androidx.compose.ui.test.KeyInjectionScope
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.input.key.Key
@@ -54,6 +57,8 @@ class TvHomeScreenTest {
     private val full = books(started.map { it.bookId })
     private var content by mutableStateOf<TvHomeContent>(full)
     private var isPlaying by mutableStateOf(true)
+    private var isListening by mutableStateOf(true)
+    private lateinit var focus: FocusManager
 
     private fun books(
         ids: List<String>,
@@ -74,12 +79,14 @@ class TvHomeScreenTest {
     private fun show(first: TvHomeContent = full) {
         content = first
         composeRule.setContent {
+            focus = LocalFocusManager.current
             CompositionLocalProvider(LocalInputModeManager provides RemoteKeys) {
                 RoomTheme {
                     TvHomeScreen(
                         content = content,
                         person = TvPerson("me", "Ines Varga"),
                         isPlaying = isPlaying,
+                        isListening = isListening,
                         actions = actions(),
                     )
                 }
@@ -311,22 +318,81 @@ class TvHomeScreenTest {
         calls shouldContainExactly ["play story entry-in-low-water of Low Water", "open x"]
     }
 
-    @Test
-    fun `the Play key plays the story in focus, and is the player's own on any other card or while something plays`() {
+    private fun showStory() {
         val story = upNextCard(title = "Low Water", story = "The Ferryman's Bell")
         show(tvHomeContent(sources(homeReady(HomeSlot.Absent, [readyItem("a")], upNext = [story]))))
-        press("Down", "Play")
-        calls shouldContainExactly []
-        // What plays is paused as the key goes down, so it is over before the key comes up.
-        composeRule.onNode(isRoot()).performKeyInput { keyDown(Key.MediaPlayPause) }
+        press("Down")
+        assertOn("The Ferryman's Bell")
+    }
+
+    private fun rests() {
         isPlaying = false
+        isListening = false
         composeRule.waitForIdle()
-        composeRule.onNode(isRoot()).performKeyInput { keyUp(Key.MediaPlayPause) }
+    }
+
+    private fun playKey(gesture: KeyInjectionScope.() -> Unit) {
+        composeRule.onNode(isRoot()).performKeyInput(gesture)
         composeRule.waitForIdle()
+    }
+
+    @Test
+    fun `the Play key plays the story in focus, and is the player's own on any other card or while something plays`() {
+        showStory()
+        press("Play")
         calls shouldContainExactly []
+        rests()
         press("Play")
         calls shouldContainExactly ["play story entry-of-ultimate of Low Water"]
         press("Up", "Play")
         calls shouldContainExactly ["play story entry-of-ultimate of Low Water"]
     }
+
+    @Test
+    fun `a Play key that pauses what plays starts no story, however long it is held`() {
+        showStory()
+        playKey { keyDown(Key.MediaPlayPause) }
+        // The player pauses as the key goes down.
+        rests()
+        playKey { advanceEventTime(HELD_MS) }
+        playKey { keyUp(Key.MediaPlayPause) }
+        calls shouldContainExactly []
+    }
+
+    @Test
+    fun `a Play key held on a story plays it once`() {
+        showStory()
+        rests()
+        playKey { keyDown(Key.MediaPlayPause) }
+        playKey { advanceEventTime(HELD_MS) }
+        calls shouldContainExactly []
+        playKey { keyUp(Key.MediaPlayPause) }
+        calls shouldContainExactly ["play story entry-of-ultimate of Low Water"]
+    }
+
+    @Test
+    fun `a Play key let go of elsewhere leaves nothing behind for the next press`() {
+        showStory()
+        rests()
+        playKey { keyDown(Key.MediaPlayPause) }
+        composeRule.runOnIdle { focus.clearFocus(force = true) }
+        playKey { keyUp(Key.MediaPlayPause) }
+        isListening = true
+        press("Down")
+        assertOn("The Ferryman's Bell")
+        press("Play")
+        calls shouldContainExactly []
+    }
+
+    @Test
+    fun `while another book buffers the Play key is the player's own`() {
+        showStory()
+        isPlaying = false
+        composeRule.waitForIdle()
+        press("Play")
+        calls shouldContainExactly []
+    }
 }
+
+/** Long enough for a key to go down again several times. */
+private const val HELD_MS = 800L

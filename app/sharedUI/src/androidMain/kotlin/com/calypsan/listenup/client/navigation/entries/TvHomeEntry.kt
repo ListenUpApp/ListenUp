@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.navigation.entries
 
+import com.calypsan.listenup.client.features.tv.isListening
 import com.calypsan.listenup.client.features.tv.TvLostPlacePanel
 import com.calypsan.listenup.client.features.tv.rememberTvStoryStarter
 import androidx.activity.compose.LocalActivity
@@ -137,6 +138,7 @@ private fun TvHomeEntry(
                     TvPerson(it.id.value, name ?: it.displayName)
                 },
             isPlaying = isPlaying,
+            isListening = book?.run { phase.isListening } == true,
             isCovered = (isPlayerOpen && book != null) || stories.question != null,
             hasMicrophone = hasMicrophone,
             actions =

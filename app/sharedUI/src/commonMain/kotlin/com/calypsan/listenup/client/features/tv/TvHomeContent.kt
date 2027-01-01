@@ -170,6 +170,12 @@ internal val PlayerPhase.isOver: Boolean
         this == PlayerPhase.Finished ||
             (this is PlayerPhase.Unavailable && reason is PlaybackError.NoLongerAvailable)
 
+/** Audio is playing, or is about to again by itself. */
+internal val PlayerPhase.isListening: Boolean
+    get() =
+        this == PlayerPhase.Playing || this == PlayerPhase.Buffering || this == PlayerPhase.Reconnecting ||
+            this == PlayerPhase.SleepFading
+
 /** Whether the player has [bookId]. */
 internal fun TvLoadedBook?.holds(bookId: String): Boolean = this != null && book.id == bookId
 

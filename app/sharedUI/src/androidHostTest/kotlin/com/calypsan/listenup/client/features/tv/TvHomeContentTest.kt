@@ -118,6 +118,13 @@ class TvHomeContentTest :
             }
         }
 
+        test("a book that buffers is listened to as much as one that plays") {
+            listOf(PlayerPhase.Playing, PlayerPhase.Buffering, PlayerPhase.Reconnecting, PlayerPhase.SleepFading).forEach {
+                it.isListening shouldBe true
+            }
+            listOf(PlayerPhase.Paused, PlayerPhase.Restored, PlayerPhase.Finished).forEach { it.isListening shouldBe false }
+        }
+
         test("without the server a book needs a connection, unless it still plays") {
             val home = homeReady(HomeSlot.Absent, inProgress, connectivity = HomeConnectivity.ServerUnreachable)
             val content = books(sources(home, loaded = loaded("a", isPlaying = true)))

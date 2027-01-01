@@ -73,6 +73,7 @@ class TvBannerTest {
             content = home,
             person = TvPerson("me", "Ines Varga"),
             isPlaying = false,
+            isListening = false,
             actions =
                 TvHomeActions(
                     search = { calls += "search" },

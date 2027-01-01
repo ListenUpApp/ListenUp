@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.rest
 
+import com.calypsan.listenup.client.features.tv.isListening
 import android.graphics.BitmapFactory
 import androidx.core.graphics.blue
 import com.calypsan.listenup.core.IODispatcher
@@ -117,12 +118,6 @@ private fun WallBook.toRestingCover() =
 /** What is left of [part], or else of the book. */
 private fun PlayerProgress.leftToTheMinute(part: PlayingPart?): Duration =
     (part?.leftMs(bookPositionMs) ?: bookRemainingMs).milliseconds.inWholeMinutes.minutes
-
-/** Audio is playing, or is about to again by itself. */
-private val PlayerPhase.isListening: Boolean
-    get() =
-        this == PlayerPhase.Playing || this == PlayerPhase.Buffering || this == PlayerPhase.Reconnecting ||
-            this == PlayerPhase.SleepFading
 
 private const val LAST_MINUTE_MS = 60_000L
 

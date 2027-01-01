@@ -361,6 +361,7 @@ private fun HomePage(home: HomeUiState.Ready) {
             ),
         person = TvPerson("me", "Ines Varga"),
         isPlaying = false,
+        isListening = false,
         actions =
             TvHomeActions(
                 search = {},

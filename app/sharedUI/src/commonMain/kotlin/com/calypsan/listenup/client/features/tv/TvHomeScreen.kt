@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.tv
 
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -127,6 +128,7 @@ internal data class TvHomeActions(
  * Home on a television: what was being listened to, large and already in focus, and a few rows of books under it.
  * No menu stands at the side, for there are only three other places to go and they are at the top.
  *
+ * @param isListening Whether something plays or is about to again by itself: then the play keys are the player's.
  * @param hasMicrophone Whether search can be spoken to, which the search bar then shows.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -135,6 +137,7 @@ internal fun TvHomeScreen(
     content: TvHomeContent,
     person: TvPerson?,
     isPlaying: Boolean,
+    isListening: Boolean,
     actions: TvHomeActions,
     isCovered: Boolean = false,
     hasMicrophone: Boolean = false,
@@ -180,7 +183,7 @@ internal fun TvHomeScreen(
                             if (event.key in Arrows) hasMoved = true
                             false
                         }.onPlayKey(
-                            story = { if (isPlaying) null else content.storyAt(places) },
+                            story = { if (isListening) null else content.storyAt(places) },
                             play = actions.rows.playPart,
                         ).then(if (isFaceOpen || isCovered) Modifier.clearAndSetSemantics {} else Modifier)
                         .verticalScroll(scroll)
@@ -219,8 +222,8 @@ internal val Arrows = setOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLef
 private val PlayKeys = setOf(Key.MediaPlayPause, Key.MediaPlay)
 
 /**
- * Gives the play keys to [play] when [story] has one as they go down. It plays as they come up again: held, they go
- * down many times. Any other press is left to the player, which pauses on the way down, when [story] is asked already.
+ * Gives a press of the play keys to [play] when [story] has one as it begins, and plays that as the key comes up. Any
+ * other press is the player's to the end: it pauses on the way down, and a key that is held goes down again and again.
  */
 @Composable
 private fun Modifier.onPlayKey(
@@ -228,10 +231,11 @@ private fun Modifier.onPlayKey(
     play: (entryId: String, bookTitle: String) -> Unit,
 ): Modifier {
     var pressed by remember { mutableStateOf<Pair<String, String>?>(null) }
-    return onKeyEvent { event ->
+    // The key may come up where this page doesn't hear of it.
+    return onFocusChanged { if (!it.hasFocus) pressed = null }.onKeyEvent { event ->
         if (event.key !in PlayKeys) return@onKeyEvent false
         if (event.type == KeyEventType.KeyDown) {
-            pressed = story()
+            if (!event.isRepeat) pressed = story()
             pressed != null
         } else {
             val released = pressed
