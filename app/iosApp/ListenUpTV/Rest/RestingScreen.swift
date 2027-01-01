@@ -1,70 +1,218 @@
-import Nuke
 import SwiftUI
 
-/// Mostly black: the book that plays, or else covers of the open library, or else only the mark. Never at one place for
-/// long, and never bright.
+/// Nobody has touched the remote for a while: the book that plays crosses the screen over covers of the library, or
+/// covers of the open library come and go, or else only the mark. Never at one place for long, and never bright.
 struct RestingScreen: View {
-    @State private var isShown = false
-    @State private var began = Date.now
-    /// Once the sleep timer has paused the book, somebody is asleep: nothing shows until they are awake again.
-    @State private var isAsleep = false
+    @State private var stage = RestStage()
 
     var body: some View {
         ZStack {
             Color.black
-            if TelevisionPlayer.isListening {
-                let player = TelevisionPlayer.current
-                Wandering(began: began) { DimBook(player: player) }
-                    .onChange(of: PlayerWords.isLastMinute(player.observer), initial: true) { _, isLast in
-                        isAsleep = isLast
-                    }
-            } else if isAsleep {
-                EmptyView()
-            } else if ScreenRest.shared.covers.isEmpty {
-                Wandering(began: began) { DimMark(began: began) }
+            switch stage.shown {
+            case .book:
+                if let pictures = stage.pictures, let words = stage.words {
+                    RestingPlayer(pictures: pictures, words: words, stage: stage)
+                }
+            case .dark: EmptyView()
+            case .library: Library(began: stage.began)
+            }
+            if stage.isCurtainMoving {
+                TimelineView(.animation) { time in
+                    Color.black.opacity(stage.curtain.at(stage.seconds(at: time.date)))
+                }
             } else {
-                PassingCovers(covers: ScreenRest.shared.covers, began: began)
+                Color.black.opacity(stage.curtain.to)
             }
         }
-        .opacity(isShown ? 1 : 0)
         .ignoresSafeArea()
-        .background(.black)
-        .onAppear { withAnimation(.easeInOut(duration: 3)) { isShown = true } }
+        .task(id: next) { await stage.go(to: next) }
+        .task(id: isListening) { await stage.follow(isListening: isListening) }
+        .onChange(of: isLastMinute, initial: true) { stage.hear(isListening: isListening, isLastMinute: isLastMinute) }
+        .onChange(of: isListening) { stage.hear(isListening: isListening, isLastMinute: isLastMinute) }
+        .onChange(of: words, initial: true) { _, words in stage.say(words) }
+        .onAppear { ScreenRest.shared.letGoOfPictures() }
+        // It would speak over the book.
         .accessibilityHidden(true)
+    }
+
+    private var player: TelevisionPlayer? { TelevisionPlayer.holdingBook }
+    private var isListening: Bool { player != nil && TelevisionPlayer.isListening }
+    private var isLastMinute: Bool { player.map { PlayerWords.isLastMinute($0.observer) } ?? false }
+
+    private var next: RestStage.Showing {
+        guard let player, isListening || (stage.stays && !stage.isAsleep) else {
+            return stage.isAsleep && !isListening ? .dark : .library
+        }
+        return .book(player.observer.loadedBook)
+    }
+
+    private var words: RestWords? { player.map(RestWords.init) }
+}
+
+/// The words under the cover in front.
+struct RestWords: Equatable {
+    let bookId: String
+    let title: String
+    let author: String
+    /// "Chapter 12 · 6h 41m left", or what the book is about to do.
+    let place: String
+
+    init(_ player: TelevisionPlayer) {
+        let observer = player.observer
+        bookId = observer.currentBookId ?? ""
+        title = player.part.part?.name ?? observer.bookTitle
+        author = observer.authorName
+        let left = PlayerWords.left(player)
+        if !TelevisionPlayer.isListening {
+            place = [String(localized: "player.mini_paused"), left].joined(separator: " · ")
+        } else if PlayerWords.isLastMinute(observer) {
+            place = String(localized: "tv.sleep_pausing_soon")
+        } else {
+            place = [PlayerWords.chapter(observer), left].compactMap(\.self).joined(separator: " · ")
+        }
     }
 }
 
-/// Moves its content about the whole screen, or, for those who want things to hold still, fades it from place to place.
-private struct Wandering<Content: View>: View {
-    let began: Date
-    @ViewBuilder let content: Content
+/// What a resting screen shows, one picture at a time, and the dark between two. The next is made in that dark, so that
+/// only one is ever kept.
+@Observable
+final class RestStage {
+    enum Showing: Hashable {
+        case book(BookRow)
+        /// Once the sleep timer has paused the book, somebody is asleep: nothing shows until they are awake again.
+        case dark
+        case library
+    }
 
-    @Environment(\.accessibilityReduceMotion) private var reducesMotion
-    @State private var size: CGSize = .zero
+    /// How long one picture takes to go dark, and the next to come out of the dark.
+    private static let closesIn = 0.7
+    private static let opensIn = 0.9
+    /// How long a book that was paused from elsewhere stays, before the screen shows what it does when nothing plays.
+    private static let pausedStays = Duration.seconds(300)
 
-    var body: some View {
-        GeometryReader { room in
-            let across = room.size.width - size.width
-            let down = room.size.height - size.height
-            if reducesMotion {
-                FromPlaceToPlace { _, place in
-                    measured.offset(x: across * place.x, y: down * place.y)
-                }
-            } else {
-                TimelineView(.animation(minimumInterval: 1 / 30)) { time in
-                    let seconds = time.date.timeIntervalSince(began)
-                    measured.offset(
-                        x: RestRules.drifted(seconds * RestRules.driftAcross, room: across, start: 0.13),
-                        y: RestRules.drifted(seconds * RestRules.driftDown, room: down, start: 0.37)
-                    )
-                }
-            }
+    let began = Date.now
+    private(set) var shown: Showing
+    private(set) var pictures: RestingPictures?
+    private(set) var words: RestWords?
+    private(set) var curtain = RestFade(from: 0, to: 0)
+    private(set) var isCurtainMoving = false
+    private(set) var light = RestLight(mood: .playing)
+    private(set) var isAsleep = false
+    private(set) var stays: Bool
+
+    init() {
+        let made = ScreenRest.shared.pictures
+        pictures = made
+        stays = made != nil
+        if made != nil, let player = TelevisionPlayer.holdingBook {
+            shown = .book(player.observer.loadedBook)
+        } else {
+            shown = .library
         }
     }
 
-    private var measured: some View {
-        content.onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+    func seconds(at date: Date) -> Double { max(date.timeIntervalSince(began), 0) }
+
+    private var now: Double { seconds(at: .now) }
+
+    func go(to next: Showing) async {
+        if next != shown || !hasPictures(for: next) {
+            await moveCurtain(to: 1, lasts: Self.closesIn)
+            guard !Task.isCancelled else { return }
+            let before = pictures?.behind
+            pictures = nil
+            words = nil
+            shown = next
+            if case .book(let book) = next {
+                let painted = await RestingPainter.paint(book, before: before)
+                guard !Task.isCancelled else { return }
+                pictures = painted
+                words = TelevisionPlayer.holdingBook.map(RestWords.init)
+            }
+        }
+        if next == .dark {
+            // It has nothing to hide, and may have been stopped half way.
+            isCurtainMoving = false
+        } else {
+            await moveCurtain(to: 0, lasts: Self.opensIn)
+        }
     }
+
+    /// Stopped by the next that moves it, which goes on from where it is.
+    private func moveCurtain(to next: Double, lasts: Double) async {
+        curtain = curtain.turned(to: next, at: now, lasts: lasts)
+        isCurtainMoving = true
+        try? await Task.sleep(for: .seconds(lasts))
+        if !Task.isCancelled { isCurtainMoving = false }
+    }
+
+    private func hasPictures(for next: Showing) -> Bool {
+        guard case .book(let book) = next else { return true }
+        return pictures?.bookId == book.id
+    }
+
+    func follow(isListening: Bool) async {
+        if !isListening { try? await Task.sleep(for: Self.pausedStays) }
+        if !Task.isCancelled { stays = isListening }
+    }
+
+    func hear(isListening: Bool, isLastMinute: Bool) {
+        if isListening { isAsleep = isLastMinute }
+        let mood: RestMood = !isListening ? .paused : isLastMinute ? .lastMinute : .playing
+        // Whoever fell asleep sees it stay dark as the book pauses.
+        if isListening || !isAsleep { light = light.turned(to: mood, at: now) }
+    }
+
+    /// The book on the stage goes with its own words, not with those of the one that comes after it.
+    func say(_ next: RestWords?) {
+        guard let next, next.bookId == pictures?.bookId else { return }
+        words = next
+    }
+}
+
+/// What shows while nothing plays.
+private struct Library: View {
+    let began: Date
+
+    var body: some View {
+        if ScreenRest.shared.covers.isEmpty {
+            WanderingMark(began: began)
+        } else {
+            PassingCovers(covers: ScreenRest.shared.covers, began: began)
+        }
+    }
+}
+
+/// The mark, crossing the whole screen, or, for those who want things to hold still, fading from place to place.
+private struct WanderingMark: View {
+    let began: Date
+
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    private static let size = CGSize(width: 160, height: 150)
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            if reducesMotion {
+                FromPlaceToPlace { turn, _ in
+                    mark.offset(RestMotion.frontStill(turn: turn, size: Self.size))
+                }
+            } else {
+                TimelineView(.animation) { time in
+                    mark.offset(RestMotion.front(at: time.date.timeIntervalSince(began), size: Self.size))
+                }
+            }
+        }
+        .frame(width: RestMotion.screen.width, height: RestMotion.screen.height, alignment: .topLeading)
+        .environment(\.layoutDirection, .leftToRight)
+    }
+
+    private var mark: some View {
+        DimMark(began: began).frame(width: Self.size.width, height: Self.size.height)
+    }
+}
+
+extension View {
+    func offset(_ place: CGPoint) -> some View { offset(x: place.x, y: place.y) }
 }
 
 /// Stands still for half a minute, fades, and comes back somewhere else.
@@ -86,29 +234,6 @@ private struct FromPlaceToPlace<Content: View>: View {
                     turn += 1
                 }
             }
-    }
-}
-
-private struct DimBook: View {
-    let player: TelevisionPlayer
-
-    var body: some View {
-        let observer = player.observer
-        let isLast = PlayerWords.isLastMinute(observer)
-        VStack(alignment: .leading, spacing: Spacing.xs) {
-            DimCover(book: observer.loadedBook, size: 260)
-            Text(player.part.part?.name ?? observer.bookTitle)
-                .font(.headline)
-                .lineLimit(2)
-                .foregroundStyle(Color(white: 0.5))
-                .padding(.top, Spacing.m)
-            Text(isLast ? String(localized: "tv.sleep_pausing_soon") : PlayerWords.left(player))
-                .font(.callout)
-                .foregroundStyle(Color(white: 0.44))
-        }
-        .frame(width: 420, alignment: .leading)
-        .opacity(isLast ? 0.5 : 1)
-        .animation(.linear(duration: 50), value: isLast)
     }
 }
 
@@ -148,7 +273,7 @@ private struct PassingCovers: View {
                     cover(turn).offset(x: across * place.x, y: down * place.y)
                 }
             } else {
-                TimelineView(.animation(minimumInterval: 1 / 30)) { time in
+                TimelineView(.animation) { time in
                     ZStack(alignment: .topLeading) {
                         ForEach(RestRules.passing(at: time.date.timeIntervalSince(began))) { passing in
                             cover(passing.number)

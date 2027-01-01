@@ -22,6 +22,14 @@ import com.calypsan.listenup.client.presentation.player.PlayerProgress
 import com.calypsan.listenup.client.presentation.player.PlayingPartViewModel
 import com.calypsan.listenup.client.presentation.player.PlayerUiState
 import com.calypsan.listenup.client.presentation.player.PlayerViewModel
+import com.calypsan.listenup.client.domain.repository.ImageRepository
+import com.calypsan.listenup.client.domain.repository.LibraryWallRepository
+import com.calypsan.listenup.client.domain.repository.WallBook
+import com.calypsan.listenup.client.domain.repository.drawOrEmpty
+import com.calypsan.listenup.client.features.nowplaying.authorLine
+import com.calypsan.listenup.client.features.nowplaying.chapterName
+import com.calypsan.listenup.core.BookId
+import org.koin.compose.koinInject
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
@@ -35,27 +43,44 @@ internal fun ProvideScreenRest(
     val context = LocalContext.current.applicationContext
     val isTelevision = remember(context) { DeviceContextProvider(context).detect().isLeanback }
     CompositionLocalProvider(LocalScreenRest provides rest.takeIf { isTelevision }, content = content)
-    if (isTelevision) ListenUpTheme(darkTheme = true, dynamicColor = false) { ScreenRestHost(rest, ::lightOfCover) }
+    if (isTelevision) {
+        val painter = remember(context, rest) { CoverPainter(context) { rest.library } }
+        ListenUpTheme(darkTheme = true, dynamicColor = false) { ScreenRestHost(rest, painter, ::lightOfCover) }
+    }
 }
 
-/** Tells a resting screen which book plays, or which part of one. */
+/** Tells a resting screen which book is in the player, or which part of one, and where the covers behind it come from. */
 @Composable
 internal fun RestOverPlayingBook(
     viewModel: PlayerViewModel,
     parts: PlayingPartViewModel,
+    wall: LibraryWallRepository = koinInject(),
+    images: ImageRepository = koinInject(),
 ) {
     val rest = LocalScreenRest.current ?: return
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val playing = (state as? PlayerUiState.Loaded)?.takeIf { it.phase.isListening }?.book
+    val loaded = (state as? PlayerUiState.Loaded)?.takeIf { it.phase.isListening || it.phase == PlayerPhase.Paused }
+    val playing = loaded?.book
+    val chapter = loaded?.chapterName
+    val isPlaying = loaded != null && loaded.phase.isListening
     val partState by parts.uiState.collectAsStateWithLifecycle()
     val part = partState.part?.takeIf { it.bookId.value == playing?.id }
-    DisposableEffect(rest) { onDispose { rest.covers = [] } }
-    DisposableEffect(rest, playing, part) {
+    DisposableEffect(rest, wall, images) {
+        rest.library = OpenLibrary(wall, images)
+        onDispose {
+            rest.covers = []
+            rest.library = null
+        }
+    }
+    DisposableEffect(rest, playing, part, chapter, isPlaying) {
         rest.book =
             playing?.let { book ->
                 RestingBook(
                     id = book.id,
                     title = book.title,
+                    author = book.authorLine,
+                    chapter = chapter,
+                    isPlaying = isPlaying,
                     part = part?.name,
                     coverPath = book.coverPath,
                     coverHash = book.coverHash,
@@ -66,6 +91,28 @@ internal fun RestOverPlayingBook(
         onDispose { rest.book = null }
     }
 }
+
+private class OpenLibrary(
+    private val wall: LibraryWallRepository,
+    private val images: ImageRepository,
+) : RestingLibrary {
+    override suspend fun drawWall(playingBookId: String): List<RestingCover> =
+        wall.drawOrEmpty(BookId(playingBookId)).map { it.toRestingCover() }
+
+    override suspend fun fetchCover(bookId: String): String? {
+        val id = BookId(bookId)
+        return if (images.awaitBookCoverCached(id)) images.getBookCoverPath(id) else null
+    }
+}
+
+private fun WallBook.toRestingCover() =
+    RestingCover(
+        bookId = id,
+        title = title,
+        coverPath = coverPath,
+        coverHash = coverHash,
+        author = authorName.orEmpty(),
+    )
 
 /** What is left of [part], or else of the book. */
 private fun PlayerProgress.leftToTheMinute(part: PlayingPart?): Duration =
