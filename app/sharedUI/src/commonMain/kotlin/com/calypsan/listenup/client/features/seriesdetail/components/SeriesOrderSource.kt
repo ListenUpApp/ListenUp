@@ -118,6 +118,11 @@ private fun ownOrderLine(
                 bookCountLabel(booksInOrder)
             }
 
+            // All it holds is from outside the series.
+            booksInOrder == 0 -> {
+                bookCountLabel(list.totalBooks)
+            }
+
             else -> {
                 stringResource(Res.string.series_order_books_on_page, booksInOrder, state.books.size)
             }

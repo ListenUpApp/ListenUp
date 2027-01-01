@@ -88,6 +88,13 @@ struct SeriesOrderPageTests {
         #expect(page(Fixture.following(parts)).ownOrderLine == "By Simon · 1 of 4 books")
     }
 
+    @Test func anOrderOfOnlyABookFromOutsideTheSeriesSaysItHasOne() {
+        let outside = Fixture.numbered(
+            rows: [Fixture.row(1, libraryBook("nt", title: "Night Tales"))], total: 1, notInOrder: Fixture.books
+        )
+        #expect(page(Fixture.following(outside)).ownOrderLine == "By Simon · 1 book")
+    }
+
     /// The narrow line under a title wraps after a dot, never before one or inside "Book 2".
     @Test func aRowsDetailWrapsOnlyAfterADot() {
         #expect(

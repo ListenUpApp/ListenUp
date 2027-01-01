@@ -64,10 +64,12 @@ enum SeriesOrderText {
     /// "Following on Cosmere"
     static func followingOn(_ seriesName: String) -> String { String(localized: .seriesOrderFollowingOn(seriesName)) }
 
-    /// "By Simon · 12 of 23 books", "By Simon · 12 books" when it holds them all, or that it holds none yet.
-    static func ownOrderLine(makerName: String?, booksInOrder: Int, booksOnPage: Int) -> String {
+    /// "By Simon · 12 of 23 books", "By Simon · 12 books" when it holds them all, or that it holds none yet. An order
+    /// of only books from outside the series says how many of its `total` those are.
+    static func ownOrderLine(makerName: String?, booksInOrder: Int, booksOnPage: Int, total: Int) -> String {
         let coverage = switch booksInOrder {
-        case 0: String(localized: "series.order_empty")
+        case 0 where total == 0: String(localized: "series.order_empty")
+        case 0: SeriesHierarchyText.books(total)
         case booksOnPage: SeriesHierarchyText.books(booksInOrder)
         default:
             String(format: String(localized: "series.order_books_on_page"), Int32(booksInOrder), Int32(booksOnPage))

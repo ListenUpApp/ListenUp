@@ -227,7 +227,8 @@ struct SeriesOrderPage: Hashable {
         return SeriesOrderText.ownOrderLine(
             makerName: numbered.makerName,
             booksInOrder: booksInOrder,
-            booksOnPage: bookCount
+            booksOnPage: bookCount,
+            total: numbered.total
         )
     }
 

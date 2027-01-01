@@ -27,6 +27,7 @@ import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderList
 import com.calypsan.listenup.client.testing.AtFontScale
 import com.calypsan.listenup.client.testing.assertNotClipped
 import com.calypsan.listenup.client.testing.assertTouchTargetAtLeast
+import com.calypsan.listenup.core.BookId
 import io.kotest.matchers.collections.shouldBeSorted
 import io.kotest.matchers.shouldBe
 import org.junit.Rule
@@ -302,6 +303,23 @@ class SeriesOrderedBooksTest {
         render(CosmereOrders.withList { copy(notInOrder = []) })
 
         composeRule.onNodeWithText("Not in this order").assertDoesNotExist()
+    }
+
+    @Test
+    fun `an order that holds only a story says it has the one book`() {
+        val page = CosmereOrders.ultimate
+        val story = CosmereOrders.story(1, "The Lost Chapter", Cosmere.warbreaker, chapters = null)
+        render(CosmereOrders.withList { copy(rows = [story], total = 1, totalBooks = 1, notInOrder = page.books) })
+        composeRule.onNodeWithText("By Simon · 1 of ${page.books.size} books").assertExists()
+    }
+
+    @Test
+    fun `an order that holds only a story from outside the series says it has the one book`() {
+        val page = CosmereOrders.ultimate
+        val outside = Cosmere.warbreaker.copy(id = BookId("outside"), title = "Night Tales")
+        val story = CosmereOrders.story(1, "The Lost Chapter", outside, chapters = null)
+        render(CosmereOrders.withList { copy(rows = [story], total = 1, totalBooks = 1, notInOrder = page.books) })
+        composeRule.onNodeWithText("By Simon · 1 book").assertExists()
     }
 
     @Test

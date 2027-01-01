@@ -68,7 +68,12 @@ internal fun ownOrderLine(
     val coverage =
         when {
             list.rows.isEmpty() -> EMPTY_ORDER
+
             booksInOrder == state.books.size -> seriesBookCount(booksInOrder)
+
+            // All it holds is from outside the series.
+            booksInOrder == 0 -> seriesBookCount(list.totalBooks)
+
             else -> "$booksInOrder of ${state.books.size} books"
         }
     return facts(

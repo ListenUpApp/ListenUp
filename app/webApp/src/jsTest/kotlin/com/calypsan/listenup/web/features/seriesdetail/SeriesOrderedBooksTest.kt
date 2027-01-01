@@ -3,6 +3,7 @@ package com.calypsan.listenup.web.features.seriesdetail
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.calypsan.listenup.client.domain.model.BookListItem
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesCrumb
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderChoiceUi
@@ -181,6 +182,20 @@ class SeriesOrderedBooksTest :
         test("the page's own order says who made it and how much of the page it covers") {
             page(CosmereOrders.ultimate()).source() shouldBe "By Simon · 4 of 5 books"
             page(CosmereOrders.ultimate().withNumbered { copy(notInOrder = []) }).source() shouldBe "By Simon · 5 books"
+        }
+
+        test("an order that holds only one book, of the series or from outside it, says so") {
+            val page = CosmereOrders.ultimate()
+
+            fun sourceOfOnly(book: BookListItem) =
+                page(
+                    page.withNumbered {
+                        copy(rows = [rows[0].copy(book = book)], total = 1, totalBooks = 1, notInOrder = page.books)
+                    },
+                ).source()
+
+            sourceOfOnly(page.books[0]) shouldBe "By Simon · 1 of 5 books"
+            sourceOfOnly(page.books[0].copy(id = BookId("outside"))) shouldBe "By Simon · 1 book"
         }
 
         test("the page's own empty order says so, and lists nothing") {
