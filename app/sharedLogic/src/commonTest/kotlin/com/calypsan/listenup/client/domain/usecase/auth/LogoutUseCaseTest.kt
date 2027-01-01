@@ -33,10 +33,13 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 
 private class LogoutFixture {
     val authRepository: AuthRepository = mock()
@@ -190,6 +193,33 @@ class LogoutUseCaseTest :
                 currentTime shouldBe 3_000
                 verifySuspend { fixture.authSession.clearAuthTokens() }
                 verifySuspend { fixture.userRepository.clearUsers() }
+            }
+        }
+
+        for ([name, signOut] in [
+            "signing out" to suspend { useCase: LogoutUseCase -> useCase() },
+            "signing out on this device only" to suspend { useCase: LogoutUseCase -> useCase.logoutLocally() },
+        ]) {
+            test("$name goes on to its end when whoever asked goes away with the library") {
+                runTest {
+                    val fixture = createFixture()
+                    val useCase = fixture.build()
+                    lateinit var screen: Job
+                    var hasTokens = true
+                    everySuspend {
+                        fixture.libraryResetHelper.clearLibraryData(discardPendingOperations = true)
+                    } calls { screen.cancel() }
+                    everySuspend { fixture.authSession.clearAuthTokens() } calls {
+                        yield()
+                        hasTokens = false
+                    }
+
+                    screen = launch { signOut(useCase) }
+                    screen.join()
+
+                    hasTokens shouldBe false
+                    verifySuspend { fixture.userRepository.clearUsers() }
+                }
             }
         }
 

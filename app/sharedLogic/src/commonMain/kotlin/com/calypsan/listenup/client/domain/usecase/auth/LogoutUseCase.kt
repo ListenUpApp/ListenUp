@@ -14,6 +14,8 @@ import com.calypsan.listenup.client.playback.PlayerSession
 import com.calypsan.listenup.core.SecureStorageUnavailableException
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.seconds
 
@@ -96,36 +98,40 @@ open class LogoutUseCase(
      * now-unauthenticated endpoint (and could apply an in-flight firehose frame or drain an
      * outbox op after the rest of this sequence has already torn down) — then clear
      * every other piece of local state.
+     *
+     * Once begun it goes on to its end, even if whoever asked goes away with the library it empties. Stopped halfway
+     * it would leave them in an empty library, without their sign-in and with no way to the sign-in page.
      */
-    private suspend fun clearLocalState() {
-        // 1. Stop the engine first: no drains or firehose applies may run while the rest of
-        // this sequence tears down underneath them.
-        syncRepository.disconnect()
-        // 2. Drop every cached principal-bound RPC proxy / HttpClient so a re-login as a
-        // different user in the same process can't reuse the previous session's socket.
-        rpcCacheInvalidator.invalidateAll()
-        playbackStateProvider.clearPlayback()
-        // Close the loaded book: it stops the engine, cancels a sleep timer so none outlives the session, and
-        // clears the device-local key.
-        playerSession?.signOut()
-        turnAssistantsOff()
-        // The next person to sign in here has their own PIN, or none. A lapsed session never comes this way and keeps it.
-        profilePin.forgetOnThisDevice()
-        // 3. Clear library data, including any still-queued pending operations — a
-        // signed-out user's unsent edits are deliberately discarded, not carried into
-        // the next login (same or different user starts with a clean slate).
-        libraryResetHelper.clearLibraryData(discardPendingOperations = true)
-        // 4. Tokens die after the data they'd otherwise let a stray request re-fetch.
-        authSession.clearAuthTokens()
-        // 5. Sweep again, now that no token remains to open a connection with. Step 2 force-closes
-        // work in flight, and an idempotent read it closed retries at once on a FRESH connection —
-        // opened, until step 4, on this user's token. Nothing sweeps at login, so that connection
-        // would become the channel's live one and serve the next user. Anything opened from here on
-        // carries no identity.
-        rpcCacheInvalidator.invalidateAll()
-        // 6. Finally drop the cached user rows themselves.
-        userRepository.clearUsers()
-    }
+    private suspend fun clearLocalState() =
+        withContext(NonCancellable) {
+            // 1. Stop the engine first: no drains or firehose applies may run while the rest of
+            // this sequence tears down underneath them.
+            syncRepository.disconnect()
+            // 2. Drop every cached principal-bound RPC proxy / HttpClient so a re-login as a
+            // different user in the same process can't reuse the previous session's socket.
+            rpcCacheInvalidator.invalidateAll()
+            playbackStateProvider.clearPlayback()
+            // Close the loaded book: it stops the engine, cancels a sleep timer so none outlives the session, and
+            // clears the device-local key.
+            playerSession?.signOut()
+            turnAssistantsOff()
+            // The next person to sign in here has their own PIN, or none. A lapsed session never comes this way and keeps it.
+            profilePin.forgetOnThisDevice()
+            // 3. Clear library data, including any still-queued pending operations — a
+            // signed-out user's unsent edits are deliberately discarded, not carried into
+            // the next login (same or different user starts with a clean slate).
+            libraryResetHelper.clearLibraryData(discardPendingOperations = true)
+            // 4. Tokens die after the data they'd otherwise let a stray request re-fetch.
+            authSession.clearAuthTokens()
+            // 5. Sweep again, now that no token remains to open a connection with. Step 2 force-closes
+            // work in flight, and an idempotent read it closed retries at once on a FRESH connection —
+            // opened, until step 4, on this user's token. Nothing sweeps at login, so that connection
+            // would become the channel's live one and serve the next user. Anything opened from here on
+            // carries no identity.
+            rpcCacheInvalidator.invalidateAll()
+            // 6. Finally drop the cached user rows themselves.
+            userRepository.clearUsers()
+        }
 
     /** Whatever goes wrong with it is logged: it must not keep anyone from signing out. */
     private suspend fun sendWhatTheyMarked() {

@@ -510,6 +510,37 @@ class SharedDeviceE2ETest :
             }
         }
 
+        test("the last of two gets to the sign-in page with an edit the server refused, whether it answers or not") {
+            for (isAnswering in [true, false]) {
+                OneAddress().use { address ->
+                    address.answersWith(server.url)
+                    onSharedDevice(url = null) {
+                        val ben = annaAndBenOn(address.url)
+                        device.open(ProfileHome.Original, "1111") shouldBe DeviceAnswer.Done
+                        device.signOut() shouldBe DeviceAnswer.Done
+                        address.answersWith(null)
+                        device.open(ben, "2222") shouldBe DeviceAnswer.Done
+                        current.changeTagline("Written on a train")
+                        current.editsFailed(times = MAX_RETRYABLE_ATTEMPTS + 1)
+                        address.answersWith(server.url)
+                        showLibrary()
+                        current.connect()
+                        if (!isAnswering) address.freezes()
+                        val signOut = current.koin.get<SignOut>()
+
+                        signOut.start()
+                        signOut.step.first { it == SignOutStep.Asking }
+                        signOut.goAhead()
+
+                        withTimeout(SIGN_OUT_WAIT) { signOut.step.first { it == SignOutStep.Idle } }
+                        current.state().shouldBeInstanceOf<AuthState.NeedsLogin>()
+                        current.shelves() shouldBe []
+                        address.answersWith(server.url)
+                    }
+                }
+            }
+        }
+
         test("signing out sends what is waiting first, however long its next try would be, and asks nothing") {
             onSharedDevice(server.url) {
                 val ben = annaAndBenOn(server.url)
