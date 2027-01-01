@@ -187,15 +187,25 @@ internal class PlayerReadout(
             live?.takeIf { s is SessionStage.Engine && it.bookId == s.bookId }
         }.stateIn(scope, SharingStarted.Eagerly, null)
 
-    /** How the part that is loaded stands, by the engine's [playhead]. */
+    /**
+     * How the part that is loaded stands, by the engine's [playhead]. It still stands so when the engine lets go of the
+     * book, as Android's does when it has been silent for a while, until the part is loaded or picked again.
+     */
     val partStanding: StateFlow<PartStanding> =
-        combine(part, playhead, engine.phase) { part, live, phase ->
-            when {
-                part == null -> PartStanding.None
-                live != null && (part.isAtEnd(live.positionMs) || phase == EnginePhase.ENDED) -> PartStanding.Over
-                else -> PartStanding.UnderWay
+        combine(flow = part, flow2 = playhead, flow3 = engine.phase, flow4 = stage) { part, live, phase, stage ->
+            { before: PartStood ->
+                val standing =
+                    when {
+                        part == null -> PartStanding.None
+                        live != null && (part.isAtEnd(live.positionMs) || phase == EnginePhase.ENDED) -> PartStanding.Over
+                        live == null && part == before.part && stage !is SessionStage.Preparing -> before.standing
+                        else -> PartStanding.UnderWay
+                    }
+                PartStood(part, standing)
             }
-        }.stateIn(scope, SharingStarted.Eagerly, PartStanding.None)
+        }.scan(PartStood(part = null, standing = PartStanding.None)) { before, stands -> stands(before) }
+            .map { it.standing }
+            .stateIn(scope, SharingStarted.Eagerly, PartStanding.None)
 
     /** The loaded book's chapters: the engine's prepared list, or Room's before a prepare. */
     val chapters: StateFlow<List<Chapter>> =
@@ -313,6 +323,12 @@ private sealed interface EngineReport {
 private data class EngineHeld(
     val bookId: BookId?,
     val positionMs: Long?,
+)
+
+/** How [part] stood when something last changed. */
+private data class PartStood(
+    val part: PlayingPart?,
+    val standing: PartStanding,
 )
 
 /** Where this part starts with its book left at [saved]: there, when that was in this part, else at its beginning. */

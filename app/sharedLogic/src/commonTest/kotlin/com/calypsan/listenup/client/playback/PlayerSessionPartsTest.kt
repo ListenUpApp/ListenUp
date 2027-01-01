@@ -84,6 +84,47 @@ class PlayerSessionPartsTest :
             }
         }
 
+        context("an engine that lets go of its book") {
+            fun PartTest.letsGo() {
+                rig.engine.loadedBookId.value = null
+                rig.engine.phase.value = EnginePhase.IDLE
+                runCurrent()
+            }
+
+            test("leaves a part that has ended over, until it is played again") {
+                partTest {
+                    plays(secondTale, at = secondTale.stopMs)
+                    letsGo()
+                    rig.loaded.isEngineBound shouldBe false
+                    rig.loaded.phase shouldBe PlayerPhase.Finished
+
+                    rig.engine.preparedPositionMs = secondTale.startMs
+                    rig.session.playPause()
+                    runCurrent()
+                    rig.loaded.phase shouldBe PlayerPhase.Playing
+                }
+            }
+
+            test("leaves a part over only until it is picked again") {
+                partTest {
+                    plays(secondTale, at = secondTale.stopMs)
+                    letsGo()
+                    rig.nowMs = 1
+                    plays(secondTale, at = 150_000)
+                    letsGo()
+                    rig.loaded.phase shouldBe PlayerPhase.Restored
+                }
+            }
+
+            test("leaves a part that was paused to go on with") {
+                partTest {
+                    plays(secondTale, at = 150_000)
+                    letsGo()
+                    rig.loaded.phase shouldBe PlayerPhase.Restored
+                }
+            }
+        }
+
         context("a part ends once") {
             test("when it plays through, however late the player says so") {
                 partTest {
