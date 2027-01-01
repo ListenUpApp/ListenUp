@@ -329,8 +329,9 @@ internal class ReadingOrderServiceImpl(
 
     /**
      * The live order [id], when the caller may change it: ROOT/ADMIN always; its maker only while they
-     * still hold the permission (an admin turning it off keeps their orders, but freezes them). An order
-     * that is gone, or whose series is not live, is [ReadingOrderError.NotFound].
+     * still hold the permission (an admin turning it off keeps their orders, but freezes them), and without it
+     * they hear that, not that the order is someone else's. An order that is gone, or whose series is not live, is
+     * [ReadingOrderError.NotFound].
      */
     private suspend fun requireEditor(id: ReadingOrderId): EditGate {
         val caller = principal.current() ?: return EditGate.Denied(notFound(NO_PRINCIPAL))
@@ -338,10 +339,12 @@ internal class ReadingOrderServiceImpl(
             orders.findLive(id.value)?.takeIf { seriesIsLive(it.seriesId) }
                 ?: return EditGate.Denied(notFound("order=${id.value}"))
         if (caller.role.isAdmin()) return EditGate.Allowed(order, caller)
-        val isMakerWithPermission =
-            order.createdBy == caller.userId.value &&
-                principal.requirePermission(permissionPolicy, Permission.MAKE_READING_ORDERS) == null
-        if (!isMakerWithPermission) return EditGate.Denied(AppResult.Failure(ReadingOrderError.Forbidden()))
+        if (order.createdBy != caller.userId.value) {
+            return EditGate.Denied(AppResult.Failure(ReadingOrderError.Forbidden()))
+        }
+        principal
+            .requirePermission(permissionPolicy, Permission.MAKE_READING_ORDERS)
+            ?.let { return EditGate.Denied(AppResult.Failure(it)) }
         return EditGate.Allowed(order, caller)
     }
 

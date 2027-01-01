@@ -99,7 +99,7 @@ class ReadingOrderPermissionTest :
             }
         }
 
-        test("after the permission is revoked the maker gets Forbidden; an admin can still edit; followers keep following") {
+        test("after the permission is revoked the maker is told they lack it; an admin can still edit; followers keep following") {
             withSqlDatabase {
                 sql.seedTestLibraryAndFolder()
                 sql.seedTestUser("jess", canMakeReadingOrders = true)
@@ -113,7 +113,7 @@ class ReadingOrderPermissionTest :
 
                     sql.usersQueries.setCanMakeReadingOrders(can_make_reading_orders = 0L, id = "jess")
 
-                    deps.serviceAs("jess").renameReadingOrder(ro, "Still mine").shouldFailWith<ReadingOrderError.Forbidden>()
+                    deps.serviceAs("jess").renameReadingOrder(ro, "Still mine").shouldFailWith<AuthError.PermissionDenied>()
                     deps
                         .serviceAs("simon", UserRole.ADMIN)
                         .renameReadingOrder(ro, "Renamed by an admin")

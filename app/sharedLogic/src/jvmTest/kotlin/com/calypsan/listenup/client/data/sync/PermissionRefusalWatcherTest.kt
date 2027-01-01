@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.data.sync
 
 import com.calypsan.listenup.api.error.AppError
+import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.error.ReadingOrderError
 import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.test.fake.FakeUserRepository
@@ -16,9 +17,12 @@ import kotlinx.coroutines.launch
 class PermissionRefusalWatcherTest :
     FunSpec({
         test("an edit the reader may not make any more is told once, and what they may do is asked for again") {
-            watching(ReadingOrderError.Forbidden()) { refreshes, told ->
-                told shouldBe [ReadingOrderError.Forbidden()]
-                refreshes shouldBe 1
+            // The second is what older servers answer.
+            for (refusal in [AuthError.PermissionDenied(), ReadingOrderError.Forbidden()]) {
+                watching(refusal) { refreshes, told ->
+                    told shouldBe [refusal]
+                    refreshes shouldBe 1
+                }
             }
         }
 

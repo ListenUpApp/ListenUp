@@ -36,8 +36,8 @@ sealed interface ReadingOrderError : AppError {
     }
 
     /**
-     * The caller is neither an admin nor the order's maker, or is its maker but no longer holds the
-     * permission to make reading orders.
+     * The caller is neither an admin nor the order's maker. Servers of 0.9.24 and before also answer this to a maker
+     * who no longer holds the permission to make reading orders.
      */
     @Serializable
     @SerialName("ReadingOrderError.Forbidden")
