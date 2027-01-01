@@ -38,14 +38,18 @@ import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import kotlinx.datetime.TimeZone
 
@@ -176,6 +180,11 @@ internal suspend fun TestScope.withRig(
         rig.block()
     } finally {
         rig.session.close()
+        // Whoever closes the database next finds nobody still using it.
+        withContext(NonCancellable) {
+            rig.session.scope.coroutineContext.job
+                .cancelAndJoin()
+        }
     }
 }
 
