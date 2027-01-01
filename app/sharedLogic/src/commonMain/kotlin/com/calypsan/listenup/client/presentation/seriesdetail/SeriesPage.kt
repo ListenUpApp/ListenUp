@@ -261,6 +261,7 @@ private fun ShownOrder.listing(
                 fullOrderOn = lineage.crumbAbove(order.seriesId),
                 notInOrder = books.filterNot { it.isWhollyIn(placesByBook[it.id].orEmpty()) },
                 isNotInOrderCollapsed = rows.isNotEmpty(),
+                totalBooks = totalBooks,
             )
         }
     }

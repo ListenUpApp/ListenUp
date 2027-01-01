@@ -79,6 +79,15 @@ struct SeriesOrderPageTests {
         #expect(page(Fixture.following(whole)).ownOrderLine == "By Simon · 4 books")
     }
 
+    /// A book the order has only some parts of is listed below as well, and is one of the order's books.
+    @Test func aBookInPartsIsOneOfTheOrdersBooks() {
+        let parts = Fixture.numbered(
+            rows: [Fixture.row(1, Fixture.warbreaker), Fixture.row(2, Fixture.warbreaker)], total: 1,
+            notInOrder: Fixture.books
+        )
+        #expect(page(Fixture.following(parts)).ownOrderLine == "By Simon · 1 of 4 books")
+    }
+
     /// The narrow line under a title wraps after a dot, never before one or inside "Book 2".
     @Test func aRowsDetailWrapsOnlyAfterADot() {
         #expect(

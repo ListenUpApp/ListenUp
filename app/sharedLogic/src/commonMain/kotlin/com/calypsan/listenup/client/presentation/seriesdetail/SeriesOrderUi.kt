@@ -82,9 +82,9 @@ data class SeriesOrderGroupUi(
  * One user-made order on offer.
  *
  * @property makerName who made it; null until their profile has synced.
- * @property booksHere how many of its entries are on this page — equal to [total] on the page it was made for.
- * @property total how many entries the whole order has for this reader, each part of a book being one. A whole book it
- *   holds twice counts once.
+ * @property booksHere how many of its books are on this page — equal to [total] on the page it was made for.
+ * @property total how many books the whole order has for this reader. One it holds twice, or in several parts, counts
+ *   once.
  * @property isSelected whether the page shows it now.
  * @property canEdit whether the reader may change it, on the page it was made for: the "Edit" beside it is there only
  *   then. On the page of a sub-series, an order from above is edited on the series it was made for.
@@ -116,7 +116,9 @@ sealed interface SeriesOrderList {
      * @property rows the order's entries on this page: books, parts of books and, on the page the order was made for,
      *   books from outside the series. They are numbered by their place in the whole order, so a sub-series' page may
      *   count 2, 3, 4, 8.
-     * @property total how many entries the whole order has for this reader. A whole book it holds twice counts once.
+     * @property total how many entries the whole order has for this reader, for "4 of 12". A whole book it holds twice
+     *   counts once.
+     * @property totalBooks how many books that is: several parts of one book are one book.
      * @property fullOrderOn the series the order was made for, when that is not this page: "From Cosmere", "See
      *   the full order on Cosmere".
      * @property notInOrder the page's other books, in Series order, for a last group. Never hidden, only folded. A book
@@ -130,9 +132,10 @@ sealed interface SeriesOrderList {
         val fullOrderOn: SeriesCrumb?,
         val notInOrder: List<BookListItem>,
         val isNotInOrderCollapsed: Boolean,
+        val totalBooks: Int = total,
     ) : SeriesOrderList {
-        /** How many of the order's [total] entries are on this page. A whole book with two [rows] counts once. */
-        val booksHere: Int get() = rows.distinctBy { if (it.part == null) it.book.id.value else it.entryId }.size
+        /** How many of the order's [totalBooks] are on this page. One with several [rows] counts once. */
+        val booksHere: Int get() = rows.distinctBy { it.book.id }.size
     }
 }
 

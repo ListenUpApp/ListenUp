@@ -89,7 +89,7 @@ class ReadingOrderResolverTest :
             val resolver = resolver(orders = [empty], choices = mapOf(MISTBORN to empty.choice))
 
             resolver.shownOn(MISTBORN) shouldBe
-                ShownOrder.UserMade(decidedBy = MISTBORN, order = empty, places = [], total = 0)
+                ShownOrder.UserMade(decidedBy = MISTBORN, order = empty, places = [], total = 0, totalBooks = 0)
             resolver.shownOn(ERA1) shouldBe ShownOrder.SeriesOrder(decidedBy = null)
         }
 

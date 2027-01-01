@@ -646,6 +646,15 @@ sealed interface SeriesDetailUiState {
         /** Number of finished books, for the hero "X finished" stat. */
         val finishedCount: Int get() = finishedBookIds.size
 
+        /** How many of the page's [books] the chosen user-made order has, those it has only some parts of included. */
+        val booksInOrder: Int
+            get() {
+                val list = order.list as? SeriesOrderList.Numbered ?: return 0
+                val inOrder = list.rows.map { it.book.id }.toSet()
+                val outside = list.notInOrder.map { it.id }.toSet() - inOrder
+                return if (inOrder.isEmpty()) 0 else books.count { it.id !in outside }
+            }
+
         fun formatTotalDuration(): String = DurationFormatter.hoursMinutes(totalDuration)
     }
 

@@ -107,14 +107,14 @@ private fun ownOrderLine(
         state.order.featured
             ?.makerName
             ?.let { stringResource(Res.string.series_order_by, it) }
-    val booksInOrder = state.books.size - list.notInOrder.size
+    val booksInOrder = state.booksInOrder
     val coverage =
         when {
             list.rows.isEmpty() -> {
                 stringResource(Res.string.series_order_empty)
             }
 
-            list.notInOrder.isEmpty() -> {
+            booksInOrder == state.books.size -> {
                 bookCountLabel(booksInOrder)
             }
 
@@ -148,7 +148,7 @@ private fun FullOrderNote(
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         )
         Text(
-            text = shareOfFullOrder(here = list.booksHere, total = list.total, pageName = pageName),
+            text = shareOfFullOrder(here = list.booksHere, total = list.totalBooks, pageName = pageName),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

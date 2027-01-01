@@ -31,12 +31,14 @@ internal sealed interface ShownOrder {
      * @property places the order's places that hold one of this page's books, first to last. On the page of the
      *   order's own series, that is all of them, books from outside the series included.
      * @property total how many entries the full order has for this reader. A whole book it holds twice counts once.
+     * @property totalBooks how many books those are of.
      */
     data class UserMade(
         override val decidedBy: SeriesId,
         val order: ReadingOrder,
         val places: List<OrderPlace>,
         val total: Int,
+        val totalBooks: Int,
     ) : ShownOrder
 }
 
@@ -59,7 +61,7 @@ internal data class OfferedOrders(
     val orders: List<OfferedOrder>,
 )
 
-/** One [order] a page offers: [booksHere] of its [total] entries, parts of books included, are on the page. */
+/** One [order] a page offers: [booksHere] of its [total] books are on the page. Several parts of one are one book. */
 internal data class OfferedOrder(
     val order: ReadingOrder,
     val booksHere: Int,
@@ -291,6 +293,7 @@ internal class ReadingOrderResolver(
             order = order,
             places = here,
             total = all.entryCount(),
+            totalBooks = all.bookCount(),
         )
     }
 
@@ -319,9 +322,12 @@ private fun ReadingOrder.offered(
 ): OfferedOrder =
     OfferedOrder(
         order = this,
-        booksHere = places.filter { booksHere == null || it.bookId.value in booksHere }.entryCount(),
-        total = places.entryCount(),
+        booksHere = places.filter { booksHere == null || it.bookId.value in booksHere }.bookCount(),
+        total = places.bookCount(),
     )
+
+/** How many books these places are of: one with two places, or several parts, counts once. */
+private fun List<OrderPlace>.bookCount(): Int = distinctBy { it.bookId }.size
 
 /** How many entries these places are, by what they hold: an order may give a whole book two places. */
 private fun List<OrderPlace>.entryCount(): Int = distinctBy { if (it.part == null) it.bookId else it.entryId }.size

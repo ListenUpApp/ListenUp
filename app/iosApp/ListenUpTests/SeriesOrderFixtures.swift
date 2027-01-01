@@ -56,7 +56,7 @@ enum SeriesOrderFixture {
     ) -> SeriesOrderListNumbered {
         SeriesOrderListNumbered(
             name: ultimate, rows: rows, total: total, fullOrderOn: fullOrderOn, notInOrder: notInOrder,
-            isNotInOrderCollapsed: isCollapsed
+            isNotInOrderCollapsed: isCollapsed, totalBooks: total
         )
     }
 

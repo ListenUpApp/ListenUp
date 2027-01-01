@@ -115,7 +115,7 @@ struct NumberedOrder: Hashable {
     /// Who made it; nil until their profile has synced.
     var makerName: String?
     let books: [NumberedBook]
-    /// How many of the order's books are on this page: one with two places counts once.
+    /// How many of the order's books are on this page: one with two places, or several parts, counts once.
     let booksHere: Int
     /// How many books the whole order has for this reader.
     let total: Int
@@ -172,6 +172,8 @@ struct SeriesOrderPage: Hashable {
     var listing: SeriesOrderListing = .sections
     var pageName = ""
     var bookCount = 0
+    /// How many of them the chosen order has, those it has only some parts of included.
+    var booksInOrder = 0
     /// The series to name where a new order is offered; nil at the top of the hierarchy.
     var newOrderSeriesName: String?
     /// Set while the page shows `selected` without your following it.
@@ -224,7 +226,7 @@ struct SeriesOrderPage: Hashable {
         guard let numbered, numbered.fullOrderOn == nil else { return nil }
         return SeriesOrderText.ownOrderLine(
             makerName: numbered.makerName,
-            booksInOrder: numbered.books.isEmpty ? 0 : bookCount - numbered.notInOrder.count,
+            booksInOrder: booksInOrder,
             booksOnPage: bookCount
         )
     }
@@ -279,6 +281,7 @@ extension SeriesOrderPage {
             listing: SeriesOrderListing(order.list, makerName: order.featured?.makerName),
             pageName: ready.seriesName,
             bookCount: ready.books.count,
+            booksInOrder: Int(ready.booksInOrder),
             newOrderSeriesName: ready.newOrderSeriesName,
             justLooking: order.justLooking.map { look in
                 JustLooking(followed: look.followed.map { SeriesOrderPick($0) }, followedName: look.followedName)
@@ -319,7 +322,7 @@ extension NumberedOrder {
                 )
             },
             booksHere: Int(list.booksHere),
-            total: Int(list.total),
+            total: Int(list.totalBooks),
             fullOrderOn: list.fullOrderOn.map(SeriesCrumbItem.init),
             notInOrder: list.notInOrder.map { BookRow($0) },
             isNotInOrderCollapsed: list.isNotInOrderCollapsed

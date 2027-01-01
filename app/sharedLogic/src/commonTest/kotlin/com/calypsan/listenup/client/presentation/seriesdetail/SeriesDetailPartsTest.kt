@@ -87,6 +87,25 @@ class SeriesDetailPartsTest :
             }
         }
 
+        test("stories of one book are one book, on the page and in the menu, also while the order has only some of them") {
+            runTest {
+                val two =
+                    orderOf(
+                        partEntry("first", "tide-tables", startMs = 0, endMs = 900_000),
+                        partEntry("second", "tide-tables", startMs = 900_000, endMs = 1_200_000),
+                    )
+                val page = openHarbour("harbour", two, chapters = chapters)
+
+                page.ready.booksInOrder shouldBe 1
+                page.numbered.booksHere shouldBe 1
+                page.numbered.totalBooks shouldBe 1
+                page.numbered.total shouldBe 2
+                page.ready.order.featured
+                    .shouldNotBeNull()
+                    .run { booksHere to total } shouldBe (1 to 1)
+            }
+        }
+
         test("progress is of the entry, and a place in a part says nothing of its whole book") {
             runTest {
                 val page =

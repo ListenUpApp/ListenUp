@@ -184,7 +184,7 @@ class SeriesOrderedBooksTest :
         }
 
         test("the page's own empty order says so, and lists nothing") {
-            val root = page(CosmereOrders.ultimate().withNumbered { copy(rows = [], total = 0) })
+            val root = page(CosmereOrders.ultimate().withNumbered { copy(rows = [], total = 0, totalBooks = 0) })
 
             root.source() shouldBe "By Simon · No books in this order yet"
             root.querySelector("ol.sd-books") shouldBe null
@@ -208,7 +208,7 @@ class SeriesOrderedBooksTest :
             page(one).source() shouldContain
                 "1 of its 12 books is in Mistborn Era 1. The number is its place in the full order."
 
-            page(CosmereOrders.eraOne().withNumbered { copy(total = 2) }).source() shouldContain
+            page(CosmereOrders.eraOne().withNumbered { copy(total = 2, totalBooks = 2) }).source() shouldContain
                 "All of its books are in Mistborn Era 1."
         }
 
@@ -219,7 +219,7 @@ class SeriesOrderedBooksTest :
         }
 
         test("an empty order from above never claims all of its books are here") {
-            val source = page(CosmereOrders.eraOne().withNumbered { copy(rows = [], total = 0) }).source()
+            val source = page(CosmereOrders.eraOne().withNumbered { copy(rows = [], total = 0, totalBooks = 0) }).source()
 
             source shouldContain "No books in this order yet"
             source shouldNotContain "All of its books"
