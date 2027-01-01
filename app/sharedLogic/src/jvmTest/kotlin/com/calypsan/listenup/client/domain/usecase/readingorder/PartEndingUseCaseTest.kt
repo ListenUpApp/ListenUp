@@ -92,6 +92,7 @@ class PartEndingUseCaseTest :
                 seedCosmere()
                 order("mixed", "cosmere")
                 order("other", "mistborn")
+                order("wide", "cosmere", "well")
                 story("a", fromMin = 5, toMin = 25)
                 story("b", fromMin = 25, toMin = 48)
                 story("c", fromMin = 48, toMin = 57, order = shortIn)
@@ -117,9 +118,23 @@ class PartEndingUseCaseTest :
                     endOfB() shouldBe PartEndingOffer.MarkBookFinished
 
                     follow("mistborn", "other")
-                    endOfB() shouldBe PartEndingOffer.KeepPlaying
+                    // The followed orders are shared: their first value may still be from before this one was.
+                    ending("b", fromMin = 25, toMin = 48) { it.book == PartEndingOffer.KeepPlaying }
 
                     finishPart("c")
+                    endOfB() shouldBe PartEndingOffer.MarkBookFinished
+                }
+            }
+
+            test("doesn't count once the order that has it can't be shown where the reader picked it") {
+                withUpNextRig {
+                    twoHeardOfThree(shortIn = "wide")
+                    follow("mistborn", "wide")
+                    freshReading()().first { it.orders.isNotEmpty() }
+                    endOfB() shouldBe PartEndingOffer.KeepPlaying
+
+                    series("mistborn", parent = null)
+                    freshReading()().first { it.orders.isEmpty() }
                     endOfB() shouldBe PartEndingOffer.MarkBookFinished
                 }
             }
