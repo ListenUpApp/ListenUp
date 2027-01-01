@@ -160,6 +160,23 @@ class LogoutUseCaseTest :
             }
         }
 
+        test("a token that storage won't delete keeps neither its connections nor the user, and is reported") {
+            runTest {
+                val fixture = createFixture()
+                var sweepsSince = 0
+                everySuspend { fixture.authSession.clearAuthTokens() } calls {
+                    sweepsSince = 0
+                    throw SecureStorageUnavailableException("access_token")
+                }
+                everySuspend { fixture.rpcCacheInvalidator.invalidateAll() } calls { sweepsSince++ }
+
+                shouldThrow<SecureStorageUnavailableException> { fixture.build()() }.key shouldBe "access_token"
+
+                sweepsSince shouldBe 1
+                verifySuspend { fixture.userRepository.clearUsers() }
+            }
+        }
+
         test("logout still clears local state when server returns failure") {
             runTest {
                 val fixture = createFixture()

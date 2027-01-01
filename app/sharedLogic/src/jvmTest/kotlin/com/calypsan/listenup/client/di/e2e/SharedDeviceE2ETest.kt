@@ -93,6 +93,11 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import com.calypsan.listenup.client.domain.usecase.auth.LoginUseCase
+import com.calypsan.listenup.core.error.ErrorBus
 
 private const val PASSWORD = "correct-horse-battery"
 private const val NEW_PASSWORD = "staple-horse-battery"
@@ -541,6 +546,44 @@ class SharedDeviceE2ETest :
             }
         }
 
+        test("a token that storage won't delete still leads to the sign-in page, and never serves the next person") {
+            onSharedDevice(server.url) {
+                current.signIn("anna")
+                val auth = current.koin.get<AuthSession>()
+                val left = auth.getAccessToken()
+                keychain.undeletable = setOf("access_token")
+                val signOut = current.koin.get<SignOut>()
+
+                coroutineScope {
+                    val reported =
+                        async(start = CoroutineStart.UNDISPATCHED) {
+                            current.koin
+                                .get<ErrorBus>()
+                                .errors
+                                .first()
+                        }
+                    signOut.start()
+                    withTimeout(SIGN_OUT_WAIT) { reported.await() }
+                }
+
+                signOut.step.first { it == SignOutStep.Idle }
+                current.state().shouldBeInstanceOf<AuthState.NeedsLogin>()
+                account().person() shouldBe null
+                auth.getAccessToken() shouldBe left
+
+                // Nobody else gets in beside it.
+                val login = current.koin.get<LoginUseCase>()
+                login("ben@example.com", PASSWORD).shouldBeInstanceOf<AppResult.Failure>()
+                account().person() shouldBe null
+                current.state().shouldBeInstanceOf<AuthState.NeedsLogin>()
+
+                keychain.undeletable = emptySet()
+                current.signIn("ben")
+                account().person()?.email shouldBe "ben@example.com"
+                auth.getAccessToken() shouldNotBe left
+            }
+        }
+
         test("signing out sends what is waiting first, however long its next try would be, and asks nothing") {
             onSharedDevice(server.url) {
                 val ben = annaAndBenOn(server.url)
@@ -899,6 +942,7 @@ private class OneApp(
 
     /** Whether something asks the server before the stored sign-in has been read, as a photo to load may. */
     var isRefusedAsItOpens = false
+    val keychain = hardware.keychain
     val folder = Path(hardware.root.absolutePath)
     val registry = ProfileRegistry(folder)
     val device =
