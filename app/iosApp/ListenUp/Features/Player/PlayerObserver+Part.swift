@@ -30,8 +30,9 @@ extension PlayerObserver {
     /// "from Low Water and Other Stories", under a part's name.
     var partNote: String? { part.part.map { PartLine.from(part: $0.name, book: bookTitle) } }
 
-    /// How much of the part is left to hear. Ticks about once a second.
-    var partLeftMs: Int64? { part.part?.leftMs(at: displayBookPositionMs) }
+    /// How much of the part is left to hear. Ticks about once a second. Nil at its end, as at a book's: what follows
+    /// shows there, and the last tick can be a second short of it.
+    var partLeftMs: Int64? { snapshot.isFinished ? nil : part.part?.leftMs(at: displayBookPositionMs) }
 
     func chapterList(showsAll: Bool) -> PlayerChapterList {
         PlayerChapterList(book: chapterRows, bookDurationMs: bookDurationMs, part: part, showsAll: showsAll)

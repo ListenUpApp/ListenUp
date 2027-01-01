@@ -199,6 +199,7 @@ class PlayerPartTest {
         composeRule.onNodeWithText("3h 0m").assertExists()
         composeRule.onNodeWithContentDescription("Next in Saltmarsh, in story order", substring = true).assertExists()
         composeRule.onNodeWithText("How was it?").assertDoesNotExist()
+        composeRule.onNodeWithText("left in this part", substring = true).assertDoesNotExist()
         press("Play next")
         press("Keep playing Low Water and Other Stories")
         log.asked shouldBe ["next", "keep playing"]

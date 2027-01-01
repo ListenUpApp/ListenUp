@@ -55,6 +55,12 @@ struct PlayerPartWordsTests {
         #expect(observer.partNote == nil && observer.partLeftMs == nil)
     }
 
+    /// The last tick can be a second short of the end, where nothing is left to hear.
+    @Test func atItsEndNothingIsLeftOfThePart() {
+        #expect(player(playing, phase: PlayerPhaseFinished.shared).partLeftMs == nil)
+        #expect(player(.ended(ended()), phase: PlayerPhaseFinished.shared).partLeftMs == nil)
+    }
+
     @Test func theMiniPlayerGoesByThePart() {
         let model = MiniPlayerAccessoryModel.make(
             snapshot: player(playing).snapshot, partName: "The Ferryman", chapterRemainingMs: 0, chapterFraction: 0,

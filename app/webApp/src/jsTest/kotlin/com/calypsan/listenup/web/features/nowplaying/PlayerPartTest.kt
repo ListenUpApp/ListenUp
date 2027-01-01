@@ -157,6 +157,8 @@ class PlayerPartTest :
             page.findAll(".np-row.on, .np-row[aria-current], .np-row-now").shouldBeEmpty()
             page.findAll(".np-row")[2].getAttribute("aria-label") shouldBe "Play from chapter 6: Night 6, 10:00"
 
+            page.shownText(".np-part-left").shouldBeEmpty()
+
             page.find(".np-phone .np-pills button:last-child").click()
             awaitFrame()
             page.findAll(".chap-row").size shouldBe 3
