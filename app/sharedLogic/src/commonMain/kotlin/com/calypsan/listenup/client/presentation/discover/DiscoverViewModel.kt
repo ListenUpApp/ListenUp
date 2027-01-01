@@ -14,6 +14,7 @@ import com.calypsan.listenup.client.core.error.ErrorMapper
 import com.calypsan.listenup.client.core.TypedAppErrorException
 import com.calypsan.listenup.client.core.fallbackTo
 import com.calypsan.listenup.client.domain.model.ActiveSession
+import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.model.Shelf
 import com.calypsan.listenup.client.domain.repository.ActiveSessionRepository
 import com.calypsan.listenup.client.domain.model.AuthState
@@ -27,6 +28,7 @@ import com.calypsan.listenup.client.domain.repository.ServerReachability
 import com.calypsan.listenup.client.domain.repository.ShelfRepository
 import com.calypsan.listenup.client.domain.repository.UserProfileRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
+import com.calypsan.listenup.domain.BookProgress
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -247,7 +249,7 @@ class DiscoverViewModel(
                 positionRepository
                     .observeAll()
                     .map { places ->
-                        places.values.filter { it.positionMs > 0 || it.isFinished }.mapTo(HashSet()) { it.bookId }
+                        places.values.filter(::isBegun).mapTo(HashSet()) { it.bookId }
                     }.distinctUntilChanged()
                     .transformWhile { begun ->
                         val left = picks.filterNot { it.id in begun }
@@ -262,6 +264,14 @@ class DiscoverViewModel(
                     },
             )
         }
+
+    /**
+     * Whether the listener has started or finished the book at [place]. Any place past the start counts, so its length,
+     * which a place doesn't carry, decides nothing here: at the very start a book is finished only if it is marked so.
+     */
+    private fun isBegun(place: PlaybackPosition): Boolean =
+        place.positionMs > 0 ||
+            BookProgress.of(place.positionMs, durationMs = 0, place.isFinished) is BookProgress.Finished
 
     /**
      * One draw of ten picks. An empty draw means "started everything" only when the library has books at all;
