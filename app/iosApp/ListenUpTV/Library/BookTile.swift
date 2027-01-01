@@ -81,7 +81,7 @@ struct CoverSquare: View {
                     if let image = state.image {
                         image.resizable().scaledToFit()
                     } else if showsName, isReady {
-                        name
+                        CoverName(book: book)
                     }
                 }
             }
@@ -93,18 +93,6 @@ struct CoverSquare: View {
 
     /// Whether the tile can ask for its cover. One that is still in memory shows at once, without the name before it.
     private var isReady: Bool { width > 0 && isOnScreen }
-
-    private var name: some View {
-        VStack(alignment: .leading) {
-            Text(book.title).font(.headline).lineLimit(4)
-            Spacer()
-            Text(book.authorNames).font(.caption).lineLimit(2)
-        }
-        .multilineTextAlignment(.leading)
-        .padding(Spacing.xl)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color(white: 0.22))
-    }
 
     /// Nil until the tile has a size, so that covers are only ever kept as small as they are shown, and nil again once
     /// it has scrolled away.
@@ -118,5 +106,22 @@ struct CoverSquare: View {
             isShownWhole: true,
             serverBase: ImageServerBase.shared.url
         )
+    }
+}
+
+/// What stands for a cover where there is none: a plain tile with the book's name.
+struct CoverName: View {
+    let book: BookRow
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            Text(book.title).font(.headline).lineLimit(4)
+            Spacer()
+            Text(book.authorNames).font(.caption).lineLimit(2)
+        }
+        .multilineTextAlignment(.leading)
+        .padding(Spacing.xl)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color(white: 0.22))
     }
 }

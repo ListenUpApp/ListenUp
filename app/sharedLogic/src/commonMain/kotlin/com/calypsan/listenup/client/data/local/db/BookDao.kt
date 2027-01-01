@@ -5,6 +5,7 @@ import androidx.room3.Query
 import androidx.room3.Transaction
 import androidx.room3.Upsert
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.SeriesId
 import com.calypsan.listenup.core.Timestamp
 import kotlinx.coroutines.flow.Flow
 
@@ -551,6 +552,28 @@ internal interface BookDao {
     fun observeRecentlyAddedWithAuthor(limit: Int = 10): Flow<List<DiscoveryBookWithAuthor>>
 
     /**
+     * Draws up to [limit] books at random for a wall of covers, those whose cover is on the device first.
+     *
+     * Held books are excluded, and so is the one [playing], which stands in front of the wall.
+     */
+    @Query(
+        """
+        SELECT
+            b.id, b.title, b.coverHash, b.coverDownloadedAt,
+            $PRIMARY_AUTHOR_NAME_SQL as authorName,
+            (SELECT MIN(bs.seriesId) FROM book_series bs WHERE bs.bookId = b.id) as seriesId
+        FROM books b
+        WHERE b.deletedAt IS NULL AND b.id != :playing AND b.id NOT IN ($HELD_BOOK_IDS_SQL)
+        ORDER BY b.coverDownloadedAt IS NULL, RANDOM()
+        LIMIT :limit
+    """,
+    )
+    suspend fun drawForWall(
+        playing: BookId,
+        limit: Int,
+    ): List<WallBookRow>
+
+    /**
      * Observe random unstarted books with primary author, with no series-sequence filter.
      *
      * Neutral query: returns every unstarted book regardless of series position.
@@ -636,6 +659,16 @@ internal data class DiscoveryBookWithAuthor(
     val coverDownloadedAt: Timestamp?,
     val createdAt: Timestamp,
     val authorName: String?,
+)
+
+/** A book drawn for a wall of covers. [seriesId] is one of its series, or null for a book in none. */
+internal data class WallBookRow(
+    val id: BookId,
+    val title: String,
+    val coverHash: String?,
+    val coverDownloadedAt: Timestamp?,
+    val authorName: String?,
+    val seriesId: SeriesId?,
 )
 
 /**

@@ -15,6 +15,7 @@ import com.calypsan.listenup.client.data.sync.SyncEngine
 import com.calypsan.listenup.client.data.sync.SyncEngineState
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.BookRepository
+import com.calypsan.listenup.client.domain.repository.ImageStorage
 import com.calypsan.listenup.client.domain.repository.LibrarySync
 import com.calypsan.listenup.client.domain.repository.ServerSupport
 import com.calypsan.listenup.client.playback.ListeningEventRecorder
@@ -42,6 +43,7 @@ import org.koin.test.verify.verify
  *  - [LibraryFolderDao] — owned by `persistenceModule`.
  *  - [CoroutineScope] (named `"appScope"`) — owned by `appCoreModule`.
  *  - [BookRepository] — owned by `bookModule`.
+ *  - [ImageStorage] — owned by the platform storage module.
  *  - [ListenUpDatabase] — owned by `platformDatabaseModule`.
  *  - [TransactionRunner] — owned by `persistenceModule`.
  *  - [LibrarySync] — owned by `settingsModule`.
@@ -68,6 +70,7 @@ class LibraryModuleVerifyTest :
                         PlaybackPositionDao::class,
                         CoroutineScope::class,
                         BookRepository::class,
+                        ImageStorage::class,
                         ListenUpDatabase::class,
                         TransactionRunner::class,
                         LibrarySync::class,

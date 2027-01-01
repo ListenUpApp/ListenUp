@@ -47,7 +47,10 @@ import com.calypsan.listenup.client.domain.repository.ImageRepository
 import com.calypsan.listenup.client.domain.repository.ImageStorage
 import com.calypsan.listenup.client.domain.repository.CoverThemeRepository
 import com.calypsan.listenup.client.domain.repository.InstanceRepository
+import com.calypsan.listenup.client.domain.repository.LibraryWallRepository
 import com.calypsan.listenup.client.domain.repository.LocalPreferences
+import com.calypsan.listenup.client.domain.repository.WallBook
+import com.calypsan.listenup.client.domain.repository.drawOrEmpty
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.playback.AudioTokenProvider
@@ -388,6 +391,10 @@ object KoinHelper {
     fun getServerSupportRefresh(): ServerSupportRefresh = resolve(ServerSupportRefresh::class)
 
     fun getHomeViewModel(): HomeViewModel = resolve(HomeViewModel::class)
+
+    /** The covers behind the book [playingBookId] on a resting Apple TV; none when the library has too few others. */
+    suspend fun drawLibraryWall(playingBookId: String): List<WallBook> =
+        resolve(LibraryWallRepository::class).drawOrEmpty(BookId(playingBookId))
 
     fun getHomeStatsViewModel(): HomeStatsViewModel = resolve(HomeStatsViewModel::class)
 

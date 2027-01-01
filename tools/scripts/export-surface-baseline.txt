@@ -678,6 +678,7 @@ LibraryUiEvent_SealedType
 LibraryUiState
 LibraryUiState_SealedType
 LibraryViewModel
+LibraryWallRepository
 LibraryWriteError
 LibraryWriteError_SealedType
 ListenerAverage
@@ -1299,6 +1300,7 @@ VerifiedServer
 VoiceHints
 VoiceIntentResolver
 VolumeGain
+WallBook
 WeakPasswordReason
 WeekChartColumn
 WeeklyStats
