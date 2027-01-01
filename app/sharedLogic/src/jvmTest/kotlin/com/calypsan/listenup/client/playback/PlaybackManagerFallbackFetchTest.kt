@@ -27,6 +27,7 @@ import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.domain.model.DownloadOutcome
 import com.calypsan.listenup.client.domain.repository.LocalPreferences
 import com.calypsan.listenup.client.download.DownloadService
+import com.calypsan.listenup.client.test.db.closeAfterCancelling
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.client.test.fake.FakePlaybackBandwidthCoordinator
 import com.calypsan.listenup.client.test.stubImageStorage
@@ -117,6 +118,7 @@ class PlaybackManagerFallbackFetchTest :
 
         fun createPlaybackManager(
             db: ListenUpDatabase,
+            scope: CoroutineScope,
             channel: RpcChannel<BookService>,
         ): PlaybackManager {
             val tokenProvider: AudioTokenProvider = mock()
@@ -155,7 +157,6 @@ class PlaybackManagerFallbackFetchTest :
 
             val localPreferences: LocalPreferences = mock()
             every { localPreferences.autoRewindEnabled } returns MutableStateFlow(false)
-            val scope = CoroutineScope(Job())
             return PlaybackManagerImpl(
                 preparer =
                     PlaybackPreparer(
@@ -180,7 +181,7 @@ class PlaybackManagerFallbackFetchTest :
                     PlaybackProgressReporter(
                         progressTracker,
                         recorder = null,
-                        scope = CoroutineScope(Job()),
+                        scope = scope,
                         localPreferences = localPreferences,
                     ),
                 scope = scope,
@@ -190,6 +191,7 @@ class PlaybackManagerFallbackFetchTest :
 
         test("fallback fetch populates audio_files junction (incl. audio-stream fields) when local is empty") {
             val db = createInMemoryTestDatabase()
+            val scope = CoroutineScope(Job())
             try {
                 runTest {
                     val bookService: BookService = mock()
@@ -229,7 +231,7 @@ class PlaybackManagerFallbackFetchTest :
                             ),
                         )
 
-                    val playbackManager = createPlaybackManager(db = db, channel = RpcChannel.forTest(bookService))
+                    val playbackManager = createPlaybackManager(db = db, scope = scope, channel = RpcChannel.forTest(bookService))
 
                     playbackManager.prepareForPlayback(BookId("book-1"), start = PlaybackStart.Resume).getOrNull()
 
@@ -253,7 +255,7 @@ class PlaybackManagerFallbackFetchTest :
                     second.bitrate shouldBe null
                 }
             } finally {
-                db.close()
+                db.closeAfterCancelling(scope)
             }
         }
     })

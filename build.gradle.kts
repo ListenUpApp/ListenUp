@@ -122,6 +122,7 @@ detekt {
         "$rootDir/app/sharedLogic/src/tvosMain/kotlin",
         "$rootDir/app/sharedLogic/src/coverThemeMain/kotlin",
         "$rootDir/app/sharedLogic/src/coverThemeTest/kotlin",
+        "$rootDir/app/sharedLogic/src/bundledSqliteMain/kotlin",
         "$rootDir/app/sharedLogic/src/appleMain/kotlin",
         "$rootDir/app/sharedLogic/src/jvmMain/kotlin",
         "$rootDir/app/sharedLogic/src/jvmTest/kotlin",

@@ -6,6 +6,7 @@ import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
 import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
 import com.calypsan.listenup.client.data.sync.PendingOperationQueue
 import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
+import com.calypsan.listenup.client.test.db.closeAfterCancelling
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.client.test.db.partMarksOnSave
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
@@ -22,6 +23,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -49,7 +51,7 @@ class PlaybackPositionTeardownSaveTest :
                 val transactions = RoomTransactionRunner(db)
                 val held = CountDownLatch(1)
                 val _ =
-                    CoroutineScope(Dispatchers.IO).launch {
+                    CoroutineScope(currentCoroutineContext() + Dispatchers.IO).launch {
                         transactions.atomically {
                             held.countDown()
                             delay(200)
@@ -91,6 +93,6 @@ private suspend fun placeSavedWhile(underWay: suspend (PlaybackPositionRepositor
         val _ = mainThread.shutdownNow()
     }
     val saved = db.playbackPositionDao().getLive(book).shouldNotBeNull()
-    db.close()
+    db.closeAfterCancelling(main)
     return saved.positionMs
 }

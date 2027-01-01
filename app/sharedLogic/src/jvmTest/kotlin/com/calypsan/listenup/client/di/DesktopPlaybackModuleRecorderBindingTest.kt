@@ -7,6 +7,7 @@ import com.calypsan.listenup.client.domain.repository.LocalPreferences
 import com.calypsan.listenup.client.playback.ListeningEventRecorder
 import com.calypsan.listenup.client.playback.PlaybackProgressReporter
 import com.calypsan.listenup.client.playback.ProgressTracker
+import com.calypsan.listenup.client.test.db.closeAfterCancelling
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.client.test.di.KoinTestRule
 import com.calypsan.listenup.client.test.fake.FakeDownloadRepository
@@ -39,6 +40,7 @@ class DesktopPlaybackModuleRecorderBindingTest :
     FunSpec({
         test("desktopPlaybackModule binds PlaybackProgressReporter with a non-null recorder") {
             val db = createInMemoryTestDatabase()
+            val playbackScope = CoroutineScope(SupervisorJob())
             try {
                 val recorder =
                     ListeningEventRecorder(
@@ -58,7 +60,7 @@ class DesktopPlaybackModuleRecorderBindingTest :
                                 scope = get(qualifier = named("playbackScope")),
                             )
                         }
-                        single(qualifier = named("playbackScope")) { CoroutineScope(SupervisorJob()) }
+                        single(qualifier = named("playbackScope")) { playbackScope }
                         single { recorder }
                         single<LocalPreferences> {
                             mock { every { autoRewindEnabled } returns MutableStateFlow(false) }
@@ -73,7 +75,7 @@ class DesktopPlaybackModuleRecorderBindingTest :
                     koinRule.tearDown()
                 }
             } finally {
-                db.close()
+                db.closeAfterCancelling(playbackScope)
             }
         }
     })
