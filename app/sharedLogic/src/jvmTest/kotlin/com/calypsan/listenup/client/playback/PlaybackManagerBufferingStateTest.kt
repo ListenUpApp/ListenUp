@@ -31,6 +31,7 @@ import dev.mokkery.matcher.any
 import com.calypsan.listenup.api.BookService
 import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.data.remote.forTest
+import com.calypsan.listenup.client.test.db.closeAfterCancelling
 import dev.mokkery.mock
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
@@ -57,7 +58,7 @@ class PlaybackManagerBufferingStateTest :
     FunSpec({
         fun createPlaybackManager(
             db: ListenUpDatabase,
-            scope: CoroutineScope = CoroutineScope(Job()),
+            scope: CoroutineScope,
             progressTracker: ProgressTracker = buildProgressTracker(scope = scope),
             bandwidthCoordinator: PlaybackBandwidthCoordinator = FakePlaybackBandwidthCoordinator(),
         ): PlaybackManager {
@@ -155,9 +156,10 @@ class PlaybackManagerBufferingStateTest :
 
         test("setBuffering updates buffering flow") {
             val db = createInMemoryTestDatabase()
+            val scope = CoroutineScope(Job())
             try {
                 runTest {
-                    val sut = createPlaybackManager(db)
+                    val sut = createPlaybackManager(db, scope)
 
                     sut.buffering.value shouldBe false
 
@@ -168,16 +170,17 @@ class PlaybackManagerBufferingStateTest :
                     sut.buffering.value shouldBe false
                 }
             } finally {
-                db.close()
+                db.closeAfterCancelling(scope)
             }
         }
 
         test("setBuffering forwards streaming-buffering to the bandwidth coordinator") {
             val db = createInMemoryTestDatabase()
+            val scope = CoroutineScope(Job())
             try {
                 runTest {
                     val recorder = FakePlaybackBandwidthCoordinator()
-                    val sut = createPlaybackManager(db, bandwidthCoordinator = recorder)
+                    val sut = createPlaybackManager(db, scope, bandwidthCoordinator = recorder)
 
                     // No fully-downloaded timeline in scope → a buffering book is treated as a
                     // stream, so downloads are asked to yield; clearing buffering releases them.
@@ -188,15 +191,16 @@ class PlaybackManagerBufferingStateTest :
                     recorder.calls.last() shouldBe false
                 }
             } finally {
-                db.close()
+                db.closeAfterCancelling(scope)
             }
         }
 
         test("setPlaybackState updates playbackState flow") {
             val db = createInMemoryTestDatabase()
+            val scope = CoroutineScope(Job())
             try {
                 runTest {
-                    val sut = createPlaybackManager(db)
+                    val sut = createPlaybackManager(db, scope)
 
                     sut.playbackState.value shouldBe PlaybackState.Idle
 
@@ -207,7 +211,7 @@ class PlaybackManagerBufferingStateTest :
                     sut.playbackState.value shouldBe PlaybackState.Buffering
                 }
             } finally {
-                db.close()
+                db.closeAfterCancelling(scope)
             }
         }
 

@@ -20,6 +20,7 @@ import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
 import com.calypsan.listenup.client.data.sync.domains.OpKind
 import com.calypsan.listenup.client.data.sync.domains.OutboxChannels
 import com.calypsan.listenup.client.data.sync.testing.registerTestSyncDomains
+import com.calypsan.listenup.client.test.db.closeAfterCancelling
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.client.test.db.realReadingOrderRepository
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
@@ -338,13 +339,14 @@ private class FollowRig(
     val handler = handlerOf<ReadingOrderFollowSyncPayload>("reading_order_follows")
 
     private val authSession = FakeAuthSession(userId = "me")
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val repository =
         realReadingOrderRepository(
             db = db,
             offlineEditor = OfflineEditor(queue, RoomTransactionRunner(db), authSession),
             authSession = authSession,
             channel = RpcChannel.forTest(mock<ReadingOrderService>()),
-            appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            appScope = appScope,
         )
 
     /** The server holds [row], and this device has already synced it. */
@@ -375,12 +377,12 @@ private class FollowRig(
 private fun withRig(block: suspend (FollowRig) -> Unit) =
     runTest {
         val db = createInMemoryTestDatabase()
+        val rig = FollowRig(db)
         try {
-            val rig = FollowRig(db)
             rig.queue.clearForUserChange("me")
             block(rig)
         } finally {
-            db.close()
+            db.closeAfterCancelling(rig.appScope)
         }
     }
 

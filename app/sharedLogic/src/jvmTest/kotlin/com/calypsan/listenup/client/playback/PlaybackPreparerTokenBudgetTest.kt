@@ -18,6 +18,7 @@ import com.calypsan.listenup.client.domain.repository.LocalPreferences
 import com.calypsan.listenup.client.domain.repository.PlaybackPreferences
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.download.DownloadService
+import com.calypsan.listenup.client.test.db.closeAfterCancelling
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.FolderId
@@ -50,7 +51,8 @@ class PlaybackPreparerTokenBudgetTest :
     FunSpec({
 
         val db: ListenUpDatabase = createInMemoryTestDatabase()
-        afterSpec { db.close() }
+        val scope = CoroutineScope(Job())
+        afterSpec { db.closeAfterCancelling(scope) }
 
         val bookId = BookId("book-token-budget-1")
         val serverUrl = "https://server.test"
@@ -139,7 +141,7 @@ class PlaybackPreparerTokenBudgetTest :
                 downloadService = downloadService,
                 prepareRepository = testPlaybackPrepareRepository(audioFile1, audioFile2),
                 channel = RpcChannel.forTest(mock<BookService>()),
-                scope = CoroutineScope(Job()),
+                scope = scope,
                 bookSyncDomainHandler = mock<SyncDomainHandler<BookSyncPayload>>(),
                 localPreferences = localPreferences,
                 nowMillis = { 1_000_000_000_000L },

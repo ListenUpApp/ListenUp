@@ -332,6 +332,7 @@ app/                           # Everything that ships to a user
 │       ├── iosMain/            # iOS implementations
 │       ├── tvosMain/           # Apple TV implementations
 │       ├── coverThemeMain/     # Cover colours, on every platform but Apple TV
+│       ├── bundledSqliteMain/  # The compiled-in SQLite, on every platform but the browser
 │       ├── jsMain/             # Browser implementations
 │       └── jvmMain/            # JVM-shared implementations
 ├── sharedUI/                   # Compose Multiplatform UI (Android)

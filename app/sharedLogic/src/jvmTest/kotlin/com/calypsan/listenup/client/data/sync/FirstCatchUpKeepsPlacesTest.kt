@@ -27,8 +27,9 @@ import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.test.runTest
 
 private const val PAGE_SIZE = 2
@@ -159,7 +160,7 @@ class FirstCatchUpKeepsPlacesTest :
                     places() shouldContainExactlyInAnyOrder STARTED
                 } finally {
                     engine.stopAndJoin()
-                    scope.cancel()
+                    scope.coroutineContext.job.cancelAndJoin()
                 }
             }
         }

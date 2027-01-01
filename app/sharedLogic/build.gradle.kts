@@ -58,6 +58,12 @@ kotlin {
                 withCompilations { it.target.platformType == KotlinPlatformType.androidJvm }
                 group("ios") { withIos() }
             }
+            // Everywhere SQLite is compiled into the app and called on its own threads: all but the browser.
+            group("bundledSqlite") {
+                withJvm()
+                withCompilations { it.target.platformType == KotlinPlatformType.androidJvm }
+                group("apple") { withApple() }
+            }
         }
     }
 
@@ -144,19 +150,20 @@ kotlin {
             implementation(libs.materialkolor.utilities)
         }
 
+        getByName("bundledSqliteMain").dependencies {
+            // sqlite-bundled links the SQLite C amalgamation and publishes no js variant, so it
+            // cannot live in commonMain. Each platform passes the driver into buildConfigured.
+            implementation(libs.androidx.sqlite.bundled)
+        }
+
         androidMain.dependencies {
             implementation(libs.ktor.client.okhttp)
             implementation(libs.androidx.work.runtime.ktx)
-            // sqlite-bundled links the SQLite C amalgamation and publishes no js variant, so it
-            // cannot live in commonMain. Each native platform declares it and passes the driver
-            // into buildConfigured.
-            implementation(libs.androidx.sqlite.bundled)
         }
 
         // Apple (iOS + tvOS) shared dependencies
         appleMain.dependencies {
             implementation(libs.ktor.client.darwin)
-            implementation(libs.androidx.sqlite.bundled)
         }
 
         jsMain.dependencies {
@@ -169,7 +176,6 @@ kotlin {
 
         jvmMain.dependencies {
             implementation(libs.ktor.client.okhttp)
-            implementation(libs.androidx.sqlite.bundled)
             implementation(libs.jmdns) // mDNS server discovery
             // Note: SLF4J backend provided by consuming app (desktopApp uses logback)
 
