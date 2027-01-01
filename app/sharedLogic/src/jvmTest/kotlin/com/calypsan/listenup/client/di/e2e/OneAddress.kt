@@ -16,6 +16,9 @@ internal class OneAddress : AutoCloseable {
     @Volatile
     private var answeringPort: Int? = null
 
+    @Volatile
+    private var isFrozen = false
+
     val url = "http://127.0.0.1:${door.localPort}"
 
     init {
@@ -25,7 +28,13 @@ internal class OneAddress : AutoCloseable {
     /** From now on the server at [url] answers here, or nobody does. Whoever was connected is cut off. */
     fun answersWith(url: String?) {
         answeringPort = url?.let { URI(it).port }
+        isFrozen = false
         hangUp()
+    }
+
+    /** From now on calls are taken here and nothing is ever answered. Whoever was connected stays so, and hears nothing. */
+    fun freezes() {
+        isFrozen = true
     }
 
     override fun close() {
@@ -34,6 +43,10 @@ internal class OneAddress : AutoCloseable {
     }
 
     private fun take(caller: Socket) {
+        if (isFrozen) {
+            calls += caller
+            return
+        }
         val port = answeringPort ?: return caller.close()
         val server =
             try {
@@ -53,7 +66,14 @@ internal class OneAddress : AutoCloseable {
     ) {
         val _ =
             thread(isDaemon = true) {
-                untilClosed { from.getInputStream().transferTo(to.getOutputStream()) }
+                untilClosed {
+                    val bytes = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        val count = from.getInputStream().read(bytes)
+                        if (count < 0) break
+                        if (!isFrozen) to.getOutputStream().write(bytes, 0, count)
+                    }
+                }
                 from.close()
                 to.close()
             }

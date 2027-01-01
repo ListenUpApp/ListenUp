@@ -14,16 +14,24 @@ import com.calypsan.listenup.client.playback.PlayerSession
 import com.calypsan.listenup.core.SecureStorageUnavailableException
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
 
 private val logger = KotlinLogging.logger {}
+
+/** How long the server may take to end the session. Someone is waiting to be signed out, whether it answers or not. */
+private val REVOKE_TIMEOUT = 3.seconds
 
 /**
  * Logout flow — the single sign-out choke point every call site (shell nav, desktop nav,
  * Settings) routes through, so no path can partially clean up and leave stale state behind.
  *
  * Server-side session revocation is best-effort — if it fails (network
- * down, expired token), local state still clears. Local-only logout is
- * the path for "you're already offline / your token's already dead;
+ * down, expired token) or takes longer than a few seconds, local state still clears. The session then stays in the
+ * server's list until it expires or is signed out from another device, but its tokens are gone from this one. Nothing
+ * asks again later: that would mean keeping those tokens.
+ *
+ * Local-only logout is the path for "you're already offline / your token's already dead;
  * just stop pretending to be logged in."
  *
  * Server's `AuthServiceAuthed.logout()` reads the session id from the
@@ -49,16 +57,19 @@ open class LogoutUseCase(
         sendWhatTheyMarked()
         // A stream must not go on asking with a session that has ended.
         stopPlayback()
-        if (mayBeSignedIn()) {
-            authRepository
-                .logout()
-                .onFailure { error ->
-                    logger.warn { "Server-side logout failed (continuing with local logout): $error" }
-                }
-        }
+        if (mayBeSignedIn()) revokeSession()
 
         clearLocalState()
         logger.info { "Local logout completed" }
+    }
+
+    /** Its call is over when this returns, answered or not, so none is left to meet the next person's session. */
+    private suspend fun revokeSession() {
+        val answer = withTimeoutOrNull(REVOKE_TIMEOUT) { authRepository.logout() }
+        if (answer == null) logger.warn { "The server didn't end the session in time (continuing with local logout)" }
+        answer?.onFailure { error ->
+            logger.warn { "Server-side logout failed (continuing with local logout): $error" }
+        }
     }
 
     /**

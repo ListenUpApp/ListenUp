@@ -102,6 +102,9 @@ private val SESSION_TRUST = 6.seconds
 
 private const val APP_SCOPE = "appScope"
 
+/** What signing out may take once nothing is left to send, with room for a slow machine. */
+private val SIGN_OUT_WAIT = 6.seconds
+
 /** Two people sharing one device, through the real client graphs, files and server. */
 class SharedDeviceE2ETest :
     FunSpec({
@@ -475,6 +478,35 @@ class SharedDeviceE2ETest :
                 signOut.goAhead()
                 signOut.step.first { it == SignOutStep.Idle }
                 current.koin.get<AuthSession>().getRefreshToken() shouldBe null
+            }
+        }
+
+        test("signing out doesn't wait for a server that takes calls and answers none, and lets the next person in") {
+            OneAddress().use { address ->
+                address.answersWith(server.url)
+                onSharedDevice(url = null) {
+                    current.adopt(address.url)
+                    current.signIn("anna")
+                    val signOut = current.koin.get<SignOut>()
+                    address.freezes()
+
+                    signOut.start()
+                    withTimeout(SIGN_OUT_WAIT) { signOut.step.first { it == SignOutStep.Idle } }
+                    current.koin.get<AuthSession>().getRefreshToken() shouldBe null
+
+                    address.answersWith(server.url)
+                    current.signIn("ben")
+                    signOut.step.value shouldBe SignOutStep.Idle
+                    current.state().shouldBeInstanceOf<AuthState.Authenticated>()
+
+                    current.changeTagline("Written on a train")
+                    address.freezes()
+                    signOut.start()
+                    signOut.step.first { it == SignOutStep.Asking }
+                    signOut.goAhead()
+                    withTimeout(SIGN_OUT_WAIT) { signOut.step.first { it == SignOutStep.Idle } }
+                    current.koin.get<AuthSession>().getRefreshToken() shouldBe null
+                }
             }
         }
 

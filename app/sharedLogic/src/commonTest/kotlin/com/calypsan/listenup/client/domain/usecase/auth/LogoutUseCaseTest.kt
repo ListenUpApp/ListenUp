@@ -33,6 +33,8 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
@@ -164,6 +166,28 @@ class LogoutUseCaseTest :
 
                 useCase()
 
+                verifySuspend { fixture.authSession.clearAuthTokens() }
+                verifySuspend { fixture.userRepository.clearUsers() }
+            }
+        }
+
+        test("a server that never answers holds nobody up, and its call is over before anything here is cleared") {
+            runTest {
+                val fixture = createFixture()
+                var isAsking = false
+                everySuspend { fixture.authRepository.logout() } calls {
+                    isAsking = true
+                    try {
+                        awaitCancellation()
+                    } finally {
+                        isAsking = false
+                    }
+                }
+                everySuspend { fixture.syncRepository.disconnect() } calls { isAsking shouldBe false }
+
+                fixture.build()()
+
+                currentTime shouldBe 3_000
                 verifySuspend { fixture.authSession.clearAuthTokens() }
                 verifySuspend { fixture.userRepository.clearUsers() }
             }
