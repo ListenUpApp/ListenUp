@@ -146,6 +146,7 @@ class DiscoverPresentationModuleVerifyTest :
                         discoverPresentationModule,
                         module {
                             single<BookRepository> { mock(MockMode.autoUnit) }
+                            single<PlaybackPositionRepository> { mock(MockMode.autoUnit) }
                             single<ActiveSessionRepository> { mock(MockMode.autoUnit) }
                             single<AuthSession> { FakeAuthSession() }
                             single<ShelfRepository> { mock(MockMode.autoUnit) }

@@ -18,6 +18,8 @@ import com.calypsan.listenup.client.domain.repository.UserProfileRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.domain.model.User
 import com.calypsan.listenup.client.test.SimulatedFailure
+import com.calypsan.listenup.client.test.fake.FakePlaybackPositionRepository
+import com.calypsan.listenup.client.test.fake.positionFor
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.sequentiallyReturns
@@ -180,6 +182,7 @@ class DiscoverViewModelTest :
 
         class TestFixture {
             val bookRepository: BookRepository = mock()
+            val positions = FakePlaybackPositionRepository()
             val activeSessionRepository: ActiveSessionRepository = mock()
             val authSession: AuthSession = mock()
             val shelfRepository: ShelfRepository = mock()
@@ -198,6 +201,7 @@ class DiscoverViewModelTest :
             fun build(): DiscoverViewModel =
                 DiscoverViewModel(
                     bookRepository = bookRepository,
+                    positionRepository = positions,
                     activeSessionRepository = activeSessionRepository,
                     authSession = authSession,
                     shelfRepository = shelfRepository,
@@ -918,6 +922,39 @@ class DiscoverViewModelTest :
                 val ready = viewModel.discoverBooksState.value.shouldBeInstanceOf<DiscoverBooksUiState.Ready>()
                 ready.books.size shouldBe 1
                 ready.books.first().id shouldBe "r-1"
+            }
+        }
+
+        test("a pick that is started or finished leaves, and the others stay where they are") {
+            runTest {
+                val picks = ["a", "b", "c"].map { createDiscoveryPick(id = it) }
+                val fixture = createFixture(randomBooks = picks)
+                val viewModel = fixture.build().also { keepStateHot(it.discoverBooksState) }
+
+                fun shown() =
+                    viewModel.discoverBooksState.value
+                        .shouldBeInstanceOf<DiscoverBooksUiState.Ready>()
+                        .books
+                        .map { it.id }
+                advanceUntilIdle()
+                shown() shouldBe ["a", "b", "c"]
+
+                fixture.positions.setPosition(positionFor("a", positionMs = 0))
+                fixture.positions.setPosition(positionFor("b", positionMs = 90_000))
+                advanceUntilIdle()
+                shown() shouldBe ["a", "c"]
+
+                // Marked as finished without a minute heard, its place is still the beginning.
+                fixture.positions.setPosition(positionFor("a", positionMs = 0, isFinished = true))
+                advanceUntilIdle()
+                shown() shouldBe ["c"]
+                verify(VerifyMode.exactly(1)) { fixture.bookRepository.observeRandomUnstartedBooks(any()) }
+
+                every { fixture.bookRepository.observeRandomUnstartedBooks(any()) } returns
+                    flowOf([createDiscoveryPick(id = "d")])
+                fixture.positions.setPosition(positionFor("c", positionMs = 90_000))
+                advanceUntilIdle()
+                shown() shouldBe ["d"]
             }
         }
 

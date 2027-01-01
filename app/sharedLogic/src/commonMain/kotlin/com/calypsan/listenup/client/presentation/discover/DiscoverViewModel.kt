@@ -1,5 +1,10 @@
 package com.calypsan.listenup.client.presentation.discover
 
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.Flow
+import com.calypsan.listenup.core.BookId
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.calypsan.listenup.api.result.AppResult
@@ -18,6 +23,7 @@ import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.DiscoveryBook
 import com.calypsan.listenup.client.domain.repository.DiscoveryPick
 import com.calypsan.listenup.client.domain.repository.Reachability
+import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.repository.ServerReachability
 import com.calypsan.listenup.client.domain.repository.ShelfRepository
 import com.calypsan.listenup.client.domain.repository.UserProfileRepository
@@ -59,6 +65,7 @@ private val logger = KotlinLogging.logger {}
 @OptIn(ExperimentalCoroutinesApi::class)
 class DiscoverViewModel(
     private val bookRepository: BookRepository,
+    private val positionRepository: PlaybackPositionRepository,
     activeSessionRepository: ActiveSessionRepository,
     private val authSession: AuthSession,
     private val shelfRepository: ShelfRepository,
@@ -208,14 +215,16 @@ class DiscoverViewModel(
         discoverBooksDraws
             .flatMapLatest {
                 flow<DiscoverBooksUiState> {
-                    val drawn = drawPicks()
+                    var drawn = drawPicks()
                     emit(drawn)
                     if (drawn == DiscoverBooksUiState.Ready([])) {
                         // An empty library may only be one still syncing in: draw again once it has books,
                         // rather than saying "Nothing new just yet" beside them for the rest of the visit.
                         bookRepository.observeRecentlyAddedBooks(limit = 1).first { it.isNotEmpty() }
-                        emit(drawPicks())
+                        drawn = drawPicks()
+                        emit(drawn)
                     }
+                    if (drawn is DiscoverBooksUiState.Ready) emitAll(stillNew(drawn.books))
                 }.fallbackTo { e ->
                     logger.error(e) { "Error loading discover books" }
                     DiscoverBooksUiState.Error(ErrorMapper.map(e))
@@ -225,6 +234,21 @@ class DiscoverViewModel(
                 started = WhileSubscribedForUi,
                 initialValue = DiscoverBooksUiState.Loading,
             )
+
+    /**
+     * These [picks] without those the listener starts or finishes from now on: a page that stays open, as a
+     * television's Home does, must not offer the book they have just had as new. The others stay where they are, and
+     * only when none is left are there new ones.
+     */
+    private fun stillNew(picks: List<DiscoverUiBook>): Flow<DiscoverBooksUiState> =
+        positionRepository
+            .observeAll()
+            .map { places ->
+                picks.filter { pick -> places[BookId(pick.id)]?.run { positionMs > 0 || isFinished } != true }
+            }.distinctUntilChanged()
+            .mapLatest { left ->
+                if (left.isEmpty() && picks.isNotEmpty()) drawPicks() else DiscoverBooksUiState.Ready(left)
+            }
 
     /**
      * One draw of ten picks. An empty draw means "started everything" only when the library has books at all;

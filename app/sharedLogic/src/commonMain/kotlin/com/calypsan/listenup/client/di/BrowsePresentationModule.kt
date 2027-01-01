@@ -192,6 +192,7 @@ internal val discoverPresentationModule =
         factory {
             DiscoverViewModel(
                 bookRepository = get(),
+                positionRepository = get(),
                 activeSessionRepository = get(),
                 authSession = get(),
                 shelfRepository = get(),
