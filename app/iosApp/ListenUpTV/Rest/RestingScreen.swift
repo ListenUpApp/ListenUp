@@ -62,7 +62,7 @@ struct RestWords: Equatable {
         bookId = observer.currentBookId ?? ""
         title = player.part.part?.name ?? observer.bookTitle
         author = observer.authorName
-        let left = PlayerWords.left(player)
+        let left = player.part.part?.timeLeft(at: observer.displayBookPositionMs) ?? PlayerWords.left(player)
         if !TelevisionPlayer.isListening {
             place = [String(localized: "player.mini_paused"), left].joined(separator: " · ")
         } else if PlayerWords.isLastMinute(observer) {
@@ -71,6 +71,11 @@ struct RestWords: Equatable {
             place = [PlayerWords.chapter(observer), left].compactMap(\.self).joined(separator: " · ")
         }
     }
+}
+
+extension PartValue {
+    /// "1 hr, 39 min left", in the words of a book: on a resting screen nothing else says how long anything is.
+    func timeLeft(at positionMs: Int64) -> String { DurationFormatting.timeLeft(ms: leftMs(at: positionMs)) }
 }
 
 /// What a resting screen shows, one picture at a time, and the dark between two. The next is made in that dark, so that

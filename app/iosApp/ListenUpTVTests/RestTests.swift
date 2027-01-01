@@ -11,6 +11,11 @@ struct RestTests {
         #expect(RestRules.wait(isListening: false) == .seconds(300))
     }
 
+    @Test func aPartsTimeIsSaidAsABooks() {
+        let part = PartValue(name: "The Ferryman's Bell", startMs: 3_600_000, endMs: 10_800_000)
+        #expect(part.timeLeft(at: 4_860_000) == DurationFormatting.timeLeft(ms: 5_940_000))
+    }
+
     @Test func placesJumpAboutEvenly() {
         let places = (0..<3).map(RestRules.place)
         #expect(places.map(\.x) == [0.5, 0.25, 0.75])
