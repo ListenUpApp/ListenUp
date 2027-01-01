@@ -1,5 +1,12 @@
 package com.calypsan.listenup.client.features.rest
 
+import io.kotest.matchers.floats.shouldBeLessThan
+import io.kotest.matchers.floats.shouldBeLessThanOrEqual
+import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Recomposer
 import androidx.compose.runtime.getValue
@@ -90,7 +97,49 @@ class RestingStageTest {
         show()
         shows("Low Water and Other Stories")
         shows("Ines Marlowe")
-        shows("The Far Bank · 1h 39m left")
+        shows("The Far Bank")
+        shows("1h 39m left")
+    }
+
+    /** The words that hold [text], as they are laid out, and where they are. */
+    private fun laidOut(text: String): Pair<TextLayoutResult, Rect> {
+        val node = composeRule.onNodeWithText(text, substring = true, useUnmergedTree = true)
+        val layouts = mutableListOf<TextLayoutResult>()
+        node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { val _ = it(layouts) }
+        val place = node.fetchSemanticsNode()
+        return layouts.single() to Rect(place.positionInRoot, place.size.toSize())
+    }
+
+    private fun showsWholeTimeBesideLongChapter(rtl: Boolean = false) {
+        val [time, timeAt] = laidOut("1h 39m left")
+        time.isLineEllipsized(0) shouldBe false
+        time.multiParagraph.maxIntrinsicWidth shouldBeLessThanOrEqual timeAt.width
+        val [chapter, chapterAt] = laidOut("Chapter the Fourth")
+        chapter.isLineEllipsized(0) shouldBe true
+        [time.lineCount, chapter.lineCount] shouldContainExactly [1, 1]
+        timeAt.top shouldBe chapterAt.top
+        val [first, second] = if (rtl) timeAt to chapterAt else chapterAt to timeAt
+        first.right shouldBeLessThan second.left
+    }
+
+    private fun longChapter() =
+        saltmarsh().copy(chapter = ChapterName.Titled("The Lamplighter's Daughter: Chapter the Fourth, in Which It Rains"))
+
+    @Test
+    fun `beside a long chapter name what is left still shows whole, for a book and for a story`() {
+        book = longChapter()
+        show()
+        showsWholeTimeBesideLongChapter()
+        book = longChapter().copy(part = "The Ferryman's Bell")
+        wait(seconds = 3)
+        showsWholeTimeBesideLongChapter()
+    }
+
+    @Test
+    fun `so it does where words run from right to left`() {
+        book = longChapter()
+        show(rtl = true)
+        showsWholeTimeBesideLongChapter(rtl = true)
     }
 
     @Test
@@ -118,7 +167,8 @@ class RestingStageTest {
         show()
         book = saltmarsh().copy(isPlaying = false)
         wait(seconds = 2)
-        shows("Paused · 1h 39m left")
+        shows("Paused")
+        shows("1h 39m left")
         wait(seconds = 5 * 60)
         hides("Low Water and Other Stories")
     }
@@ -131,7 +181,8 @@ class RestingStageTest {
         wait(seconds = 60)
         book = saltmarsh()
         wait(seconds = 5 * 60)
-        shows("The Far Bank · 1h 39m left")
+        shows("The Far Bank")
+        shows("1h 39m left")
         painter.painted shouldContainExactly ["saltmarsh"]
     }
 
@@ -181,7 +232,8 @@ class RestingStageTest {
         wait(seconds = 2)
         hides("Low Water and Other Stories")
         shows("The Long Orbit")
-        shows("Chapter 4 · 1h 39m left")
+        shows("Chapter 4")
+        shows("1h 39m left")
         painter.painted shouldContainExactly ["saltmarsh", "orbit"]
     }
 

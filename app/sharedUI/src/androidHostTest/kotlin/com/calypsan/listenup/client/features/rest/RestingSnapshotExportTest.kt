@@ -112,6 +112,14 @@ class RestingSnapshotExportTest {
     }
 
     @Test
+    fun longChapterName() {
+        val chapter = ChapterName.Titled("The Lamplighter's Daughter: Chapter the Fourth")
+        book = saltmarsh().copy(chapter = chapter, coverPath = coverFile(2, "The Saltmarsh Ledger"))
+        rest(others = 24)
+        picture("long-chapter", 240)
+    }
+
+    @Test
     fun rightToLeft() {
         book = saltmarsh().copy(coverPath = coverFile(4, "The Saltmarsh Ledger"))
         rest(others = 24, direction = LayoutDirection.Rtl)

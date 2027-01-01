@@ -162,7 +162,10 @@ private struct RestingWords: View {
                 .lineLimit(2)
                 .foregroundStyle(.white.opacity(0.66))
             if !words.author.isEmpty { other(words.author) }
-            other(words.place)
+            // While one fades into the next both are here, in the same place.
+            ZStack(alignment: .topLeading) {
+                line(words.place).id(words.place).transition(.opacity)
+            }
         }
         .contentTransition(.opacity)
         .multilineTextAlignment(.leading)
@@ -172,6 +175,18 @@ private struct RestingWords: View {
         .drawingGroup()
         .padding(-Self.shadowRoom)
         .animation(.easeInOut(duration: 1), value: words)
+    }
+
+    /// On one line. Where there is too little room for it, what comes before the time gives way.
+    private func line(_ place: RestWords.Place) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            if let before = place.before {
+                other(before)
+                // With spaces that count as part of its width, also at the end of a text.
+                other("\u{00A0}·\u{00A0}").layoutPriority(1)
+            }
+            other(place.left).layoutPriority(1)
+        }
     }
 
     private func other(_ line: String) -> some View {
