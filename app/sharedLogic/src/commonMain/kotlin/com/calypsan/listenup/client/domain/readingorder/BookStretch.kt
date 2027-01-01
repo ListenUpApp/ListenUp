@@ -25,5 +25,9 @@ internal fun List<BookStretch>.merged(): List<BookStretch> =
         }
     }
 
+/** Whether these stretches together hold all of [other]. */
+internal fun List<BookStretch>.holdAllOf(other: BookStretch): Boolean =
+    merged().any { it.startMs <= other.startMs && it.endMs >= other.endMs }
+
 /** How much of the book these stretches hold together. */
 internal fun List<BookStretch>.totalMs(): Long = merged().sumOf { it.lengthMs }

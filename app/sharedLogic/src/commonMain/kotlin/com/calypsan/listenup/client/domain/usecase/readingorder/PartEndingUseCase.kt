@@ -1,12 +1,15 @@
 package com.calypsan.listenup.client.domain.usecase.readingorder
 
+import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
+import com.calypsan.listenup.client.domain.model.ReadingOrders
 import com.calypsan.listenup.client.domain.readingorder.BookStretch
 import com.calypsan.listenup.client.domain.readingorder.JUST_FINISHED
 import com.calypsan.listenup.client.domain.readingorder.PartProgress
 import com.calypsan.listenup.client.domain.readingorder.UpNext
+import com.calypsan.listenup.client.domain.readingorder.holdAllOf
 import com.calypsan.listenup.client.domain.readingorder.nextAfterPart
 import com.calypsan.listenup.client.domain.readingorder.orderCompletedByPart
 import com.calypsan.listenup.client.domain.readingorder.partsCoverBook
@@ -16,6 +19,7 @@ import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
 import com.calypsan.listenup.client.domain.repository.ReadingOrderRepository
 import com.calypsan.listenup.client.playback.PlayingPart
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.currentEpochMilliseconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -94,21 +98,60 @@ internal class PartEndingUseCase(
     suspend fun settle(bookId: BookId): AppResult<Unit> =
         positions.savePlaybackState(bookId, PlaybackUpdate.SettlePartsQuestion(nowMillis()))
 
-    /** Whether the finished parts of its book, in the order that has [ended], cover the book, now that it has ended too. */
+    /**
+     * Whether the finished parts of its book, in the order that has [ended], cover the book, now that it has ended too. Not
+     * while a part is left that the reader hasn't finished, however short it is.
+     */
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun observeIsBookCovered(ended: PlayingPart): Flow<Boolean> =
         readingOrders
             .observeReadingOrders()
-            .map { all -> all.orders.firstOrNull { order -> order.entries.any { it.id == ended.entryId } } }
-            .map { order -> order?.entries.orEmpty().filterIsInstance<ReadingOrderEntry.Part>() }
-            .map { parts -> parts.filter { it.bookId == ended.bookId && it.id != ended.entryId } }
+            .map { it.otherPartsOfBook(ended) }
             .distinctUntilChanged()
             .flatMapLatest { others ->
-                readingOrders.observePartProgress(others).map { progress ->
-                    val finished = others.filter { progress[it.id] is PartProgress.Finished }.map { it.stretch }
-                    partsCoverBook(finished + BookStretch(ended.startMs, ended.endMs), ended.bookDurationMs)
-                }
+                readingOrders.observePartProgress(others.all).map { progress -> others.coverBook(ended, progress) }
             }
+}
+
+/**
+ * The parts of a book besides one that has ended.
+ *
+ * @property inOrder those in the order that has the ended one.
+ * @property inFollowed those in the orders the reader follows, which can be the same.
+ */
+private data class OtherParts(
+    val inOrder: List<ReadingOrderEntry.Part>,
+    val inFollowed: List<ReadingOrderEntry.Part>,
+) {
+    val all: List<ReadingOrderEntry.Part> = (inOrder + inFollowed).distinctBy { it.id }
+
+    fun coverBook(
+        ended: PlayingPart,
+        progress: Map<ReadingOrderEntryId, PartProgress>,
+    ): Boolean {
+        val [finished, unfinished] = all.partition { progress[it.id] is PartProgress.Finished }
+        val endedStretch = BookStretch(ended.startMs, ended.endMs)
+        // A story heard under one entry is heard, also where another order has it as an entry of its own.
+        val heard = finished.map { it.stretch } + endedStretch
+        if (unfinished.any { !heard.holdAllOf(it.stretch) }) return false
+        val heardInOrder = finished.filter { it in inOrder }.map { it.stretch } + endedStretch
+        return partsCoverBook(heardInOrder, ended.bookDurationMs)
+    }
+}
+
+/** The parts of the book of [ended] besides it. One the book has become too short for can't be heard, so it is left out. */
+private fun ReadingOrders.otherPartsOfBook(ended: PlayingPart): OtherParts {
+    val followed = choices.values.filterIsInstance<ReadingOrderChoice.UserMade>().map { it.readingOrderId }
+    val partsByOrder =
+        orders.associateWith { order ->
+            order.entries
+                .filterIsInstance<ReadingOrderEntry.Part>()
+                .filter { it.bookId == ended.bookId && it.id != ended.entryId && !it.isOutOfReach }
+        }
+    return OtherParts(
+        inOrder = partsByOrder.filterKeys { order -> order.entries.any { it.id == ended.entryId } }.values.flatten(),
+        inFollowed = partsByOrder.filterKeys { it.id in followed }.values.flatten(),
+    )
 }
 
 /** This reading as it is once [book] is finished, and with it every part of it. */

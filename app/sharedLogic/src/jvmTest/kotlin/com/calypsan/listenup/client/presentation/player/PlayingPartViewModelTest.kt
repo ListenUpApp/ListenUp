@@ -547,6 +547,23 @@ class PlayingPartViewModelTest :
                 }
             }
 
+            test("doesn't ask while a short story of the book is still to be heard, but after that one") {
+                storySpec {
+                    rig.story(lastStory, startMs = STORY_ENDS, endMs = 108 * MIN, name = "The Little Match Girl", position = 1)
+                    rig.story(coda, startMs = 108 * MIN, endMs = 117 * MIN, name = "The Coda", position = 2)
+                    orders.markPartFinished(firstStory).shouldBeInstanceOf<AppResult.Success<*>>()
+
+                    rig.hears(lastStory, to = 108 * MIN)
+                    ending { it.next?.partEntryId == coda }.book shouldBe PartEndedBook.KeepPlaying
+                    viewModel.playNext()
+                    settle()
+                    rig.place(tales).partsQuestionAt.shouldBeNull()
+
+                    rig.hears(coda, to = 117 * MIN)
+                    ending { it.book == PartEndedBook.MarkFinished }
+                }
+            }
+
             test("doesn't ask again once the page was left") {
                 storySpec {
                     orders.markPartFinished(lastStory).shouldBeInstanceOf<AppResult.Success<*>>()

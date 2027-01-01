@@ -87,6 +87,63 @@ class PartEndingUseCaseTest :
             }
         }
 
+        context("a story too short to leave a gap in the book") {
+            suspend fun UpNextRoomRig.twoHeardOfThree(shortIn: String = "mixed") {
+                seedCosmere()
+                order("mixed", "cosmere")
+                order("other", "mistborn")
+                story("a", fromMin = 5, toMin = 25)
+                story("b", fromMin = 25, toMin = 48)
+                story("c", fromMin = 48, toMin = 57, order = shortIn)
+                finishPart("a")
+            }
+
+            suspend fun UpNextRoomRig.endOfB() = ending("b", fromMin = 25, toMin = 48).book
+
+            test("asks nothing while it is still to be heard, and then the foreword and the credits don't matter") {
+                withUpNextRig {
+                    twoHeardOfThree()
+                    endOfB() shouldBe PartEndingOffer.KeepPlaying
+                    ending("c", fromMin = 48, toMin = 57).book shouldBe PartEndingOffer.KeepPlaying
+
+                    finishPart("b")
+                    ending("c", fromMin = 48, toMin = 57).book shouldBe PartEndingOffer.MarkBookFinished
+                }
+            }
+
+            test("counts when it is in another order the reader follows, and not in one they don't") {
+                withUpNextRig {
+                    twoHeardOfThree(shortIn = "other")
+                    endOfB() shouldBe PartEndingOffer.MarkBookFinished
+
+                    follow("mistborn", "other")
+                    endOfB() shouldBe PartEndingOffer.KeepPlaying
+
+                    finishPart("c")
+                    endOfB() shouldBe PartEndingOffer.MarkBookFinished
+                }
+            }
+
+            test("is heard when the same story was heard under another entry") {
+                withUpNextRig {
+                    twoHeardOfThree()
+                    story("c-too", fromMin = 48, toMin = 57, order = "other")
+                    follow("mistborn", "other")
+                    finishPart("c")
+                    endOfB() shouldBe PartEndingOffer.MarkBookFinished
+                }
+            }
+
+            test("is not waited for once the book has become too short for it") {
+                withUpNextRig {
+                    twoHeardOfThree()
+                    story("gone", fromMin = 600, toMin = 660, chaptersLost = true)
+                    finishPart("c")
+                    endOfB() shouldBe PartEndingOffer.MarkBookFinished
+                }
+            }
+        }
+
         test("the parts of another order don't count") {
             withStories {
                 order("other", "cosmere")
@@ -184,6 +241,7 @@ private suspend fun UpNextRoomRig.story(
     fromMin: Int,
     toMin: Int,
     order: String = "mixed",
+    chaptersLost: Boolean = false,
 ) = db.readingOrderPartDao().upsert(
     ReadingOrderPartEntity(
         id = id,
@@ -198,6 +256,7 @@ private suspend fun UpNextRoomRig.story(
         lastTitle = id,
         lastStartMs = fromMin * MINUTE,
         endMs = toMin * MINUTE,
+        chaptersLost = chaptersLost,
         revision = 1,
         createdAt = 1,
     ),
