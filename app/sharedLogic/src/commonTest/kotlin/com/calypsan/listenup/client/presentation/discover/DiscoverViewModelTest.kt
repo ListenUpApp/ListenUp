@@ -958,6 +958,79 @@ class DiscoverViewModelTest :
             }
         }
 
+        context("once none of the picks is left") {
+            class Redraw(
+                val fixture: TestFixture,
+                val viewModel: DiscoverViewModel,
+            ) {
+                val state get() = viewModel.discoverBooksState.value
+                val shown get() = state.shouldBeInstanceOf<DiscoverBooksUiState.Ready>().books.map { it.id }
+
+                fun nextDraw(vararg ids: String) =
+                    every { fixture.bookRepository.observeRandomUnstartedBooks(any()) } returns
+                        flowOf(ids.map { createDiscoveryPick(id = it) })
+
+                fun heard(
+                    id: String,
+                    positionMs: Long,
+                ) = fixture.positions.setPosition(positionFor(id, positionMs = positionMs))
+
+                /** Counts the draws since it was last asked. */
+                fun drawn(times: Int) {
+                    verify(VerifyMode.exactly(times)) { val _ = fixture.bookRepository.observeRandomUnstartedBooks(any()) }
+                }
+            }
+
+            suspend fun TestScope.redraws(block: suspend Redraw.() -> Unit) {
+                val fixture = createFixture(randomBooks = [createDiscoveryPick(id = "a")])
+                fixture.recentlyAddedFlow.value = [createDiscoveryBook(id = "a")]
+                val redraw = Redraw(fixture, fixture.build().also { keepStateHot(it.discoverBooksState) })
+                advanceUntilIdle()
+                redraw.block()
+            }
+
+            test("it is the new ones that leave as they are started, and the old ones never come back") {
+                runTest {
+                    redraws {
+                        nextDraw("d", "e")
+                        heard("a", positionMs = 90_000)
+                        advanceUntilIdle()
+                        shown shouldBe ["d", "e"]
+
+                        heard("d", positionMs = 90_000)
+                        advanceUntilIdle()
+                        shown shouldBe ["e"]
+
+                        heard("a", positionMs = 0)
+                        advanceUntilIdle()
+                        shown shouldBe ["e"]
+
+                        nextDraw("f")
+                        heard("e", positionMs = 90_000)
+                        advanceUntilIdle()
+                        shown shouldBe ["f"]
+                        drawn(times = 3)
+                    }
+                }
+            }
+
+            test("a draw that brings nothing, or the same ones, isn't made again at once") {
+                runTest {
+                    redraws {
+                        heard("a", positionMs = 90_000)
+                        advanceUntilIdle()
+                        drawn(times = 2)
+
+                        nextDraw()
+                        heard("b", positionMs = 90_000)
+                        advanceUntilIdle()
+                        state shouldBe DiscoverBooksUiState.AllStarted
+                        drawn(times = 1)
+                    }
+                }
+            }
+        }
+
         test("discoverBooksState reloads when refresh is called") {
             runTest {
                 // Given

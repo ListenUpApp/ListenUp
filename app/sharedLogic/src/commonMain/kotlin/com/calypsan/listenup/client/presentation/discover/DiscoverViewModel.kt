@@ -1,10 +1,9 @@
 package com.calypsan.listenup.client.presentation.discover
 
-import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.Flow
-import com.calypsan.listenup.core.BookId
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.calypsan.listenup.api.result.AppResult
@@ -224,7 +223,7 @@ class DiscoverViewModel(
                         drawn = drawPicks()
                         emit(drawn)
                     }
-                    if (drawn is DiscoverBooksUiState.Ready) emitAll(stillNew(drawn.books))
+                    if (drawn is DiscoverBooksUiState.Ready && drawn.books.isNotEmpty()) emitAll(stillNew(drawn.books))
                 }.fallbackTo { e ->
                     logger.error(e) { "Error loading discover books" }
                     DiscoverBooksUiState.Error(ErrorMapper.map(e))
@@ -236,19 +235,33 @@ class DiscoverViewModel(
             )
 
     /**
-     * These [picks] without those the listener starts or finishes from now on: a page that stays open, as a
-     * television's Home does, must not offer the book they have just had as new. The others stay where they are, and
-     * only when none is left are there new ones.
+     * What is left of [drawn] as the listener starts or finishes them: a page that stays open, as a television's Home
+     * does, must not offer the book they have just had as new. The others stay where they are. Once none is left there
+     * are new ones, followed in the same way, until a draw brings none. A change brings one draw at most, so one that
+     * brings back what has just left isn't made again at once.
      */
-    private fun stillNew(picks: List<DiscoverUiBook>): Flow<DiscoverBooksUiState> =
-        positionRepository
-            .observeAll()
-            .map { places ->
-                picks.filter { pick -> places[BookId(pick.id)]?.run { positionMs > 0 || isFinished } != true }
-            }.distinctUntilChanged()
-            .mapLatest { left ->
-                if (left.isEmpty() && picks.isNotEmpty()) drawPicks() else DiscoverBooksUiState.Ready(left)
-            }
+    private fun stillNew(drawn: List<DiscoverUiBook>): Flow<DiscoverBooksUiState> =
+        flow {
+            var picks = drawn
+            emitAll(
+                positionRepository
+                    .observeAll()
+                    .map { places ->
+                        places.values.filter { it.positionMs > 0 || it.isFinished }.mapTo(HashSet()) { it.bookId }
+                    }.distinctUntilChanged()
+                    .transformWhile { begun ->
+                        val left = picks.filterNot { it.id in begun }
+                        if (left.isNotEmpty()) {
+                            emit(DiscoverBooksUiState.Ready(left))
+                        } else {
+                            val next = drawPicks()
+                            emit(next)
+                            picks = (next as? DiscoverBooksUiState.Ready)?.books.orEmpty()
+                        }
+                        picks.isNotEmpty()
+                    },
+            )
+        }
 
     /**
      * One draw of ten picks. An empty draw means "started everything" only when the library has books at all;

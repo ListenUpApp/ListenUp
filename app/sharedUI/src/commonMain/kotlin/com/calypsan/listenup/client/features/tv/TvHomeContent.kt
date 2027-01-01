@@ -315,7 +315,7 @@ private fun newBooks(
     sources: TvHomeSources,
 ): TvReel? {
     val candidate = (home.slot as? HomeSlot.NothingInProgress)?.candidate?.toReelBook(note = null)
-    // The books are drawn once and then stay put, so the one they have just had may still be among them.
+    // A pick leaves once a place in it is saved, which the one in the player may still be waiting for.
     val picks =
         (sources.fresh as? DiscoverBooksUiState.Ready)
             ?.books
