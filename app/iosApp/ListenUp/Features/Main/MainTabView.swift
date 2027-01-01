@@ -443,12 +443,14 @@ private struct MiniPlayerAccessory<Accessory: View>: ViewModifier {
 /// SDK. A Pro Max iPhone in landscape and the closed Duo keep the automatic tab bar, and earlier
 /// systems keep the `.sidebarAdaptable` default.
 ///
-/// The tab view's identity follows the placement. Changing `defaultTabBarPlacement` on a live tab view crashed the
-/// app when the Duo folded: UIKit rebuilt the tab items inside the trait pass and threw (`-[UITabBarController
-/// _tabs_rebuildTabBarItemsAnimated:]`, "insertObject:atIndex: object cannot be nil", iOS 27.1). Deferring the change
-/// by a main-actor turn did not help, and neither did keeping the tab set constant, so a placement change builds a
-/// fresh tab view instead. The shell model owns the selected tab and every stack, so nothing the person is on is lost.
-private struct SidebarFirstTabBar: ViewModifier {
+/// A sidebar tab view must never turn narrow. The sidebar has six or more tabs at the top level and the narrow bar
+/// has room for five; when a live tab view holding more becomes compact, UIKit throws while it rebuilds the bar
+/// (`-[UITabBarController _tabs_rebuildTabBarItemsAnimated:]`, "insertObject:atIndex: object cannot be nil", iOS
+/// 27.0 and 27.1). Leaving tabs out at the narrow width is too late: SwiftUI hands the size class over first. So each
+/// placement is its own tab view, and the sidebar's is told it is regular for as long as it lives. A Duo that folds or
+/// an iPad window made small replaces it. The shell model owns the selected tab and every stack, so nothing the person
+/// is on is lost.
+struct SidebarFirstTabBar: ViewModifier {
     let usesSidebar: Bool
 
     /// Whether this system places the sidebar first (`defaultTabBarPlacement`, iOS 27).
@@ -458,9 +460,14 @@ private struct SidebarFirstTabBar: ViewModifier {
 
     func body(content: Content) -> some View {
         if #available(iOS 27.0, *) {
-            content
-                .defaultTabBarPlacement(usesSidebar ? .sidebar : .automatic)
-                .id(usesSidebar)
+            if usesSidebar {
+                content
+                    .defaultTabBarPlacement(.sidebar)
+                    .environment(\.horizontalSizeClass, .regular)
+                    .environment(\.verticalSizeClass, .regular)
+            } else {
+                content.defaultTabBarPlacement(.automatic)
+            }
         } else {
             content
         }
