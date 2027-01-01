@@ -154,14 +154,15 @@ internal data class HeardWhen(
 )
 
 /**
- * When the listener last heard [part]: from the last time they began it, however far they had come before. Null while
- * nothing heard of it counts.
+ * When the listener last heard [part], which they have finished: from the last time they began it, however far they had
+ * come before. Null while it isn't finished, as once they have marked it so, or nothing heard of it counts.
  */
 internal fun lastHeard(
     part: BookStretch,
     book: BookListening,
     mark: PartMark,
 ): HeardWhen? {
+    if (partProgressOf(part, book, mark) !is PartProgress.Finished) return null
     val heard = book.countedIn(part, mark).spans
     if (heard.isEmpty()) return null
     val lastBegun = heard.filter { it.stretch.startMs <= part.startMs + REWOUND_MS }.maxOfOrNull { it.startedAtMs }

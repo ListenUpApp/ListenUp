@@ -23,7 +23,7 @@ internal interface PartsOnRecord {
         saved: SavedPlace?,
     ): Long?
 
-    /** When the listener last heard [part], live, or null while nothing they heard of it counts. */
+    /** When the listener last heard [part], live, or null while they haven't finished it or nothing they heard of it counts. */
     fun observeLastHeard(part: PlayingPart): Flow<HeardWhen?>
 }
 

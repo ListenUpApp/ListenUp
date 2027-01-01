@@ -249,6 +249,12 @@ class PartProgressTest :
             lastHeard(PART, BookListening(), PartMark()) shouldBe null
         }
 
+        test("partly heard and finished by hand: known until that is taken back") {
+            val book = BookListening([heard(60, 80, at = 2, until = 3)])
+            lastHeard(PART, book, PartMark(finishedAtMs = 4)) shouldBe HeardWhen(startedAtMs = 2, endedAtMs = 3)
+            lastHeard(PART, book, PartMark()) shouldBe null
+        }
+
         test("a finish stamped by a clock that runs ahead can be taken back, and what is heard next counts") {
             val book = BookListening(finishedAtMs = 9)
             val mark = PartMark().markedNotFinished(PART, book, nowMs = 5)

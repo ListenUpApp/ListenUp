@@ -462,6 +462,19 @@ class PlayingPartViewModelTest :
                 }
             }
 
+            test("no longer says when it was heard once the reader marks it as not finished") {
+                storySpec {
+                    rig.hears(firstStory, to = HALF_WAY)
+                    rig.session.session.seekTo(STORY_ENDS)
+                    settle()
+                    rig.heardBefore(0, HALF_WAY, at = TODAY)
+                    ending { it.listened != null }
+
+                    orders.markPartNotFinished(firstStory).shouldBeInstanceOf<AppResult.Success<*>>()
+                    ending { it.listened == null }.part.entryId shouldBe firstStory
+                }
+            }
+
             test("without a followed order offers the rest of the book, which plays on") {
                 storySpec(isFollowed = false) {
                     rig.hears(firstStory, to = STORY_ENDS)
