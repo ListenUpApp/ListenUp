@@ -396,6 +396,7 @@ private fun HomePage(home: HomeUiState.Ready) {
                 rows =
                     RowActions(
                         openBook = {},
+                        playPart = { _, _ -> },
                         openShelf = {},
                         seeAllBooks = {},
                         seeAllShelves = {},

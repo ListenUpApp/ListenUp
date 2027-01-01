@@ -91,6 +91,7 @@ class TvBannerTest {
                     rows =
                         RowActions(
                             openBook = {},
+                            playPart = { _, _ -> },
                             openShelf = {},
                             seeAllBooks = {},
                             seeAllShelves = {},

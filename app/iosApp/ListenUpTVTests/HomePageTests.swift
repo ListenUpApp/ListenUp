@@ -252,6 +252,22 @@ struct HomePageTests {
         #expect(upNext(nil).entryId == nil)
     }
 
+    /// Its book's page can't start it, so it plays wherever it stands.
+    @Test func aPressPlaysAPartInEveryRowAndOpensABookTheyAreNotIn() {
+        let story = upNext(BookPart(entryId: "alibi", name: "The Heron's Alibi"))
+        for row in [HomeRow.Kind.continueListening, .somethingNew, .upNext, .recentlyAdded] {
+            #expect(story.press(in: row) == .playPart("alibi"))
+        }
+        #expect(upNext(nil).press(in: .upNext) == .open)
+        #expect(card("a").press(in: .somethingNew) == .open)
+        #expect(card("a").press(in: .others) == .open)
+        #expect(inProgress(bell).press(in: .continueListening) == .play)
+        var next = card("b")
+        next.isNext = true
+        #expect(next.press(in: .continueListening) == .playWholeBook)
+        #expect(next.press(in: .somethingNew) == .open)
+    }
+
     /// The book they are in one story of may have the next one too.
     @Test func theNextStoryOfTheBookInProgressIsStillOffered() {
         let next = upNext(BookPart(entryId: "alibi", name: "The Heron's Alibi"))

@@ -165,6 +165,7 @@ private fun TvHomeEntry(
                     rows =
                         RowActions(
                             openBook = routes::openBook,
+                            playPart = stories::start,
                             openShelf = { shelfId -> backStack.add(ShelfDetail(shelfId)) },
                             seeAllBooks = routes::openLibrary,
                             seeAllShelves = { backStack.add(MyShelves) },

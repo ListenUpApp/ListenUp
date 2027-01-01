@@ -1,5 +1,12 @@
 package com.calypsan.listenup.client.features.tv
 
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.input.key.Key
+import com.calypsan.listenup.client.presentation.discover.DiscoverBooksUiState
+import com.calypsan.listenup.client.features.home.nothingSlot
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -46,6 +53,7 @@ class TvHomeScreenTest {
     private val recent = RecentlyAddedUiState.Ready((1..9).map { recentBook("$it") })
     private val full = books(started.map { it.bookId })
     private var content by mutableStateOf<TvHomeContent>(full)
+    private var isPlaying by mutableStateOf(true)
 
     private fun books(
         ids: List<String>,
@@ -71,7 +79,7 @@ class TvHomeScreenTest {
                     TvHomeScreen(
                         content = content,
                         person = TvPerson("me", "Ines Varga"),
-                        isPlaying = true,
+                        isPlaying = isPlaying,
                         actions = actions(),
                     )
                 }
@@ -98,6 +106,7 @@ class TvHomeScreenTest {
             rows =
                 RowActions(
                     openBook = { calls += "open $it" },
+                    playPart = { entryId, bookTitle -> calls += "play story $entryId of $bookTitle" },
                     openShelf = { calls += "shelf $it" },
                     seeAllBooks = { calls += "all books" },
                     seeAllShelves = { calls += "all shelves" },
@@ -280,5 +289,44 @@ class TvHomeScreenTest {
         show(tvHomeContent(sources(homeReady(HomeSlot.Absent, [readyItem("a")], upNext = [story]))))
         press("Down")
         assertOn("The Ferryman's Bell, from Low Water")
+        press("OK")
+        calls shouldContainExactly ["play story entry-of-ultimate of Low Water"]
+    }
+
+    @Test
+    fun `holding OK on a story that is up next opens its book, and a book that is up next opens`() {
+        val cards = [upNextCard(title = "Low Water", story = "The Ferryman's Bell"), upNextCard(orderId = "other")]
+        show(tvHomeContent(sources(homeReady(HomeSlot.Absent, [readyItem("a")], upNext = cards))))
+        press("Down")
+        composeRule.onNode(isFocused()).performSemanticsAction(SemanticsActions.OnLongClick)
+        press("Right", "OK")
+        calls shouldContainExactly ["open next-in-ultimate", "open next-in-other"]
+    }
+
+    @Test
+    fun `with nothing started OK plays a story, and opens a book to see first what it is`() {
+        val fresh = DiscoverBooksUiState.Ready([freshBook("x")])
+        show(tvHomeContent(sources(homeReady(nothingSlot(storyAsNext()), []), fresh = fresh)))
+        press("OK", "Right", "OK")
+        calls shouldContainExactly ["play story entry-in-low-water of Low Water", "open x"]
+    }
+
+    @Test
+    fun `the Play key plays the story in focus, and is the player's own on any other card or while something plays`() {
+        val story = upNextCard(title = "Low Water", story = "The Ferryman's Bell")
+        show(tvHomeContent(sources(homeReady(HomeSlot.Absent, [readyItem("a")], upNext = [story]))))
+        press("Down", "Play")
+        calls shouldContainExactly []
+        // What plays is paused as the key goes down, so it is over before the key comes up.
+        composeRule.onNode(isRoot()).performKeyInput { keyDown(Key.MediaPlayPause) }
+        isPlaying = false
+        composeRule.waitForIdle()
+        composeRule.onNode(isRoot()).performKeyInput { keyUp(Key.MediaPlayPause) }
+        composeRule.waitForIdle()
+        calls shouldContainExactly []
+        press("Play")
+        calls shouldContainExactly ["play story entry-of-ultimate of Low Water"]
+        press("Up", "Play")
+        calls shouldContainExactly ["play story entry-of-ultimate of Low Water"]
     }
 }

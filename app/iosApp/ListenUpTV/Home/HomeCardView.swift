@@ -51,6 +51,7 @@ struct HomeCardView: View {
         }
         .buttonStyle(.borderless)
         .bookMenu(card.book, playPart: playPart)
+        .playsOnPlayPause(playPart)
         .frame(width: size)
         .accessibilityLabel(shown.spoken)
     }
@@ -71,6 +72,24 @@ struct HomeCardView: View {
     private var face: some View {
         if let listener = card.listener {
             ListenerFace(listener: listener)
+        }
+    }
+}
+
+private extension View {
+    /// The remote's Play/Pause plays the part in focus. While something plays it pauses that, as on any other card.
+    @ViewBuilder
+    func playsOnPlayPause(_ playPart: (() -> Void)?) -> some View {
+        if let playPart {
+            onPlayPauseCommand {
+                if TelevisionPlayer.isListening {
+                    TelevisionPlayer.current.observer.primaryAction()
+                } else {
+                    playPart()
+                }
+            }
+        } else {
+            self
         }
     }
 }

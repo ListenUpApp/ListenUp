@@ -169,16 +169,12 @@ struct HomeView: View {
         .focusSection()
     }
 
-    /// What they are in the middle of plays. Of anything else they see first what it is.
     private func open(_ card: HomeCard, in row: HomeRow.Kind) {
-        if row != .continueListening {
-            places.open(.book(card.book.id))
-        } else if let part = card.entryId {
-            play(part, of: card.book)
-        } else if card.isNext {
-            TelevisionPlayer.current.playWholeBook(card.book.id)
-        } else {
-            TelevisionPlayer.current.play(card.book.id)
+        switch card.press(in: row) {
+        case .playPart(let part): play(part, of: card.book)
+        case .playWholeBook: TelevisionPlayer.current.playWholeBook(card.book.id)
+        case .play: TelevisionPlayer.current.play(card.book.id)
+        case .open: places.open(.book(card.book.id))
         }
     }
 

@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.features.tv
 
+import listenup.composeapp.generated.resources.home_opens_book
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -68,6 +70,8 @@ private const val TITLE_LINES = 2
 /** What the rows need from the page around them. */
 internal data class RowActions(
     val openBook: (bookId: String) -> Unit,
+    /** Plays a part of a book, by its entry in a reading order. */
+    val playPart: (entryId: String, bookTitle: String) -> Unit,
     val openShelf: (shelfId: String) -> Unit,
     val seeAllBooks: () -> Unit,
     val seeAllShelves: () -> Unit,
@@ -113,7 +117,7 @@ internal fun TvHomeRow(
                     if (book == null) {
                         SeeAllTile(actions.seeAllBooks, item)
                     } else {
-                        BookItem(book, onClick = { actions.openBook(book.id) }, modifier = item)
+                        BookItem(book, actions, item)
                     }
                 }
 
@@ -186,6 +190,8 @@ internal fun RowItem(
     onClick: () -> Unit,
     modifier: Modifier,
     width: Dp = TvRowCover,
+    /** Opens the book, where [onClick] plays. */
+    onLongClick: (() -> Unit)? = null,
     picture: @Composable (isFocused: Boolean) -> Unit,
     caption: @Composable (isFocused: Boolean) -> Unit,
 ) {
@@ -196,8 +202,14 @@ internal fun RowItem(
         modifier =
             modifier
                 .width(width)
-                .clickable(interactionSource = interactions, indication = null, role = Role.Button, onClick = onClick)
-                .semantics { contentDescription = spoken },
+                .combinedClickable(
+                    interactionSource = interactions,
+                    indication = null,
+                    role = Role.Button,
+                    onLongClickLabel = onLongClick?.let { stringResource(Res.string.home_opens_book) },
+                    onLongClick = onLongClick,
+                    onClick = onClick,
+                ).semantics { contentDescription = spoken },
     ) {
         picture(isFocused)
         Column(Modifier.wrapContentHeight(Alignment.Top, unbounded = true).clearAndSetSemantics {}) {
@@ -206,17 +218,22 @@ internal fun RowItem(
     }
 }
 
-/** Only the book with the focus says its title: the covers of the others do. */
+/**
+ * Only the book with the focus says its title: the covers of the others do. OK plays a story, whose book is a long press
+ * away, and opens a book.
+ */
 @Composable
 private fun BookItem(
     book: TvBook,
-    onClick: () -> Unit,
+    actions: RowActions,
     modifier: Modifier,
 ) {
     val byline = book.byline()
+    val open = { actions.openBook(book.id) }
     RowItem(
         spoken = listOfNotNull(book.name, byline).joinToString(),
-        onClick = onClick,
+        onClick = book.entryId?.let { { actions.playPart(it, book.title) } } ?: open,
+        onLongClick = open.takeIf { book.entryId != null },
         modifier = modifier,
         picture = { isFocused -> TvCover(book, size = TvRowCover, isFocused = isFocused) },
         caption = { isFocused -> if (isFocused) Caption(book.name, byline) },

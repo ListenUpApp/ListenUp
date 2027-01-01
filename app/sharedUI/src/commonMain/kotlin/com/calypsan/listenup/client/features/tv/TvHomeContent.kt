@@ -61,7 +61,7 @@ internal data class TvReel(
         /** Books already chosen: OK plays. */
         ContinueListening,
 
-        /** Books nobody has chosen yet: OK opens. */
+        /** Books nobody has chosen yet: OK opens. A story plays here too, for its book's page can't start it. */
         SomethingNew,
     }
 }
@@ -132,7 +132,7 @@ internal sealed interface TvRow {
     /** Which row it is, in the order they stand. [SoFar] is what has arrived while a library is still arriving. */
     enum class Kind { UpNext, RecentlyAdded, SoFar, Shelves, Others }
 
-    /** A row of covers. OK opens the book. */
+    /** A row of covers. OK opens a book, and plays a story. */
     data class Books(
         override val kind: Kind,
         val books: List<TvBook>,

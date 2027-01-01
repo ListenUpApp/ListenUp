@@ -117,7 +117,7 @@ internal fun TvHomeReel(
             ReelItem(
                 book = book,
                 isOpen = index == openIndex,
-                playsOnOk = reel.kind == TvReel.Kind.ContinueListening,
+                playsOnOk = reel.kind == TvReel.Kind.ContinueListening || book.book.entryId != null,
                 canPlay = canPlay,
                 cover = cover,
                 actions = actions,
@@ -189,7 +189,7 @@ private fun ReelItem(
     }
 }
 
-/** The sign that OK plays this. Everywhere without it, OK opens. */
+/** The sign that OK plays this. Without it OK opens, but for a story in one of the rows below. */
 @Composable
 private fun BoxScope.PlaySign() {
     Box(

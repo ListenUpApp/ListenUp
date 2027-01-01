@@ -32,6 +32,17 @@ struct HomeCard: Identifiable, Equatable {
     /// "from Low Water and Other Stories": the book a part is from. Nil for a book.
     var from: String? { part.map { PartLine.from(part: $0, book: book.title) } }
 
+    /// What a press on a card does.
+    enum Press: Equatable { case playPart(String), playWholeBook, play, open }
+
+    /// What they are in the middle of plays, and so does a part wherever it stands: its book's page can't start it. Of
+    /// anything else they see first what it is.
+    func press(in row: HomeRow.Kind) -> Press {
+        if let entryId { return .playPart(entryId) }
+        guard row == .continueListening else { return .open }
+        return isNext ? .playWholeBook : .play
+    }
+
     /// The card of the book in the player. While it plays, `playing(_:positionMs:bookLeftMs:)` says more than this. Nil
     /// once the book has finished or has left the library: there is nothing to go on with.
     static func loaded(_ book: BookRow, part: String?, in player: PlayerSnapshot) -> HomeCard? {
