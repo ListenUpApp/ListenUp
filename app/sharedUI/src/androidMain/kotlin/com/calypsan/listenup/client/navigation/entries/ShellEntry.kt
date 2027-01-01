@@ -77,7 +77,7 @@ internal fun EntryProviderScope<NavKey>.shellEntry(
 ) {
     entry<Shell> {
         tvRoutes()?.let { routes ->
-            TvLibraryGate(shell.readiness(), onTryAgain = onRetryLibraryCheck, onSignOut = shell.onSignOut) {
+            TvLibraryGate(shell.readiness(), onTryAgain = onRetryLibraryCheck, signingOut = shell.signingOut) {
                 TvShellEntry(routes)
             }
             return@entry
@@ -156,7 +156,7 @@ internal fun EntryProviderScope<NavKey>.shellEntry(
                 onNotificationsClick = {
                     backStack.add(Notifications)
                 },
-                onSignOut = shell.onSignOut,
+                signingOut = shell.signingOut,
                 profileEntry = profileMenuEntry(backStack, nowPlayingViewModel),
                 onUserProfileClick = { userId ->
                     backStack.add(UserProfile(userId))

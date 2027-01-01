@@ -1,5 +1,8 @@
 package com.calypsan.listenup.web.features.auth
 
+import com.calypsan.listenup.client.presentation.auth.SignOutStep
+import com.calypsan.listenup.web.design.ConfirmDialog
+import com.calypsan.listenup.web.design.ModalDialog
 import com.calypsan.listenup.web.nav.rememberSession
 import com.calypsan.listenup.web.WebGraph
 import com.calypsan.listenup.web.features.admin.OpenAdmin
@@ -23,7 +26,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.web.WebAppRoot
@@ -74,7 +76,6 @@ import com.calypsan.listenup.web.features.search.OpenSearch
 import com.calypsan.listenup.web.nav.Router
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.Text
 import com.calypsan.listenup.web.design.Button
@@ -113,7 +114,6 @@ fun AuthGate(
     observeErrors: () -> Flow<AppError>,
     notice: @Composable () -> Unit = {},
 ) {
-    val scope = rememberCoroutineScope()
     val authState by authGraph.authState.collectAsState()
     var pendingInviteCode by remember { mutableStateOf(initialInviteCode) }
 
@@ -206,6 +206,8 @@ fun AuthGate(
                     // one expired session — and the projection additionally carries the version-
                     // mismatch hint, which nothing on web could surface before.
                     val health = rememberSession { openConnectionHealth() }
+                    val signingOut = authGraph.signingOut
+                    val signOutStep by signingOut.step.collectAsState()
                     ConnectionHealthBanner(
                         state = health.state.collectAsState().value,
                         authGraph = authGraph,
@@ -220,9 +222,19 @@ fun AuthGate(
                             // part the reader cannot check for themselves.
                             onToast = { message -> toasts.show(message, ToastTone.Notice) },
                             onActionToast = toasts::showAction,
-                            onSignOut = { scope.launch { authGraph.signOut() } },
+                            onSignOut = signingOut::start,
                         )
                     }
+                    // Over the whole page until it is done: what changes meanwhile the server would never hear of.
+                    ModalDialog(open = signOutStep.isBusy, title = "Signing out…", onDismiss = {}) {}
+                    ConfirmDialog(
+                        open = signOutStep == SignOutStep.Asking,
+                        title = "Sign out anyway?",
+                        body = "Some of your changes haven’t reached your server yet. Signing out now loses them.",
+                        confirmLabel = "Sign out anyway",
+                        onConfirm = signingOut::goAhead,
+                        onDismiss = signingOut::cancel,
+                    )
                 }
             }
         }

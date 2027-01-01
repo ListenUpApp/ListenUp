@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.navigation
 
+import com.calypsan.listenup.client.presentation.auth.SignOut
 import android.content.Context
 import android.os.Looper
 import androidx.activity.ComponentActivity
@@ -31,6 +32,7 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.core.Failure
 import com.calypsan.listenup.client.data.profile.AndroidProfileScreens
 import com.calypsan.listenup.client.data.profile.AndroidProfiles
+import com.calypsan.listenup.client.domain.repository.UnsentEdits
 import com.calypsan.listenup.client.device.DeviceContext
 import com.calypsan.listenup.client.device.DeviceType
 import com.calypsan.listenup.client.domain.model.FeatureAvailability
@@ -78,7 +80,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -172,12 +173,20 @@ class SharedTelevisionTest {
                     everySuspend { logout.invoke() } calls { calls += "session ended" }
                 }
             }
-            viewModel { settings(serverConfig = get(), logout = get(), errorBus = get()) }
+            single { UnsentEdits { true } }
+            single {
+                val logout = get<LogoutUseCase>()
+                SignOut(processScope) {
+                    logout()
+                    true
+                }
+            }
+            viewModel { settings(serverConfig = get(), signingOut = get(), errorBus = get()) }
         }
 
     private fun settings(
         serverConfig: ServerConfig,
-        logout: LogoutUseCase,
+        signingOut: SignOut,
         errorBus: ErrorBus,
     ): SettingsViewModel {
         val synced =
@@ -212,7 +221,7 @@ class SharedTelevisionTest {
                     everySuspend { instance.getServerInfo(any()) } returns Failure(Exception("Not configured"))
                 },
             serverConfig = serverConfig,
-            logoutUseCase = logout,
+            signingOut = signingOut,
             hardcoverRepository =
                 mock<HardcoverRepository>().also { hardcover ->
                     every { hardcover.observeConnection() } returns emptyFlow()
@@ -250,8 +259,7 @@ class SharedTelevisionTest {
     private fun showNoLibrary() =
         show {
             val scope = rememberCoroutineScope()
-            val logout = koinInject<LogoutUseCase>()
-            val errorBus = koinInject<ErrorBus>()
+            val signingOut = koinInject<SignOut>()
             val backStack = rememberNavBackStack(LibrarySetup)
             NavDisplay(
                 backStack = backStack,
@@ -265,7 +273,7 @@ class SharedTelevisionTest {
                             readiness = { readiness },
                             onTryAgain = { readiness = LibraryReadiness.Checking },
                             onSetupComplete = {},
-                            onSignOut = { scope.launch { signOut(logout, errorBus) } },
+                            signingOut = signingOut,
                         )
                     },
             )

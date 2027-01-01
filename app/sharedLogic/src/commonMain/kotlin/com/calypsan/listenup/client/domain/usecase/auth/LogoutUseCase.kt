@@ -14,16 +14,26 @@ import com.calypsan.listenup.client.playback.PlayerSession
 import com.calypsan.listenup.core.SecureStorageUnavailableException
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
 
 private val logger = KotlinLogging.logger {}
+
+/** How long the server may take to end the session. Someone is waiting to be signed out, whether it answers or not. */
+private val REVOKE_TIMEOUT = 3.seconds
 
 /**
  * Logout flow — the single sign-out choke point every call site (shell nav, desktop nav,
  * Settings) routes through, so no path can partially clean up and leave stale state behind.
  *
  * Server-side session revocation is best-effort — if it fails (network
- * down, expired token), local state still clears. Local-only logout is
- * the path for "you're already offline / your token's already dead;
+ * down, expired token) or takes longer than a few seconds, local state still clears. The session then stays in the
+ * server's list until it expires or is signed out from another device, but its tokens are gone from this one. Nothing
+ * asks again later: that would mean keeping those tokens.
+ *
+ * Local-only logout is the path for "you're already offline / your token's already dead;
  * just stop pretending to be logged in."
  *
  * Server's `AuthServiceAuthed.logout()` reads the session id from the
@@ -41,20 +51,27 @@ open class LogoutUseCase(
     private val profilePin: ProfilePinRepository,
     private val playerSession: PlayerSession? = null,
     private val sendHeldFinish: suspend () -> Unit = {},
+    /** Returns once nothing plays any more, where [playbackStateProvider] only asks for that. */
+    private val stopPlayback: suspend () -> Unit = {},
 ) {
     open suspend operator fun invoke() {
         // While this is still their session: what they marked as finished is theirs.
         sendWhatTheyMarked()
-        if (mayBeSignedIn()) {
-            authRepository
-                .logout()
-                .onFailure { error ->
-                    logger.warn { "Server-side logout failed (continuing with local logout): $error" }
-                }
-        }
+        // A stream must not go on asking with a session that has ended.
+        stopPlayback()
+        if (mayBeSignedIn()) revokeSession()
 
         clearLocalState()
         logger.info { "Local logout completed" }
+    }
+
+    /** Its call is over when this returns, answered or not, so none is left to meet the next person's session. */
+    private suspend fun revokeSession() {
+        val answer = withTimeoutOrNull(REVOKE_TIMEOUT) { authRepository.logout() }
+        if (answer == null) logger.warn { "The server didn't end the session in time (continuing with local logout)" }
+        answer?.onFailure { error ->
+            logger.warn { "Server-side logout failed (continuing with local logout): $error" }
+        }
     }
 
     /**
@@ -81,36 +98,44 @@ open class LogoutUseCase(
      * now-unauthenticated endpoint (and could apply an in-flight firehose frame or drain an
      * outbox op after the rest of this sequence has already torn down) — then clear
      * every other piece of local state.
+     *
+     * Once begun it goes on to its end, even if whoever asked goes away with the library it empties. Stopped halfway
+     * it would leave them in an empty library, without their sign-in and with no way to the sign-in page.
      */
-    private suspend fun clearLocalState() {
-        // 1. Stop the engine first: no drains or firehose applies may run while the rest of
-        // this sequence tears down underneath them.
-        syncRepository.disconnect()
-        // 2. Drop every cached principal-bound RPC proxy / HttpClient so a re-login as a
-        // different user in the same process can't reuse the previous session's socket.
-        rpcCacheInvalidator.invalidateAll()
-        playbackStateProvider.clearPlayback()
-        // Close the loaded book: it stops the engine, cancels a sleep timer so none outlives the session, and
-        // clears the device-local key.
-        playerSession?.signOut()
-        turnAssistantsOff()
-        // The next person to sign in here has their own PIN, or none. A lapsed session never comes this way and keeps it.
-        profilePin.forgetOnThisDevice()
-        // 3. Clear library data, including any still-queued pending operations — a
-        // signed-out user's unsent edits are deliberately discarded, not carried into
-        // the next login (same or different user starts with a clean slate).
-        libraryResetHelper.clearLibraryData(discardPendingOperations = true)
-        // 4. Tokens die after the data they'd otherwise let a stray request re-fetch.
-        authSession.clearAuthTokens()
-        // 5. Sweep again, now that no token remains to open a connection with. Step 2 force-closes
-        // work in flight, and an idempotent read it closed retries at once on a FRESH connection —
-        // opened, until step 4, on this user's token. Nothing sweeps at login, so that connection
-        // would become the channel's live one and serve the next user. Anything opened from here on
-        // carries no identity.
-        rpcCacheInvalidator.invalidateAll()
-        // 6. Finally drop the cached user rows themselves.
-        userRepository.clearUsers()
-    }
+    private suspend fun clearLocalState() =
+        withContext(NonCancellable) {
+            // 1. Stop the engine first: no drains or firehose applies may run while the rest of
+            // this sequence tears down underneath them.
+            syncRepository.disconnect()
+            // 2. Drop every cached principal-bound RPC proxy / HttpClient so a re-login as a
+            // different user in the same process can't reuse the previous session's socket.
+            rpcCacheInvalidator.invalidateAll()
+            playbackStateProvider.clearPlayback()
+            // Close the loaded book: it stops the engine, cancels a sleep timer so none outlives the session, and
+            // clears the device-local key.
+            playerSession?.signOut()
+            turnAssistantsOff()
+            // The next person to sign in here has their own PIN, or none. A lapsed session never comes this way and keeps it.
+            profilePin.forgetOnThisDevice()
+            // 3. Clear library data, including any still-queued pending operations — a
+            // signed-out user's unsent edits are deliberately discarded, not carried into
+            // the next login (same or different user starts with a clean slate).
+            libraryResetHelper.clearLibraryData(discardPendingOperations = true)
+            // 4. Tokens die after the data they'd otherwise let a stray request re-fetch. One that storage won't
+            // delete is reported once the rest is done; the next sign-in deletes or replaces it.
+            try {
+                authSession.clearAuthTokens()
+            } finally {
+                // 5. Sweep again, now that no token remains to open a connection with. Step 2 force-closes
+                // work in flight, and an idempotent read it closed retries at once on a FRESH connection —
+                // opened, until step 4, on this user's token. Nothing sweeps at login, so that connection
+                // would become the channel's live one and serve the next user. Anything opened from here on
+                // carries no identity.
+                rpcCacheInvalidator.invalidateAll()
+                // 6. Finally drop the cached user rows themselves.
+                userRepository.clearUsers()
+            }
+        }
 
     /** Whatever goes wrong with it is logged: it must not keep anyone from signing out. */
     private suspend fun sendWhatTheyMarked() {

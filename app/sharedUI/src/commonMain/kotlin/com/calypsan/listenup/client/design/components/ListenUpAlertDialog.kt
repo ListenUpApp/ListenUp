@@ -17,6 +17,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.window.DialogProperties
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import androidx.compose.foundation.layout.Arrangement
@@ -84,6 +88,7 @@ fun ListenUpAlertDialog(
  * @param confirmColor Color for the confirm button text. Defaults to primary; error for destructive.
  * @param confirmEnabled Whether the confirm action is available (e.g. a required field is filled).
  * @param confirmBusy Shows a small loading indicator in place of the confirm label, disabled.
+ * @param confirmBusyText What a screen reader says in place of that indicator.
  * @param dismissEnabled Whether the dismiss button is available.
  * @param dismissIcon Optional leading icon for the dismiss button.
  * @param properties Platform dialog behaviour, e.g. refusing back-press and outside-tap dismissal.
@@ -103,6 +108,7 @@ fun ListenUpAlertDialog(
     confirmColor: Color = MaterialTheme.colorScheme.primary,
     confirmEnabled: Boolean = true,
     confirmBusy: Boolean = false,
+    confirmBusyText: String? = null,
     dismissEnabled: Boolean = true,
     dismissIcon: ImageVector? = null,
     properties: DialogProperties = DialogProperties(),
@@ -139,6 +145,7 @@ fun ListenUpAlertDialog(
                         onConfirm()
                     },
                     enabled = confirmEnabled && !confirmBusy,
+                    modifier = Modifier.saysAloud(confirmBusyText.takeIf { confirmBusy }),
                 ) {
                     if (confirmBusy) {
                         ListenUpLoadingIndicatorSmall()
@@ -175,6 +182,17 @@ fun ListenUpAlertDialog(
             },
     )
 }
+
+/** Has a screen reader say [text] as soon as it is there. */
+private fun Modifier.saysAloud(text: String?): Modifier =
+    if (text == null) {
+        this
+    } else {
+        semantics {
+            contentDescription = text
+            liveRegion = LiveRegionMode.Polite
+        }
+    }
 
 /**
  * Convenience dialog for destructive actions (delete, revoke, discard).

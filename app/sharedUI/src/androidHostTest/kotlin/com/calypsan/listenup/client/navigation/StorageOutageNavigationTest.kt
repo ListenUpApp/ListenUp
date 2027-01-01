@@ -4,24 +4,16 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
-import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.client.data.repository.DeepLinkManager
 import com.calypsan.listenup.client.domain.repository.ServerConfig
-import com.calypsan.listenup.client.domain.usecase.auth.LogoutUseCase
 import com.calypsan.listenup.client.share.ShareTarget
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.SecureStorageUnavailableException
-import com.calypsan.listenup.core.error.ErrorBus
 import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
 import dev.mokkery.mock
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.types.shouldBeInstanceOf
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -60,16 +52,4 @@ class StorageOutageNavigationTest {
 
         links.pendingTarget.value shouldBe null
     }
-
-    @Test
-    fun `a sign-out that can't finish is reported`() =
-        runTest {
-            val logout = mock<LogoutUseCase> { everySuspend { invoke() } throws outage }
-            val errorBus = ErrorBus()
-
-            val reported = async(start = CoroutineStart.UNDISPATCHED) { errorBus.errors.first() }
-            signOut(logout, errorBus)
-
-            reported.await().shouldBeInstanceOf<AuthError.CredentialsUnavailable>()
-        }
 }

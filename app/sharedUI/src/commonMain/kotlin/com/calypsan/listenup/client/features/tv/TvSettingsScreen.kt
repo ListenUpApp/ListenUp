@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.tv
 
+import com.calypsan.listenup.client.presentation.auth.SignOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -67,7 +68,7 @@ internal data class TvSettingsActions(
     val sleep: (minutes: Int?) -> Unit,
     val rewindOnResume: (Boolean) -> Unit,
     val openLicenses: () -> Unit,
-    val signOut: () -> Unit,
+    val signingOut: SignOut,
     /** Null where nobody else shares this television. */
     val switchProfile: (() -> Unit)?,
 )

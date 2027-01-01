@@ -2,11 +2,9 @@ package com.calypsan.listenup.client.presentation.settings
 
 import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
-import com.calypsan.listenup.client.core.error.ErrorMapper
 import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.isAvailable
 import com.calypsan.listenup.core.error.ErrorBus
-import kotlinx.coroutines.CancellationException
 import com.calypsan.listenup.api.dto.hardcover.HardcoverConnection
 import com.calypsan.listenup.client.domain.repository.HardcoverRepository
 import com.calypsan.listenup.client.domain.repository.PermissionsRepository
@@ -24,7 +22,7 @@ import com.calypsan.listenup.client.domain.repository.LocalPreferences
 import com.calypsan.listenup.client.domain.repository.PlaybackPreferences
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.domain.repository.UserPreferencesRepository
-import com.calypsan.listenup.client.domain.usecase.auth.LogoutUseCase
+import com.calypsan.listenup.client.presentation.auth.SignOut
 import com.calypsan.listenup.client.playback.BedtimeSettings
 import com.calypsan.listenup.client.playback.BedtimeWindow
 import com.calypsan.listenup.client.playback.SleepTimerChoices
@@ -129,7 +127,7 @@ class SettingsViewModel(
     private val userPreferencesRepository: UserPreferencesRepository,
     private val instanceRepository: InstanceRepository,
     private val serverConfig: ServerConfig,
-    private val logoutUseCase: LogoutUseCase,
+    val signingOut: SignOut,
     hardcoverRepository: HardcoverRepository,
     permissionsRepository: PermissionsRepository,
     private val assistantAccess: AssistantAccessPreference,
@@ -521,34 +519,6 @@ class SettingsViewModel(
         savePreference(errorBus) {
             libraryPreferences.setHideSingleBookSeries(hide)
             internalState.update { it.copy(hideSingleBookSeries = hide) }
-        }
-    }
-
-    // endregion
-
-    // region Account Actions
-
-    /**
-     * Sign out the current user.
-     *
-     * Delegates to [LogoutUseCase], which revokes the session server-side (best-effort)
-     * before tearing down local state — stopping real-time sync first so the engine
-     * can't reconnect against the now-unauthenticated endpoint, dropping every cached
-     * principal-bound RPC proxy, and clearing playback, tokens and cached users.
-     *
-     * A local-only teardown would leave the refresh token valid server-side and the
-     * device listed under Devices, so "Sign Out" would not mean signed out.
-     */
-    fun signOut() {
-        viewModelScope.launch {
-            try {
-                logoutUseCase()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                logger.error(e) { "Sign-out did not finish" }
-                errorBus.emit(ErrorMapper.map(e))
-            }
         }
     }
 

@@ -2,6 +2,8 @@ package com.calypsan.listenup.client.di.e2e
 
 import com.calypsan.listenup.api.dto.image.ImageFrame
 import com.calypsan.listenup.client.domain.repository.ProfileEditRepository
+import com.calypsan.listenup.client.presentation.auth.SignOut
+import com.calypsan.listenup.client.presentation.auth.SignOutStep
 import com.calypsan.listenup.client.presentation.auth.ForgotPasswordViewModel
 import com.calypsan.listenup.client.presentation.auth.ForgotPasswordUiState
 import com.calypsan.listenup.client.data.profile.newPinRecord
@@ -66,6 +68,7 @@ import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -90,6 +93,11 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import com.calypsan.listenup.client.domain.usecase.auth.LoginUseCase
+import com.calypsan.listenup.core.error.ErrorBus
 
 private const val PASSWORD = "correct-horse-battery"
 private const val NEW_PASSWORD = "staple-horse-battery"
@@ -98,6 +106,9 @@ private const val NEW_PASSWORD = "staple-horse-battery"
 private val SESSION_TRUST = 6.seconds
 
 private const val APP_SCOPE = "appScope"
+
+/** What signing out may take once nothing is left to send, with room for a slow machine. */
+private val SIGN_OUT_WAIT = 6.seconds
 
 /** Two people sharing one device, through the real client graphs, files and server. */
 class SharedDeviceE2ETest :
@@ -449,6 +460,151 @@ class SharedDeviceE2ETest :
             }
         }
 
+        test("signing out asks before it loses what the server never took, and Cancel loses nothing") {
+            onSharedDevice(server.url) {
+                val ben = annaAndBenOn(server.url)
+                url = UNREACHABLE
+                device.open(ben, "2222") shouldBe DeviceAnswer.Done
+                current.changeTagline("Written on a train")
+                current.editsFailed(times = MAX_RETRYABLE_ATTEMPTS + 1)
+                val signOut = current.koin.get<SignOut>()
+
+                signOut.start()
+                signOut.step.first { it == SignOutStep.Asking }
+                signOut.cancel()
+                current.tagline() shouldBe "Written on a train"
+                current.koin.get<AuthSession>().getRefreshToken() shouldNotBe null
+
+                device.signOut() shouldBe DeviceAnswer.UnsentChanges
+                device.stage.value.shouldBeInstanceOf<DeviceStage.Library>()
+
+                signOut.start()
+                signOut.step.first { it == SignOutStep.Asking }
+                signOut.goAhead()
+                signOut.step.first { it == SignOutStep.Idle }
+                current.koin.get<AuthSession>().getRefreshToken() shouldBe null
+            }
+        }
+
+        test("signing out doesn't wait for a server that takes calls and answers none, and lets the next person in") {
+            OneAddress().use { address ->
+                address.answersWith(server.url)
+                onSharedDevice(url = null) {
+                    current.adopt(address.url)
+                    current.signIn("anna")
+                    val signOut = current.koin.get<SignOut>()
+                    address.freezes()
+
+                    signOut.start()
+                    withTimeout(SIGN_OUT_WAIT) { signOut.step.first { it == SignOutStep.Idle } }
+                    current.koin.get<AuthSession>().getRefreshToken() shouldBe null
+
+                    address.answersWith(server.url)
+                    current.signIn("ben")
+                    signOut.step.value shouldBe SignOutStep.Idle
+                    current.state().shouldBeInstanceOf<AuthState.Authenticated>()
+
+                    current.changeTagline("Written on a train")
+                    address.freezes()
+                    signOut.start()
+                    signOut.step.first { it == SignOutStep.Asking }
+                    signOut.goAhead()
+                    withTimeout(SIGN_OUT_WAIT) { signOut.step.first { it == SignOutStep.Idle } }
+                    current.koin.get<AuthSession>().getRefreshToken() shouldBe null
+                }
+            }
+        }
+
+        test("the last of two gets to the sign-in page with an edit the server refused, whether it answers or not") {
+            for (isAnswering in [true, false]) {
+                OneAddress().use { address ->
+                    address.answersWith(server.url)
+                    onSharedDevice(url = null) {
+                        val ben = annaAndBenOn(address.url)
+                        device.open(ProfileHome.Original, "1111") shouldBe DeviceAnswer.Done
+                        device.signOut() shouldBe DeviceAnswer.Done
+                        address.answersWith(null)
+                        device.open(ben, "2222") shouldBe DeviceAnswer.Done
+                        current.changeTagline("Written on a train")
+                        current.editsFailed(times = MAX_RETRYABLE_ATTEMPTS + 1)
+                        address.answersWith(server.url)
+                        showLibrary()
+                        current.connect()
+                        if (!isAnswering) address.freezes()
+                        val signOut = current.koin.get<SignOut>()
+
+                        signOut.start()
+                        signOut.step.first { it == SignOutStep.Asking }
+                        signOut.goAhead()
+
+                        withTimeout(SIGN_OUT_WAIT) { signOut.step.first { it == SignOutStep.Idle } }
+                        current.state().shouldBeInstanceOf<AuthState.NeedsLogin>()
+                        current.shelves() shouldBe []
+                        address.answersWith(server.url)
+                    }
+                }
+            }
+        }
+
+        test("a token that storage won't delete still leads to the sign-in page, and never serves the next person") {
+            onSharedDevice(server.url) {
+                current.signIn("anna")
+                val auth = current.koin.get<AuthSession>()
+                val left = auth.getAccessToken()
+                keychain.undeletable = setOf("access_token")
+                val signOut = current.koin.get<SignOut>()
+
+                coroutineScope {
+                    val reported =
+                        async(start = CoroutineStart.UNDISPATCHED) {
+                            current.koin
+                                .get<ErrorBus>()
+                                .errors
+                                .first()
+                        }
+                    signOut.start()
+                    withTimeout(SIGN_OUT_WAIT) { reported.await() }
+                }
+
+                signOut.step.first { it == SignOutStep.Idle }
+                current.state().shouldBeInstanceOf<AuthState.NeedsLogin>()
+                account().person() shouldBe null
+                auth.getAccessToken() shouldBe left
+
+                // Nobody else gets in beside it.
+                val login = current.koin.get<LoginUseCase>()
+                login("ben@example.com", PASSWORD).shouldBeInstanceOf<AppResult.Failure>()
+                account().person() shouldBe null
+                current.state().shouldBeInstanceOf<AuthState.NeedsLogin>()
+
+                keychain.undeletable = emptySet()
+                current.signIn("ben")
+                account().person()?.email shouldBe "ben@example.com"
+                auth.getAccessToken() shouldNotBe left
+            }
+        }
+
+        test("signing out sends what is waiting first, however long its next try would be, and asks nothing") {
+            onSharedDevice(server.url) {
+                val ben = annaAndBenOn(server.url)
+                url = UNREACHABLE
+                device.open(ben, "2222") shouldBe DeviceAnswer.Done
+                current.changeTagline("Written on a train")
+                current.editsFailed(times = MAX_RETRYABLE_ATTEMPTS)
+                device.showList()
+
+                url = server.url
+                device.open(ben, "2222") shouldBe DeviceAnswer.Done
+                device.signOut() shouldBe DeviceAnswer.Done
+            }
+            ProfileDevice().use { elsewhere ->
+                elsewhere.use(ProfileHome.Original, server.url) {
+                    signIn("ben")
+                    awaitSyncedTagline("Written on a train")
+                }
+            }
+        }
+
         test("the first person can leave, and nothing of theirs stays") {
             onSharedDevice(server.url) {
                 current.signIn("anna")
@@ -786,6 +942,7 @@ private class OneApp(
 
     /** Whether something asks the server before the stored sign-in has been read, as a photo to load may. */
     var isRefusedAsItOpens = false
+    val keychain = hardware.keychain
     val folder = Path(hardware.root.absolutePath)
     val registry = ProfileRegistry(folder)
     val device =

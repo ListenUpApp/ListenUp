@@ -21,11 +21,17 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 private val logger = KotlinLogging.logger {}
+
+/** How long signing out waits for the audio to stop. */
+private val STOP_LIMIT = 3.seconds
 
 /** Waits before each fresh prepare of a book a network drop took away; Android's service backs off the same way. */
 private val DROP_RECOVERY_BACKOFF = [1.seconds, 2.seconds, 4.seconds, 8.seconds]
@@ -354,6 +360,18 @@ class NativePlayerEngine internal constructor(
         generation++
         unload()
     }
+
+    /**
+     * Stops, and returns once Swift has unloaded the engine, or after [STOP_LIMIT]. For signing out: a stream must not
+     * go on asking with a session that has ended. Whoever asks, it runs on the player's own thread, where Swift reports.
+     */
+    internal suspend fun stopAndWait() =
+        withContext(scope.coroutineContext.minusKey(Job)) {
+            if (loadedBookId.value == null) return@withContext
+            send(EngineCommand.StopAndReport)
+            val _ = withTimeoutOrNull(STOP_LIMIT) { loadedBookId.first { it == null } }
+            stop()
+        }
 
     /**
      * Swift let go of the audio it had, once it had reported its last place, and takes that of the load prepared as

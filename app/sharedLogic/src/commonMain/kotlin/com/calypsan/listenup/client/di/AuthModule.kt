@@ -1,9 +1,12 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.client.playback.NativePlayerEngine
 import com.calypsan.listenup.api.AuthServiceAuthed
 import com.calypsan.listenup.api.AuthServicePublic
 import com.calypsan.listenup.api.InviteService
 import com.calypsan.listenup.api.InviteServicePublic
+import com.calypsan.listenup.client.domain.repository.UnsentEdits
+import com.calypsan.listenup.client.presentation.auth.signOutOfLibrary
 import com.calypsan.listenup.client.data.profile.ProfilePinLock
 import com.calypsan.listenup.client.data.auth.SessionParking
 import com.calypsan.listenup.client.data.auth.SignInDecision
@@ -291,6 +294,18 @@ internal val clientAuthModule: Module
                     profilePin = get(),
                     playerSession = getOrNull<PlayerSession>(),
                     sendHeldFinish = { sendHeldFinish(koin) },
+                    stopPlayback = { koin.getOrNull<NativePlayerEngine>()?.stopAndWait() },
+                )
+            }
+            // Every sign-out of a library that isn't on a shared device. Outlives the screen that asked, and runs on the
+            // player's thread: it stops what plays.
+            single {
+                val scope = this
+                signOutOfLibrary(
+                    scope = get(qualifier = named(PLAYER_SCOPE)),
+                    errorBus = get(),
+                    sendUnsent = { scope.get<UnsentEdits>().send() },
+                    logout = { scope.get<LogoutUseCase>()() },
                 )
             }
         }

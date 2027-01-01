@@ -220,13 +220,15 @@ internal class AuthSessionStore(
         credentialMutex.withLock { clearAuthTokensLocked() }
     }
 
-    /** Full credential wipe under the [credentialMutex]. Bumps the auth epoch so an in-flight refresh can't resurrect. */
+    /**
+     * Full credential wipe under the [credentialMutex]. Bumps the auth epoch so an in-flight refresh can't resurrect.
+     * Whatever storage refused to delete, nobody is signed in any more: the next sign-in deletes or replaces it.
+     */
     private suspend fun clearAuthTokensLocked() {
         authEpoch++
         val refusal = deleteEach([KEY_ACCESS_TOKEN, KEY_REFRESH_TOKEN, KEY_SESSION_ID, KEY_USER_ID] + PARKED_KEYS)
-        refusal?.let { throw it }
-
         authState.value = DomainAuthState.NeedsLogin(openRegistration = getCachedOpenRegistration())
+        refusal?.let { throw it }
     }
 
     /** Deletes every one of [keys], so one refused can't keep the others, and answers with the first refusal. */

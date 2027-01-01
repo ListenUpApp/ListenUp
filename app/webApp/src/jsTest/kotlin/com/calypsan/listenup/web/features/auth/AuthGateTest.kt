@@ -1,5 +1,7 @@
 package com.calypsan.listenup.web.features.auth
 
+import kotlinx.coroutines.CompletableDeferred
+import org.w3c.dom.Element
 import com.calypsan.listenup.web.features.readingorder.FakeOrderEditor
 import com.calypsan.listenup.web.NoCoverThemes
 import com.calypsan.listenup.web.WebGraph
@@ -178,6 +180,22 @@ private fun mountGate(
         }
     return host
 }
+
+/** Signs out from the account menu, as the reader does. */
+private suspend fun HTMLElement.chooseSignOut() {
+    (querySelector("button[aria-label=Account]") as HTMLElement).click()
+    awaitFrame()
+    querySelectorAll(".menu-i")
+        .asList()
+        .filterIsInstance<HTMLElement>()
+        .first { "Sign out" in it.textContent.orEmpty() }
+        .click()
+    awaitFrame()
+    awaitFrame()
+}
+
+private fun Element.button(label: String): HTMLElement =
+    querySelectorAll("button").asList().filterIsInstance<HTMLElement>().first { it.textContent == label }
 
 /** The gate with every destination faked — what [mountGate] renders, and a viewport frame can too. */
 @Composable
@@ -816,6 +834,80 @@ class AuthGateTest :
             val host = mountGate(FakeAuthGraph(AuthState.SessionLapsed(UserId("u1"))))
 
             host.querySelectorAll(".shell").length shouldBe 1
+        }
+
+        test("signing out asks nothing when nothing would be lost") {
+            val graph = FakeAuthGraph(authenticated())
+            val host = mountGate(graph)
+
+            host.chooseSignOut()
+
+            graph.signOutCalls shouldBe 1
+            host.querySelector("dialog.dlg") shouldBe null
+        }
+
+        test("while it is at work it says so, over a page that can't be changed any more") {
+            val graph = FakeAuthGraph(authenticated())
+            val answer = CompletableDeferred<Unit>()
+            graph.signOutAnswer = answer
+            val host = mountGate(graph)
+
+            host.chooseSignOut()
+
+            val wait = host.querySelector("dialog.dlg").shouldNotBeNull()
+            wait.matches(":modal") shouldBe true
+            wait.querySelector(".dlg-t")?.textContent shouldBe "Signing out…"
+            wait.contains(document.activeElement) shouldBe true
+
+            answer.complete(Unit)
+            awaitFrame()
+            awaitFrame()
+            graph.signOutCalls shouldBe 1
+            host.querySelector("dialog.dlg") shouldBe null
+        }
+
+        test("changes that can't be sent are asked about before they are lost, and Cancel keeps everything") {
+            val graph = FakeAuthGraph(authenticated())
+            graph.hasUnsent = true
+            val host = mountGate(graph)
+
+            host.chooseSignOut()
+
+            val question = host.querySelector("dialog.dlg").shouldNotBeNull()
+            question.querySelector(".dlg-t")?.textContent shouldBe "Sign out anyway?"
+            question.textContent.orEmpty() shouldContain
+                "Some of your changes haven’t reached your server yet. Signing out now loses them."
+            (document.activeElement as HTMLElement).textContent shouldBe "Cancel"
+
+            question.button("Cancel").click()
+            awaitFrame()
+            host.querySelector("dialog.dlg") shouldBe null
+            graph.signOutCalls shouldBe 0
+            host.querySelectorAll(".shell").length shouldBe 1
+        }
+
+        test("Sign out anyway always signs out, once, and holds still until it has") {
+            val graph = FakeAuthGraph(authenticated())
+            graph.hasUnsent = true
+            val host = mountGate(graph)
+            host.chooseSignOut()
+            val answer = CompletableDeferred<Unit>()
+            graph.signOutAnswer = answer
+            val question = host.querySelector("dialog.dlg").shouldNotBeNull()
+
+            question.button("Sign out anyway").click()
+            awaitFrame()
+            question.button("Sign out anyway").click()
+            question.button("Cancel").click()
+            awaitFrame()
+            host.querySelectorAll("dialog.dlg").length shouldBe 1
+            host.querySelector(".dlg-t")?.textContent shouldBe "Signing out…"
+
+            answer.complete(Unit)
+            awaitFrame()
+            awaitFrame()
+            graph.signOutCalls shouldBe 1
+            host.querySelector("dialog.dlg") shouldBe null
         }
 
         test("the surface wrapper is applied exactly once") {

@@ -4,7 +4,6 @@ import com.calypsan.listenup.client.domain.usecase.auth.LoginUseCase
 import com.calypsan.listenup.api.result.map
 import com.calypsan.listenup.api.LibraryAdminService
 import com.calypsan.listenup.client.data.remote.rpcChannel
-import com.calypsan.listenup.client.domain.usecase.auth.LogoutUseCase
 import com.calypsan.listenup.client.download.DownloadFileManager
 import com.calypsan.listenup.client.download.DownloadFileManagerStorageAdapter
 import com.calypsan.listenup.client.download.StorageSpaceProvider
@@ -114,7 +113,7 @@ internal val settingsPresentationModule =
                 userPreferencesRepository = get(),
                 instanceRepository = get(),
                 serverConfig = get(),
-                logoutUseCase = get<LogoutUseCase>(),
+                signingOut = get(),
                 hardcoverRepository = get(),
                 permissionsRepository = get(),
                 assistantAccess = get(),

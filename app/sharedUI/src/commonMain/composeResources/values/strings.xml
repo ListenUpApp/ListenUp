@@ -1160,6 +1160,9 @@ One beautiful library.</string>
     <string name="common_shelf_name_hint">e.g., To Read, Favorites, Mystery...</string>
     <string name="common_show_password">Show password</string>
     <string name="common_sign_out">Sign out</string>
+    <string name="common_sign_out_unsent_confirm">Sign out anyway</string>
+    <string name="common_sign_out_unsent_text">Some of your changes haven’t reached your server yet. Signing out now loses them.</string>
+    <string name="common_sign_out_unsent_title">Sign out anyway?</string>
     <string name="common_something_went_wrong">Something went wrong</string>
     <string name="common_step_done">Done</string>
     <string name="common_step_in_progress">In progress</string>
@@ -2896,8 +2899,8 @@ One beautiful library.</string>
     <string name="profiles_remove">Remove %1$s</string>
     <string name="profiles_remove_anyway">Remove anyway</string>
     <string name="profiles_remove_confirm">Remove</string>
-    <string name="profiles_remove_text">This removes their library and downloads from this %1$s. Their account and their place in every book stay on your server.</string>
-    <string name="profiles_remove_text_streaming">This removes their library from this %1$s. Their account and their place in every book stay on your server.</string>
+    <string name="profiles_remove_text">This removes their library and downloads from this %1$s. Their account stays on your server.</string>
+    <string name="profiles_remove_text_streaming">This removes their library from this %1$s. Their account stays on your server.</string>
     <string name="profiles_remove_title">Remove %1$s from this %2$s?</string>
     <string name="profiles_remove_unsent_text">Some of what %1$s did offline hasn’t reached your server yet. Removing them now loses it.</string>
     <string name="profiles_remove_unsent_title">Remove %1$s anyway?</string>
@@ -3530,8 +3533,8 @@ One beautiful library.</string>
     <string name="tv_shelves_empty">A shelf is your own list of audiobooks. Make one on a phone or the web, and it shows up here.</string>
     <string name="tv_shelves_note">Make and name shelves on a phone or the web.</string>
     <string name="tv_sign_out_of">Sign out of this TV</string>
-    <string name="tv_sign_out_text">This removes your library from this TV. Your places are safe on the server.</string>
-    <string name="tv_sign_out_text_shared">This removes your library from this TV. Your places are safe on the server. Other profiles stay.</string>
+    <string name="tv_sign_out_text">This removes your library from this TV. Your books stay on your server.</string>
+    <string name="tv_sign_out_text_shared">This removes your library from this TV. Your books stay on your server. Other profiles stay.</string>
     <string name="tv_skip_back">Skip back</string>
     <string name="tv_skip_back_text">How far a press on the left edge of the remote goes. It follows you to your phone.</string>
     <string name="tv_skip_forward_text">How far a press on the right edge of the remote goes. It follows you to your phone.</string>

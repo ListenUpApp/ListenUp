@@ -11,6 +11,7 @@ import com.calypsan.listenup.client.data.profile.ProfileHome
 import com.calypsan.listenup.client.data.profile.SharedDevice
 import com.calypsan.listenup.client.data.profile.isBroken
 import com.calypsan.listenup.client.data.profile.isPin
+import com.calypsan.listenup.client.presentation.auth.SignOut
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -52,6 +53,9 @@ class DeviceScreens internal constructor(
     val screen: StateFlow<DeviceScreen>
         field = MutableStateFlow(if (device.stage.value is DeviceStage.Library) DeviceScreen.Library else people())
 
+    /** Signing out whoever's library is open. The others stay. It asks first when that would lose something. */
+    val signingOut = SignOut(scope, ::tryToSignOut)
+
     private var isActing = false
 
     /** Whose face shows while their library opens. */
@@ -70,9 +74,17 @@ class DeviceScreens internal constructor(
         scope.launch {
             device.stage.collect { stage ->
                 when (stage) {
-                    is DeviceStage.Library -> screen.value = DeviceScreen.Library
-                    DeviceStage.Moving -> if (!isRemoving) screen.value = DeviceScreen.Opening(opening)
-                    DeviceStage.List, is DeviceStage.SigningIn -> Unit
+                    is DeviceStage.Library -> {
+                        screen.value = DeviceScreen.Library
+                    }
+
+                    DeviceStage.Moving -> {
+                        // Its question was about the library that is closing.
+                        signingOut.cancel()
+                        if (!isRemoving) screen.value = DeviceScreen.Opening(opening)
+                    }
+
+                    DeviceStage.List, is DeviceStage.SigningIn -> {}
                 }
             }
         }
@@ -128,13 +140,18 @@ class DeviceScreens internal constructor(
         }
     }
 
-    /** Signs out whoever's library is open. The others stay. */
-    fun signOut() {
-        act {
+    private suspend fun tryToSignOut(evenIfUnsent: Boolean): Boolean {
+        if (isActing) return true
+        isActing = true
+        try {
             val leaving = device.person()
-            if (device.signOut() == DeviceAnswer.Done && device.stage.value == DeviceStage.List) {
+            val answer = device.signOut(evenIfUnsent)
+            if (answer == DeviceAnswer.Done && device.stage.value == DeviceStage.List) {
                 screen.value = people(leaving?.let { PeopleNotice.SignedOut(firstNameOf(it.name)) })
             }
+            return answer != DeviceAnswer.UnsentChanges
+        } finally {
+            isActing = false
         }
     }
 

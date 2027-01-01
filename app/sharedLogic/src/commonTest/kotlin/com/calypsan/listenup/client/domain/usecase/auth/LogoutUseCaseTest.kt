@@ -33,8 +33,13 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 
 private class LogoutFixture {
     val authRepository: AuthRepository = mock()
@@ -50,6 +55,7 @@ private class LogoutFixture {
     fun build(
         playerSession: PlayerSession? = null,
         sendHeldFinish: suspend () -> Unit = {},
+        stopPlayback: suspend () -> Unit = {},
     ): LogoutUseCase =
         LogoutUseCase(
             authRepository = authRepository,
@@ -63,6 +69,7 @@ private class LogoutFixture {
             profilePin = profilePin,
             playerSession = playerSession,
             sendHeldFinish = sendHeldFinish,
+            stopPlayback = stopPlayback,
         )
 }
 
@@ -116,6 +123,21 @@ class LogoutUseCaseTest :
             }
         }
 
+        test("what plays has stopped before the session is revoked") {
+            runTest {
+                val fixture = createFixture()
+                var isPlaying = true
+                everySuspend { fixture.authRepository.logout() } calls {
+                    isPlaying shouldBe false
+                    AppResult.Success(Unit)
+                }
+
+                fixture.build(stopPlayback = { isPlaying = false })()
+
+                verifySuspend { fixture.authRepository.logout() }
+            }
+        }
+
         test("a held finish that can't be sent keeps nobody from signing out") {
             runTest {
                 val fixture = createFixture()
@@ -138,6 +160,23 @@ class LogoutUseCaseTest :
             }
         }
 
+        test("a token that storage won't delete keeps neither its connections nor the user, and is reported") {
+            runTest {
+                val fixture = createFixture()
+                var sweepsSince = 0
+                everySuspend { fixture.authSession.clearAuthTokens() } calls {
+                    sweepsSince = 0
+                    throw SecureStorageUnavailableException("access_token")
+                }
+                everySuspend { fixture.rpcCacheInvalidator.invalidateAll() } calls { sweepsSince++ }
+
+                shouldThrow<SecureStorageUnavailableException> { fixture.build()() }.key shouldBe "access_token"
+
+                sweepsSince shouldBe 1
+                verifySuspend { fixture.userRepository.clearUsers() }
+            }
+        }
+
         test("logout still clears local state when server returns failure") {
             runTest {
                 val fixture = createFixture()
@@ -149,6 +188,55 @@ class LogoutUseCaseTest :
 
                 verifySuspend { fixture.authSession.clearAuthTokens() }
                 verifySuspend { fixture.userRepository.clearUsers() }
+            }
+        }
+
+        test("a server that never answers holds nobody up, and its call is over before anything here is cleared") {
+            runTest {
+                val fixture = createFixture()
+                var isAsking = false
+                everySuspend { fixture.authRepository.logout() } calls {
+                    isAsking = true
+                    try {
+                        awaitCancellation()
+                    } finally {
+                        isAsking = false
+                    }
+                }
+                everySuspend { fixture.syncRepository.disconnect() } calls { isAsking shouldBe false }
+
+                fixture.build()()
+
+                currentTime shouldBe 3_000
+                verifySuspend { fixture.authSession.clearAuthTokens() }
+                verifySuspend { fixture.userRepository.clearUsers() }
+            }
+        }
+
+        for ([name, signOut] in [
+            "signing out" to suspend { useCase: LogoutUseCase -> useCase() },
+            "signing out on this device only" to suspend { useCase: LogoutUseCase -> useCase.logoutLocally() },
+        ]) {
+            test("$name goes on to its end when whoever asked goes away with the library") {
+                runTest {
+                    val fixture = createFixture()
+                    val useCase = fixture.build()
+                    lateinit var screen: Job
+                    var hasTokens = true
+                    everySuspend {
+                        fixture.libraryResetHelper.clearLibraryData(discardPendingOperations = true)
+                    } calls { screen.cancel() }
+                    everySuspend { fixture.authSession.clearAuthTokens() } calls {
+                        yield()
+                        hasTokens = false
+                    }
+
+                    screen = launch { signOut(useCase) }
+                    screen.join()
+
+                    hasTokens shouldBe false
+                    verifySuspend { fixture.userRepository.clearUsers() }
+                }
             }
         }
 

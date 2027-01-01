@@ -11,10 +11,7 @@ struct SettingsView: View {
     var body: some View {
         WithObserver { deps in
             Observers(
-                settings: SettingsObserver(
-                    viewModel: deps.createSettingsViewModel(),
-                    stopPlayback: { await deps.playerCoordinator.stop() }
-                ),
+                settings: SettingsObserver(viewModel: deps.createSettingsViewModel()),
                 search: SettingsSearchObserver(viewModel: deps.createSettingsSearchViewModel())
             )
         } content: { observers in

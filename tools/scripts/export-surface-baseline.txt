@@ -1147,6 +1147,9 @@ ShortcutAction
 ShortcutActionManager
 ShortcutAction_SealedType
 SignInDecision
+SignOut
+SignOutStep
+SignOutStep_SealedType
 SleepCountdowns
 SleepTimerChoices
 SleepTimerManager
@@ -1226,6 +1229,7 @@ UnexpectedClientError
 UnexpectedClientError_SealedType
 UnknownError
 UnknownError_SealedType
+UnsentEdits
 UpNextCard
 UploadBooksUiState
 UploadBooksUiState_SealedType

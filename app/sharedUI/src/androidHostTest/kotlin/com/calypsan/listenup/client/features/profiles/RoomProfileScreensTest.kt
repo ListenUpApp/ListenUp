@@ -150,7 +150,7 @@ class RoomProfileScreensTest {
         text("Add profile").assertDoesNotExist()
         press([Key.DirectionUp, Key.DirectionCenter])
         calls shouldContainExactly ["remove b"]
-        text("This removes their library from this TV. Their account and their place in every book stay on your server.")
+        text("This removes their library from this TV. Their account stays on your server.")
             .assertIsDisplayed()
     }
 

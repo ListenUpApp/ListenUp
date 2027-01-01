@@ -1,5 +1,8 @@
 package com.calypsan.listenup.web.features.auth
 
+import com.calypsan.listenup.client.presentation.auth.SignOut
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.MainScope
 import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.presentation.auth.ForgotPasswordUiState
 import com.calypsan.listenup.client.presentation.auth.LoginUiState
@@ -68,9 +71,19 @@ class FakeAuthGraph(
         refreshOpenRegistrationCalls++
     }
 
-    override suspend fun signOut() {
-        signOutCalls++
-    }
+    /** Whether the server lacks something that can't be sent, which a sign-out would lose. */
+    var hasUnsent = false
+
+    /** Set, it holds back every sign-out until it completes, as a slow server does. */
+    var signOutAnswer: CompletableDeferred<Unit>? = null
+
+    override val signingOut =
+        SignOut(MainScope()) { evenIfUnsent ->
+            signOutAnswer?.await()
+            val isLeaving = evenIfUnsent || !hasUnsent
+            if (isLeaving) signOutCalls++
+            isLeaving
+        }
 
     override fun openLogin() =
         LoginSession(

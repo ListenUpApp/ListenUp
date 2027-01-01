@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.shell.components
 
+import com.calypsan.listenup.client.presentation.auth.SignOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -39,20 +40,12 @@ internal fun rememberSignOutConfirmation(): SignOutConfirmation = remember { Sig
 /**
  * Shows [SignOutConfirmDialog] while [confirmation] is asking.
  *
- * @param onSignOut Signs out, once the user has confirmed.
+ * @param signingOut Signs out, once the user has confirmed.
  */
 @Composable
 internal fun SignOutConfirmationHost(
     confirmation: SignOutConfirmation,
-    onSignOut: () -> Unit,
+    signingOut: SignOut,
 ) {
-    if (confirmation.isAsking) {
-        SignOutConfirmDialog(
-            onConfirm = {
-                confirmation.withdraw()
-                onSignOut()
-            },
-            onDismiss = confirmation::withdraw,
-        )
-    }
+    if (confirmation.isAsking) SignOutConfirmDialog(alone = signingOut, onDismiss = confirmation::withdraw)
 }

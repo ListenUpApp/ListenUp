@@ -10,6 +10,9 @@ internal class InMemorySecureStorage : SecureStorage {
     /** True while the platform's keystore isn't answering: credentials can't be read, and don't look absent. */
     var isUnavailable = false
 
+    /** The keys this store won't delete. */
+    var undeletable = emptySet<String>()
+
     override suspend fun save(
         key: String,
         value: String,
@@ -23,6 +26,7 @@ internal class InMemorySecureStorage : SecureStorage {
         if (isUnavailable) throw SecureStorageUnavailableException(key) else store[key]
 
     override suspend fun delete(key: String) {
+        if (key in undeletable) throw SecureStorageUnavailableException(key)
         store.remove(key)
     }
 

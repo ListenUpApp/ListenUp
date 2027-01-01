@@ -18,10 +18,10 @@ import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.domain.repository.SyncRepository
 import com.calypsan.listenup.client.domain.repository.UserPreferencesRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
-import com.calypsan.listenup.client.domain.usecase.auth.LogoutUseCase
 import com.calypsan.listenup.client.download.DownloadFileManager
 import com.calypsan.listenup.client.download.DownloadService
 import com.calypsan.listenup.client.playback.PlaybackStateProvider
+import com.calypsan.listenup.client.presentation.auth.SignOut
 import com.calypsan.listenup.client.presentation.sync.ManualSyncRefresh
 import com.calypsan.listenup.core.error.ErrorBus
 import io.kotest.core.spec.style.FunSpec
@@ -41,7 +41,7 @@ import org.koin.test.verify.verify
  *  - [UserPreferencesRepository] — owned by `settingsModule`.
  *  - [InstanceRepository] — owned by `connectionModule`.
  *  - [ServerConfig] — owned by `settingsModule`.
- *  - [LogoutUseCase] — owned by `authModule`.
+ *  - [SignOut] — owned by `authModule`.
  *  - [HardcoverRepository] — owned by `hardcoverClientModule` (the Settings row's state).
  *  - [PermissionsRepository] — owned by `socialModule` (who may open Categories).
  *  - [UserRepository] — owned by `socialModule` (whether Search in Settings may find the server's settings).
@@ -77,7 +77,7 @@ class SettingsPresentationModuleVerifyTest :
                         UserRepository::class,
                         InstanceRepository::class,
                         ServerConfig::class,
-                        LogoutUseCase::class,
+                        SignOut::class,
                         HardcoverRepository::class,
                         PermissionsRepository::class,
                         BookRepository::class,

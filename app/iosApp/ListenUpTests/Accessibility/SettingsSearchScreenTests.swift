@@ -67,7 +67,8 @@ struct SettingsSearchScreenTests {
         let screen = await screen()
         defer { screen.hosted.close() }
         #expect(await type("sign out", into: screen, finds: .signOut))
-        let result = try #require(screen.hosted.stops.first { $0.label == String(localized: "common.sign_out") })
+        let signOut = String(localized: "common.sign_out").titleStyled
+        let result = try #require(screen.hosted.stops.first { $0.label == signOut })
         #expect(screen.hosted.activate(labelled: result.label))
         #expect(await eventually {
             screen.hosted.stops.contains { $0.identifier == SettingId.signOut.anchor }
