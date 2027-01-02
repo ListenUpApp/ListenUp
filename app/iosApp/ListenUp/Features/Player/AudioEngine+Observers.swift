@@ -143,6 +143,7 @@ extension AudioEngine {
         guard let last = queue.last else { return }
         // The whole book has ended only when the *final* segment's item finishes.
         if ObjectIdentifier(last.item) == itemId, last.segmentIndex == segments.count - 1 {
+            emptyQueue = .bookEnded
             continuation.yield(.ended)
         }
     }
@@ -159,6 +160,7 @@ extension AudioEngine {
     private func handleCurrentItemChanged() {
         attachItemObservers(to: player.currentItem)
         holdQueueAtEnd()
+        watchEmptyQueue()
     }
 
     private func attachItemObservers(to item: AVPlayerItem?) {

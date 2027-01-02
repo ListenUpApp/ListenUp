@@ -87,6 +87,18 @@ struct DecodeRecoveryTests {
         #expect(recovery.decide(cannotDecode, floorMs: 0) == .restart(atMs: 599_250))
     }
 
+    /// A book started again goes on from where it was: the start asked for until it has played on from it, then the last
+    /// place it played through.
+    @Test func itsPlaceIsTheStartAndThenTheLastGoodPosition() {
+        var recovery = recovery(startingAt: 10_000)
+        #expect(recovery.placeMs == 10_000)
+        recovery.observe(positionMs: 10_250, floorMs: 0)
+        #expect(recovery.placeMs == 10_000)
+        recovery.observe(positionMs: 10_500, floorMs: 0)
+        recovery.observe(positionMs: 600_000, floorMs: 0)
+        #expect(recovery.placeMs == 600_000)
+    }
+
     /// A tick from before a backward seek lands must not count as the new start having played on: that would
     /// restart the refused start from where the listener came from, skipping ahead.
     @Test func aStaleTickFromBeforeTheSeekDoesNotSettleIt() {
