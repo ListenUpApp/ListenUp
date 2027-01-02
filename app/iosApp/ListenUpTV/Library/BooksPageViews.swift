@@ -103,6 +103,7 @@ private struct BooksPageView: View {
             }
             .scrollClipDisabled()
             .defaultFocus($focused, page.startId)
+            .keepsFocus($focused, in: [page.books.map(\.id)])
             .task {
                 guard !hasBegun, let start = page.startId else { return }
                 hasBegun = true

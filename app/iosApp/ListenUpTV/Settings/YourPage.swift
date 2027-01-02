@@ -7,7 +7,7 @@ struct YourPage: View {
     /// Whether their sign-in has lapsed.
     let isSignedOut: Bool
 
-    private enum Row: Hashable {
+    private enum Row: Hashable, CaseIterable {
         case signIn, switchProfile, skipBack, skipForward, speed, sleep, rewind, licences, signOut
 
         var title: String {
@@ -31,15 +31,19 @@ struct YourPage: View {
     @State private var signingOut = SignOutObserver { IosProfiles.shared.screens.signingOut }
     /// Switching stops the book, so it asks while one plays.
     @State private var asksToSwitch = false
+    /// The licences, once they are open.
+    @State private var pages: [Row] = []
+    @Environment(LibraryPlaces.self) private var places
 
     private var settings: TelevisionSettings { observer.settings }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $pages) {
             HStack(alignment: .top, spacing: 100) {
                 about.frame(width: 520, alignment: .leading)
                 rows
             }
+            .navigationDestination(for: Row.self) { _ in LicencesPage() }
         }
         .alert(String(localized: "tv.switch_question").titleStyled, isPresented: $asksToSwitch) {
             Button(String(localized: "profiles.menu_switch").titleStyled) { switchProfile() }
@@ -56,8 +60,14 @@ struct YourPage: View {
         } message: {
             Text(signOutText)
         }
+        .keepsFocus($focused, in: [Row.allCases.filter { $0 != .signIn || isSignedOut }])
+        .environment(\.isInFront, isInFront)
         // The row says that it is at work, and keeps the focus.
         .signOutHost(signingOut, coversPage: false)
+    }
+
+    private var isInFront: Bool {
+        places.isInFront(nil, at: .person) && pages.isEmpty && !TelevisionPlayer.current.isOpen
     }
 
     /// Whose page it is, what the row in focus does, and what this television is connected to.
@@ -107,7 +117,7 @@ struct YourPage: View {
                     .rewind, value: settings.rewindsOnResume ? String(localized: "tv.on") : String(localized: "tv.off")
                 ) { observer.setRewindsOnResume(!settings.rewindsOnResume) }
                 heading(String(localized: "tv.this_tv"))
-                NavigationLink { LicencesPage() } label: { SettingLabel(title: Row.licences.title) }
+                NavigationLink(value: Row.licences) { SettingLabel(title: Row.licences.title) }
                     .focused($focused, equals: .licences)
                 // Still in focus while it is at work, so it says so rather than being disabled.
                 action(.signOut, value: signingOut.isBusy ? String(localized: "profiles.checking") : nil) {

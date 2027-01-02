@@ -38,6 +38,7 @@ struct BookView: View {
                 if search.found() { play() }
             }
             .onChange(of: focused) { if focused != .play { search.moveOn() } }
+            .keepsFocus($focused, in: spots)
             .onDisappear { search.end() }
             .task(id: search.clicks) {
                 guard search.isLooking else { return }
@@ -45,6 +46,15 @@ struct BookView: View {
                 if !Task.isCancelled { search.end() }
             }
             .onChange(of: trouble) { _, trouble in if let trouble { VoiceOverAnnouncement.post(trouble) } }
+    }
+
+    private var spots: [[Spot]] {
+        guard let page = observer.state.page else { return [] }
+        return [
+            [.play] + (page.chapters.isEmpty ? [] : [.chapters]) + [.shelf],
+            page.about == nil ? [] : [.about],
+            (page.series?.others ?? []).map { .other($0.id) }
+        ]
     }
 
     /// Why the book can't play now, if the page knows of something.

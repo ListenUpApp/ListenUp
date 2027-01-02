@@ -27,6 +27,9 @@ final class LibraryPlaces {
         if paths[place]?.last != route { paths[place, default: []].append(route) }
     }
 
+    /// Whether `page` is what is open at a place, which has no other on top of it. Nil is the place itself.
+    func isInFront(_ page: Route?, at place: Place) -> Bool { self.place == place && paths[place]?.last == page }
+
     func openBooks() {
         paths = [:]
         place = .books
@@ -42,17 +45,24 @@ struct PlaceStack<Root: View>: View {
 
     var body: some View {
         NavigationStack(path: Binding { places.paths[place] ?? [] } set: { places.paths[place] = $0 }) {
-            root.navigationDestination(for: LibraryPlaces.Route.self) { route in
-                Group {
-                    switch route {
-                    case .book(let id): BookView(bookId: id)
-                    case .series(let id): SeriesPageView(seriesId: id)
-                    case .contributor(let id, let role): ContributorPageView(contributorId: id, role: role)
-                    case .shelf(let id): ShelfPageView(shelfId: id)
+            root
+                .environment(\.isInFront, isInFront(nil))
+                .navigationDestination(for: LibraryPlaces.Route.self) { route in
+                    Group {
+                        switch route {
+                        case .book(let id): BookView(bookId: id)
+                        case .series(let id): SeriesPageView(seriesId: id)
+                        case .contributor(let id, let role): ContributorPageView(contributorId: id, role: role)
+                        case .shelf(let id): ShelfPageView(shelfId: id)
+                        }
                     }
+                    .environment(\.isInFront, isInFront(route))
+                    .id(route)
                 }
-                .id(route)
-            }
         }
+    }
+
+    private func isInFront(_ page: LibraryPlaces.Route?) -> Bool {
+        places.isInFront(page, at: place) && !TelevisionPlayer.current.isOpen
     }
 }

@@ -24,6 +24,7 @@ struct LibraryListView<Row: Identifiable & Equatable, Tile: View, Tools: View>: 
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background { WashView(colour: wash.colour).ignoresSafeArea() }
             .overlay(alignment: .trailing) { letterSign }
+            .keepsFocus($focused, in: [observer.rows.map(\.id)])
             .onAppear { observer.onScreenVisible() }
             .onChange(of: focused) { showLetter() }
             .task(id: focused) {

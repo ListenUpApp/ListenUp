@@ -46,6 +46,7 @@ struct HomeView: View {
                 // Only a press on the remote has a heading. The system moves the focus without one.
                 if let context, !context.focusHeading.isEmpty { landing.personMoved() }
             }
+            .keepsFocus($focused, in: spots)
             .onChange(of: isSignedOut) { landing = HomeLanding() }
     }
 
@@ -180,20 +181,27 @@ struct HomeView: View {
 
     private func play(_ part: String, of book: BookRow) { partStarter.play(part, of: book.title) }
 
-    private func first(of row: HomeRow) -> Spot? {
+    private func first(of row: HomeRow) -> Spot? { spots(of: row).first }
+
+    private func spots(of row: HomeRow) -> [Spot] {
         switch row.content {
-        case .books(let cards): cards.first.map { Spot(row: row.kind, id: $0.id) }
-        case .shelves(let shelves): shelves.first.map { Spot(row: row.kind, id: $0.id) }
+        case .books(let cards): cards.map { Spot(row: row.kind, id: $0.id) }
+        case .shelves(let shelves): shelves.map { Spot(row: row.kind, id: $0.id) }
+        }
+    }
+
+    private var spots: [[Spot]] { rows.map(spots(of:)) }
+
+    private var rows: [HomeRow] {
+        switch page {
+        case .rows(let rows, _): rows
+        case .arriving(_, let soFar), .stopped(_, let soFar): [soFar].compactMap(\.self)
+        case .loading, .failed, .empty: []
         }
     }
 
     private func book(at spot: Spot?) -> BookRow? {
         guard let spot else { return nil }
-        let rows: [HomeRow] = switch page {
-        case .rows(let rows, _): rows
-        case .arriving(_, let soFar), .stopped(_, let soFar): [soFar].compactMap(\.self)
-        case .loading, .failed, .empty: []
-        }
         return switch rows.first(where: { $0.kind == spot.row })?.content {
         case .books(let cards): cards.first { $0.id == spot.id }?.book
         case .shelves(let shelves): shelves.first { $0.id == spot.id }?.covers.first

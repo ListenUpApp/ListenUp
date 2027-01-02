@@ -29,6 +29,18 @@ struct LibraryPlacesTests {
         #expect(places.paths[.home] == [.book("b1")])
     }
 
+    @Test func onlyTheLastPageOfThePlaceTheyAreInIsInFront() {
+        let places = LibraryPlaces()
+        #expect(places.isInFront(nil, at: .home))
+        #expect(!places.isInFront(nil, at: .person))
+        places.open(.book("b1"))
+        #expect(places.isInFront(.book("b1"), at: .home))
+        #expect(!places.isInFront(nil, at: .home))
+        places.place = .person
+        #expect(places.isInFront(nil, at: .person))
+        #expect(!places.isInFront(.book("b1"), at: .home))
+    }
+
     @Test func goingToTheBooksLeavesNoPageOpenAnywhere() {
         let places = LibraryPlaces()
         places.open(.book("b1"))
