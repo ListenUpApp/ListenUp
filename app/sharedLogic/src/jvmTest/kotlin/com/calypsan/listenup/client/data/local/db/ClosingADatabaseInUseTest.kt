@@ -14,6 +14,7 @@ import com.calypsan.listenup.core.SeriesId
 import com.calypsan.listenup.core.Timestamp
 import io.kotest.assertions.nondeterministic.eventually
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.engine.spec.tempdir
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -344,7 +345,7 @@ private suspend fun ListenUpDatabase.startReading(scope: CoroutineScope): Job {
                 awaitCancellation()
             }
         }
-    hasIt.await()
+    withClue("A connection to read on is free") { withTimeoutOrNull(5.seconds) { hasIt.await() }.shouldNotBeNull() }
     return reading
 }
 

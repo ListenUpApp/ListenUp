@@ -162,6 +162,17 @@ class ClosingAProfileInUseTest :
             }
         }
 
+        test("a database is closed though the jobs to end can't be told") {
+            val broken = module { single<CoroutineScope>(named("broken")) { error("no such scope") } }
+            val profile = device.open(home, UNREACHABLE, broken)
+            val db = profile.koin.get<ListenUpDatabase>()
+            val _ = db.userDao().getCurrentUser()
+
+            device.close(profile)
+
+            shouldThrow<IllegalStateException> { db.userDao().getCurrentUser() }.message shouldBe "Database is closed"
+        }
+
         test("somebody's transaction holds up neither the close for long nor the thread it was asked on") {
             val profile = device.open(home, UNREACHABLE)
             val db = profile.koin.get<ListenUpDatabase>()

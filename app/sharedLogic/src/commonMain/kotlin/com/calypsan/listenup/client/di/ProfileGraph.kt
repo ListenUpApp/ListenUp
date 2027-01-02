@@ -71,7 +71,10 @@ internal suspend fun closeProfileGraph(koin: Koin) {
     }
     waitFor("the downloads to stop") { koin.get<DownloadService>().haltAll() }
     waitFor("the connections to close") { koin.get<RpcCacheInvalidator>().invalidateAll() }
-    endJobs(koin.getAll<CoroutineScope>().mapNotNull { it.coroutineContext[Job] })
+    var jobs: List<Job> = []
+    // Koin makes the scopes that nobody has asked for yet, which may fail.
+    waitFor("the jobs there are") { jobs = koin.getAll<CoroutineScope>().mapNotNull { it.coroutineContext[Job] } }
+    endJobs(jobs)
     // Again: a job may have opened a connection on its way out.
     waitFor("the last connections to close") { koin.get<RpcCacheInvalidator>().invalidateAll() }
     // Screens outlive the graph, and so may a query of theirs that was cancelled a moment ago.
