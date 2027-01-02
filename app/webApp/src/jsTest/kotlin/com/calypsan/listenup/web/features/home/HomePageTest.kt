@@ -246,6 +246,24 @@ class HomePageTest :
             namesake.getAttribute("aria-label") shouldBe "Up next in By lamplight: winter tales, Part of the book, 1 of 12"
         }
 
+        test("a story that is up next and was left halfway says how far it was heard") {
+            val ferry = BookPart("ferry", "The Ferry")
+            val next =
+                upNextCard(
+                    title = "Winter Tales",
+                    orderName = "By lamplight",
+                    number = 1,
+                    part = ferry,
+                    inProgress = BookPartInProgress(ferry, percent = 45, remainingMs = 5_940_000),
+                )
+            val card = homePage(readyHome(upNext = [next])).querySelector(".home-card") as HTMLElement
+
+            card.getAttribute("aria-label") shouldBe
+                "Up next in By lamplight: The Ferry, from Winter Tales, 1 of 12, 45% listened, 1h 39m left"
+            card.querySelector(".home-card-sub")?.textContent shouldBe "1h 39m left"
+            (card.querySelector(".progress") == null) shouldBe false
+        }
+
         test("Up next alone still draws Continue listening") {
             val host = homePage(readyHome(upNext = [upNextCard()]))
 

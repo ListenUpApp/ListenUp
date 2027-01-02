@@ -117,6 +117,17 @@ class HomeUpNextTest {
     }
 
     @Test
+    fun `a story left halfway says how far it was heard, on a phone and on a tablet`() {
+        render([upNextCard(title = "Low Water", number = 1, story = "The Ferryman's Bell", percent = 45)])
+        composeRule.onNodeWithText("1h 39m left", useUnmergedTree = true).assertIsDisplayed()
+        composeRule
+            .onNodeWithContentDescription(
+                "Up next in Ultimate Read Order: The Ferryman's Bell, from Low Water, book 1 of 12, 45 percent listened, " +
+                    "1h 39m left",
+            ).assertExists()
+    }
+
+    @Test
     fun `a story called the same as its book is part of the book`() {
         render([upNextCard(title = "Saltmarsh", number = 1, story = "Saltmarsh")])
         composeRule.onNodeWithText("Part of the book", useUnmergedTree = true).assertIsDisplayed()

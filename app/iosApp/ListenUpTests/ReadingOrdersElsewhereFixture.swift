@@ -37,12 +37,13 @@ enum ElsewhereFixture {
 
     static func upNextCard(
         orderId: String = "ultimate", orderName: String = "Ultimate Read Order", bookId: String = "alloy",
-        title: String = "The Alloy of Law", isDownloaded: Bool = false, part: BookPart? = nil
+        title: String = "The Alloy of Law", isDownloaded: Bool = false, part: BookPart? = nil,
+        inProgress: BookPartInProgress? = nil
     ) -> UpNextCard {
         UpNextCard(
             orderId: orderId, orderName: orderName, number: 8, total: 12, seriesId: "cosmere", bookId: bookId,
             title: title, authorNames: "Brandon Sanderson", narratorNames: "Michael Kramer", narratedByAi: false,
-            coverPath: nil, coverHash: nil, isDownloaded: isDownloaded, part: part
+            coverPath: nil, coverHash: nil, isDownloaded: isDownloaded, part: part, inProgress: inProgress
         )
     }
 

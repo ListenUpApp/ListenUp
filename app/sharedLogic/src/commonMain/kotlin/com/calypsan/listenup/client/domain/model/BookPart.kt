@@ -11,7 +11,7 @@ data class BookPart(
 )
 
 /**
- * A [part] in Continue Listening, and how far through it the reader is.
+ * A [part] on a card of Home, and how far through it the reader is.
  *
  * @property percent the percent to print, of the part and not of the book.
  */
@@ -21,7 +21,7 @@ data class BookPartInProgress(
     val remainingMs: Long,
 ) {
     /** [percent] as a bar draws it, `0..1`. */
-    internal val fraction: Float get() = percent / WHOLE
+    val fraction: Float get() = percent / WHOLE
 
     private companion object {
         const val WHOLE = 100f
