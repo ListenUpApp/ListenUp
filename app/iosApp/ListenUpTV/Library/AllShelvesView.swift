@@ -15,6 +15,7 @@ struct AllShelvesView: View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background { WashView(colour: wash.colour).ignoresSafeArea() }
+            .keepsFocus($focused, in: [observer.page.shelves.map(\.id)])
             .task(id: focused) { await wash.follow(observer.page.shelves.first { $0.id == focused }?.covers.first) }
     }
 

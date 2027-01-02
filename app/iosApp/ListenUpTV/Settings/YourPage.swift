@@ -7,7 +7,7 @@ struct YourPage: View {
     /// Whether their sign-in has lapsed.
     let isSignedOut: Bool
 
-    private enum Row: Hashable {
+    private enum Row: Hashable, CaseIterable {
         case signIn, switchProfile, skipBack, skipForward, speed, sleep, rewind, licences, signOut
 
         var title: String {
@@ -56,6 +56,7 @@ struct YourPage: View {
         } message: {
             Text(signOutText)
         }
+        .keepsFocus($focused, in: [Row.allCases.filter { $0 != .signIn || isSignedOut }])
         // The row says that it is at work, and keeps the focus.
         .signOutHost(signingOut, coversPage: false)
     }

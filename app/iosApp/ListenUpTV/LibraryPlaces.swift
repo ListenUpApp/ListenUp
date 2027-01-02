@@ -42,17 +42,25 @@ struct PlaceStack<Root: View>: View {
 
     var body: some View {
         NavigationStack(path: Binding { places.paths[place] ?? [] } set: { places.paths[place] = $0 }) {
-            root.navigationDestination(for: LibraryPlaces.Route.self) { route in
-                Group {
-                    switch route {
-                    case .book(let id): BookView(bookId: id)
-                    case .series(let id): SeriesPageView(seriesId: id)
-                    case .contributor(let id, let role): ContributorPageView(contributorId: id, role: role)
-                    case .shelf(let id): ShelfPageView(shelfId: id)
+            root
+                .environment(\.isInFront, isInFront(nil))
+                .navigationDestination(for: LibraryPlaces.Route.self) { route in
+                    Group {
+                        switch route {
+                        case .book(let id): BookView(bookId: id)
+                        case .series(let id): SeriesPageView(seriesId: id)
+                        case .contributor(let id, let role): ContributorPageView(contributorId: id, role: role)
+                        case .shelf(let id): ShelfPageView(shelfId: id)
+                        }
                     }
+                    .environment(\.isInFront, isInFront(route))
+                    .id(route)
                 }
-                .id(route)
-            }
         }
+    }
+
+    /// Whether the page is the last one opened here, without the player over it.
+    private func isInFront(_ route: LibraryPlaces.Route?) -> Bool {
+        places.place == place && places.paths[place]?.last == route && !TelevisionPlayer.current.isOpen
     }
 }

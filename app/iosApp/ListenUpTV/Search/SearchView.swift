@@ -6,11 +6,14 @@ struct SearchView: View {
     @State private var words = ""
 
     @Environment(LibraryPlaces.self) private var places
+    /// What was found and has the focus, by its id.
+    @FocusState private var focused: String?
 
     var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .searchable(text: $words, prompt: Text(String(localized: "tv.search_hint")))
+            .keepsFocus($focused, in: found)
             .onChange(of: words) { observer.search(words) }
     }
 
@@ -38,6 +41,11 @@ struct SearchView: View {
         }
     }
 
+    private var found: [[String]] {
+        guard case .found(let findings) = observer.page else { return [] }
+        return [findings.books.map(\.id), findings.series.map(\.id), findings.people.map(\.id)]
+    }
+
     private func results(_ findings: SearchFindings) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 60) {
@@ -46,6 +54,7 @@ struct SearchView: View {
                         ForEach(findings.books) { book in
                             BookTile(book: book, line: book.authorNames, status: nil) { places.open(.book(book.id)) }
                                 .frame(width: 320)
+                                .focused($focused, equals: book.id)
                         }
                     }
                 }
@@ -53,6 +62,7 @@ struct SearchView: View {
                     section(String(localized: "common.series")) {
                         ForEach(findings.series) { series in
                             Button(series.line) { places.open(.series(series.id)) }
+                                .focused($focused, equals: series.id)
                         }
                     }
                 }
@@ -61,6 +71,7 @@ struct SearchView: View {
                         ForEach(findings.people) { person in
                             ContributorTile(person: person) { places.open(.contributor(person.id)) }
                                 .frame(width: 260)
+                                .focused($focused, equals: person.id)
                         }
                     }
                 }
