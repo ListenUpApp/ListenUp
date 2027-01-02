@@ -172,6 +172,84 @@ class SharedDeviceTest :
                 }
             }
 
+            test("a sign-out that can't delete everything is no way around the PIN of whoever is left") {
+                runTest {
+                    val app = FakeDevice(this).shared()
+                    app.device.showList()
+                    app.device.open(bensHome, DEVICE_PIN) shouldBe DeviceAnswer.Done
+                    app.cantErase(bensHome)
+
+                    app.device.signOut() shouldBe DeviceAnswer.WontOpen
+
+                    app.registry.profiles().map { it.home } shouldContainExactly [annasHome]
+                    app.device.stage.value shouldBe DeviceStage.List
+                    app.device.openOnlyPerson(annasHome) shouldBe DeviceAnswer.NotNow
+                    val restarted = app.restarted()
+                    restarted.device.stage.value shouldBe DeviceStage.List
+                    restarted.device.openOnlyPerson(annasHome) shouldBe DeviceAnswer.NotNow
+                    restarted.device.open(annasHome, DEVICE_PIN) shouldBe DeviceAnswer.Done
+                }
+            }
+
+            test("whoever is left after it without a PIN gets in with their password") {
+                runTest {
+                    val app = FakeDevice(this).shared()
+                    app.device.showList()
+                    app.device.open(bensHome, DEVICE_PIN)
+                    app.lock(annasHome).forget()
+                    app.cantErase(bensHome)
+                    app.device.signOut() shouldBe DeviceAnswer.WontOpen
+
+                    app.device.openWithPassword(annasHome, DEVICE_PASSWORD) shouldBe DeviceAnswer.Done
+                    app.device.choosePin("2580") shouldBe DeviceAnswer.Done
+                    app.device.stage.value shouldBe DeviceStage.Library(annasHome)
+                }
+            }
+
+            test("an adding that can't be undone doesn't let anyone past the PIN of someone the list can't name") {
+                runTest {
+                    val app = FakeDevice(this)
+                    app.lock(annasHome).keep(newPinRecord(DEVICE_PIN))
+                    // Too busy to say who was listening.
+                    app.accounts.getValue("anna").onPerson = { awaitCancellation() }
+                    app.device.startAdding() shouldBe DeviceAnswer.Done
+                    app.listed(annasHome).person shouldBe null
+                    app.signsIn(cat).onSignOut = { error("the tokens stay") }
+
+                    app.device.cancelSignIn() shouldBe DeviceAnswer.WontOpen
+
+                    app.device.stage.value shouldBe DeviceStage.List
+                    app.current shouldBe null
+                    app.device.openOnlyPerson(annasHome) shouldBe DeviceAnswer.NotNow
+                    app.device.open(annasHome, DEVICE_PIN) shouldBe DeviceAnswer.Done
+                }
+            }
+
+            test("nor does a removal, and they get in with their PIN or, having lost it, their password") {
+                for (hasPin in [true, false]) {
+                    runTest {
+                        val app = FakeDevice(this, opensAtStart = null).shared()
+                        if (!hasPin) app.lock(annasHome).forget()
+                        app.listed(annasHome).person shouldBe null
+                        app.cantErase(bensHome)
+
+                        app.device.remove(bensHome) shouldBe DeviceAnswer.WontOpen
+
+                        app.registry.profiles().map { it.home } shouldContainExactly [annasHome]
+                        app.device.stage.value shouldBe DeviceStage.List
+                        app.current shouldBe null
+                        app.device.openOnlyPerson(annasHome) shouldBe DeviceAnswer.NotNow
+                        if (hasPin) {
+                            app.device.open(annasHome, DEVICE_PIN) shouldBe DeviceAnswer.Done
+                        } else {
+                            app.device.openWithPassword(annasHome, DEVICE_PASSWORD) shouldBe DeviceAnswer.Done
+                            app.device.choosePin("2580") shouldBe DeviceAnswer.Done
+                        }
+                        app.device.stage.value shouldBe DeviceStage.Library(annasHome)
+                    }
+                }
+            }
+
             test("whoever asked may go, and it is done all the same") {
                 runTest {
                     val app = FakeDevice(this).shared()

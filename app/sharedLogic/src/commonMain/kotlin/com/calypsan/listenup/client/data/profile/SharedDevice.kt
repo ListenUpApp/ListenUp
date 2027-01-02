@@ -684,7 +684,7 @@ internal class SharedDevice(
 
     /**
      * After a failure: a graph that is still on screen stays open, and any other closes. A device that was on its way
-     * shows the list, or opens the library of someone alone whom the list can't name: it couldn't let them in again.
+     * shows the list, or opens the library of someone alone whom the list can't name, if it [opensWithoutPin].
      */
     private suspend fun settle() {
         val failedAt = stage.value
@@ -695,7 +695,7 @@ internal class SharedDevice(
         provenPassword = null
         noteNobodyOpen()
         val alone = registry.profiles().singleOrNull()
-        if (alone != null && alone.person == null) {
+        if (alone != null && alone.person == null && opensWithoutPin(alone.home)) {
             val _ = openLibrary(alone.home)
         } else {
             show(DeviceStage.List)

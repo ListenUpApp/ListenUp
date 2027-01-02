@@ -98,12 +98,16 @@ internal class ProfileRegistry(
         all.copy(profiles = all.profiles.map { if (it.home == old) ListedProfile(new, person) else it })
     }
 
-    /** Takes [home] off the list. The last one can't go: something must be there to open. */
+    /**
+     * Takes [home] off the list, which is what to show from then on: whoever is left alone was here with others, and
+     * mustn't open by themselves even if the app fails or stops right after this. The last one can't go: something must
+     * be there to open.
+     */
     fun remove(home: ProfileHome) =
         update { all ->
             val left = all.profiles.filterNot { it.home == home }
             require(left.isNotEmpty()) { "Removing the only profile on this device" }
-            all.copy(profiles = left)
+            all.copy(profiles = left, nobodyOpen = true)
         }
 
     /** Forgets every profile and lists [home] alone, signed out. The server stays, as it does at any sign-out. */
@@ -144,7 +148,8 @@ internal class ProfileRegistry(
         update { all -> all.change(home) { it.copy(failedOpens = it.failedOpens + 1) } }
 
     private fun read(): Listing {
-        val text = kept.read() ?: return Listing()
+        // Gone with folders still here: the app stopped, or the disk was full, while a damaged one was being replaced.
+        val text = kept.read() ?: return rebuilt()
         return try {
             registryJson.decodeFromString<RegistryFile>(text).toListing()
         } catch (e: IllegalArgumentException) {
@@ -155,7 +160,10 @@ internal class ProfileRegistry(
         }
     }
 
-    /** Everyone with a folder, still behind their PIN. Their names come back when each is next opened. */
+    /**
+     * Everyone with a folder, still behind their PIN. Their names come back when each is next opened. Without any
+     * folders the original one is alone, and opens by itself.
+     */
     private fun rebuilt(): Listing {
         val folders = profileFolders(deviceDir).map(::ListedProfile)
         return Listing(profiles = [ListedProfile(ProfileHome.Original)] + folders, nobodyOpen = folders.isNotEmpty())

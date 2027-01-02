@@ -91,6 +91,11 @@ internal class FakeDevice(
 
     fun lock(home: ProfileHome) = ProfilePinLock(ProfileSecureStorage(storage, home))
 
+    /** From now on the keystore won't delete the sign-in kept for [home]. */
+    fun cantErase(home: ProfileHome.Own) {
+        storage.undeletable = ["profile.${home.id.value}.${StoredKey.ACCESS_TOKEN.key}"]
+    }
+
     fun listed(home: ProfileHome) = registry.profiles().first { it.home == home }
 
     /** The sign-in screens sign [person] in to whatever is open. */
