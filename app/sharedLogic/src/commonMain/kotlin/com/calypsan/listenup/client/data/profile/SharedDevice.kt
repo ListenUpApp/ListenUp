@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.core.resultWithin
 import com.calypsan.listenup.core.SecureStorage
 import com.calypsan.listenup.core.SecureStorageUnavailableException
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -30,6 +31,9 @@ private const val OPENS_BEFORE_BROKEN = 2
 
 /** How long [SharedDevice.lookForNewPin] waits for the server. Whoever types a PIN meanwhile waits with it. */
 private val LOOK_TIMEOUT = 2.seconds
+
+/** How long a library that closes may take to say who was listening. Whoever comes next waits, looking at nothing. */
+private val LAST_LOOK_TIMEOUT = 2.seconds
 
 internal val ListedProfile.isBroken get() = failedOpens >= OPENS_BEFORE_BROKEN
 
@@ -468,7 +472,10 @@ internal class SharedDevice(
         stage.value = DeviceStage.Moving
         ui.leave()
         val account = graphs.account()
-        account.person()?.let { describe(home, it, account.observePhoto().first()) }
+        // The list has followed both while the library was open. A database too busy to say costs it the last change.
+        resultWithin(LAST_LOOK_TIMEOUT) {
+            account.person()?.let { it to account.observePhoto().first() }
+        }?.let { [person, photo] -> describe(home, person, photo) }
         account.server()?.let(registry::rememberServer)
         graphs.close()
     }

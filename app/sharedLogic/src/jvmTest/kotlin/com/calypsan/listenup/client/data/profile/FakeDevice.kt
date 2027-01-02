@@ -8,6 +8,7 @@ import com.calypsan.listenup.client.test.fake.InMemorySecureStorage
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -155,7 +156,10 @@ internal class FakeAccount(
     var password = DEVICE_PASSWORD
     var refreshes = 0
 
-    override suspend fun person() = signedIn
+    /** Its database never gets to answering. */
+    var isStuck = false
+
+    override suspend fun person(): ProfilePerson? = if (isStuck) awaitCancellation() else signedIn
 
     val photo = MutableStateFlow<LibraryPhoto>(LibraryPhoto.NotHere)
 

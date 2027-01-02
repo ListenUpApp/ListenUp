@@ -15,7 +15,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.files.SystemFileSystem
+import kotlin.time.Duration.Companion.seconds
 
 class SharedDeviceTest :
     FunSpec({
@@ -42,6 +44,17 @@ class SharedDeviceTest :
                         .profiles()
                         .single()
                         .person shouldBe annaHerself
+                }
+            }
+
+            test("a library that can't say who was listening closes all the same") {
+                runTest {
+                    val app = FakeDevice(this).shared()
+                    app.accounts.getValue("anna").isStuck = true
+
+                    withTimeoutOrNull(5.seconds) { app.device.showList() } shouldBe DeviceAnswer.Done
+
+                    app.steps shouldContainExactly ["leave", "close anna", "enter List"]
                 }
             }
 

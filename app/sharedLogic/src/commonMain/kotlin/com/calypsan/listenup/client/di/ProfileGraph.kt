@@ -22,6 +22,7 @@ import com.calypsan.listenup.core.IODispatcher
 import com.calypsan.listenup.core.appCoroutineExceptionHandler
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
@@ -50,16 +51,24 @@ private val STEP_LIMIT = 3.seconds
  * Closes everything one profile's graph has open. The order is the point: nothing should still be writing when the
  * database closes. The caller then stops Koin.
  *
- * What doesn't end in time is named in the log and left behind. The database closes all the same: it rolls back a
- * transaction that is still open, and refuses whoever comes after.
+ * What fails or doesn't end in time is named in the log and left behind, and the next step is taken. Each step has a limit
+ * of its own rather than all of them one: none may be left out, and a slow database may still be writing the last place
+ * when it is time to wait for that.
+ *
+ * The database is told to close whatever came before. It refuses newcomers from then on, but Room can't close it while it
+ * waits for somebody's transaction to look for changes: until that ends it goes on trying, on a thread of its own. In the
+ * browser there is no other thread, so this must not run there.
  *
  * Nobody is signed out. The tokens, the library and any unsent edit stay in the profile's own storage for next time.
  */
 internal suspend fun closeProfileGraph(koin: Koin) {
-    waitFor("the player's last saves") { saveWhatIsHeld(koin) }
+    waitFor("a finish they could take back") { saveHeldFinish(koin) }
+    waitFor("the player's last places") { savePlaces(koin) }
     waitFor("the edits being sent") { sendUnsentEdits(koin) }
     waitFor("sync to stop") { koin.get<SyncRepository>().disconnect() }
-    val _ = withTimeoutOrNull(REFRESH_TIMEOUT) { (koin.get<AuthRepository>() as? AuthRepositoryImpl)?.awaitRefresh() }
+    waitFor("a token refresh") {
+        withTimeoutOrNull(REFRESH_TIMEOUT) { (koin.get<AuthRepository>() as? AuthRepositoryImpl)?.awaitRefresh() }
+    }
     waitFor("the downloads to stop") { koin.get<DownloadService>().haltAll() }
     waitFor("the connections to close") { koin.get<RpcCacheInvalidator>().invalidateAll() }
     endJobs(koin.getAll<CoroutineScope>().mapNotNull { it.coroutineContext[Job] })
@@ -73,17 +82,23 @@ internal suspend fun closeProfileGraph(koin: Koin) {
 
 /**
  * Runs one [step] of closing and waits for it, [STEP_LIMIT] at most. On a job of its own, as a step that can't be
- * cancelled would otherwise hold up whoever waits for it.
+ * cancelled would otherwise hold up whoever waits for it. One that fails is logged and keeps no other from its turn.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 private suspend fun waitFor(
     what: String,
-    step: suspend () -> Unit,
+    step: suspend () -> Any?,
 ) {
     val context = currentCoroutineContext().minusKey(Job) + appCoroutineExceptionHandler
     val running = CoroutineScope(context).async { step() }
     try {
-        if (withTimeoutOrNull(STEP_LIMIT) { running.join() } != null) return running.await()
-        logger.warn { "Closing a profile stopped waiting for $what" }
+        if (withTimeoutOrNull(STEP_LIMIT) { running.join() } == null) {
+            logger.warn { "Closing a profile stopped waiting for $what" }
+        } else {
+            running.getCompletionExceptionOrNull()?.let { failure ->
+                logger.warn(failure) { "Closing a profile went on after a failure: waiting for $what" }
+            }
+        }
     } finally {
         running.cancel()
     }
@@ -94,10 +109,17 @@ private suspend fun waitFor(
  * Undo: edits to send too. What plays goes on playing.
  */
 internal suspend fun saveWhatIsHeld(koin: Koin) {
+    saveHeldFinish(koin)
+    savePlaces(koin)
+}
+
+private suspend fun saveHeldFinish(koin: Koin) {
+    koin.getOrNull<ProgressTracker>()?.run { heldFinish.saveNow() }
+}
+
+private suspend fun savePlaces(koin: Koin) {
     val tracker = koin.getOrNull<ProgressTracker>() ?: return
-    val engine = koin.getOrNull<PlayerEngine>()
-    tracker.heldFinish.saveNow()
-    if (engine != null) tracker.savePlaceIn(engine)
+    koin.getOrNull<PlayerEngine>()?.let { tracker.savePlaceIn(it) }
     tracker.places.awaitWaiting()
 }
 

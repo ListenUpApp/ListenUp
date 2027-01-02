@@ -2,12 +2,14 @@ package com.calypsan.listenup.client.data.local.db
 
 import androidx.room3.Room
 import androidx.room3.useReaderConnection
+import androidx.room3.useWriterConnection
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.SQLiteException
 import androidx.sqlite.SQLiteStatement
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
+import com.calypsan.listenup.client.core.endsWithin
 import com.calypsan.listenup.core.SeriesId
 import com.calypsan.listenup.core.Timestamp
 import io.kotest.assertions.nondeterministic.eventually
@@ -27,6 +29,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
@@ -202,7 +205,6 @@ class ClosingADatabaseInUseTest :
                         }
                     }
                 hasWritten.await()
-                val reading = launch(Dispatchers.IO) { db.useReaderConnection { goesOn.await() } }
                 val idle = async(Dispatchers.IO) { db.awaitIdle() }
                 delay(200.milliseconds)
                 idle.isCompleted shouldBe false
@@ -211,12 +213,60 @@ class ClosingADatabaseInUseTest :
                 idle.await()
                 db.close()
                 writing.join()
-                reading.join()
             }
 
             val again = database(file)
             again.seriesDao().getById("series-2").shouldNotBeNull()
             again.close()
+        }
+
+        test("it isn't idle while one of them still reads, whichever that is") {
+            repeat(ROOMS_READERS) { last ->
+                val db = database(File(tempdir(), "library.db"))
+                coroutineScope {
+                    val readers = List(ROOMS_READERS) { db.startReading(this) }
+                    val idle = launch(Dispatchers.IO) { db.awaitIdle() }
+
+                    readers.forEachIndexed { number, reader -> if (number != last) reader.cancelAndJoin() }
+                    delay(50.milliseconds)
+                    idle.isCompleted shouldBe false
+
+                    readers[last].cancelAndJoin()
+                    withTimeoutOrNull(3.seconds) { idle.join() }.shouldNotBeNull()
+                }
+                db.close()
+            }
+        }
+
+        test("the connections it waits for are all that Room reads on") {
+            val db = database(File(tempdir(), "library.db"))
+            coroutineScope {
+                val readers = List(ROOMS_READERS) { db.startReading(this) }
+
+                endsWithin(300.milliseconds) { db.useReaderConnection { } } shouldBe false
+
+                readers.forEach { it.cancelAndJoin() }
+            }
+            db.close()
+        }
+
+        test("with one connection for everything, it is idle once that one is free") {
+            val db =
+                Room
+                    .databaseBuilder<ListenUpDatabase>(name = File(tempdir(), "library.db").path)
+                    .setSingleConnectionPool()
+                    .buildConfigured(BundledSQLiteDriver())
+            coroutineScope {
+                val reader = db.startReading(this)
+                endsWithin(300.milliseconds) { db.useWriterConnection { } } shouldBe false
+                val idle = launch(Dispatchers.IO) { db.awaitIdle() }
+                delay(50.milliseconds)
+                idle.isCompleted shouldBe false
+
+                reader.cancelAndJoin()
+                withTimeoutOrNull(3.seconds) { idle.join() }.shouldNotBeNull()
+            }
+            db.close()
         }
 
         test("those who go on reading and writing keep it from being idle no longer than their turn") {
@@ -283,6 +333,20 @@ private val series =
 
 private fun database(file: File): ListenUpDatabase =
     Room.databaseBuilder<ListenUpDatabase>(name = file.path).buildConfigured(BundledSQLiteDriver())
+
+/** Takes a connection to read on, and keeps it until it is cancelled. */
+private suspend fun ListenUpDatabase.startReading(scope: CoroutineScope): Job {
+    val hasIt = CompletableDeferred<Unit>()
+    val reading =
+        scope.launch(Dispatchers.IO) {
+            useReaderConnection {
+                hasIt.complete(Unit)
+                awaitCancellation()
+            }
+        }
+    hasIt.await()
+    return reading
+}
 
 /** What SQLite said to [use] the database, or null when it was served. */
 private suspend fun refusalOf(use: suspend () -> Any?): SQLiteException? =

@@ -38,7 +38,7 @@ internal class KoinProfileGraphs(
             closeProfileGraph(koin)
         } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
-            // Only a graph that never finished opening gets here: its database is what failed.
+            // Only a graph that couldn't be made gets here: each step of closing one deals with its own failure.
             logger.warn(e) { "A profile's graph did not close cleanly" }
         } finally {
             stopKoin()
