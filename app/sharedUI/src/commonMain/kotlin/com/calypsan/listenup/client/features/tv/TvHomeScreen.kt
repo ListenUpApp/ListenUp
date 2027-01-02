@@ -251,7 +251,8 @@ private fun Modifier.onPlayKey(
 private fun TvHomeContent.storyAt(places: TvPlaces): Pair<String, String>? {
     val row = places.row ?: return null
     // No story stands at the top, whoever's face is there.
-    val item = rows(hasFace = false)[row]?.let { places.itemOf(row, it) }?.takeIf { places.isFocused(row, it) } ?: return null
+    val item =
+        rows(hasFace = false)[row]?.let { places.itemOf(row, it) }?.takeIf { places.isFocused(row, it) } ?: return null
     val page = this as? TvHomeContent.Books ?: return null
     val books =
         if (row == REEL) {

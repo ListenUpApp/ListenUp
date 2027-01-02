@@ -111,6 +111,7 @@ class TvHomeFocusTest {
                                 content = content,
                                 person = users?.let { rememberTvPerson(it) } ?: person.takeIf { users == null },
                                 isPlaying = false,
+                                isListening = false,
                                 actions = actions(),
                                 isCovered = isCovered,
                             )
