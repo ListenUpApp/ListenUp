@@ -182,8 +182,8 @@ private struct RestingWords: View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
             if let before = place.before {
                 other(before)
-                // With spaces that count as part of its width, also at the end of a text.
-                other("\u{00A0}·\u{00A0}").layoutPriority(1)
+                // Room instead of spaces: right to left, both of them end up on one side of it.
+                other("·").padding(.horizontal, otherSize / 4).layoutPriority(1)
             }
             other(place.left).layoutPriority(1)
         }
