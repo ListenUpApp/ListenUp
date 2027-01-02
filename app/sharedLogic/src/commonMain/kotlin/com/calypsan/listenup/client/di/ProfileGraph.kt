@@ -4,6 +4,7 @@ import com.calypsan.listenup.client.core.endsWithin
 import com.calypsan.listenup.client.domain.repository.AuthRepository
 import com.calypsan.listenup.client.data.repository.AuthRepositoryImpl
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
+import com.calypsan.listenup.client.data.local.db.awaitIdle
 import com.calypsan.listenup.client.data.remote.RpcCacheInvalidator
 import com.calypsan.listenup.client.data.sync.ConnectionState
 import com.calypsan.listenup.client.data.sync.PendingOperationQueue
@@ -59,6 +60,8 @@ internal suspend fun closeProfileGraph(koin: Koin) {
     endJobs(koin.getAll<CoroutineScope>().mapNotNull { it.coroutineContext[Job] })
     // Again: a job may have opened a connection on its way out.
     waitFor("the last connections to close") { koin.get<RpcCacheInvalidator>().invalidateAll() }
+    // Screens outlive the graph, and so may a query of theirs that was cancelled a moment ago.
+    waitFor("the database to be idle") { koin.get<ListenUpDatabase>().awaitIdle() }
     // Room blocks its caller until it has stopped looking for changes, which may have to wait for somebody's transaction.
     waitFor("the database to close") { withContext(IODispatcher) { koin.get<ListenUpDatabase>().close() } }
 }

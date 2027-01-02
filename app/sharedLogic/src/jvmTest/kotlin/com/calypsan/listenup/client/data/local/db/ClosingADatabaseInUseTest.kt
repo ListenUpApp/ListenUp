@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.data.local.db
 
 import androidx.room3.Room
+import androidx.room3.useReaderConnection
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.SQLiteException
@@ -16,16 +17,29 @@ import io.kotest.engine.spec.tempdir
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -112,6 +126,116 @@ class ClosingADatabaseInUseTest :
             again.seriesDao().getById("series-1") shouldBe null
             again.seriesDao().upsert(series)
             again.close()
+        }
+
+        test("a write the close came into ends quietly for a screen that is gone, and with an error for one that isn't") {
+            val rows = List(50_000) { series.copy(id = SeriesId("series-$it")) }
+
+            suspend fun uncaughtWhenClosed(isScreenGone: Boolean): List<Throwable> {
+                val driver = WatchedDriver()
+                val db = driver.openDatabase()
+                val uncaught = CopyOnWriteArrayList<Throwable>()
+                val screen = CoroutineScope(Job() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> uncaught += e })
+                driver.holdsNextStep = true
+                val writing = screen.launch { db.seriesDao().upsertAll(rows) }
+                driver.stepping.await()
+                if (isScreenGone) screen.cancel()
+                val closing = thread { db.close() }
+                try {
+                    eventually(10.seconds) { closing.isHeldUpOrDone() shouldBe true }
+                } finally {
+                    driver.stepGoesOn.countDown()
+                }
+                closing.join()
+                writing.join()
+                return uncaught
+            }
+
+            uncaughtWhenClosed(isScreenGone = true).shouldBeEmpty()
+            uncaughtWhenClosed(isScreenGone = false).single().shouldBeInstanceOf<SQLiteException>()
+        }
+
+        test("a cancelled caller hears of a close as a cancellation, and of any other error as it is") {
+            val connection = BundledSQLiteDriver().guardedWhileClosing().open(":memory:")
+            val whileOpen = CompletableDeferred<Throwable?>()
+            val onceItsStatementsAre = CompletableDeferred<Throwable?>()
+            val onceClosed = CompletableDeferred<Throwable?>()
+            val whileCommitting = CompletableDeferred<Throwable?>()
+            val _ =
+                CoroutineScope(Job() + Dispatchers.IO + callerContext).launch {
+                    cancel()
+                    whileOpen.complete(runCatching { connection.prepare("SELECT 1 FROM nowhere") }.exceptionOrNull())
+                    // Room closes the statements it keeps before it closes their connection.
+                    val statement = connection.prepare("SELECT 1")
+                    statement.close()
+                    onceItsStatementsAre.complete(runCatching { statement.step() }.exceptionOrNull())
+                    connection.close()
+                    onceClosed.complete(runCatching { connection.prepare("SELECT 1") }.exceptionOrNull())
+                    // Room begins and ends a transaction this way.
+                    withContext(NonCancellable) {
+                        whileCommitting.complete(runCatching { connection.prepare("COMMIT") }.exceptionOrNull())
+                    }
+                }
+
+            whileOpen.await().shouldBeInstanceOf<SQLiteException>()
+            onceItsStatementsAre.await().shouldBeInstanceOf<CancellationException>()
+            onceClosed.await().shouldBeInstanceOf<CancellationException>()
+            whileCommitting.await().shouldBeInstanceOf<CancellationException>()
+        }
+
+        test("nobody has the database once it is idle, not even between two statements") {
+            val file = File(tempdir(), "library.db")
+            val db = database(file)
+            val hasWritten = CompletableDeferred<Unit>()
+            val goesOn = CompletableDeferred<Unit>()
+            coroutineScope {
+                val writing =
+                    launch(Dispatchers.IO) {
+                        RoomTransactionRunner(db).atomically {
+                            db.seriesDao().upsert(series)
+                            hasWritten.complete(Unit)
+                            goesOn.await()
+                            db.seriesDao().upsert(series.copy(id = SeriesId("series-2")))
+                        }
+                    }
+                hasWritten.await()
+                val reading = launch(Dispatchers.IO) { db.useReaderConnection { goesOn.await() } }
+                val idle = async(Dispatchers.IO) { db.awaitIdle() }
+                delay(200.milliseconds)
+                idle.isCompleted shouldBe false
+
+                goesOn.complete(Unit)
+                idle.await()
+                db.close()
+                writing.join()
+                reading.join()
+            }
+
+            val again = database(file)
+            again.seriesDao().getById("series-2").shouldNotBeNull()
+            again.close()
+        }
+
+        test("those who go on reading and writing keep it from being idle no longer than their turn") {
+            val db = database(File(tempdir(), "library.db"))
+            coroutineScope {
+                val busy =
+                    List(12) { number ->
+                        launch(Dispatchers.IO) {
+                            while (true) {
+                                db.seriesDao().upsert(series.copy(id = SeriesId("series-$number")))
+                                val _ = db.seriesDao().getById("series-$number")
+                            }
+                        }
+                    }
+                delay(200.milliseconds)
+
+                val idle = launch(Dispatchers.IO) { db.awaitIdle() }
+                withTimeoutOrNull(3.seconds) { idle.join() }.shouldNotBeNull()
+
+                busy.forEach { it.cancelAndJoin() }
+            }
+            db.close()
         }
 
         test("a statement left open ends with its connection, and so does the transaction it was in") {
