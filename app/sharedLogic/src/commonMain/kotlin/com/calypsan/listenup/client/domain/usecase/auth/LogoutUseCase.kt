@@ -51,16 +51,16 @@ open class LogoutUseCase(
     private val profilePin: ProfilePinRepository,
     private val playerSession: PlayerSession? = null,
     private val sendHeldFinish: suspend () -> Unit = {},
-    /** Returns once nothing plays any more, where [playbackStateProvider] only asks for that. */
+    /** Returns once nothing plays any more, where [playbackStateProvider] only asks for that, and the end of what they heard has been sent. */
     private val stopPlayback: suspend () -> Unit = {},
     /** Returns once the player's last saves have landed, or been given up. */
     private val settleSaves: suspend () -> Unit = {},
 ) {
     open suspend operator fun invoke() {
-        // While this is still their session: what they marked as finished is theirs.
+        // While this is still their session: what they marked as finished is theirs, and so is what they heard last.
         sendWhatTheyMarked()
         // A stream must not go on asking with a session that has ended.
-        stopPlayback()
+        goingOnWithout("the end of what they heard", stopPlayback)
         if (mayBeSignedIn()) revokeSession()
 
         clearLocalState()
@@ -142,13 +142,18 @@ open class LogoutUseCase(
         }
 
     /** Whatever goes wrong with it is logged: it must not keep anyone from signing out. */
-    private suspend fun sendWhatTheyMarked() {
+    private suspend fun sendWhatTheyMarked() = goingOnWithout("a finish that was still held", sendHeldFinish)
+
+    private suspend fun goingOnWithout(
+        what: String,
+        send: suspend () -> Unit,
+    ) {
         try {
-            sendHeldFinish()
+            send()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logger.warn(e) { "Could not send a finish that was still held at sign-out" }
+            logger.warn(e) { "Could not send $what at sign-out" }
         }
     }
 
