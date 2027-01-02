@@ -58,14 +58,21 @@ extension AudioEngine {
     /// Where the engine last set out to play from.
     var intendedMs: Int64 { decodeRecovery.intendedMs }
 
+    /// Where it would start again.
+    var placeMs: Int64 { decodeRecovery.placeMs }
+
+    /// Whether it is about to look again at a queue it found empty.
+    var isWatchingEmptyQueue: Bool { emptyQueueWatch.map { !$0.isCancelled } ?? false }
+
     /// The player holds nothing: the queue played through its last file, or was lost.
     var hasRunOut: Bool { player.currentItem == nil }
 
     /// Hand the engine the end of the file that plays while the player is still in it and about to leave it by itself.
     /// Whether it was: nothing happens otherwise.
     func endArrivesBeforeTheMove() -> Bool {
-        guard let item = player.currentItem, currentSegmentIndex == 0, elapsedMs > segments[0].durationMs - 100,
-              player.rate > 0, !pausesAtItemEnd else { return false }
+        guard let item = player.currentItem, currentSegmentIndex == 0, item.duration.isNumeric,
+              CMTimeGetSeconds(item.duration - item.currentTime()) < 0.1, player.rate > 0, !pausesAtItemEnd
+        else { return false }
         handle(.itemEnded(ObjectIdentifier(item), atStop: false))
         return true
     }

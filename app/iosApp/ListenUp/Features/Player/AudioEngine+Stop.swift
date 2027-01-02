@@ -110,6 +110,8 @@ extension AudioEngine {
         }
         if isPlayRequested {
             self.liftedStop = nil
+            // Its last file has run out, if short of the length the book gives it, and nothing comes after: a true end.
+            if isLeavingByItself, hasFileRunOut, currentSegmentIndex == segments.count - 1 { return false }
             goOn()
             return true
         }

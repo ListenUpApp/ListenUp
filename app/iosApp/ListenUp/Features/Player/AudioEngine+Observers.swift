@@ -76,13 +76,13 @@ extension AudioEngine {
     private func emitPosition() {
         // A dropped item leaves the player's time NaN, and `Int64(_:)` traps on it. No item, no position.
         let elapsed = player.currentTime()
-        guard elapsed.isNumeric else { return }
+        guard elapsed.isNumeric, let currentSegmentIndex else { return }
         // A fresh item waiting on its deferred seek (a cross-segment seek, a decode restart) plays from its
         // start until it is ready: that time is not the listener's place, and saving it would lose the book.
         guard pendingSeekWithinSegmentMs == nil else { return }
         let elapsedMs = Int64(CMTimeGetSeconds(elapsed) * 1000)
         let positionMs = EngineClock.wholeBookPositionMs(
-            currentSegmentIndex: currentSegmentIndex ?? 0,
+            currentSegmentIndex: currentSegmentIndex,
             segments: segments,
             segmentElapsedMs: elapsedMs
         )

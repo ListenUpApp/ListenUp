@@ -42,6 +42,31 @@ struct AudioEngineEmptyQueueTests {
         #expect(await Silence.ends(engine).contains(.ended) == false)
     }
 
+    /// The stop was close enough to the end that no position shows the file has played past it.
+    @Test("A last file shorter than the book says ends the book, though a stop near its end has gone")
+    func endsWithAShortLastFile() async throws {
+        let files = try Silence.files(1, statedMs: 10_000)
+        defer { Silence.remove(files) }
+        let engine = AudioEngine()
+        try #require(await engine.load(segments: files, startPositionMs: 1_500))
+        await engine.setRate(0.1)
+        await engine.setStop(atMs: 1_900)
+        await engine.play()
+        await engine.setStop(atMs: nil)
+        #expect(await engine.liftedStopMs == 1_900)
+        await engine.seek(toMs: 1_920)
+
+        var hasArrived = false
+        await awaitUntil(timeout: .seconds(10)) {
+            hasArrived = await engine.endArrivesBeforeTheMove()
+            return hasArrived
+        }
+        let whereItIs = await engine.whereItIs
+        try #require(hasArrived, "\(whereItIs)")
+        #expect(await engine.emptyQueue == .bookEnded)
+        #expect(await Silence.ends(engine).contains(.ended))
+    }
+
     @Test("A book whose queue is empty starts again at its place, once, and is reported the next time")
     func startsAgainOnce() async throws {
         let files = try Silence.files(2)
@@ -57,10 +82,50 @@ struct AudioEngineEmptyQueueTests {
         #expect(await engine.intendedMs >= 2_500)
 
         await engine.loseQueue()
+        let placeMs = await engine.placeMs
         await engine.recoverEmptyQueue()
         #expect(await engine.hasRunOut)
         #expect(await engine.isPlayRequested == false)
-        #expect(await Self.failures(engine).count == 1)
+
+        // Its place comes first: the coordinator saves where its own clock stands when the failure arrives.
+        let events = await Self.events(engine)
+        let failedAt = try #require(events.firstIndex { if case .failed = $0 { true } else { false } })
+        #expect(failedAt > 0 && events[failedAt - 1] == .position(ms: placeMs, rate: 0))
+    }
+
+    @Test("A pause or a move calls off the look at an empty queue")
+    func callsOffTheWatch() async throws {
+        let files = try Silence.files(2)
+        defer { Silence.remove(files) }
+        let engine = AudioEngine()
+        try #require(await engine.load(segments: files, startPositionMs: 500))
+        await engine.play()
+        await engine.loseQueue()
+        await awaitUntil(timeout: .seconds(10)) { await engine.isWatchingEmptyQueue }
+        #expect(await engine.isWatchingEmptyQueue)
+
+        await engine.pause()
+        #expect(await engine.isWatchingEmptyQueue == false)
+        await engine.play()
+        #expect(await engine.isWatchingEmptyQueue)
+        await engine.seek(toMs: 2_100)
+        #expect(await engine.isWatchingEmptyQueue == false)
+        await engine.release()
+    }
+
+    @Test("With nothing to play the player's time is no place in the book")
+    func aTickWithoutAFile() async throws {
+        let files = try Silence.files(2)
+        defer { Silence.remove(files) }
+        let engine = AudioEngine()
+        try #require(await engine.load(segments: files, startPositionMs: 2_500))
+        await engine.loseQueue()
+
+        await engine.handle(.periodicTick)
+        #expect(await engine.placeMs >= 2_500)
+        for event in await Self.events(engine) {
+            if case .position(let placeMs, _) = event { #expect(placeMs >= 2_000) }
+        }
     }
 
     @Test("It notices by itself")
@@ -117,11 +182,14 @@ struct AudioEngineEmptyQueueTests {
 
     /// Every failure the engine reported, once it is released.
     private static func failures(_ engine: AudioEngine) async -> [AudioEngineEvent] {
+        await events(engine).filter { if case .failed = $0 { true } else { false } }
+    }
+
+    /// Everything the engine reported, once it is released.
+    private static func events(_ engine: AudioEngine) async -> [AudioEngineEvent] {
         await engine.release()
-        var failures: [AudioEngineEvent] = []
-        for await event in engine.events {
-            if case .failed = event { failures.append(event) }
-        }
-        return failures
+        var events: [AudioEngineEvent] = []
+        for await event in engine.events { events.append(event) }
+        return events
     }
 }

@@ -224,13 +224,20 @@ extension AudioEngine {
             && player.currentItem == nil
     }
 
-    /// Look again in a moment, if the queue is empty now.
+    /// Look again in a moment, if the queue is empty now. Whatever changes what should play calls the look off.
     func watchEmptyQueue() {
         guard hasLostItsQueue else { return }
-        Task { [weak self] in
+        emptyQueueWatch?.cancel()
+        emptyQueueWatch = Task { [weak self] in
             try? await Task.sleep(for: Self.emptyQueueGrace)
-            await self?.recoverEmptyQueue()
+            await self?.endEmptyQueueWatch()
         }
+    }
+
+    /// The last step of the watch's own task, which may have been called off while it slept or waited for its turn here.
+    private func endEmptyQueueWatch() {
+        guard !Task.isCancelled else { return }
+        recoverEmptyQueue()
     }
 
     /// Start a book whose queue is empty again from its last known place, once. The next time, until the listener loads or
@@ -241,6 +248,8 @@ extension AudioEngine {
         guard emptyQueue == .fault else {
             Log.error("The player has nothing to play at \(placeMs) ms again; giving up")
             pause()
+            // The coordinator's clock ran on through the silence, and it saves where that stands when this fails.
+            continuation.yield(.position(ms: placeMs, rate: 0))
             continuation.yield(.failed(.couldNotStart(detail: "empty queue at \(placeMs) ms")))
             return
         }
