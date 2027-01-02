@@ -20,7 +20,9 @@ detekt {
     buildUponDefaultConfig = true
     config.setFrom(rootProject.file("tools/detekt/detekt.yml"))
     baseline = rootProject.file("tools/detekt/baseline.xml")
-    parallel = true
+    // One file at a time. Files analysed side by side share the compiler's type information, and detekt 2.0.0-alpha.8
+    // now and then crashes on that (ArrayIndexOutOfBoundsException, "Analyzing … led to an exception").
+    parallel = false
 }
 
 dependencies {
