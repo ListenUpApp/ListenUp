@@ -39,13 +39,16 @@ import com.calypsan.listenup.client.voice.VoiceIntentResolver
 import com.calypsan.listenup.core.error.ErrorBus
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.lang.ref.WeakReference
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.profiles_outside_car
 import org.jetbrains.compose.resources.getString
@@ -126,7 +129,7 @@ class PlaybackService :
      */
     private val gainProcessor by profile.held { GainAudioProcessor() }
 
-    private val serviceScope by profile.held { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
+    internal val serviceScope by profile.held { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
 
     // Inject dependencies
     private val playbackManager: PlaybackManager by profile.held { get() }
@@ -247,17 +250,26 @@ class PlaybackService :
         /** One minute: how often the system card's time left can change. */
         private const val MS_PER_MINUTE = 60_000L
 
+        /** How long what the service was doing may hold up a change of profile. */
+        private val LEAVE_LIMIT = 3.seconds
+
         /** The service, while the system keeps one. Main thread only. */
         private var running: WeakReference<PlaybackService>? = null
 
         /**
          * Ends playback for the profile about to close: saves the place in the book, disconnects every controller and
          * lets go of all that profile's objects. The service itself goes once nothing else has it bound.
+         *
+         * Returns once what the service was doing has ended too, which may be a call to the database that closes next.
+         * It waits for that [LEAVE_LIMIT] at most.
          */
-        fun leaveProfile(context: Context) {
+        suspend fun leaveProfile(context: Context) {
             GlobalContext.get().get<PlaybackController>().releasePlayer()
-            running?.get()?.closeProfile()
+            val work = running?.get()?.closeProfile()
             val _ = context.stopService(Intent(context, PlaybackService::class.java))
+            if (work != null && withTimeoutOrNull(LEAVE_LIMIT) { work.join() } == null) {
+                logger.warn { "Leaving a profile stopped waiting for the player's service" }
+            }
         }
 
         /** Opens a service a car kept bound through the change, for the profile now open. */
@@ -672,20 +684,21 @@ class PlaybackService :
 
     override fun onDestroy() {
         logger.info { "PlaybackService destroying" }
-        closeProfile()
+        val _ = closeProfile()
         sessions.release()
         if (running?.get() === this) running = null
         super.onDestroy()
     }
 
-    private fun closeProfile() {
-        if (!isProfileOpen) return
+    /** Returns what the service was doing, cancelled and perhaps still ending. Null where no profile was open. */
+    private fun closeProfile(): Job? {
+        if (!isProfileOpen) return null
         isProfileOpen = false
 
         // Save position before releasing player — player.release() does not fire
         // onIsPlayingChanged, so without this the position would be lost.
         // Must be synchronous: saveCurrentPosition() is fire-and-forget and races
-        // serviceScope.cancel() below; saveCurrentPositionBlocking() completes before returning.
+        // the cancellation below; saveCurrentPositionBlocking() completes before returning.
         bookkeeper.saveCurrentPositionBlocking()
         bookkeeper.cancelJobs()
 
@@ -705,8 +718,10 @@ class PlaybackService :
         player = null
         notificationProvider = null
 
-        serviceScope.cancel()
+        val work = serviceScope.coroutineContext.job
+        work.cancel()
         profile.letGo()
+        return work
     }
 
     override fun playingPart(): PlayingPart? = bookkeeper.currentBookId?.let(progressTracker.parts::heldAs)
