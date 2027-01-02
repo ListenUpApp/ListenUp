@@ -113,6 +113,8 @@ struct ChapterRow: View {
     /// nil draws no bar (the sheet, every row but the current one).
     var chapterFraction: (() -> Float)?
     let tint: Color
+    /// The part of the book that playing it leaves, for VoiceOver to say.
+    var leaves: String?
     let onTap: () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -226,7 +228,7 @@ struct ChapterRow: View {
         }
         .buttonStyle(.plain)
         .modifier(ChapterRowSpokenLabel(
-            number: number, title: title, durationMs: durationMs, remainingMs: currentRemainingMs))
+            number: number, title: title, durationMs: durationMs, remainingMs: currentRemainingMs, leaves: leaves))
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
     }
 }
@@ -250,10 +252,11 @@ struct ChapterRowSpokenLabel: ViewModifier {
     let title: String
     let durationMs: Int64
     let remainingMs: (() -> Int64)?
+    let leaves: String?
 
     func body(content: Content) -> some View {
-        content.accessibilityLabel(ChapterRow.spokenLabel(
-            number: number, title: title, durationMs: durationMs, remainingMs: remainingMs?()))
+        content.accessibilityLabel(PartLine.leaving(leaves, plays: ChapterRow.spokenLabel(
+            number: number, title: title, durationMs: durationMs, remainingMs: remainingMs?())))
     }
 }
 
@@ -335,6 +338,7 @@ struct ChapterListSheet: View {
                         PlayerChapterItem(
                             chapter: chapter,
                             note: list.notes[chapter.id],
+                            leaves: list.leaves[chapter.id],
                             isCurrent: observer.isCurrent(chapter),
                             isPlaying: observer.isPlaying,
                             remainingMs: { observer.progress.chapterRemainingMs },

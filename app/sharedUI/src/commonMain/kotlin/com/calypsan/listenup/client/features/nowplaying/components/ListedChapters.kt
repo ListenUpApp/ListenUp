@@ -50,6 +50,9 @@ internal data class ListedChapters(
 ) {
     /** The place in the list of the book's chapter [index], or null when it isn't listed. */
     fun placeOf(index: Int): Int? = rows.indexOfFirst { it.index == index }.takeIf { it >= 0 }
+
+    /** The name of the part that choosing the chapter at [place] leaves, or null where it leaves none. */
+    fun leavesFrom(place: Int): String? = playing?.takeIf { place !in it.first..it.last }?.run { part.name }
 }
 
 @Composable

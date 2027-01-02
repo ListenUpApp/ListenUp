@@ -98,6 +98,17 @@ struct PlayerPartChapterListTests {
         #expect(noWayBack.rows.first.flatMap { noWayBack.notes[$0.id] } == .leaving("This leaves The Ferryman."))
     }
 
+    /// VoiceOver may land on any of them, far from the note over the first.
+    @Test func everyChapterOutsideThePartSaysThatItLeavesIt() {
+        let list = player(playing).chapterList(showsAll: true)
+        #expect(list.rows.map { list.leaves[$0.id] != nil } == [true, true, false, false, false, true, true, true])
+        #expect(PartLine.leaving(list.leaves[list.rows[6].id], plays: "Play from chapter 7: Salt, 1:00")
+            == "Play from chapter 7: Salt, 1:00. Leaves The Ferryman.")
+        #expect(PartLine.leaving(nil, plays: "Play from chapter 4: Ebb, 1:00") == "Play from chapter 4: Ebb, 1:00")
+        #expect(player(playing).chapterList(showsAll: false).leaves.isEmpty)
+        #expect(player(.ended(ended()), phase: PlayerPhaseFinished.shared).chapterList(showsAll: true).leaves.isEmpty)
+    }
+
     @Test func onceThePartHasEndedNoChapterPlays() {
         let rows = { (observer: PlayerObserver) in observer.chapterRows.filter(observer.isCurrent).map(\.index) }
         #expect(rows(player(playing)) == [3])

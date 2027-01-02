@@ -105,6 +105,7 @@ fun ChapterPickerSheet(
                         playingLeft = playingLeft.takeIf { isPlaying },
                         onClick = { onChapterSelected(chapter.index) },
                         modifier = Modifier.testTag(chapterRowTag(chapter.index)),
+                        leaves = listed.leavesFrom(place),
                     )
                 }
             }

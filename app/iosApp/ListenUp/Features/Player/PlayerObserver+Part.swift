@@ -50,6 +50,9 @@ struct PlayerChapterList: Equatable {
     let toggleTitle: String?
     /// What stands over a chapter because of the part that plays, by the chapter's id, while all are listed.
     let notes: [String: Note]
+    /// The part that choosing a chapter outside it leaves, by the chapter's id: VoiceOver may land on any of them, far
+    /// from the note over the first.
+    let leaves: [String: String]
 
     enum Note: Equatable {
         /// Over the chapters before the part, and over those after it: choosing one leaves the part.
@@ -62,7 +65,7 @@ struct PlayerChapterList: Equatable {
         guard let part = state.part, let places = part.chapters(in: rows), places.count < rows.count else {
             self.rows = rows
             summary = ChapterRowModel.summary(of: rows, durationMs: bookDurationMs)
-            (toggleTitle, notes) = (nil, [:])
+            (toggleTitle, notes, leaves) = (nil, [:], [:])
             return
         }
         self.rows = showsAll ? rows : Array(rows[places])
@@ -70,14 +73,16 @@ struct PlayerChapterList: Equatable {
         let title = showsAll
             ? String(localized: "part.show_its_chapters") : String(localized: "part.show_all_chapters")
         toggleTitle = title.titleStyled
-        notes = if showsAll, case .playing(_, let canComeBack) = state {
-            Self.notes(
-                over: rows, part: part.name, at: places,
-                leaving: String(localized: canComeBack ? .partLeaves(part.name) : .partLeavesForGood(part.name))
-            )
-        } else {
-            [:]
+        guard showsAll, case .playing(_, let canComeBack) = state else {
+            (notes, leaves) = ([:], [:])
+            return
         }
+        notes = Self.notes(
+            over: rows, part: part.name, at: places,
+            leaving: String(localized: canComeBack ? .partLeaves(part.name) : .partLeavesForGood(part.name))
+        )
+        let outside = rows[..<places.lowerBound] + rows[(places.upperBound + 1)...]
+        leaves = Dictionary(outside.map { ($0.id, part.name) }, uniquingKeysWith: { first, _ in first })
     }
 
     private static func notes(

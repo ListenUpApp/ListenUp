@@ -92,6 +92,7 @@ struct NowPlayingChapterPanel: View {
                             PlayerChapterItem(
                                 chapter: chapter,
                                 note: list.notes[chapter.id],
+                                leaves: list.leaves[chapter.id],
                                 isCurrent: isCurrent,
                                 isPlaying: observer.isPlaying,
                                 // Closures, read in the current row's leaves: a progress tick never redraws the list.

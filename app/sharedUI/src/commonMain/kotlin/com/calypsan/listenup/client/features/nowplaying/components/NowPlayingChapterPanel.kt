@@ -189,6 +189,7 @@ internal fun NowPlayingChapterPanel(
                                 chapterFraction = { progress().chapterFraction }.takeIf { isCurrent },
                                 onClick = { onSeekToChapter(row.index) },
                                 modifier = Modifier.testTag(chapterRowTag(row.index)),
+                                leaves = listed.leavesFrom(place),
                             )
                         }
                     }

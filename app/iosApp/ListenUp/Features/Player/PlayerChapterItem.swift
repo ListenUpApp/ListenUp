@@ -7,6 +7,8 @@ struct PlayerChapterItem: View {
     let chapter: ChapterRowModel
     /// What stands over it because of the part that plays.
     var note: PlayerChapterList.Note?
+    /// The part that choosing it leaves, for VoiceOver to say.
+    var leaves: String?
     let isCurrent: Bool
     let isPlaying: Bool
     /// As `ChapterRow`'s: read only by what shows them.
@@ -24,7 +26,7 @@ struct PlayerChapterItem: View {
             if let part = chapter.ownPart {
                 PlayerPartRow(
                     part: part, isCurrent: isCurrent, isPlaying: isPlaying, remainingMs: remainingMs,
-                    chapterFraction: chapterFraction, tint: tint, onTap: onTap
+                    chapterFraction: chapterFraction, tint: tint, leaves: leaves, onTap: onTap
                 )
             } else {
                 if let part = chapter.part {
@@ -33,7 +35,7 @@ struct PlayerChapterItem: View {
                 ChapterRow(
                     number: chapter.number, title: chapter.title, durationMs: chapter.durationMs, isCurrent: isCurrent,
                     isPlaying: isPlaying, remainingMs: remainingMs, chapterFraction: chapterFraction, tint: tint,
-                    onTap: onTap
+                    leaves: leaves, onTap: onTap
                 )
             }
         }
@@ -75,6 +77,7 @@ private struct PlayerPartRow: View {
     let remainingMs: (() -> Int64)?
     let chapterFraction: (() -> Float)?
     let tint: Color
+    let leaves: String?
     let onTap: () -> Void
 
     var body: some View {
@@ -103,7 +106,7 @@ private struct PlayerPartRow: View {
             )
         }
         .buttonStyle(.plain)
-        .modifier(PartSpokenLabel(part: part, remainingMs: isCurrent ? remainingMs : nil))
+        .modifier(PartSpokenLabel(part: part, remainingMs: isCurrent ? remainingMs : nil, leaves: leaves))
         .accessibilityAddTraits(isCurrent ? [.isHeader, .isSelected] : .isHeader)
     }
 }
@@ -113,12 +116,12 @@ private struct PlayerPartRow: View {
 private struct PartSpokenLabel: ViewModifier {
     let part: BookPartHeader
     let remainingMs: (() -> Int64)?
+    let leaves: String?
 
     func body(content: Content) -> some View {
-        content.accessibilityLabel(
-            remainingMs.map {
-                ChapterRow.spokenLabel(number: nil, title: part.title, durationMs: part.durationMs, remainingMs: $0())
-            } ?? part.spokenName
-        )
+        let plays = remainingMs.map {
+            ChapterRow.spokenLabel(number: nil, title: part.title, durationMs: part.durationMs, remainingMs: $0())
+        }
+        content.accessibilityLabel(PartLine.leaving(leaves, plays: plays ?? part.spokenName))
     }
 }
