@@ -68,6 +68,32 @@ class PartEndTest :
             rig.playWhenReady shouldBe false
         }
 
+        test("moved to its end and away from it while paused, it says so, and once for each") {
+            val rig = PartEndRig(part, positionMs = 60_000)
+            rig.seeks(70_000)
+            rig.movedAtRest shouldBe []
+
+            rig.seeks(700_000)
+            rig.seeks(part.stopMs)
+            rig.movedAtRest shouldBe [part.stopMs]
+
+            rig.seeks(80_000)
+            rig.movedAtRest shouldBe [part.stopMs, 80_000L]
+        }
+
+        test("stopped at its end as it played, it leaves the saying to the pause") {
+            val rig = PartEndRig(part, positionMs = 60_000)
+            rig.plays()
+            rig.positionMs = 150_040
+            rig.onReached()
+            rig.movedAtRest shouldBe []
+
+            rig.seeks(60_000)
+            rig.plays()
+            rig.seeks(700_000)
+            rig.movedAtRest shouldBe [60_000L]
+        }
+
         test("a player that something else moved to before the start is brought back, and plays on") {
             val rig = PartEndRig(part, positionMs = 60_000)
             rig.plays()
@@ -129,6 +155,7 @@ private class PartEndRig(
     var wakesAt: Pair<Int, Long>? = null
     var onReached: () -> Unit = {}
     val pausedAt = mutableListOf<Long>()
+    val movedAtRest = mutableListOf<Long>()
 
     private val timeline =
         PlaybackTimeline.build(
@@ -150,6 +177,7 @@ private class PartEndRig(
                 { wakesAt = null }
             },
             publish = { published = it },
+            movedAtRest = { _, ms -> movedAtRest += ms },
         )
 
     private val player =
@@ -187,7 +215,10 @@ private class PartEndRig(
         partEnd.onPositionDiscontinuity(from, positionInfo(toMs), Player.DISCONTINUITY_REASON_SEEK)
     }
 
-    private fun positionInfo(ms: Long) = Player.PositionInfo(null, 0, null, null, 0, ms, ms, C.INDEX_UNSET, C.INDEX_UNSET)
+    private fun positionInfo(ms: Long) =
+        timeline.resolve(ms).run {
+            Player.PositionInfo(null, mediaItemIndex, null, null, 0, positionInFileMs, positionInFileMs, C.INDEX_UNSET, C.INDEX_UNSET)
+        }
 
     override fun activeTransportPlayer(): Player = player
 

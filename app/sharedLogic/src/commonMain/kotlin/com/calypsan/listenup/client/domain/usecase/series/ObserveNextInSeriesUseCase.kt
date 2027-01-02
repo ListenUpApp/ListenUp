@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.domain.usecase.series
 
 import com.calypsan.listenup.client.core.formatSeriesSequence
 import com.calypsan.listenup.client.domain.model.BookListItem
+import com.calypsan.listenup.client.domain.model.BookPart
 import com.calypsan.listenup.client.domain.model.NextInOrder
 import com.calypsan.listenup.client.domain.model.NextInSeries
 import com.calypsan.listenup.client.domain.readingorder.UpNext
@@ -59,8 +60,9 @@ class ObserveNextInSeriesUseCase internal constructor(
                 narratedByAi = book.narratedByAi,
                 seriesName = series?.seriesName.orEmpty(),
                 sequenceLabel = series?.sequenceLabel,
-                durationMs = book.duration,
+                durationMs = next.part?.run { endMs - first.startMs } ?: book.duration,
                 order = NextInOrder(next.orderName, next.number),
+                part = next.part?.run { BookPart(entryId = id.value, name = name) },
             )
         }
 

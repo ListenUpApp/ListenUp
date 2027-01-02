@@ -22,7 +22,6 @@ import com.calypsan.listenup.client.domain.repository.DownloadRepository
 import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.domain.repository.ReadingOrderParts
 import com.calypsan.listenup.core.ReadingOrderEntryId
-import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -58,8 +57,6 @@ internal class HomeRepositoryImpl(
     private val firstCatchUpRunning: Flow<Boolean>,
     private val readingOrderParts: ReadingOrderParts,
 ) : HomeRepository {
-    private val logger = KotlinLogging.logger {}
-
     /**
      * The books to resume, most recent first: [continueListeningItems] — the shelf's own list — with only the hydrated
      * books kept, then [limit] taken. Android Auto, session and navigation resume, shortcuts, voice and Siri all read
@@ -85,9 +82,7 @@ internal class HomeRepositoryImpl(
      * @return Flow emitting list of [ContinueListeningItem] whenever positions or books change
      */
     override fun observeContinueListening(limit: Int): Flow<List<ContinueListeningItem>> =
-        continueListeningItems().map { items ->
-            items.take(limit).also { logger.info { "observeContinueListening: returning ${it.size} items" } }
-        }
+        continueListeningItems().map { items -> items.take(limit) }
 
     override fun observeLibraryShowcase(coverLimit: Int): Flow<LibraryShowcase> =
         bookRepository.observeRecentlyAddedBooks(limit = coverLimit * SHOWCASE_OVERSCAN).map { newest ->

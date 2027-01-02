@@ -1,14 +1,19 @@
 package com.calypsan.listenup.client.domain.usecase.readingorder
 
+import com.calypsan.listenup.core.SeriesId
+import com.calypsan.listenup.client.domain.model.SeriesBookRef
+import com.calypsan.listenup.client.domain.model.Series
 import app.cash.turbine.test
 import com.calypsan.listenup.client.domain.model.BookOrderLine
 import com.calypsan.listenup.client.domain.model.BookOrderRow
 import com.calypsan.listenup.client.domain.model.BookOrders
 import com.calypsan.listenup.client.domain.model.ReadingOrders
 import com.calypsan.listenup.client.domain.model.SeriesHierarchy
+import com.calypsan.listenup.client.domain.model.partEntry
 import com.calypsan.listenup.client.domain.readingorder.COSMERE
 import com.calypsan.listenup.client.domain.readingorder.MEMBERSHIPS
 import com.calypsan.listenup.client.domain.readingorder.MISTBORN
+import com.calypsan.listenup.client.domain.readingorder.PartProgress
 import com.calypsan.listenup.client.domain.readingorder.STORMLIGHT
 import com.calypsan.listenup.client.domain.readingorder.choice
 import com.calypsan.listenup.client.domain.readingorder.cosmereHierarchy
@@ -34,8 +39,11 @@ class ObserveBookOrdersUseCaseTest :
         val chronology =
             order("chronology", COSMERE, "warbreaker", "hero", name = "In-world chronology").copy(makerName = "Jess")
 
-        fun rig(orders: ReadingOrders): Triple<ObserveBookOrdersUseCase, FakeReadingOrderRepository, SeriesRepository> {
-            hierarchy.value = cosmereHierarchy()
+        fun rig(
+            orders: ReadingOrders,
+            library: SeriesHierarchy = cosmereHierarchy(),
+        ): Triple<ObserveBookOrdersUseCase, FakeReadingOrderRepository, SeriesRepository> {
+            hierarchy.value = library
             val repository = FakeReadingOrderRepository(MutableStateFlow(orders))
             val series = mock<SeriesRepository> { every { observeHierarchy() } returns hierarchy }
             return Triple(ObserveBookOrdersUseCase(repository, series), repository, series)
@@ -86,6 +94,39 @@ class ObserveBookOrdersUseCaseTest :
             }
         }
 
+        test("an order with stories of the book names them, the next ones first") {
+            runTest {
+                val ferry = partEntry("The Ferry", "tide-tables")
+                val lamp = partEntry("The Lamp", "tide-tables")
+                val stories = order("stories", HARBOUR, "salt-road").run { copy(entries = entries + ferry + lamp) }
+                val [bookOrders, repository] = rig(ReadingOrders([stories], mapOf(HARBOUR to stories.choice)), harbourTales)
+
+                bookOrders("tide-tables").test {
+                    awaitItem().lines.single().run {
+                        parts shouldBe ["The Ferry", "The Lamp"]
+                        number shouldBe 2
+                        total shouldBe 3
+                    }
+                    repository.partProgress.value = mapOf(ferry.id to PartProgress.Finished(atMs = 1))
+                    awaitItem().lines.single().parts shouldBe ["The Lamp", "The Ferry"]
+                }
+            }
+        }
+
+        test("an order with the whole book too gives the book's own place") {
+            runTest {
+                val stories =
+                    order("stories", HARBOUR, "salt-road", "tide-tables")
+                        .run { copy(entries = [partEntry("The Ferry", "tide-tables")] + entries) }
+                val [bookOrders] = rig(ReadingOrders([stories]), harbourTales)
+
+                bookOrders("tide-tables").first().others.single().run {
+                    parts shouldBe []
+                    number shouldBe 3
+                }
+            }
+        }
+
         test("a book in no order never reads the library's hierarchy") {
             runTest {
                 val [bookOrders, _, series] = rig(ReadingOrders([ultimate], mapOf(COSMERE to ultimate.choice)))
@@ -95,3 +136,11 @@ class ObserveBookOrdersUseCaseTest :
             }
         }
     })
+
+private val HARBOUR = SeriesId("harbour")
+
+private val harbourTales =
+    SeriesHierarchy(
+        series = [Series(HARBOUR, "Harbour Tales")],
+        memberships = ["salt-road", "tide-tables"].map { SeriesBookRef(HARBOUR.value, it) },
+    )

@@ -4,6 +4,7 @@ import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.client.domain.model.BookListItem
 import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.presentation.seriesdetail.OrderedBookRow
+import com.calypsan.listenup.core.BookId
 
 /** What the reading-order editor shows. */
 sealed interface ReadingOrderEditorUiState {
@@ -31,6 +32,9 @@ sealed interface ReadingOrderEditorUiState {
      * @property deletion the "Delete this order?" dialog, while it is open.
      * @property editing whether the connected server takes books added, moved and removed. The name and deleting the
      *   order don't depend on it.
+     * @property partsSupport whether it takes parts of books. While it doesn't, "Add part of this book…" and "Edit
+     *   part…" can't be chosen, and it says why.
+     * @property dividableBooks the books of [rows] with chapters to choose from: see [offersPartOf].
      */
     data class Ready(
         val name: String,
@@ -42,7 +46,12 @@ sealed interface ReadingOrderEditorUiState {
         val isOnline: Boolean,
         val deletion: OrderDeletionUi?,
         val editing: FeatureAvailability = FeatureAvailability.Available,
-    ) : ReadingOrderEditorUiState
+        val partsSupport: FeatureAvailability = FeatureAvailability.Available,
+        val dividableBooks: Set<BookId> = emptySet(),
+    ) : ReadingOrderEditorUiState {
+        /** Whether the menu of [row] has "Add part of this book…": it is a whole book, with more than one chapter. */
+        fun offersPartOf(row: OrderedBookRow): Boolean = row.part == null && row.book.id in dividableBooks
+    }
 }
 
 /**
@@ -89,20 +98,41 @@ sealed interface AddBooksUiState {
     data object Loading : AddBooksUiState
 
     /**
-     * Every book of the order's series and its sub-series, grouped as the series page groups them.
+     * Every book of the order's series and its sub-series, grouped as the series page groups them, and what the search
+     * finds in the rest of the library.
      *
      * @property seriesName the series they come from: "Add books from Cosmere".
-     * @property query the search text. A group with no match is left out, so [groups] is empty when nothing matches.
-     * @property selectedCount how many are chosen, those the search hides included: "Add 3 books". The button is off
-     *   at 0.
+     * @property query the search text. A book matches by its title or the name of a chapter. A group with no match is left
+     *   out, so [groups] is empty when nothing of the series matches: "No books match that search".
+     * @property selectedCount how many books and parts of books are chosen, those the search hides included: "Add 3
+     *   books". The button is off at 0.
+     * @property selectedParts how many of them are parts: when all are, "Add 2 parts".
+     * @property partsSupport whether the connected server takes parts of books. While it doesn't, "Choose parts…"
+     *   can't be chosen, and it says why.
+     * @property restOfLibrary the books from outside the series, under "From the rest of your library". Null while
+     *   there is no search and none is chosen.
      */
     data class Ready(
         val seriesName: String,
         val query: String,
         val groups: List<AddBooksGroupUi>,
         val selectedCount: Int,
+        val selectedParts: Int = 0,
+        val partsSupport: FeatureAvailability = FeatureAvailability.Available,
+        val restOfLibrary: RestOfLibraryUi? = null,
     ) : AddBooksUiState
 }
+
+/**
+ * The books from outside the order's series that the search finds, or without a search those that are chosen.
+ *
+ * @property support whether the connected server takes them. While it doesn't, the reason takes the place of the books.
+ * @property books the books, the best match first. A row names its authors and its length.
+ */
+data class RestOfLibraryUi(
+    val support: FeatureAvailability,
+    val books: List<AddableBookUi>,
+)
 
 /**
  * One heading of the list of books to add, and the books under it.
@@ -124,16 +154,22 @@ data class AddBooksGroupUi(
  * One book that could go in the order.
  *
  * @property sequence its number in the series it is listed under, formatted; null when unnumbered.
- * @property numberInOrder its place when it is in the order already: "Already in the order · 2". It can't be chosen.
- * @property isSelected chosen, so "will be added at the end".
+ * @property numberInOrder its place when it is in the order already: "Already in the order · 2". It can't be chosen
+ *   whole, but parts of it can.
+ * @property isSelected chosen, whole or in parts, so "will be added at the end".
+ * @property partNames the names of the parts chosen instead of the whole book, in order: "2 parts", then the names and
+ *   Change. Empty for the whole book.
+ * @property hasParts whether it has chapters to choose from, so that "Choose parts…" is there.
  */
 data class AddableBookUi(
     val book: BookListItem,
     val sequence: String?,
     val numberInOrder: Int?,
     val isSelected: Boolean,
+    val partNames: List<String> = [],
+    val hasParts: Boolean = false,
 ) {
-    /** Whether choosing it does anything. */
+    /** Whether choosing the whole book does anything. */
     val isSelectable: Boolean get() = numberInOrder == null
 }
 

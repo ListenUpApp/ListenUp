@@ -88,8 +88,19 @@ data class PlayingPart(
             else -> stopMs
         }
 
+    /**
+     * Whether [placeMs] is where a listener who got to the end is kept ([placeToSave]). For a part that ends in the end
+     * credits that is its start, where one who has only begun it is too: [PartsOnRecord.isFinished] tells them apart.
+     */
+    internal fun mayHaveEndedAt(placeMs: Long): Boolean =
+        placeMs >= stopMs - AT_THE_END_MS || placeMs == placeToSave(stopMs)
+
     /** Whether the book itself can play on from [positionMs]: further on it would be finished a moment later. */
     internal fun canGoOnAsTheBook(positionMs: Long): Boolean = positionMs <= lastUnfinishedMs
+
+    /** Whether [placeMs] is somewhere to come back to: past the part's start and short of its end, or outside it. */
+    fun isPartwayAt(placeMs: Long): Boolean =
+        placeMs !in startMs..endMs || (placeMs > startMs && goingOnFrom(placeMs) != null)
 
     /** [placeMs] when the part can go on from there; null when that is its end, or outside it. */
     fun goingOnFrom(placeMs: Long): Long? = placeMs.takeIf { it >= startMs && it < stopMs - AT_THE_END_MS }
@@ -105,6 +116,10 @@ internal fun ReadingOrderEntry.Part.toPlayingPart(bookDurationMs: Long) =
         endMs = stretch.endMs,
         bookDurationMs = bookDurationMs,
     )
+
+/** Whether the book itself was finished after [part] of it was chosen and played, as when the listener marks it. */
+internal fun PlaybackPosition.isFinishedSince(part: PlayingPart): Boolean =
+    isFinishedAsBook && effectiveLastPlayedAtMs >= part.chosenAtMs
 
 /** Whether the book itself was finished, and no part of it has played since: a finished book stays so while one does. */
 internal val PlaybackPosition.isFinishedAsBook: Boolean get() = isFinished && readingOrderEntryId == null

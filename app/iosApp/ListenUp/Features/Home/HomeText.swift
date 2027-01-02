@@ -6,10 +6,12 @@ enum HomeCardText {
 
     /// "Babel, by R. F. Kuang, 11 percent listened, 18 hr, 40 min left"; wide cards add who reads it. The time left is
     /// one wording whatever its length (no "Almost done").
+    /// A story says the book it is `from` in the author's place.
     /// A card that needs a connection it does not have ends "not downloaded, needs a connection" instead.
     static func label(
         title: String,
         author: String,
+        from: String? = nil,
         narratorLine: String?,
         percent: Int,
         remainingMs: Int64,
@@ -17,7 +19,7 @@ enum HomeCardText {
     ) -> String {
         [
             title,
-            author.isEmpty ? nil : String(localized: .homeCardByAuthor(author)),
+            from ?? (author.isEmpty ? nil : String(localized: .homeCardByAuthor(author))),
             narratorLine,
             String(format: String(localized: "library.card_progress_a11y"), percent),
             needsConnection ? String(localized: "home.needs_connection_a11y") : timeLeft(remainingMs: remainingMs)
@@ -40,11 +42,12 @@ enum UpNextText {
     }
 
     /// "Up next in Ultimate Read Order: The Alloy of Law, book 8 of 12", with ", not downloaded, needs a connection"
-    /// at the end when it can't play here.
+    /// at the end when it can't play here. A part says which book it is from after its name.
     static func label(_ item: UpNextItem) -> String {
+        let name = [item.title, item.from].compactMap(\.self).joined(separator: ", ")
         let card = String(
             format: String(localized: "home.up_next_a11y"),
-            item.orderName, item.title, Int32(item.number), Int32(item.total)
+            item.orderName, name, Int32(item.number), Int32(item.total)
         )
         return item.needsConnection ? "\(card), \(String(localized: "home.needs_connection_a11y"))" : card
     }
@@ -79,7 +82,7 @@ enum FinishedCardText {
         }
     }
 
-    /// "45 hr, 30 min · Sep 6 – Oct 10", or the length alone when the start is unknown.
+    /// "45 hr, 30 min · Sep 6 – Oct 10", "14 min · Oct 10" within a day, or the length alone when the start is unknown.
     static func meta(
         durationMs: Int64,
         startedAt: Date?,
@@ -93,8 +96,9 @@ enum FinishedCardText {
         style.locale = locale
         style.calendar = calendar
         style.timeZone = calendar.timeZone
-        let range = String(localized: .homeDateRange(startedAt.formatted(style), finishedAt.formatted(style)))
-        return String(localized: .homeFinishedLineNoRange(length, range))
+        let started = startedAt.formatted(style), finished = finishedAt.formatted(style)
+        let days = started == finished ? finished : String(localized: .homeDateRange(started, finished))
+        return String(localized: .homeFinishedLineNoRange(length, days))
     }
 
     /// "Maya, Tom and 3 more finished it too", or nil when nobody is named.

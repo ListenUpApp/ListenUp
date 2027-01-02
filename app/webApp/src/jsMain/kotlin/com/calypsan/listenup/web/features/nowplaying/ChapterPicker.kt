@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.nowplaying
 
+import com.calypsan.listenup.client.presentation.player.PlayingPartUiState
 import com.calypsan.listenup.web.design.AdaptivePanel
 import com.calypsan.listenup.web.design.PanelPlacement
 import com.calypsan.listenup.client.core.DurationFormatter
@@ -45,6 +46,10 @@ internal fun ChapterPicker(
     placement: PanelPlacement,
     onPick: (Int) -> Unit,
     onDismiss: () -> Unit,
+    /** What plays of the book: the list keeps to a part's chapters until all are asked for. */
+    playingPart: PlayingPartUiState = PlayingPartUiState.WholeBook,
+    /** Whether what plays has come to its end: the current chapter is then where it stopped, and doesn't play. */
+    isOver: Boolean = false,
 ) {
     AdaptivePanel(
         open = open,
@@ -55,18 +60,25 @@ internal fun ChapterPicker(
     ) {
         val current = remember { RowNode() }
         val inBook = chapters.any { it.book != null }
-        P(attrs = { classes("chap-sum") }) { Text(PlayerSheetWords.chaptersSummary(chapters, bookDurationMs)) }
+        val listed = rememberListedChapters(chapters, playingPart)
+        P(attrs = { classes("chap-sum") }) {
+            Text(PlayerSheetWords.chaptersSummary(listed.rows, listed.lengthMs(bookDurationMs)))
+        }
+        LeavingNote(listed)
         Div(attrs = { classes("chap-list") }) {
-            chapters.forEach { chapter ->
+            listed.rows.forEach { chapter ->
                 key(chapter.startMs) {
-                    UnderHeadings(chapter, inBook) { ChapterRow(chapter, chapterRemainingMs, current, onPick) }
+                    UnderHeadings(chapter, inBook) {
+                        ChapterRow(chapter, listed, isOver, chapterRemainingMs, current, onPick)
+                    }
                 }
             }
         }
+        ShowAllChaptersButton(listed)
         // Centred on the chapter being listened to only once the panel is open and laid out: two
         // frames after it is shown, never from the row's own `ref`, which fired while the `<dialog>` was still closed
         // and left the list at chapter 1. `behavior: "auto"`, so nothing animates on open.
-        DisposableEffect(Unit) {
+        DisposableEffect(listed.showsAll) {
             var live = true
             window.requestAnimationFrame {
                 window.requestAnimationFrame {
@@ -85,11 +97,13 @@ internal fun ChapterPicker(
 @Composable
 private fun ChapterRow(
     chapter: PlayerChapterRow,
+    listed: ListedChapters,
+    isOver: Boolean,
     chapterRemainingMs: Long,
     current: RowNode,
     onPick: (Int) -> Unit,
 ) {
-    val isCurrent = chapter.isCurrent
+    val isCurrent = chapter.isCurrent && !isOver
     val part = chapter.partItHeads()
     val now: @Composable () -> Unit = {
         Span(attrs = { classes("chap-now") }) { Text(NowPlayingWords.playingLeft(chapterRemainingMs)) }
@@ -102,9 +116,10 @@ private fun ChapterRow(
         // `aria-current`, not just a class: the highlight is information, and a class alone says nothing to a reader
         // who cannot see it.
         if (isCurrent) attr("aria-current", "true")
-        attr("aria-label", PlayerSheetWords.chapterRowLabel(chapter, isCurrent, chapterRemainingMs))
+        val label = PlayerSheetWords.chapterRowLabel(chapter, isCurrent, chapterRemainingMs)
+        attr("aria-label", listed.spoken(chapter, label))
         onClick { onPick(chapter.index) }
-        if (isCurrent) {
+        if (chapter.isCurrent) {
             ref { element ->
                 current.element = element
                 onDispose { if (current.element == element) current.element = null }

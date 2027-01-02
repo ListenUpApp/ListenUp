@@ -24,6 +24,7 @@ internal val assistantIntentsModule =
                 starter = get(),
                 signIn = get(),
                 books = get(),
+                names = get(),
                 inbox = get(),
                 playerState = get<PlayerSession>().state,
             )

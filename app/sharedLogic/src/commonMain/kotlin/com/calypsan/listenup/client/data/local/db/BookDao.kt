@@ -196,6 +196,10 @@ internal interface BookDao {
     @Query("SELECT COUNT(*) > 0 FROM books WHERE id = :id AND deletedAt IS NULL")
     fun observeIsLive(id: BookId): Flow<Boolean>
 
+    /** Those of [ids] whose book is live. */
+    @Query("SELECT id FROM books WHERE id IN (:ids) AND deletedAt IS NULL")
+    fun observeLiveAmong(ids: List<BookId>): Flow<List<BookId>>
+
     /**
      * Whether [id] is held for review ([HELD_BOOK_IDS_SQL]). The single-book check behind the
      * triage-only gates — see [heldRefusal]. Room-only, so it answers offline.
@@ -600,7 +604,8 @@ internal interface BookDao {
      * applied in the repository (per the rule "query-shaping lives in the repository"), which
      * must filter the full candidate set *before* limiting.
      *
-     * Held books are excluded in SQL, before any LIMIT, so Discover never comes up short.
+     * Held books are excluded in SQL, before any LIMIT, so Discover never comes up short. So are finished ones: one
+     * marked as finished without being played still has its place at the beginning.
      *
      * @return Flow emitting every unstarted (book × sequence) row.
      */
@@ -615,7 +620,7 @@ internal interface BookDao {
         LEFT JOIN playback_positions p ON b.id = p.bookId
         LEFT JOIN book_series bs ON bs.bookId = b.id
         LEFT JOIN series s ON s.id = bs.seriesId AND s.deletedAt IS NULL
-        WHERE (p.bookId IS NULL OR p.positionMs = 0) AND b.deletedAt IS NULL
+        WHERE (p.bookId IS NULL OR (p.positionMs = 0 AND p.isFinished = 0)) AND b.deletedAt IS NULL
             AND b.id NOT IN ($HELD_BOOK_IDS_SQL)
     """,
     )

@@ -73,6 +73,7 @@ class TvBannerTest {
             content = home,
             person = TvPerson("me", "Ines Varga"),
             isPlaying = false,
+            isListening = false,
             actions =
                 TvHomeActions(
                     search = { calls += "search" },
@@ -81,10 +82,17 @@ class TvBannerTest {
                     tryAgain = {},
                     switchProfile = null,
                     leave = {},
-                    reel = ReelActions(play = { calls += "play $it" }, open = {}),
+                    reel =
+                        ReelActions(
+                            play = { calls += "play $it" },
+                            playWholeBook = {},
+                            playPart = { _, _ -> },
+                            open = {},
+                        ),
                     rows =
                         RowActions(
                             openBook = {},
+                            playPart = { _, _ -> },
                             openShelf = {},
                             seeAllBooks = {},
                             seeAllShelves = {},

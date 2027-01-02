@@ -93,14 +93,20 @@ struct DatedBook: Identifiable, Hashable {
     var id: String { book.id }
 }
 
-/// One row of a user-made order. Identified by its place, not its book: an order may hold a book twice.
+/// One row of a user-made order: a book, or a part of one. Identified by its place, not its book: an order may hold a
+/// book twice.
 struct NumberedBook: Identifiable, Hashable {
     let id: String
     /// Its place in the whole order.
     let number: Int
     let book: BookRow
-    /// "Mistborn Era 1 · Book 2", "Also in Cosmere", or the series' name.
+    /// The book's title, or the name of the part of it.
+    let title: String
+    /// "Mistborn Era 1 · Book 2", "Also in Cosmere", the series' name, or "from Winter Tales · Ch 73–89" for a part.
     let place: String
+    /// `place` in words, where it has a run of chapters in it.
+    let spokenPlace: String?
+    let isPart: Bool
 }
 
 /// A user-made order as this page lists it.
@@ -109,7 +115,7 @@ struct NumberedOrder: Hashable {
     /// Who made it; nil until their profile has synced.
     var makerName: String?
     let books: [NumberedBook]
-    /// How many of the order's books are on this page: one with two places counts once.
+    /// How many of the order's books are on this page: one with two places, or several parts, counts once.
     let booksHere: Int
     /// How many books the whole order has for this reader.
     let total: Int
@@ -166,6 +172,8 @@ struct SeriesOrderPage: Hashable {
     var listing: SeriesOrderListing = .sections
     var pageName = ""
     var bookCount = 0
+    /// How many of them the chosen order has, those it has only some parts of included.
+    var booksInOrder = 0
     /// The series to name where a new order is offered; nil at the top of the hierarchy.
     var newOrderSeriesName: String?
     /// Set while the page shows `selected` without your following it.
@@ -218,8 +226,9 @@ struct SeriesOrderPage: Hashable {
         guard let numbered, numbered.fullOrderOn == nil else { return nil }
         return SeriesOrderText.ownOrderLine(
             makerName: numbered.makerName,
-            booksInOrder: numbered.books.isEmpty ? 0 : bookCount - numbered.notInOrder.count,
-            booksOnPage: bookCount
+            booksInOrder: booksInOrder,
+            booksOnPage: bookCount,
+            total: numbered.total
         )
     }
 
@@ -273,6 +282,7 @@ extension SeriesOrderPage {
             listing: SeriesOrderListing(order.list, makerName: order.featured?.makerName),
             pageName: ready.seriesName,
             bookCount: ready.books.count,
+            booksInOrder: Int(ready.booksInOrder),
             newOrderSeriesName: ready.newOrderSeriesName,
             justLooking: order.justLooking.map { look in
                 JustLooking(followed: look.followed.map { SeriesOrderPick($0) }, followedName: look.followedName)
@@ -306,15 +316,14 @@ extension NumberedOrder {
                     id: row.entryId,
                     number: Int(row.number),
                     book: BookRow(row.book),
-                    place: SeriesOrderText.place(
-                        seriesName: row.place.seriesName,
-                        isAlsoIn: row.place.isAlsoIn,
-                        sequence: row.place.sequence
-                    )
+                    title: row.title,
+                    place: SeriesOrderText.place(of: row),
+                    spokenPlace: SeriesOrderText.spokenPlace(of: row),
+                    isPart: row.part != nil
                 )
             },
             booksHere: Int(list.booksHere),
-            total: Int(list.total),
+            total: Int(list.totalBooks),
             fullOrderOn: list.fullOrderOn.map(SeriesCrumbItem.init),
             notInOrder: list.notInOrder.map { BookRow($0) },
             isNotInOrderCollapsed: list.isNotInOrderCollapsed

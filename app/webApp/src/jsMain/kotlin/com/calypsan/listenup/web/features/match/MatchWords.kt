@@ -80,7 +80,7 @@ internal fun reasonText(reason: MatchReason): String =
         is MatchReason.LengthDiffers -> lengthDeltaText(reason.deltaMinutes)
         MatchReason.LengthUnknown -> "Length unknown"
         is MatchReason.SameChapterCount -> chaptersText(reason.count)
-        is MatchReason.DifferentChapterCount -> "${reason.theirs} chapters, not yours"
+        is MatchReason.DifferentChapterCount -> "${chaptersText(reason.theirs)}, not yours"
         is MatchReason.DifferentStore -> "${reason.region.displayName} store"
         is MatchReason.DifferentEdition -> "${formatText(reason.format)} edition"
     }

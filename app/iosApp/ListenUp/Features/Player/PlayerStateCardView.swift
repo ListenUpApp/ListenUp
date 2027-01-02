@@ -60,11 +60,7 @@ struct PlayerStateCardView: View {
             }
             actions
         }
-        .padding(Spacing.m)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Self.fill, in: RoundedRectangle(cornerRadius: Radius.xl, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Radius.xl, style: .continuous).stroke(Color.luSeparator))
-        .accessibilityElement(children: .contain)
+        .playerCardSurface()
         .onAppear { announce() }
         .onChange(of: card) { announce() }
     }
@@ -148,14 +144,16 @@ struct PlayerStateCardView: View {
     @ViewBuilder
     private var buttons: some View {
         Button { onAction(card.primary) } label: {
-            Text(card.primary.title).frame(maxWidth: .infinity)
+            Text(card.title(of: card.primary)).frame(maxWidth: .infinity)
         }
+        .accessibilityLabel(card.spokenTitle(of: card.primary))
         .prominentAction()
         .buttonBorderShape(.capsule)
         if let secondary = card.secondary {
             Button { onAction(secondary) } label: {
-                Text(secondary.title).frame(maxWidth: .infinity)
+                Text(card.title(of: secondary)).frame(maxWidth: .infinity)
             }
+            .accessibilityLabel(card.spokenTitle(of: secondary))
             .buttonStyle(.bordered)
             .controlSize(.large)
             .buttonBorderShape(.capsule)
@@ -170,5 +168,16 @@ struct PlayerStateCardView: View {
         case .sleepFading: String(localized: "player.sheet_fading_title_ios")
         }
         AccessibilityNotification.Announcement(title).post()
+    }
+}
+
+extension View {
+    /// The surface of a card that takes the transport's place.
+    func playerCardSurface() -> some View {
+        padding(Spacing.m)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(PlayerStateCardView.fill, in: RoundedRectangle(cornerRadius: Radius.xl, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Radius.xl, style: .continuous).stroke(Color.luSeparator))
+            .accessibilityElement(children: .contain)
     }
 }

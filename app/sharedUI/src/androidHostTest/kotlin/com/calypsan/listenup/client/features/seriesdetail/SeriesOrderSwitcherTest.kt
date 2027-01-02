@@ -423,7 +423,7 @@ class SeriesOrderSwitcherTest {
     @Test
     fun `an order from above with no books yet says so`() {
         val page = CosmereOrders.eraOne()
-        val empty = (page.order.list as SeriesOrderList.Numbered).copy(rows = [], total = 0, notInOrder = page.books)
+        val empty = (page.order.list as SeriesOrderList.Numbered).copy(rows = [], total = 0, totalBooks = 0, notInOrder = page.books)
         render(page.copy(order = page.order.copy(list = empty)))
 
         composeRule.onNodeWithText("No books in this order yet").assertExists()

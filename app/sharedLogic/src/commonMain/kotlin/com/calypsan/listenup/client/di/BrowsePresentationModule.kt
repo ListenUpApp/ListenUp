@@ -21,6 +21,8 @@ import com.calypsan.listenup.client.presentation.history.ListeningHistoryViewMod
 import com.calypsan.listenup.client.presentation.home.HomeSlotPresenter
 import com.calypsan.listenup.client.presentation.home.HomeStatsViewModel
 import com.calypsan.listenup.client.presentation.home.HomeViewModel
+import com.calypsan.listenup.client.presentation.readingorder.PartSheetViewModel
+import com.calypsan.listenup.client.presentation.readingorder.PartStarterViewModel
 import com.calypsan.listenup.client.presentation.readingorder.ReadingOrderEditorViewModel
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailViewModel
 import com.calypsan.listenup.client.presentation.seriesedit.SeriesEditViewModel
@@ -39,6 +41,7 @@ internal val seriesPresentationModule =
             SeriesDetailViewModel(
                 seriesRepository = get<SeriesRepository>(),
                 readingOrderRepository = get(),
+                bookRepository = get(),
                 imageRepository = get(),
                 playbackPositionRepository = get(),
                 permissionsRepository = get(),
@@ -54,6 +57,8 @@ internal val seriesPresentationModule =
             ReadingOrderEditorViewModel(
                 orderId = params.get(),
                 readingOrderRepository = get(),
+                bookRepository = get(),
+                addableBooks = get(),
                 seriesRepository = get<SeriesRepository>(),
                 userRepository = get(),
                 permissionsRepository = get(),
@@ -169,10 +174,25 @@ internal val discoverPresentationModule =
                 libraryArriving = combine(sync.buildingInitialLibrary, sync.firstCatchUpRunning) { a, b -> a || b },
             )
         }
+        factory { params ->
+            PartSheetViewModel(
+                entryId = params.get(),
+                readingOrders = get(),
+                books = get(),
+                positions = get(),
+                partsOnRecord = get(),
+                availabilities = get(),
+                errorBus = get(),
+            )
+        }
+        factory {
+            PartStarterViewModel(partsOnRecord = get(), placeJump = get(), history = get(), errorBus = get())
+        }
         factory { params -> BookListeningViewModel(bookId = params.get(), repository = get()) }
         factory {
             DiscoverViewModel(
                 bookRepository = get(),
+                positionRepository = get(),
                 activeSessionRepository = get(),
                 authSession = get(),
                 shelfRepository = get(),

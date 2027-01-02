@@ -27,13 +27,13 @@ data class AudiobookMatch(
 data class AudiobookInProgress(
     /** The audiobook's ID. */
     val bookId: String,
-    /** The audiobook's title. */
+    /** The name of the story in the audiobook that playing it goes on with, or the audiobook's title when it is in none. */
     val title: String,
     /** The audiobook's authors, in credit order. */
     val authors: List<String>,
-    /** How much of the audiobook the user has listened to, from 1 to 99. 0 when its length isn't known yet. */
+    /** How much of what the title names the user has listened to, from 1 to 99. 0 when its length isn't known yet. */
     val progressPercent: Int,
-    /** How much listening is left at normal speed, in seconds. 0 when its length isn't known yet. */
+    /** How much listening is left of what the title names, at normal speed, in seconds. 0 when its length isn't known. */
     val remainingSeconds: Long,
     /** Whether the whole audiobook is downloaded to this device, so it plays without a connection. */
     val isDownloaded: Boolean,
@@ -83,7 +83,7 @@ data class ShelfAddition(
 data class SleepTimerSetting(
     /** The ID of the audiobook in ListenUp's player, which the timer runs for. */
     val bookId: String,
-    /** The title of that audiobook, or null when ListenUp has none for it. */
+    /** The name of the story of it that is loaded, else that audiobook's title. Null when ListenUp has none for it. */
     val bookTitle: String?,
     /** Minutes until playback stops, or null when it stops at the end of the current chapter instead. */
     val minutes: Int?,
@@ -96,7 +96,7 @@ data class SleepTimerSetting(
 data class PlaybackSpeed(
     /** The ID of the audiobook in ListenUp's player. */
     val bookId: String,
-    /** The title of that audiobook, or null when ListenUp has none for it. */
+    /** The name of the story of it that is loaded, else that audiobook's title. Null when ListenUp has none for it. */
     val bookTitle: String?,
     /** The playback speed, where 1.0 is normal speed. */
     val speed: Float,
@@ -107,7 +107,7 @@ data class PlaybackSpeed(
 data class ChapterPosition(
     /** The ID of the audiobook in ListenUp's player. */
     val bookId: String,
-    /** The title of that audiobook, or null when ListenUp has none for it. */
+    /** The name of the story of it that is loaded, else that audiobook's title. Null when ListenUp has none for it. */
     val bookTitle: String?,
     /** The number shown in ListenUp, counted within the current book. */
     val chapterNumber: Int,
@@ -133,7 +133,7 @@ data class AudiobookPlayback(
 data class ListeningResumption(
     /** The ID of the audiobook that was resumed, or null when the user has nothing to resume. */
     val bookId: String?,
-    /** The title of the audiobook that was resumed, or null when there is nothing to resume or ListenUp has none. */
+    /** The name of the story that was resumed, else the audiobook's title. Null when there is nothing or ListenUp has none. */
     val bookTitle: String?,
     /** Whether the audiobook is playing now. */
     val isPlaying: Boolean,

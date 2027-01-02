@@ -10,6 +10,7 @@ import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
 import com.calypsan.listenup.client.data.sync.PendingOperationQueue
 import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
+import com.calypsan.listenup.client.test.db.partMarksOnSave
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
 import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.core.BookId
@@ -49,7 +50,7 @@ class PlaybackPositionPutBackTest :
                         db,
                         PlaybackPositionRepositoryImpl(
                             dao = db.playbackPositionDao(),
-                            partMarks = PartMarksAtFinish(db.readingOrderPartMarkDao(), db.bookDao()),
+                            partMarks = partMarksOnSave(db),
                             transactionRunner = RoomTransactionRunner(db),
                             pendingQueue =
                                 PendingOperationQueue(dao = db.pendingOperationV2Dao(), sender = { AppResult.Success(Unit) }),

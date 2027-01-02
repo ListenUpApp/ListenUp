@@ -27,7 +27,7 @@ internal fun finishedEyebrow(daysAgo: Int): String =
         else -> stringResource(Res.string.home_finished_days_ago, daysAgo)
     }
 
-/** "45h 30m · 6 Sep – 10 Oct", or the length alone when the start is unknown. */
+/** "45h 30m · 6 Sep – 10 Oct", "14m · 10 Oct" within a day, or the length alone when the start is unknown. */
 @Composable
 internal fun finishedMeta(
     durationMs: Long,
@@ -38,9 +38,10 @@ internal fun finishedMeta(
     val length = DurationFormatter.hoursMinutes(durationMs.milliseconds)
     // A finish with no known start (imported from history) shows its length alone.
     startedAtMs ?: return length
-    val range =
-        stringResource(Res.string.home_date_range, shortDayMonth(startedAtMs, zone), shortDayMonth(finishedAtMs, zone))
-    return stringResource(Res.string.home_finished_line_no_range, length, range)
+    val started = shortDayMonth(startedAtMs, zone)
+    val finished = shortDayMonth(finishedAtMs, zone)
+    val days = if (started == finished) finished else stringResource(Res.string.home_date_range, started, finished)
+    return stringResource(Res.string.home_finished_line_no_range, length, days)
 }
 
 /** Local calendar days from [finishedAtMs] to [nowMs] in [zone]: 0 today, 1 yesterday. */

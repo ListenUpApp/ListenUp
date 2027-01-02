@@ -7,6 +7,7 @@ import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.currentEpochMilliseconds
 import com.calypsan.listenup.core.error.ErrorBus
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlin.concurrent.Volatile
@@ -31,6 +32,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration
 
 private val logger = KotlinLogging.logger {}
 
@@ -52,6 +55,10 @@ internal class PlaceBefore(
 
     /** Whose place an undo goes back to: that of the first of the jumps that share it. */
     val origin: PlaceBefore get() = generateSequence(this, PlaceBefore::shared).last()
+
+    /** When the jump was made, once that is known. */
+    @Volatile
+    var jumpedAtMs: Long? = null
 
     /** Whether the guard has filled this in. */
     val isKnown: Boolean get() = found.value != null
@@ -178,6 +185,21 @@ internal class PlaceGuard(
     /** Waits until everything asked for so far has landed. [scope] ends with the profile and drops what still waits. */
     suspend fun awaitWaiting() = waiting.value.joinAll()
 
+    /** How often [settle] has given up on saves. */
+    private val givenUp = atomic(0)
+
+    /**
+     * [awaitWaiting] for a listener who is leaving, and only for so long: what has not had its turn within [limit] is
+     * dropped. A save that is being written by then goes on, and the repository drops it once it isn't theirs any more.
+     */
+    suspend fun settle(limit: Duration) {
+        val asked = waiting.value
+        if (withTimeoutOrNull(limit) { asked.joinAll() } != null) return
+        logger.warn { "Dropping ${asked.count { !it.isCompleted }} saves that didn't land within $limit" }
+        givenUp.update { it + 1 }
+        asked.forEach { it.cancel() }
+    }
+
     private fun keepTrackOf(job: Job) {
         waiting.update { it + job }
         val _ = job.invokeOnCompletion { _ -> waiting.update { it - job } }
@@ -194,8 +216,12 @@ internal class PlaceGuard(
         update: PlaybackUpdate,
     ): AppResult<Unit> {
         val askedAfter = currentCoroutineContext()[AskedAfter]?.putBacks ?: putBacksOf(bookId)
+        val givenUpBefore = givenUp.value
         return inTurn {
-            if (bookId in setAside.value || askedAfter < putBacksOf(bookId)) {
+            if (givenUp.value != givenUpBefore) {
+                logger.info { "Dropped a save for ${bookId.value}: whose it is has left" }
+                AppResult.Success(Unit)
+            } else if (bookId in setAside.value || askedAfter < putBacksOf(bookId)) {
                 logger.info { "Dropped a save for ${bookId.value}: the listen it belongs to was undone" }
                 AppResult.Success(Unit)
             } else {
@@ -250,6 +276,7 @@ internal class PlaceGuard(
         val before = PlaceBefore(bookId, earlier)
         jumpedFrom.update { it + (bookId to before) }
         inTurnLater {
+            before.jumpedAtMs = currentEpochMilliseconds()
             val shared = earlier?.origin
             shared?.let { noticeNewerPlace(rowOf(bookId), it) }
             if (shared?.isOvertaken == false) {
@@ -394,17 +421,20 @@ internal class PlaceGuard(
         val place = before.place?.run { copy(positionMs = livePositionMs ?: positionMs) }
         val row = rowOf(bookId)
         // A place only the server knows yet needs no writing either: while the row stands as it did, sync brings it.
-        val isUntouched = row.isSameRowAs(place) || (livePositionMs == null && row.isSameRowAs(before.saved))
-        if (isUntouched) return AppResult.Success(Unit)
+        val isAsBefore = row.isSameRowAs(place) || (livePositionMs == null && row.isSameRowAs(before.saved))
+        // A part that ended since may rest where it was, and be finished by that all the same.
+        if (isAsBefore && !before.hasSavedSince) return AppResult.Success(Unit)
         if (before.isOvertaken || (row != null && !isLeftByJump(row, before))) {
             logger.info { "Undo came too late for ${bookId.value}: it has a newer place, which stands" }
             return AppResult.Success(Unit)
         }
-        return positionRepository.savePlaybackState(bookId, PlaybackUpdate.PutBack(place)).onSuccess {
-            // A playhead is this player's own. Anything else is as much its own as it was before the jump.
-            lastSaved[bookId] = if (livePositionMs != null) rowOf(bookId) else before.lastSaved
-            logger.info { "Jump undone: ${bookId.value} is back at its place" }
-        }
+        return positionRepository
+            .savePlaybackState(bookId, PlaybackUpdate.PutBack(place, before.jumpedAtMs))
+            .onSuccess {
+                // A playhead is this player's own. Anything else is as much its own as it was before the jump.
+                lastSaved[bookId] = if (livePositionMs != null) rowOf(bookId) else before.lastSaved
+                logger.info { "Jump undone: ${bookId.value} is back at its place" }
+            }
     }
 
     /** Runs [block] when its turn comes, which is ahead of anything asked for after this call. */

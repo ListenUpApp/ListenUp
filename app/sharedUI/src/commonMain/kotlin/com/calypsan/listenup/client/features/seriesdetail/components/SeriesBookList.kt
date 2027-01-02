@@ -58,6 +58,7 @@ internal enum class SeriesBookLayout { Rows, Cards }
 /** What the book list does when tapped. */
 internal data class SeriesBookListActions(
     val onBookClick: (String) -> Unit,
+    val onPartClick: (entryId: String) -> Unit,
     val onSeriesClick: (String) -> Unit,
     val onToggleSection: (String) -> Unit,
     val onChooseOrder: (SeriesOrderChoiceUi) -> Unit,

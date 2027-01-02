@@ -63,31 +63,40 @@ internal object CosmereOrders {
 
     /** Cosmere in the Ultimate Read Order: The Hero of Ages under way at 4, The Well of Ascension outside it. */
     fun ultimate(): SeriesDetailUiState.Ready =
-        groupedCosmere().let { page ->
-            page.copy(
-                resumeBook = page.resumeBook?.copy(order = ResumeOrderUi(ULTIMATE, 4)),
-                order =
-                    SeriesOrderUi(
-                        selected = ultimateChoice,
-                        groups = [twoOrders(isUltimateSelected = true)],
-                        list =
-                            SeriesOrderList.Numbered(
-                                name = ULTIMATE,
-                                rows =
-                                    [
-                                        row(1, elantrisBook, BookPlaceUi("Elantris", isAlsoIn = false, sequence = null)),
-                                        row(2, era1Books[0], eraOneBook("1")),
-                                        row(3, warbreakerBook, BookPlaceUi("Cosmere", isAlsoIn = true, sequence = null)),
-                                        row(4, era1Books[2], eraOneBook("3")),
-                                    ],
-                                total = 4,
-                                fullOrderOn = null,
-                                notInOrder = [era1Books[1]],
-                                isNotInOrderCollapsed = true,
-                            ),
-                    ),
-            )
-        }
+        groupedCosmere()
+            .let { page ->
+                page.copy(
+                    resumeBook = page.resumeBook?.copy(order = ResumeOrderUi(ULTIMATE, 4, total = 12)),
+                    order =
+                        SeriesOrderUi(
+                            selected = ultimateChoice,
+                            groups = [twoOrders(isUltimateSelected = true)],
+                            list =
+                                SeriesOrderList.Numbered(
+                                    name = ULTIMATE,
+                                    rows =
+                                        [
+                                            row(
+                                                1,
+                                                elantrisBook,
+                                                BookPlaceUi("Elantris", isAlsoIn = false, sequence = null),
+                                            ),
+                                            row(2, era1Books[0], eraOneBook("1")),
+                                            row(
+                                                3,
+                                                warbreakerBook,
+                                                BookPlaceUi("Cosmere", isAlsoIn = true, sequence = null),
+                                            ),
+                                            row(4, era1Books[2], eraOneBook("3")),
+                                        ],
+                                    total = 4,
+                                    fullOrderOn = null,
+                                    notInOrder = [era1Books[1]],
+                                    isNotInOrderCollapsed = true,
+                                ),
+                        ),
+                )
+            }.withEntryProgress()
 
     /** Cosmere showing Jess's In-world chronology to a reader who follows [followed] there. */
     fun justLooking(
@@ -97,7 +106,7 @@ internal object CosmereOrders {
     ): SeriesDetailUiState.Ready =
         ultimate().withNumbered { copy(name = name) }.let { page ->
             page.copy(
-                resumeBook = page.resumeBook?.copy(order = ResumeOrderUi(name, 4)),
+                resumeBook = page.resumeBook?.copy(order = ResumeOrderUi(name, 4, total = 12)),
                 order =
                     page.order.copy(
                         selected = SeriesOrderChoiceUi.UserMade("in-world"),
@@ -134,31 +143,32 @@ internal object CosmereOrders {
 
     /** Mistborn Era 1, a flat page, following Cosmere's order by [inheritedFrom]'s choice: two of its twelve. */
     fun eraOne(inheritedFrom: SeriesCrumb? = cosmere): SeriesDetailUiState.Ready =
-        childEra1().let { page ->
-            page.copy(
-                order =
-                    SeriesOrderUi(
-                        selected = ultimateChoice,
-                        inheritedFrom = inheritedFrom,
-                        groups = [
-                            cosmereGroup(
-                                [option("ultimate", ULTIMATE, booksHere = 2, isSelected = true)],
-                                isOwn = false,
-                            ),
-                        ],
-                        list =
-                            SeriesOrderList.Numbered(
-                                name = ULTIMATE,
-                                rows = [row(2, era1Books[0], eraOneBook("1")), row(4, era1Books[2], eraOneBook("3"))],
-                                total = 12,
-                                fullOrderOn = cosmere,
-                                notInOrder = [era1Books[1]],
-                                isNotInOrderCollapsed = true,
-                            ),
-                    ),
-                resumeBook = page.resumeBook?.copy(order = ResumeOrderUi(ULTIMATE, 4)),
-            )
-        }
+        childEra1()
+            .let { page ->
+                page.copy(
+                    order =
+                        SeriesOrderUi(
+                            selected = ultimateChoice,
+                            inheritedFrom = inheritedFrom,
+                            groups = [
+                                cosmereGroup(
+                                    [option("ultimate", ULTIMATE, booksHere = 2, isSelected = true)],
+                                    isOwn = false,
+                                ),
+                            ],
+                            list =
+                                SeriesOrderList.Numbered(
+                                    name = ULTIMATE,
+                                    rows = [row(2, era1Books[0], eraOneBook("1")), row(4, era1Books[2], eraOneBook("3"))],
+                                    total = 12,
+                                    fullOrderOn = cosmere,
+                                    notInOrder = [era1Books[1]],
+                                    isNotInOrderCollapsed = true,
+                                ),
+                        ),
+                    resumeBook = page.resumeBook?.copy(order = ResumeOrderUi(ULTIMATE, 4, total = 12)),
+                )
+            }.withEntryProgress()
 
     /** Eleven orders to pick from, the built-in two included, one with a name nobody would fit on a button. */
     fun manyOrders(): SeriesDetailUiState.Ready =
@@ -177,27 +187,40 @@ internal object CosmereOrders {
         ultimate()
             .withNumbered {
                 copy(rows = rows + OrderedBookRow("entry-again", 9, era1Books[2], eraOneBook("3")), total = 9)
-            }.let { it.copy(resumeBook = it.resumeBook?.copy(order = ResumeOrderUi(ULTIMATE, 9))) }
+            }.let { it.copy(resumeBook = it.resumeBook?.copy(order = ResumeOrderUi(ULTIMATE, 9, total = 12))) }
+            .withEntryProgress()
 
     /** Cosmere once its order is finished: Continue has moved on to The Well of Ascension, outside it. */
     fun pastTheOrder(): SeriesDetailUiState.Ready =
-        ultimate().copy(
-            bookProgress = emptyMap(),
-            finishedBookIds = setOf(BookId("el"), BookId("fe"), BookId("wb"), BookId("ha")),
-            resumeTarget = BookId("wa"),
-            resumeBook =
-                SeriesResumeUi(
-                    bookId = "wa",
-                    title = "The Well of Ascension",
-                    seriesName = "Mistborn Era 1",
-                    sequence = "2",
-                    hasStarted = true,
-                ),
-        )
+        ultimate()
+            .copy(
+                bookProgress = emptyMap(),
+                finishedBookIds = setOf(BookId("el"), BookId("fe"), BookId("wb"), BookId("ha")),
+                resumeTarget = BookId("wa"),
+                resumeBook =
+                    SeriesResumeUi(
+                        bookId = "wa",
+                        title = "The Well of Ascension",
+                        seriesName = "Mistborn Era 1",
+                        sequence = "2",
+                        hasStarted = true,
+                    ),
+            ).withEntryProgress()
 
     /** The same page before The Hero of Ages is begun: nothing under way, and it is next. */
     fun SeriesDetailUiState.Ready.beforeStarting(): SeriesDetailUiState.Ready =
-        copy(bookProgress = emptyMap(), resumeTarget = BookId("ha"))
+        copy(bookProgress = emptyMap(), resumeTarget = BookId("ha")).withEntryProgress()
+
+    /** Each whole book in the order is as far along as the book is, as the ViewModel says. */
+    private fun SeriesDetailUiState.Ready.withEntryProgress(): SeriesDetailUiState.Ready =
+        copy(
+            entryProgress =
+                (order.list as? SeriesOrderList.Numbered)
+                    ?.rows
+                    .orEmpty()
+                    .mapNotNull { row -> progressOf(row.book)?.let { row.entryId to it } }
+                    .toMap(),
+        )
 
     /** The same order with its first book at [place] and the rest after it, as a page far into a long order shows it. */
     fun SeriesDetailUiState.Ready.startingAt(place: Int): SeriesDetailUiState.Ready =

@@ -115,7 +115,7 @@ internal fun ContinueListeningSection(
 
 /**
  * A Home card: square art with the coral line on its bottom edge and the lock, then title, author, "Read by …"
- * on wide pages, and the time left. One `aria-label` names it; the line is `aria-hidden`.
+ * on wide pages, and the time left. A book left in one of its stories is that story's card, and says "from" the book. One `aria-label` names it; the line is `aria-hidden`.
  *
  * A [ContinueListeningItem.Loading] keeps its place as a skeleton of the SAME size rather than being dropped: its
  * position row has already arrived, so the book is genuinely coming, and hiding it would shrink the row and then grow
@@ -160,13 +160,14 @@ private fun ReadyCard(
     ) {
         CardCover(book.bookId, book.title, book.coverHash) {
             ProgressBar(
-                value = book.progress,
+                value = book.shownProgress,
                 look = ProgressLook.Overlay,
                 decorative = true,
             )
         }
-        Span(attrs = { classes("home-card-t") }) { Text(book.title) }
-        if (book.authorNames.isNotBlank()) Span(attrs = { classes("home-card-a") }) { Text(book.authorNames) }
+        Span(attrs = { classes("home-card-t") }) { Text(book.shownTitle) }
+        val byline = book.fromLine() ?: book.authorNames
+        if (byline.isNotBlank()) Span(attrs = { classes("home-card-a") }) { Text(byline) }
         if (isWide) {
             AiNarrationWords.narratorLine(book.narratorNames, book.narratedByAi)?.let { line ->
                 Span(attrs = { classes("home-card-n") }) { Text(line) }
@@ -175,12 +176,15 @@ private fun ReadyCard(
         if (needsConnection) {
             NeedsConnection()
         } else {
-            Span(attrs = { classes("home-card-sub") }) { Text(timeLeftText(book.timeRemainingMs)) }
+            Span(attrs = { classes("home-card-sub") }) { Text(timeLeftText(book.shownRemainingMs)) }
         }
     }
 }
 
-/** The next book in a reading order the reader follows: "Up next · 8 of 12", its title and the order's name. */
+/**
+ * What is next in a reading order the reader follows: "Up next · 8 of 12", then the book and the order's name, or the
+ * story and the book it is from.
+ */
 @Composable
 private fun UpNextHomeCard(
     card: UpNextCard,
@@ -202,8 +206,10 @@ private fun UpNextHomeCard(
             Icon(WebIcon.ListOrdered, size = UP_NEXT_ICON_SIZE)
             Span { Text(HomeWords.upNextPlace(card.number, card.total)) }
         }
-        Span(attrs = { classes("home-card-t") }) { Text(card.title) }
-        Span(attrs = { classes("home-card-a") }) { Text(card.orderName) }
+        Span(attrs = { classes("home-card-t") }) { Text(card.part?.name ?: card.title) }
+        Span(attrs = { classes("home-card-a") }) {
+            Text(card.part?.let { HomeWords.from(part = it.name, book = card.title) } ?: card.orderName)
+        }
         if (needsConnection) NeedsConnection()
     }
 }
@@ -266,13 +272,16 @@ private fun CardCover(
     )
 }
 
+/** Under a story's name: the book it is from. Null for a book. */
+private fun ContinueListeningBook.fromLine(): String? = part?.let { HomeWords.from(part = it.part.name, book = title) }
+
 /** "18h 40m left" — Library's wording on every card, whatever its length (no "Almost done"). */
 internal fun timeLeftText(remainingMs: Long): String =
     "${DurationFormatter.hoursMinutes(remainingMs.milliseconds)} left"
 
 /**
  * "Babel, by R. F. Kuang, 11% listened, 18h 40m left"; wide pages add ", read by …". A card that [needsConnection] ends
- * "not downloaded, needs a connection" instead.
+ * "not downloaded, needs a connection" instead. A story says the book it is from in the author's place.
  */
 internal fun homeCardLabel(
     book: ContinueListeningBook,
@@ -280,11 +289,11 @@ internal fun homeCardLabel(
     needsConnection: Boolean = false,
 ): String =
     listOfNotNull(
-        book.title,
-        book.authorNames.takeIf { it.isNotBlank() }?.let { "by $it" },
+        book.shownTitle,
+        book.fromLine() ?: book.authorNames.takeIf { it.isNotBlank() }?.let { "by $it" },
         if (withNarrator) AiNarrationWords.narratorPart(book.narratorNames, book.narratedByAi) else null,
-        "${book.progressPercent}% listened",
-        if (needsConnection) HomeWords.NEEDS_CONNECTION_A11Y else timeLeftText(book.timeRemainingMs),
+        "${book.shownPercent}% listened",
+        if (needsConnection) HomeWords.NEEDS_CONNECTION_A11Y else timeLeftText(book.shownRemainingMs),
     ).joinToString(", ")
 
 /**

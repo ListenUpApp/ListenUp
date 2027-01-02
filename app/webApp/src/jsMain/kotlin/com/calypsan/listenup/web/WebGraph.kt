@@ -83,6 +83,10 @@ import com.calypsan.listenup.web.features.ratings.OpenBookRatings
 import com.calypsan.listenup.web.features.ratings.graphBookRatings
 import com.calypsan.listenup.web.features.readers.OpenBookReaders
 import com.calypsan.listenup.web.features.readers.graphBookReaders
+import com.calypsan.listenup.web.features.readingorder.OpenPartDialog
+import com.calypsan.listenup.web.features.readingorder.OpenPartStarter
+import com.calypsan.listenup.web.features.readingorder.graphPartDialog
+import com.calypsan.listenup.web.features.readingorder.graphPartStarter
 import com.calypsan.listenup.web.features.search.OpenSearch
 import com.calypsan.listenup.web.features.search.OpenSeeAll
 import com.calypsan.listenup.web.features.search.graphSearch
@@ -136,6 +140,9 @@ class WebGraph(
     val openSeriesDetail: OpenSeriesDetail,
     val openSeriesEdit: OpenSeriesEdit,
     val openReadingOrderEditor: OpenReadingOrderEditor,
+    /** Plays the parts of books in reading orders, for as long as the shell is there. */
+    val openPartStarter: OpenPartStarter,
+    val openPartDialog: OpenPartDialog,
     val openNotifications: OpenNotifications,
     val openNotificationPrefs: OpenNotificationPrefs,
     val openLicences: OpenLicences,
@@ -202,6 +209,8 @@ fun graphWeb(koin: Koin): WebGraph =
         openSeriesDetail = graphSeriesDetail(koin),
         openSeriesEdit = graphSeriesEdit(koin),
         openReadingOrderEditor = graphReadingOrderEditor(koin),
+        openPartStarter = graphPartStarter(koin),
+        openPartDialog = graphPartDialog(koin),
         openNotifications = graphNotifications(koin),
         openNotificationPrefs = graphNotificationPrefs(koin),
         openProfile = graphProfile(koin),

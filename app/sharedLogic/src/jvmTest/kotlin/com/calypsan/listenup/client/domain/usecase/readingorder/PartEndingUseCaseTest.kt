@@ -23,10 +23,13 @@ class PartEndingUseCaseTest :
         test("the next entry is the one its order goes on with, a part or a book") {
             withStories {
                 follow("cosmere", "mixed")
-                ending("a").next?.part?.id shouldBe ReadingOrderEntryId("b")
+                ending("a")
+                    .onward.next
+                    ?.part
+                    ?.id shouldBe ReadingOrderEntryId("b")
                 finishPart("a")
                 // The followed orders are shared: their first value may still be from before a was finished.
-                val afterLast = ending("b") { it.next?.bookId == BookId("alloy") }.next.shouldNotBeNull()
+                val afterLast = ending("b") { it.onward.next?.bookId == BookId("alloy") }.onward.next.shouldNotBeNull()
                 afterLast.part.shouldBeNull()
             }
         }
@@ -34,7 +37,7 @@ class PartEndingUseCaseTest :
         test("an order that isn't followed names no next entry, but its parts still cover the book") {
             withStories {
                 finishPart("b")
-                ending("a") shouldBe PartEnding(next = null, book = PartEndingOffer.MarkBookFinished)
+                ending("a") shouldBe PartEnding(Onward(), Onward(), PartEndingOffer.MarkBookFinished)
             }
         }
 
@@ -60,15 +63,15 @@ class PartEndingUseCaseTest :
             withUpNextRig {
                 twoStories()
                 follow("cosmere", "mixed")
-                ending("b").completed.shouldBeNull()
+                ending("b").onward.completed.shouldBeNull()
                 finishPart("a")
                 // As above, the first value may still be from before a was finished.
-                ending("b") { it.completed != null }.completed shouldBe "mixed"
+                ending("b") { it.onward.completed != null }.onward.completed shouldBe "mixed"
             }
             withUpNextRig {
                 twoStories()
                 finishPart("a")
-                ending("b").completed.shouldBeNull()
+                ending("b").onward.completed.shouldBeNull()
             }
         }
 
@@ -81,6 +84,78 @@ class PartEndingUseCaseTest :
                 story("c", fromMin = 40, toMin = 60)
                 finishPart("a")
                 ending("b", fromMin = 20, toMin = 40).book shouldBe PartEndingOffer.KeepPlaying
+            }
+        }
+
+        context("a story too short to leave a gap in the book") {
+            suspend fun UpNextRoomRig.twoHeardOfThree(shortIn: String = "mixed") {
+                seedCosmere()
+                order("mixed", "cosmere")
+                order("other", "mistborn")
+                order("wide", "cosmere", "well")
+                story("a", fromMin = 5, toMin = 25)
+                story("b", fromMin = 25, toMin = 48)
+                story("c", fromMin = 48, toMin = 57, order = shortIn)
+                finishPart("a")
+            }
+
+            suspend fun UpNextRoomRig.endOfB() = ending("b", fromMin = 25, toMin = 48).book
+
+            test("asks nothing while it is still to be heard, and then the foreword and the credits don't matter") {
+                withUpNextRig {
+                    twoHeardOfThree()
+                    endOfB() shouldBe PartEndingOffer.KeepPlaying
+                    ending("c", fromMin = 48, toMin = 57).book shouldBe PartEndingOffer.KeepPlaying
+
+                    finishPart("b")
+                    ending("c", fromMin = 48, toMin = 57).book shouldBe PartEndingOffer.MarkBookFinished
+                }
+            }
+
+            test("counts when it is in another order the reader follows, and not in one they don't") {
+                withUpNextRig {
+                    twoHeardOfThree(shortIn = "other")
+                    endOfB() shouldBe PartEndingOffer.MarkBookFinished
+
+                    follow("mistborn", "other")
+                    // The followed orders are shared: their first value may still be from before this one was.
+                    ending("b", fromMin = 25, toMin = 48) { it.book == PartEndingOffer.KeepPlaying }
+
+                    finishPart("c")
+                    endOfB() shouldBe PartEndingOffer.MarkBookFinished
+                }
+            }
+
+            test("doesn't count once the order that has it can't be shown where the reader picked it") {
+                withUpNextRig {
+                    twoHeardOfThree(shortIn = "wide")
+                    follow("mistborn", "wide")
+                    freshReading()().first { it.orders.isNotEmpty() }
+                    endOfB() shouldBe PartEndingOffer.KeepPlaying
+
+                    series("mistborn", parent = null)
+                    freshReading()().first { it.orders.isEmpty() }
+                    endOfB() shouldBe PartEndingOffer.MarkBookFinished
+                }
+            }
+
+            test("is heard when the same story was heard under another entry") {
+                withUpNextRig {
+                    twoHeardOfThree()
+                    story("c-too", fromMin = 48, toMin = 57, order = "other")
+                    follow("mistborn", "other")
+                    finishPart("c")
+                    endOfB() shouldBe PartEndingOffer.MarkBookFinished
+                }
+            }
+
+            test("is not waited for once the book has become too short for it") {
+                withUpNextRig {
+                    twoHeardOfThree()
+                    story("gone", fromMin = 600, toMin = 660, chaptersLost = true)
+                    finishPart("c")
+                    endOfB() shouldBe PartEndingOffer.MarkBookFinished
+                }
             }
         }
 
@@ -181,6 +256,7 @@ private suspend fun UpNextRoomRig.story(
     fromMin: Int,
     toMin: Int,
     order: String = "mixed",
+    chaptersLost: Boolean = false,
 ) = db.readingOrderPartDao().upsert(
     ReadingOrderPartEntity(
         id = id,
@@ -195,6 +271,7 @@ private suspend fun UpNextRoomRig.story(
         lastTitle = id,
         lastStartMs = fromMin * MINUTE,
         endMs = toMin * MINUTE,
+        chaptersLost = chaptersLost,
         revision = 1,
         createdAt = 1,
     ),

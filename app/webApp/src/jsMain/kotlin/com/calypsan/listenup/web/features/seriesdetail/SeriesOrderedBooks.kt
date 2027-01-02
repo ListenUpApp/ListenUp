@@ -3,12 +3,14 @@ package com.calypsan.listenup.web.features.seriesdetail
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import com.calypsan.listenup.client.domain.model.BookListItem
+import com.calypsan.listenup.client.presentation.seriesdetail.EntryProgressUi
 import com.calypsan.listenup.client.presentation.seriesdetail.OrderedBookRow
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderList
-import com.calypsan.listenup.domain.BookProgress
 import com.calypsan.listenup.web.design.Icon
 import com.calypsan.listenup.web.design.WebIcon
+import com.calypsan.listenup.web.features.readingorder.entryLine
+import com.calypsan.listenup.web.features.readingorder.spokenEntry
 import org.jetbrains.compose.web.dom.Button
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.H3
@@ -34,8 +36,7 @@ internal fun PublicationBooks(
                         lead = row.year?.toString() ?: "No date",
                         leadClass = "sd-year",
                         detail = authorAndLength(row.book),
-                        progress = state.bookProgress[row.book.id],
-                        isFinished = row.book.id in state.finishedBookIds,
+                        progress = state.progressOf(row.book),
                         onOpen = { onOpenBook(row.book.id.value) },
                     )
                 }
@@ -59,7 +60,16 @@ internal fun OrderedBooks(
             list.rows.forEach { row ->
                 // By its place in the order, not by book: an order may hold a book twice.
                 key(row.entryId) {
-                    Li { NumberedBook(state, row) { actions.onOpenBook(row.book.id.value) } }
+                    Li {
+                        NumberedBook(state, row) {
+                            // A part has no page of its own.
+                            if (row.part != null) {
+                                actions.onOpenPart(row)
+                            } else {
+                                actions.onOpenBook(row.book.id.value)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -67,24 +77,25 @@ internal fun OrderedBooks(
     if (list.notInOrder.isNotEmpty()) NotInOrder(state, list, actions)
 }
 
-/** One place in the order: "4", the book, and "Mistborn Era 1 · Book 3 · 42%". */
+/** One place in the order: "4", the book or the part of one, and "Lantern Coast · Book 3 · 42%". */
 @Composable
 private fun NumberedBook(
     state: SeriesDetailUiState.Ready,
     row: OrderedBookRow,
     onOpen: () -> Unit,
 ) {
-    val progress = state.bookProgress[row.book.id]
-    val isFinished = row.book.id in state.finishedBookIds
+    val progress = state.entryProgress[row.entryId]
     // By number, not by book, for the same reason the rows are keyed by place.
     val isNext = state.resumeBook?.order?.number == row.number
     BookRow(
         book = row.book,
+        title = row.title,
+        // The number, the chapters and the percent run together when read as one line of text.
+        spoken = row.part?.let { spokenEntry(row, progress, isNext) },
         lead = row.number.toString(),
         leadClass = "sd-num",
-        detail = facts(placeLine(row.place), rowStatus(progress, isFinished, isNext)),
+        detail = facts(entryLine(row), rowStatus(progress, isNext)),
         progress = progress,
-        isFinished = isFinished,
         onOpen = onOpen,
         isNext = isNext,
     )
@@ -135,15 +146,13 @@ private fun OutsideBook(
     book: BookListItem,
     onOpen: () -> Unit,
 ) {
-    val progress = state.bookProgress[book.id]
-    val isFinished = book.id in state.finishedBookIds
+    val progress = state.progressOf(book)
     val isNext = book.id == state.resumeTarget && state.resumeBook?.order == null
     BookRow(
         book = book,
         lead = null,
-        detail = facts(authorAndLength(book), rowStatus(progress, isFinished, isNext)),
+        detail = facts(authorAndLength(book), rowStatus(progress, isNext)),
         progress = progress,
-        isFinished = isFinished,
         onOpen = onOpen,
         isNext = isNext,
     )
@@ -151,14 +160,13 @@ private fun OutsideBook(
 
 /** "42%", "Up next", or null for a book not begun. A finished one is marked at the row's end instead. */
 private fun rowStatus(
-    progress: BookProgress.InProgress?,
-    isFinished: Boolean,
+    progress: EntryProgressUi?,
     isNext: Boolean,
 ): String? =
-    when {
-        progress != null -> "${progress.percent}%"
-        isNext && !isFinished -> "Up next"
-        else -> null
+    when (progress) {
+        is EntryProgressUi.InProgress -> "${progress.percent}%"
+        EntryProgressUi.Finished -> null
+        null -> "Up next".takeIf { isNext }
     }
 
 /** "2 books", and while folded "2 books · Secret History, The Lost Metal". */

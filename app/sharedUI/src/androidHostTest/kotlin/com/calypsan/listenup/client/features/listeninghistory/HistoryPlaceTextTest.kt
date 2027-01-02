@@ -38,7 +38,7 @@ class HistoryPlaceTextTest {
     }
 
     @Test
-    fun `a chapter goes by its number`() = assertWords(place(3, "12:20"), "Ch 3 · 12:20", "Play from chapter 3, 12 minutes 20 seconds")
+    fun `a chapter goes by its number`() = assertWords(place(3, "12:20"), "Ch\u00A03 · 12:20", "Play from chapter 3, 12 minutes 20 seconds")
 
     @Test
     fun `a chapter shown as its part's header goes by its name`() =
@@ -58,6 +58,6 @@ class HistoryPlaceTextTest {
     fun `a message says the same as the page`() =
         runTest {
             placeMessage(inMergedTrack) shouldBe "$PART · 4:06"
-            placeMessage(place(3, "12:20")) shouldBe "Ch 3 · 12:20"
+            placeMessage(place(3, "12:20")) shouldBe "Ch\u00A03 · 12:20"
         }
 }

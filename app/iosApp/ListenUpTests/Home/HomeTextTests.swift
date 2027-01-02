@@ -20,6 +20,15 @@ struct HomeTextTests {
         #expect(label.contains("Read by Chris Lew Kum Hoi"))
     }
 
+    @Test func aStorySaysTheBookItIsFromInTheAuthorsPlace() {
+        let label = HomeCardText.label(
+            title: "The Ferryman's Bell", author: "Ines Calloway",
+            from: PartLine.from(part: "The Ferryman's Bell", book: "Low Water"), narratorLine: nil, percent: 45,
+            remainingMs: 5_940_000
+        )
+        #expect(label == "The Ferryman's Bell, from Low Water, 45 percent listened, 1 hr, 39 min left")
+    }
+
     @Test func aBookWithNoAuthorDoesNotSayByNobody() {
         let label = HomeCardText.label(
             title: "Babel", author: "", narratorLine: nil, percent: 11, remainingMs: 67_200_000
@@ -91,6 +100,7 @@ struct HomeTextTests {
             )
         }
         #expect(meta(startedAt: date(2025, 9, 6)) == "45 hr, 30 min · Sep 6 – Oct 10")
+        #expect(meta(startedAt: date(2025, 10, 10)) == "45 hr, 30 min · Oct 10")
         #expect(meta(startedAt: nil) == "45 hr, 30 min")
     }
 

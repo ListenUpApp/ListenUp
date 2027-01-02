@@ -2,16 +2,20 @@ package com.calypsan.listenup.client.presentation.seriesdetail
 
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
 import com.calypsan.listenup.client.domain.model.BookListItem
+import com.calypsan.listenup.client.domain.model.BookPart
+import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
 import com.calypsan.listenup.client.domain.model.Series
 import com.calypsan.listenup.client.domain.model.SeriesChild
 import com.calypsan.listenup.client.domain.model.SeriesLineage
 import com.calypsan.listenup.client.domain.model.SeriesWithBooks
 import com.calypsan.listenup.client.domain.readingorder.OfferedOrders
+import com.calypsan.listenup.client.domain.readingorder.OrderPlace
 import com.calypsan.listenup.client.domain.readingorder.ReadingOrderAccess
 import com.calypsan.listenup.client.domain.readingorder.ReadingOrderResolver
 import com.calypsan.listenup.client.domain.readingorder.ShownOrder
 import com.calypsan.listenup.client.domain.readingorder.asChoice
 import com.calypsan.listenup.client.domain.readingorder.nextToRead
+import com.calypsan.listenup.client.domain.readingorder.partsCoverBook
 import com.calypsan.listenup.client.domain.readingorder.publicationOrder
 import com.calypsan.listenup.client.domain.readingorder.publicationYear
 import com.calypsan.listenup.core.BookId
@@ -31,7 +35,11 @@ internal data class PageOrders(
     val offered: List<OfferedOrders>,
     val visible: Set<String>,
     val access: ReadingOrderAccess,
-)
+) {
+    /** The entries the page lists; none in a built-in order. */
+    val entries: List<ReadingOrderEntry>
+        get() = (shown as? ShownOrder.UserMade)?.places.orEmpty().map { it.toEntry() }
+}
 
 /** @param lookingAt the order to show without following it. One the page can't show changes nothing. */
 internal fun ReadingOrderResolver.ordersOn(
@@ -60,6 +68,7 @@ internal fun ReadingOrderResolver.ordersOn(
  * @property books every book on the page, in Series order.
  * @property order the switcher and its list, the "not in this order" group at its default fold.
  * @property canMakeOrders whether the reader may make reading orders.
+ * @property parts the parts of books among the rows of [order].
  */
 internal class SeriesPage(
     val series: Series,
@@ -68,48 +77,73 @@ internal class SeriesPage(
     val order: SeriesOrderUi,
     val canMakeOrders: Boolean,
     val nudge: NewBooksNudgeUi?,
+    val parts: List<ReadingOrderEntry.Part>,
     private val places: Map<BookId, BookPlaceUi>,
 ) {
-    /** The books Continue walks, in the order the page lists them. */
-    private val listed: List<BookListItem> =
-        when (val list = order.list) {
-            is SeriesOrderList.Sections -> books
-            is SeriesOrderList.ByPublication -> list.rows.map { it.book }
-            is SeriesOrderList.Numbered -> list.rows.map { it.book }
-        }
-
     /**
-     * The book Continue resumes: the first in progress, else the first unfinished, in the order the page lists
-     * them. Books outside a user-made order wait until everything in it is finished. Null when all are.
+     * What Continue resumes: the first in progress, else the first unfinished, in the order the page lists them. In a
+     * user-made order that is an entry, a part of a book too, and the books outside it wait until everything in it is
+     * finished. Null when all are.
+     *
+     * @param entries where the reader is with the entries of a user-made order, by entry id.
      */
-    fun nextBook(
+    fun next(
         inProgress: Set<BookId>,
         finished: Set<BookId>,
-    ): BookListItem? {
-        fun List<BookListItem>.next() = nextToRead({ it.id in inProgress }, { it.id in finished })
-        return listed.next() ?: order.numberedList?.run { notInOrder.next() }
+        entries: Map<String, EntryProgressUi>,
+    ): SeriesResumeUi? {
+        val hasStarted = inProgress.isNotEmpty() || finished.isNotEmpty() || entries.isNotEmpty()
+
+        fun List<BookListItem>.next() =
+            nextToRead({ it.id in inProgress }, { it.id in finished })?.let { resume(it, hasStarted) }
+
+        return when (val list = order.list) {
+            is SeriesOrderList.Sections -> {
+                books.next()
+            }
+
+            is SeriesOrderList.ByPublication -> {
+                list.rows.map { it.book }.next()
+            }
+
+            is SeriesOrderList.Numbered -> {
+                list.rows
+                    .nextToRead(
+                        isInProgress = { entries[it.entryId] is EntryProgressUi.InProgress },
+                        isFinished = { entries[it.entryId] is EntryProgressUi.Finished },
+                    )?.let { resume(it, list, hasStarted) }
+                    ?: list.notInOrder.next()
+            }
+        }
     }
 
-    /** [book] for the Continue button, with the series it sits in and its place in the order being followed. */
-    fun resume(
+    private fun resume(
         book: BookListItem,
         hasStarted: Boolean,
-    ): SeriesResumeUi? =
-        places[book.id]?.let { place ->
-            SeriesResumeUi(
-                bookId = book.id.value,
-                title = book.title,
-                seriesName = place.seriesName,
-                sequence = place.sequence,
-                hasStarted = hasStarted,
-                order = placeInOrder(book),
-            )
-        }
-
-    private fun placeInOrder(book: BookListItem): ResumeOrderUi? {
-        val list = order.numberedList ?: return null
-        return list.rows.firstOrNull { it.book.id == book.id }?.let { ResumeOrderUi(list.name, it.number) }
+    ): SeriesResumeUi {
+        val place = places[book.id]
+        return SeriesResumeUi(
+            bookId = book.id.value,
+            title = book.title,
+            seriesName = place?.seriesName ?: series.name,
+            sequence = place?.sequence,
+            hasStarted = hasStarted,
+        )
     }
+
+    private fun resume(
+        row: OrderedBookRow,
+        order: SeriesOrderList.Numbered,
+        hasStarted: Boolean,
+    ) = SeriesResumeUi(
+        bookId = row.book.id.value,
+        title = row.title,
+        seriesName = row.place.seriesName,
+        sequence = row.place.sequence,
+        hasStarted = hasStarted,
+        order = ResumeOrderUi(order.name, row.number, order.total),
+        part = row.part?.let { BookPart(entryId = row.entryId, name = it.name) },
+    )
 }
 
 /** The page of [seriesWithBooks], with its books listed as [orders] say. */
@@ -117,6 +151,7 @@ internal fun seriesPage(
     seriesWithBooks: SeriesWithBooks,
     lineage: SeriesLineage,
     orders: PageOrders,
+    entryBooks: EntryBooks,
 ): SeriesPage {
     val books = pageBooks(seriesWithBooks, lineage)
     val places = bookPlaces(unfoldedSections(seriesWithBooks.series, lineage, books), lineage)
@@ -129,11 +164,14 @@ internal fun seriesPage(
                 selected = orders.shown.asChoice().toUi(),
                 inheritedFrom = orders.shown.decidedBy?.let(lineage::crumbAbove),
                 groups = orders.offered.map { it.toUi(seriesWithBooks.series.id, orders) },
-                list = orders.shown.listing(books, places, lineage),
+                list =
+                    orders.shown
+                        .listing(books = books, bookPlaces = places, lineage = lineage, entryBooks = entryBooks),
                 justLooking = orders.followed?.toJustLooking(lineage),
             ),
         canMakeOrders = orders.access.canMake,
         nudge = newBooksNudge(seriesWithBooks.series, orders, books),
+        parts = orders.entries.filterIsInstance<ReadingOrderEntry.Part>(),
         places = places,
     )
 }
@@ -198,6 +236,7 @@ private fun ShownOrder.listing(
     books: List<BookListItem>,
     bookPlaces: Map<BookId, BookPlaceUi>,
     lineage: SeriesLineage,
+    entryBooks: EntryBooks,
 ): SeriesOrderList =
     when (this) {
         is ShownOrder.SeriesOrder -> {
@@ -211,22 +250,27 @@ private fun ShownOrder.listing(
         is ShownOrder.UserMade -> {
             val booksById = books.associateBy { it.id }
             val rows =
-                listed.mapNotNull { entry ->
-                    val book = booksById[entry.bookId] ?: return@mapNotNull null
-                    val place = bookPlaces[entry.bookId] ?: return@mapNotNull null
-                    OrderedBookRow(entryId = entry.entryId.value, number = entry.number, book = book, place = place)
+                places.mapNotNull {
+                    entryBooks.rowOf(entry = it.toEntry(), number = it.number, books = booksById, places = bookPlaces)
                 }
-            val inOrder = rows.mapTo(HashSet()) { it.book.id }
+            val placesByBook = places.groupBy { it.bookId }
             SeriesOrderList.Numbered(
                 name = order.name,
                 rows = rows,
-                total = listedTotal,
+                total = total,
                 fullOrderOn = lineage.crumbAbove(order.seriesId),
-                notInOrder = books.filter { it.id !in inOrder },
+                notInOrder = books.filterNot { it.isWhollyIn(placesByBook[it.id].orEmpty()) },
                 isNotInOrderCollapsed = rows.isNotEmpty(),
+                totalBooks = totalBooks,
             )
         }
     }
+
+private fun OrderPlace.toEntry(): ReadingOrderEntry = part ?: ReadingOrderEntry.WholeBook(entryId, bookId)
+
+/** Whether [places], those of an order that hold this book, have all of it: the book itself, or all its stories. */
+private fun BookListItem.isWhollyIn(places: List<OrderPlace>): Boolean =
+    places.any { it.part == null } || partsCoverBook(places.mapNotNull { it.part?.stretch }, duration)
 
 private fun ShownOrder.toJustLooking(lineage: SeriesLineage) =
     JustLookingUi(

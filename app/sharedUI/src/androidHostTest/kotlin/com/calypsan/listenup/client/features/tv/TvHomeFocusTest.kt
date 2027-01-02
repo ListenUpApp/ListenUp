@@ -111,6 +111,7 @@ class TvHomeFocusTest {
                                 content = content,
                                 person = users?.let { rememberTvPerson(it) } ?: person.takeIf { users == null },
                                 isPlaying = false,
+                                isListening = false,
                                 actions = actions(),
                                 isCovered = isCovered,
                             )
@@ -145,10 +146,17 @@ class TvHomeFocusTest {
             tryAgain = { calls += "again" },
             switchProfile = null,
             leave = { calls += "leave" },
-            reel = ReelActions(play = { calls += "play $it" }, open = { calls += "open $it" }),
+            reel =
+                ReelActions(
+                    play = { calls += "play $it" },
+                    playWholeBook = { calls += "play all of $it" },
+                    playPart = { entryId, bookTitle -> calls += "play story $entryId of $bookTitle" },
+                    open = { calls += "open $it" },
+                ),
             rows =
                 RowActions(
                     openBook = { calls += "open $it" },
+                    playPart = { entryId, bookTitle -> calls += "play story $entryId of $bookTitle" },
                     openShelf = {},
                     seeAllBooks = { calls += "all books" },
                     seeAllShelves = {},

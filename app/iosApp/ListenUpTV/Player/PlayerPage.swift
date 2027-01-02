@@ -60,14 +60,9 @@ enum PlayerWords {
 
     /// Under the name: the chapter, or who wrote the book. A part says which book it is from.
     static func underName(_ player: TelevisionPlayer) -> String {
-        let from = player.part.part.map { from(part: $0.name, book: player.observer.bookTitle) }
+        let from = player.part.part.map { PartLine.from(part: $0.name, book: player.observer.bookTitle) }
         let words = [from, chapter(player.observer)].compactMap(\.self)
         return words.isEmpty ? player.observer.authorName : words.joined(separator: " · ")
-    }
-
-    /// "from Low Water and Other Stories", which would say nothing under a part called the same as its book.
-    static func from(part: String, book: String) -> String {
-        part == book ? String(localized: "part.of_the_book") : String(localized: .partFrom(book))
     }
 
     /// What is left of the book, or of the part of it that plays.
@@ -76,7 +71,7 @@ enum PlayerWords {
             return DurationFormatting.timeLeft(ms: player.observer.progress.bookRemainingMs)
         }
         let left = part.leftMs(at: player.observer.displayBookPositionMs)
-        return String(localized: .partLeft(DurationFormatting.abbreviated(ms: left)))
+        return String(localized: .partLeft(DurationFormatting.countingDown(ms: left)))
     }
 }
 

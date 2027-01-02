@@ -5,6 +5,7 @@ package com.calypsan.listenup.client.core
 import com.calypsan.listenup.core.FileUnreadableException
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.ints.shouldBeLessThan
 import io.kotest.matchers.shouldBe
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readBuffer
@@ -82,7 +83,7 @@ class AppleFileSourceTest :
 
                 paths.forEach { fileSourceAtPath(it.toString()).openChannel().readAll() }
 
-                openDescriptorCount() shouldBe before
+                openDescriptorCount() - before shouldBeLessThan STRAY_DESCRIPTORS
             }
         }
 
@@ -92,11 +93,13 @@ class AppleFileSourceTest :
                 val source = fileSourceAtPath(write("partial.mp3", Random.nextBytes(200_000)).toString())
                 val before = openDescriptorCount()
 
-                val channel = source.openChannel()
-                channel.awaitContent()
-                channel.cancel(null)
+                repeat(MANY_FILES) {
+                    val channel = source.openChannel()
+                    channel.awaitContent()
+                    channel.cancel(null)
+                }
 
-                openDescriptorCount() shouldBe before
+                openDescriptorCount() - before shouldBeLessThan STRAY_DESCRIPTORS
             }
         }
 
@@ -111,6 +114,9 @@ class AppleFileSourceTest :
 
 /** More than iOS's default soft limit of 256 descriptors, so a leak would fail loudly, not quietly. */
 private const val MANY_FILES = 400
+
+/** The rest of the process opens a few of its own while a test runs. A leak holds one for each of [MANY_FILES]. */
+private const val STRAY_DESCRIPTORS = 20
 
 /** How many descriptors this process holds, counted by probing each slot below a generous ceiling. */
 private fun openDescriptorCount(): Int = (0 until DESCRIPTOR_PROBE_CEILING).count { fcntl(it, F_GETFD) != -1 }

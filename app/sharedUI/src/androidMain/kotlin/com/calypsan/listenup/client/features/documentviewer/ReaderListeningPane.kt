@@ -15,21 +15,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import com.calypsan.listenup.client.features.nowplaying.isAudible
-import com.calypsan.listenup.client.features.nowplaying.isBusy
 import com.calypsan.listenup.client.features.nowplaying.components.PLAYER_COVER_TAG
+import com.calypsan.listenup.client.features.nowplaying.components.PlayerCardOrTransport
 import com.calypsan.listenup.client.features.nowplaying.components.PlayerCover
 import com.calypsan.listenup.client.features.nowplaying.components.PlayerScrubber
 import com.calypsan.listenup.client.features.nowplaying.components.PlayerSettingsRow
-import com.calypsan.listenup.client.features.nowplaying.components.PlayerStateCard
 import com.calypsan.listenup.client.features.nowplaying.components.PlayerTitleBlock
 import com.calypsan.listenup.client.features.nowplaying.components.PlayerTransport
+import com.calypsan.listenup.client.features.nowplaying.isAudible
+import com.calypsan.listenup.client.features.nowplaying.isBusy
+import com.calypsan.listenup.client.features.nowplaying.partState
 import com.calypsan.listenup.client.presentation.player.PlayerCard
 import com.calypsan.listenup.client.presentation.player.PlayerCardAction
 import com.calypsan.listenup.client.presentation.player.PlayerCards
 import com.calypsan.listenup.client.presentation.player.PlayerProgress
 import com.calypsan.listenup.client.presentation.player.PlayerUiState
 import com.calypsan.listenup.client.presentation.player.PlayerViewModel
+import com.calypsan.listenup.client.presentation.player.PlayingPartUiState
 import com.calypsan.listenup.client.presentation.player.SleepCountdowns
 
 /** Test tag on the reader's listening pane. */
@@ -106,67 +108,70 @@ internal fun ReaderListeningPane(
         modifier = modifier.fillMaxSize().testTag(READER_LISTENING_PANE_TAG),
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = PANE_MARGIN, vertical = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            PlayerCover(state = state, side = PANE_COVER_SIZE, modifier = Modifier.testTag(PLAYER_COVER_TAG))
-            PlayerTitleBlock(
-                state = state,
-                onContributor = {},
-                onShowAuthors = {},
-                onShowNarrators = {},
-                alignment = Alignment.CenterHorizontally,
-                titleLines = 2,
-                showsBylines = false,
-            )
-            PlayerScrubber(
-                progress = progress,
-                isPlaying = state.isAudible,
-                isBusy = state.isBusy || card is PlayerCard.Problem,
-                onSeek = actions.onSeek,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            if (card != null) {
-                PlayerStateCard(
-                    card = card,
+        AboveStandingOffer {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = PANE_MARGIN, vertical = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                PlayerCover(state = state, side = PANE_COVER_SIZE, modifier = Modifier.testTag(PLAYER_COVER_TAG))
+                PlayerTitleBlock(
+                    state = state,
+                    onContributor = {},
+                    onShowAuthors = {},
+                    onShowNarrators = {},
+                    alignment = Alignment.CenterHorizontally,
+                    titleLines = 2,
+                    showsBylines = false,
+                )
+                PlayerScrubber(
+                    progress = progress,
+                    part = (state.partState() as? PlayingPartUiState.Playing)?.part,
+                    isPlaying = state.isAudible,
+                    isBusy = state.isBusy || card is PlayerCard.Problem,
+                    onSeek = actions.onSeek,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                PlayerCardOrTransport(
+                    state = state,
                     onAction = actions.onCardAction,
                     onRate = actions.onRate,
                     modifier = Modifier.fillMaxWidth(),
-                )
-            } else {
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    PlayerTransport(
-                        state = state,
-                        onPrimary = actions.onPrimary,
-                        onSkipBack = actions.onSkipBack,
-                        onSkipForward = actions.onSkipForward,
-                        onPreviousChapter = actions.onPreviousChapter,
-                        onNextChapter = actions.onNextChapter,
-                        playSize =
-                            (maxWidth - TRANSPORT_WIDTH_BESIDE_PLAY).coerceIn(
-                                PANE_PLAY_SIZE_MIN,
-                                PANE_PLAY_SIZE_MAX,
-                            ),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                ) {
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        PlayerTransport(
+                            state = state,
+                            onPrimary = actions.onPrimary,
+                            onSkipBack = actions.onSkipBack,
+                            onSkipForward = actions.onSkipForward,
+                            onPreviousChapter = actions.onPreviousChapter,
+                            onNextChapter = actions.onNextChapter,
+                            playSize =
+                                (maxWidth - TRANSPORT_WIDTH_BESIDE_PLAY).coerceIn(
+                                    PANE_PLAY_SIZE_MIN,
+                                    PANE_PLAY_SIZE_MAX,
+                                ),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
+                PlayerSettingsRow(
+                    speed = state.settings.speed,
+                    sleepTimer = state.sleepTimer,
+                    sleepCountdownMs = {
+                        SleepCountdowns.remainingMs(state.sleepTimer, progress(), state.settings.speed)
+                    },
+                    showsChapters = false,
+                    onSpeedClick = actions.onSpeedClick,
+                    onSleepClick = actions.onSleepClick,
+                    onChaptersClick = {},
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
-            PlayerSettingsRow(
-                speed = state.settings.speed,
-                sleepTimer = state.sleepTimer,
-                sleepCountdownMs = { SleepCountdowns.remainingMs(state.sleepTimer, progress(), state.settings.speed) },
-                showsChapters = false,
-                onSpeedClick = actions.onSpeedClick,
-                onSleepClick = actions.onSleepClick,
-                onChaptersClick = {},
-                modifier = Modifier.fillMaxWidth(),
-            )
         }
     }
 }

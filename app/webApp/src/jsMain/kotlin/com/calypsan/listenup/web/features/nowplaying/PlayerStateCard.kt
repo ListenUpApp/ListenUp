@@ -21,6 +21,7 @@ import com.calypsan.listenup.web.features.home.nextBookLabel
 import com.calypsan.listenup.web.features.home.shortDayMonth
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.TimeZoneContext
+import com.calypsan.listenup.web.features.readingorder.words
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.P
 import org.jetbrains.compose.web.dom.Span
@@ -113,7 +114,7 @@ private fun FinishedBookCard(
         }
         FinishedRating(bookId = bookId, yourHalfStars = info.yourHalfStars, onRate = onRate)
         info.nextBook?.let { NextBook(it) }
-        CardActions(card.primaryAction, card.secondaryAction, onAction)
+        CardActions(card.primaryAction, card.secondaryAction, onAction, info.nextBook)
     }
 }
 
@@ -129,34 +130,56 @@ private fun finishedMeta(
         finishedOn = shortDayMonth(finishedAtMs, zone),
     )
 
-/** The next book, in a reading order or the series: its cover, its title and its place there. Play next book is the card's button. */
+/** The next book, in a reading order or the series: its place there. Play next book is the card's button. */
 @Composable
 private fun NextBook(next: NextInSeries) {
+    val number = next.order?.number?.toString() ?: next.sequenceLabel
+    NextUpRow(
+        coverTitle = next.title,
+        bookId = next.bookId,
+        coverHash = next.coverHash,
+        label = nextBookLabel(next),
+        title = next.name,
+        // A story's book has a number, the story has none.
+        place = next.note?.words() ?: number?.let(NowPlayingWords::nextBook),
+    )
+}
+
+/** What comes next, on a card that says something is over: its cover, [label] for where it is from, and its [place]. */
+@Composable
+internal fun NextUpRow(
+    coverTitle: String,
+    bookId: String,
+    coverHash: String?,
+    label: String,
+    title: String,
+    place: String?,
+) {
     Div(attrs = { classes("np-card-next") }) {
         Cover(
-            title = next.title,
-            imageUrl = coverUrl(next.bookId, next.coverHash, width = NEXT_COVER * 2),
+            title = coverTitle,
+            imageUrl = coverUrl(bookId, coverHash, width = NEXT_COVER * 2),
             size = NEXT_COVER,
             decorative = true,
         )
         Span(attrs = { classes("np-card-next-text") }) {
-            Span(attrs = { classes("np-card-next-k") }) { Text(nextBookLabel(next)) }
-            Span(attrs = { classes("np-card-next-t") }) { Text(next.title) }
-            (next.order?.number?.toString() ?: next.sequenceLabel)?.let {
-                Span(
-                    attrs = { classes("np-card-next-n") },
-                ) { Text(NowPlayingWords.nextBook(it)) }
-            }
+            Span(attrs = { classes("np-card-next-k") }) { Text(label) }
+            Span(attrs = { classes("np-card-next-t") }) { Text(title) }
+            place?.let { Span(attrs = { classes("np-card-next-n") }) { Text(it) } }
         }
     }
 }
 
-/** The card's one or two ways out: the first filled, the second outlined; Tap to play is the ringed play circle. */
+/**
+ * The card's one or two ways out: the first filled, the second outlined; Tap to play is the ringed play circle. When
+ * [next] is a story, the button that plays it says "Play next" and names it.
+ */
 @Composable
 private fun CardActions(
     primary: PlayerCardAction,
     secondary: PlayerCardAction?,
     onAction: (PlayerCardAction) -> Unit,
+    next: NextInSeries? = null,
 ) {
     Div(attrs = { classes("np-card-actions") }) {
         if (primary == PlayerCardAction.TapToPlay) {
@@ -168,9 +191,13 @@ private fun CardActions(
                 onClick { onAction(primary) }
             }) { Icon(WebIcon.Play, size = PLAY_ICON_SIZE) }
         } else {
-            Button(kind = ButtonKind.Primary, size = ButtonSize.Lg, onClick = { onAction(primary) }) {
-                Text(NowPlayingWords.action(primary))
-            }
+            val story = next?.takeIf { primary == PlayerCardAction.PlayNextBook && it.part != null }
+            Button(
+                kind = ButtonKind.Primary,
+                size = ButtonSize.Lg,
+                label = story?.let(HomeWords::playNextLabel),
+                onClick = { onAction(primary) },
+            ) { Text(story?.let(HomeWords::playNext) ?: NowPlayingWords.action(primary)) }
         }
         secondary?.let { action ->
             Button(kind = ButtonKind.Secondary, size = ButtonSize.Lg, onClick = { onAction(action) }) {

@@ -27,6 +27,7 @@ internal val Remote =
         "Right" to Key.DirectionRight,
         "Up" to Key.DirectionUp,
         "Down" to Key.DirectionDown,
+        "Play" to Key.MediaPlayPause,
     )
 
 /** Presses the [keys] of a remote one after another. */

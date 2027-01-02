@@ -5,6 +5,7 @@ import com.calypsan.listenup.client.data.profile.ProfileHome
 import com.calypsan.listenup.client.domain.repository.LocalNetworkAccess
 import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.data.repository.AppleLocalNetworkAccess
+import com.calypsan.listenup.client.domain.repository.RecentBooks
 import com.calypsan.listenup.core.configureLogging
 import com.calypsan.listenup.client.core.logging.LogSinkRegistry
 import com.calypsan.listenup.client.core.logging.installFileLogTap
@@ -38,6 +39,8 @@ import com.calypsan.listenup.client.presentation.nowlistening.NowListening
 import com.calypsan.listenup.client.presentation.nowlistening.ObserveNowListening
 import com.calypsan.listenup.client.presentation.player.PlayerViewModel
 import com.calypsan.listenup.client.presentation.player.PlayingPartViewModel
+import com.calypsan.listenup.client.presentation.readingorder.PartSheetViewModel
+import com.calypsan.listenup.client.presentation.readingorder.PartStarterViewModel
 import com.calypsan.listenup.client.assistant.AssistantIntents
 import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.domain.repository.DocumentRepository
@@ -554,6 +557,8 @@ object KoinHelper {
 
     fun getHomeRepository(): HomeRepository = resolve(HomeRepository::class)
 
+    fun getRecentBooks(): RecentBooks = resolve(RecentBooks::class)
+
     fun getDocumentRepository(): DocumentRepository = resolve(DocumentRepository::class)
 
     fun getImageStorage(): ImageStorage = resolve(ImageStorage::class)
@@ -604,6 +609,13 @@ object KoinHelper {
 
     /** What a player shows and does differently while a part of a book plays (a fresh instance per call). */
     fun getPlayingPartViewModel(): PlayingPartViewModel = resolve(PlayingPartViewModel::class)
+
+    /** The sheet of the part [entryId] of a reading order. */
+    fun getPartSheetViewModel(entryId: String): PartSheetViewModel =
+        resolveWithParams(PartSheetViewModel::class, [entryId])
+
+    /** Plays a part of a book from a screen that names one (a fresh instance per call). */
+    fun getPartStarterViewModel(): PartStarterViewModel = resolve(PartStarterViewModel::class)
 
     /** What the home-screen and lock-screen widgets show, now and as it changes. */
     fun observeNowListening(): Flow<NowListening> = resolve(ObserveNowListening::class)()

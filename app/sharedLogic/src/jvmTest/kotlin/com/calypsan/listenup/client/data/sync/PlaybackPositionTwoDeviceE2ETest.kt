@@ -5,7 +5,6 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.sync.PlaybackPositionSyncPayload
 import com.calypsan.listenup.client.data.local.db.PlaybackPositionEntity
 import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
-import com.calypsan.listenup.client.data.repository.PartMarksAtFinish
 import com.calypsan.listenup.client.data.repository.PlaybackPositionRepositoryImpl
 import com.calypsan.listenup.client.data.sync.testing.ClientEngineScope
 import com.calypsan.listenup.client.data.sync.testing.unheard
@@ -13,6 +12,7 @@ import com.calypsan.listenup.client.data.sync.testing.withClientSyncEngineAgains
 import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
 import com.calypsan.listenup.client.playback.ProgressTracker
 import com.calypsan.listenup.client.playback.buildProgressTracker
+import com.calypsan.listenup.client.test.db.partMarksOnSave
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
 import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.core.BookId
@@ -264,7 +264,7 @@ private class ThisDevice(
     val positions =
         PlaybackPositionRepositoryImpl(
             dao = engineScope.clientDatabase.playbackPositionDao(),
-            partMarks = PartMarksAtFinish(engineScope.clientDatabase.readingOrderPartMarkDao(), engineScope.clientDatabase.bookDao()),
+            partMarks = partMarksOnSave(engineScope.clientDatabase),
             transactionRunner = RoomTransactionRunner(engineScope.clientDatabase),
             pendingQueue = engineScope.queue,
             authSession = FakeAuthSession(userId = USER),

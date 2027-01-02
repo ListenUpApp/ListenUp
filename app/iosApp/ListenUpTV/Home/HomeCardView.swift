@@ -6,11 +6,18 @@ struct HomeCardView: View {
     let size: CGFloat
     /// Small covers say their names only in focus. The room for them is always there, so nothing jumps.
     let showsWords: Bool
+    /// A part in the row says which book it is from. The others leave the same room, so the row keeps its height as it
+    /// scrolls.
+    let isBesideParts: Bool
+    /// Plays the part that comes next. Nil for any other card, whose menu plays the book.
+    let playPart: (() -> Void)?
     let open: () -> Void
 
     private var player: TelevisionPlayer { .current }
+    /// A part that comes next is not what plays, though its book may be.
     private var isPlaying: Bool {
-        card.listener == nil && player.observer.currentBookId == card.book.id && player.observer.isPlaybackActive
+        card.listener == nil && card.entryId == nil && player.observer.currentBookId == card.book.id
+            && player.observer.isPlaybackActive
     }
 
     /// "Playing · 21 hr, 8 min left" under the book that plays.
@@ -33,15 +40,18 @@ struct HomeCardView: View {
                 .hoverEffect(.highlight)
             Group {
                 Text(shown.name).lineLimit(1)
+                if let from = shown.from { Text(from).font(.caption).lineLimit(1) }
                 Text(shown.line ?? " ")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                if isBesideParts, shown.from == nil { Text(" ").font(.caption) }
             }
             .opacity(showsWords ? 1 : 0)
         }
         .buttonStyle(.borderless)
-        .bookMenu(card.book)
+        .bookMenu(card.book, playPart: playPart)
+        .playsOnPlayPause(playPart)
         .frame(width: size)
         .accessibilityLabel(shown.spoken)
     }
@@ -62,6 +72,24 @@ struct HomeCardView: View {
     private var face: some View {
         if let listener = card.listener {
             ListenerFace(listener: listener)
+        }
+    }
+}
+
+private extension View {
+    /// The remote's Play/Pause plays the part in focus. While something plays it pauses that, as on any other card.
+    @ViewBuilder
+    func playsOnPlayPause(_ playPart: (() -> Void)?) -> some View {
+        if let playPart {
+            onPlayPauseCommand {
+                if TelevisionPlayer.isListening {
+                    TelevisionPlayer.current.observer.primaryAction()
+                } else {
+                    playPart()
+                }
+            }
+        } else {
+            self
         }
     }
 }

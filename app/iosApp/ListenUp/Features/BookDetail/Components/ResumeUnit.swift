@@ -107,10 +107,11 @@ struct ResumeUnit: View {
         DurationFormatting.timeLeft(ms: remainingMs)
     }
 
-    /// "Finished · 12 Feb – 3 Mar 2026", or "Finished · 3 Mar 2026" with no recorded start.
+    /// "Finished · 12 Feb – 3 Mar 2026", or "Finished · 3 Mar 2026" within a day or with no recorded start.
     static func finishedText(_ span: BookFinishedSpan) -> String {
         let finished = date(ms: span.finishedAtMs).formatted(.dateTime.day().month(.abbreviated).year())
-        guard let started = span.startedAtMs else {
+        guard let started = span.startedAtMs,
+              !Calendar.current.isDate(date(ms: started), inSameDayAs: date(ms: span.finishedAtMs)) else {
             return String(localized: .bookDetailFinishedOn(finished))
         }
         let start = date(ms: started).formatted(.dateTime.day().month(.abbreviated))

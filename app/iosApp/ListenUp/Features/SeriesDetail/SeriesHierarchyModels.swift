@@ -128,6 +128,7 @@ extension SeriesBookGroup {
 struct ResumeOrderPlace: Hashable {
     let name: String
     let number: Int
+    let total: Int
 }
 
 /// The book a page's Continue resumes, and where it sits.
@@ -140,6 +141,8 @@ struct SeriesResumeInfo: Hashable {
     let hasStarted: Bool
     /// Set while a user-made order shows and the book is in it: the line under Continue then gives this place.
     var order: ResumeOrderPlace?
+    /// Its place in the order, when what is resumed is a part of the book: `title` is that part's name then.
+    var partEntryId: String?
 }
 
 extension SeriesResumeInfo {
@@ -150,7 +153,8 @@ extension SeriesResumeInfo {
             seriesName: resume.seriesName,
             sequence: resume.sequence,
             hasStarted: resume.hasStarted,
-            order: resume.order.map { ResumeOrderPlace(name: $0.name, number: Int($0.number)) }
+            order: resume.order.map { ResumeOrderPlace(name: $0.name, number: Int($0.number), total: Int($0.total)) },
+            partEntryId: resume.part?.entryId
         )
     }
 }

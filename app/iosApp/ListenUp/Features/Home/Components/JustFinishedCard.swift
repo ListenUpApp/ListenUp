@@ -5,7 +5,7 @@ import SwiftUI
 /// finished it. ✕ dismisses it on every device. With no next book there is no primary button; the rating is the action.
 struct JustFinishedCard: View {
     let slot: FinishedSlot
-    let onPlay: (String) -> Void
+    let onPlay: (NextBookItem) -> Void
     let onDismiss: () -> Void
     let onRate: (Int) -> Void
 
@@ -37,14 +37,14 @@ struct JustFinishedCard: View {
             if let next = slot.next {
                 NavigationLink(value: BookDestination(id: next.id)) { NextBookRow(next: next) }
                     .buttonStyle(.plain)
-                Button { onPlay(next.id) } label: {
-                    Label(String(localized: "home.play_next_book_ios"), systemImage: "play.fill")
+                Button { onPlay(next) } label: {
+                    Label(next.playTitle, systemImage: "play.fill")
                         .frame(maxWidth: .infinity)
                 }
                 .prominentAction()
                 .tint(coverTheme.colors?.action)
                 .buttonBorderShape(.capsule)
-                .accessibilityLabel(String(localized: .homePlayNextBookA11YIos(next.title)))
+                .accessibilityLabel(next.spokenPlayTitle)
             }
             rating
             if let line = FinishedCardText.alsoFinished(names: slot.alsoFinishedNames, more: slot.alsoFinishedOthers) {
@@ -119,6 +119,7 @@ struct JustFinishedCard: View {
 }
 
 /// "Next in Ultimate Read Order" or "Next in the Series": the book after this one, as a quiet row that opens it.
+/// A part of a book says which one it is from.
 struct NextBookRow: View {
     let next: NextBookItem
 
@@ -134,6 +135,12 @@ struct NextBookRow: View {
                 Text(next.title)
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
+                if let from = next.from {
+                    Text(from)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
             }
             Spacer(minLength: 0)
         }

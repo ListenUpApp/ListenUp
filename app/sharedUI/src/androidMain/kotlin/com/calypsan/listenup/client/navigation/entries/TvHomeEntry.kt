@@ -1,7 +1,8 @@
 package com.calypsan.listenup.client.navigation.entries
 
-import com.calypsan.listenup.client.navigation.TvRoutes
-import com.calypsan.listenup.client.navigation.TvSearch
+import com.calypsan.listenup.client.features.tv.isListening
+import com.calypsan.listenup.client.features.tv.TvLostPlacePanel
+import com.calypsan.listenup.client.features.tv.rememberTvStoryStarter
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -13,15 +14,13 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.calypsan.listenup.client.design.components.UserAvatar
-import com.calypsan.listenup.client.features.tv.canHear
-import com.calypsan.listenup.client.features.tv.inBook
-import com.calypsan.listenup.client.features.tv.isOver
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.calypsan.listenup.client.design.LocalDeviceProfiles
+import com.calypsan.listenup.client.design.components.UserAvatar
 import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.features.devicesignin.RoomTheme
-import com.calypsan.listenup.client.design.LocalDeviceProfiles
+import com.calypsan.listenup.client.features.nowplaying.inBook
 import com.calypsan.listenup.client.features.rest.LocalScreenRest
 import com.calypsan.listenup.client.features.rest.RestingCover
 import com.calypsan.listenup.client.features.shell.ShellDestination
@@ -36,15 +35,20 @@ import com.calypsan.listenup.client.features.tv.TvHomeSources
 import com.calypsan.listenup.client.features.tv.TvLoadedBook
 import com.calypsan.listenup.client.features.tv.TvPerson
 import com.calypsan.listenup.client.features.tv.TvRow
+import com.calypsan.listenup.client.features.tv.canHear
+import com.calypsan.listenup.client.features.tv.isOver
 import com.calypsan.listenup.client.features.tv.onTelevision
 import com.calypsan.listenup.client.features.tv.tvHomeContent
 import com.calypsan.listenup.client.navigation.MyShelves
 import com.calypsan.listenup.client.navigation.Settings
 import com.calypsan.listenup.client.navigation.ShelfDetail
+import com.calypsan.listenup.client.navigation.TvRoutes
+import com.calypsan.listenup.client.navigation.TvSearch
 import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.presentation.discover.DiscoverViewModel
 import com.calypsan.listenup.client.presentation.home.HomeViewModel
 import com.calypsan.listenup.client.presentation.player.PlayerUiState
+import com.calypsan.listenup.client.presentation.readingorder.PartStarterViewModel
 import kotlinx.coroutines.flow.map
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -81,6 +85,7 @@ private fun TvHomeEntry(
     home: HomeViewModel = koinViewModel(),
     discover: DiscoverViewModel = koinViewModel(),
     users: UserRepository = koinInject(),
+    partStarter: PartStarterViewModel = koinViewModel(),
 ) {
     val backStack = routes.backStack
     val player = routes.player
@@ -110,6 +115,8 @@ private fun TvHomeEntry(
     val context = LocalContext.current
     val hasMicrophone = remember(context) { context.canHear() }
 
+    val stories =
+        rememberTvStoryStarter(events = partStarter.events, play = partStarter::play, onStarted = player::expand)
     val soFar = remember { ShownSoFar() }
     val content =
         remember(homeState, fresh, recent, others, loaded) {
@@ -134,7 +141,8 @@ private fun TvHomeEntry(
             content = content,
             person = person?.let { it.copy(name = name ?: it.name) },
             isPlaying = isPlaying,
-            isCovered = isPlayerOpen && book != null,
+            isListening = book?.run { phase.isListening } == true,
+            isCovered = (isPlayerOpen && book != null) || stories.question != null,
             hasMicrophone = hasMicrophone,
             actions =
                 TvHomeActions(
@@ -155,11 +163,14 @@ private fun TvHomeEntry(
                     reel =
                         ReelActions(
                             play = routes::play,
+                            playWholeBook = routes::playWholeBook,
+                            playPart = stories::start,
                             open = routes::openBook,
                         ),
                     rows =
                         RowActions(
                             openBook = routes::openBook,
+                            playPart = stories::start,
                             openShelf = { shelfId -> backStack.add(ShelfDetail(shelfId)) },
                             seeAllBooks = routes::openLibrary,
                             seeAllShelves = { backStack.add(MyShelves) },
@@ -167,6 +178,7 @@ private fun TvHomeEntry(
                         ),
                 ),
         )
+        TvLostPlacePanel(stories)
     }
 }
 

@@ -7,7 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -15,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -57,12 +57,12 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -72,33 +72,36 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.calypsan.listenup.client.design.components.fromBook
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.design.util.PlatformBackHandler
 import com.calypsan.listenup.client.features.devicesignin.RemoteButton
 import com.calypsan.listenup.client.features.devicesignin.focusRing
+import com.calypsan.listenup.client.features.nowplaying.PartActions
 import com.calypsan.listenup.client.features.nowplaying.authorLine
 import com.calypsan.listenup.client.features.nowplaying.chapterCounter
 import com.calypsan.listenup.client.features.nowplaying.chapterLeftToTheMinute
 import com.calypsan.listenup.client.features.nowplaying.chapterTitleLine
 import com.calypsan.listenup.client.features.nowplaying.components.SkipGlyphs
 import com.calypsan.listenup.client.features.nowplaying.isBusy
+import com.calypsan.listenup.client.features.nowplaying.leftMs
 import com.calypsan.listenup.client.features.nowplaying.shortDuration
 import com.calypsan.listenup.client.features.nowplaying.spokenDuration
 import com.calypsan.listenup.client.features.rest.LocalScreenRest
 import com.calypsan.listenup.client.playback.PlaybackPresets
-import com.calypsan.listenup.client.playback.PlayingPart
 import com.calypsan.listenup.client.playback.PlayerPhase
+import com.calypsan.listenup.client.playback.PlayingPart
 import com.calypsan.listenup.client.playback.SleepTimerMode
 import com.calypsan.listenup.client.playback.SleepTimerState
 import com.calypsan.listenup.client.presentation.player.PartLeft
 import com.calypsan.listenup.client.presentation.player.PlayerBook
-import com.calypsan.listenup.client.presentation.player.PlayingPartUiState
 import com.calypsan.listenup.client.presentation.player.PlayerCard
 import com.calypsan.listenup.client.presentation.player.PlayerCardAction
 import com.calypsan.listenup.client.presentation.player.PlayerCards
 import com.calypsan.listenup.client.presentation.player.PlayerOverlay
 import com.calypsan.listenup.client.presentation.player.PlayerProgress
 import com.calypsan.listenup.client.presentation.player.PlayerUiState
+import com.calypsan.listenup.client.presentation.player.PlayingPartUiState
 import com.calypsan.listenup.client.presentation.player.PrimaryControl
 import com.calypsan.listenup.client.presentation.player.SleepCountdowns
 import kotlin.time.Duration.Companion.milliseconds
@@ -107,11 +110,11 @@ import kotlinx.coroutines.delay
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.book_time_left
 import listenup.composeapp.generated.resources.part_back
-import listenup.composeapp.generated.resources.part_left
-import listenup.composeapp.generated.resources.part_end
 import listenup.composeapp.generated.resources.part_back_to
 import listenup.composeapp.generated.resources.part_back_to_a11y
 import listenup.composeapp.generated.resources.part_back_to_chapter_a11y
+import listenup.composeapp.generated.resources.part_end
+import listenup.composeapp.generated.resources.part_left
 import listenup.composeapp.generated.resources.player_chapter_number
 import listenup.composeapp.generated.resources.player_chapters
 import listenup.composeapp.generated.resources.player_extend_minutes
@@ -140,7 +143,7 @@ internal data class TvPlayerActions(
     val nextChapter: () -> Unit,
     val chapter: (index: Int) -> Unit,
     val returnToPlaceLeft: () -> Unit,
-    val part: TvPartActions,
+    val part: PartActions,
     val speed: (Float) -> Unit,
     val stepSpeed: (faster: Boolean) -> Unit,
     val sleep: SleepActions,
@@ -156,20 +159,11 @@ internal data class TvPlayerActions(
     val home: () -> Unit,
 )
 
-/** What the player asks for while a part of a book plays, once it has ended, and once it was left. */
-internal data class TvPartActions(
-    val returnToIt: () -> Unit,
-    val playNext: () -> Unit,
-    val keepPlayingTheBook: () -> Unit,
-    val listenAgain: () -> Unit,
-    val markBookFinished: () -> Unit,
-    val undoMarkBookFinished: () -> Unit,
-)
-
 /**
  * The player, seen from a sofa and worked in the dark.
  *
  * @param part The part of the book that plays, if it is not the book itself.
+ * @param isCovered Whether a question stands over it, which has the focus until it is answered.
  */
 @Composable
 internal fun TvPlayerScreen(
@@ -179,11 +173,12 @@ internal fun TvPlayerScreen(
     placeLeftMs: Long?,
     overlay: PlayerOverlay,
     actions: TvPlayerActions,
+    isCovered: Boolean = false,
 ) {
-    val isPanelOpen = overlay != PlayerOverlay.None
+    val isPanelOpen = overlay != PlayerOverlay.None || isCovered
     // Closing a panel leads back to the button that opened it.
     var opener by remember { mutableStateOf<PlayerOverlay>(PlayerOverlay.None) }
-    if (isPanelOpen) SideEffect { opener = overlay }
+    if (overlay != PlayerOverlay.None) SideEffect { opener = overlay }
     PlatformBackHandler(enabled = !isPanelOpen, onBack = actions.close)
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         Box(if (isPanelOpen) Modifier.clearAndSetSemantics {} else Modifier) {

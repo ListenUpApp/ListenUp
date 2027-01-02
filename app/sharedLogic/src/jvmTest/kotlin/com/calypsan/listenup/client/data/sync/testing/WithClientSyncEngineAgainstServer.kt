@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.data.sync.testing
 
+import com.calypsan.listenup.client.data.sync.PartMarkSender
+import com.calypsan.listenup.client.data.sync.SentPartMarks
 import kotlinx.coroutines.flow.emptyFlow
 import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -261,6 +263,8 @@ internal data class ClientEngineScope(
     val state: SyncEngineState,
     val dispatcher: SyncEventDispatcher,
     val queue: PendingOperationQueue,
+    /** What this device has told the server about parts of books. */
+    val sentPartMarks: SentPartMarks,
     val syncStreamClient: SyncStreamClient,
     val reconciler: SyncReconciler,
     /** Signs the same user in on a second device, with nothing synced yet. */
@@ -293,8 +297,13 @@ internal class AnotherDevice(
  *    [SyncEventDispatcher.handle], exactly as production does.
  *
  * Stops Koin in `finally` so subsequent tests start with a fresh container.
+ *
+ * @param partMarkClock what the server dates marks on parts of books by; the device goes by the real time.
  */
-internal fun withClientSyncEngineAgainstServer(block: suspend ClientEngineScope.() -> Unit) {
+internal fun withClientSyncEngineAgainstServer(
+    partMarkClock: Clock = Clock.System,
+    block: suspend ClientEngineScope.() -> Unit,
+) {
     testApplication {
         // ---- Server side: in-memory SQLite + Tag and Book domains registered ----
         val tmp = Files.createTempFile("listenup-c3-", ".db").toFile().apply { deleteOnExit() }
@@ -307,7 +316,7 @@ internal fun withClientSyncEngineAgainstServer(block: suspend ClientEngineScope.
         val bus = ChangeBus()
         val syncRegistry = SyncRegistry()
         val bookAccessPolicy = BookAccessPolicy(serverSqlDb, serverDriver)
-        val serverRepos = buildServerRepositories(serverSqlDb, serverDriver, bus, syncRegistry)
+        val serverRepos = buildServerRepositories(serverSqlDb, serverDriver, bus, syncRegistry, partMarkClock)
         val bookService: BookService =
             createBookService(
                 repo = serverRepos.bookRepo,
@@ -362,6 +371,7 @@ internal fun withClientSyncEngineAgainstServer(block: suspend ClientEngineScope.
                 seriesRepo = serverRepos.seriesRepo,
                 sqlDb = serverSqlDb,
                 accessPolicy = bookAccessPolicy,
+                clock = partMarkClock,
             )
         // Server-side calls a test makes directly (no client repository exists for them yet) run
         // as ROOT — the same authority the JWT test principal carries on the RPC mount.
@@ -554,6 +564,17 @@ internal fun withClientSyncEngineAgainstServer(block: suspend ClientEngineScope.
                         rpcConfig { serialization { krpcJson(contractJson) } }
                     }.withService<SeriesService>()
             val seriesChannel = RpcChannel.forTest(seriesServiceProxy)
+            // One real kotlinx.rpc proxy into the harness's in-process server, shared by the
+            // firehose, the catch-up pull and the digest — the same one-socket shape production
+            // DI wires, where all three ride a single `rpcChannel<SyncStreamService>()`.
+            val syncStreamServiceProxy =
+                testClient
+                    .rpc("ws://localhost/api/rpc/authed") {
+                        rpcConfig { serialization { krpcJson(contractJson) } }
+                    }.withService<SyncStreamService>()
+            val syncChannel = RpcChannel.forTest(syncStreamServiceProxy)
+
+            val sentPartMarks = SentPartMarks()
             val queue =
                 PendingOperationQueue(
                     dao = clientDb.pendingOperationV2Dao(),
@@ -663,8 +684,10 @@ internal fun withClientSyncEngineAgainstServer(block: suspend ClientEngineScope.
                                         profileChannel.call { it.updateMyProfile(patch) }
                                     },
                             ) +
-                                readingOrderOutboxBindings(readingOrderChannel)
-                                    .associate { [channel, sender] -> channel.name to sender },
+                                readingOrderOutboxBindings(
+                                    channel = readingOrderChannel,
+                                    marks = partMarkSender(readingOrderChannel, syncChannel, clientDb, sentPartMarks),
+                                ).associate { [channel, sender] -> channel.name to sender },
                         ),
                     transactionRunner = RoomTransactionRunner(clientDb),
                 )
@@ -779,16 +802,6 @@ internal fun withClientSyncEngineAgainstServer(block: suspend ClientEngineScope.
                         seriesDomain(clientDb).toHandler(RoomTransactionRunner(clientDb), ClientSyncDomainRegistry()),
                 )
 
-            // One real kotlinx.rpc proxy into the harness's in-process server, shared by the
-            // firehose, the catch-up pull and the digest — the same one-socket shape production
-            // DI wires, where all three ride a single `rpcChannel<SyncStreamService>()`.
-            val syncStreamServiceProxy =
-                testClient
-                    .rpc("ws://localhost/api/rpc/authed") {
-                        rpcConfig { serialization { krpcJson(contractJson) } }
-                    }.withService<SyncStreamService>()
-            val syncChannel = RpcChannel.forTest(syncStreamServiceProxy)
-
             val catchUp =
                 SyncCatchUpClient(
                     channel = syncChannel,
@@ -897,6 +910,7 @@ internal fun withClientSyncEngineAgainstServer(block: suspend ClientEngineScope.
                     state = state,
                     dispatcher = dispatcher,
                     queue = queue,
+                    sentPartMarks = sentPartMarks,
                     syncStreamClient = syncStreamClient,
                     reconciler = reconciler,
                     openAnotherDevice = ::openAnotherDevice,
@@ -987,6 +1001,7 @@ private fun buildServerRepositories(
     serverDriver: SqlDriver,
     bus: ChangeBus,
     registry: SyncRegistry,
+    partMarkClock: Clock,
 ): ServerRepositories {
     // Seed the library + folder rows that BookSyncPayload fixtures reference via
     // libraryId = LibraryId("test-library") and folderId = FolderId("test-folder").
@@ -1074,7 +1089,7 @@ private fun buildServerRepositories(
         ReadingOrderRepository(serverSqlDb, bus, registry),
         ReadingOrderBookRepository(serverSqlDb, bus, registry, driver = serverDriver),
         readingOrderPartRepo,
-        ReadingOrderPartMarkRepository(serverSqlDb, bus, registry),
+        ReadingOrderPartMarkRepository(serverSqlDb, bus, registry, clock = partMarkClock),
         ReadingOrderFollowRepository(serverSqlDb, bus, registry),
     )
 }
@@ -1175,3 +1190,18 @@ internal class DirectListeningEventSender(
         }
     }
 }
+
+/** The sender of marks on parts, as the app has it. */
+internal fun partMarkSender(
+    readingOrders: RpcChannel<ReadingOrderService>,
+    syncStream: RpcChannel<SyncStreamService>,
+    db: ListenUpDatabase,
+    sentMarks: SentPartMarks = SentPartMarks(),
+) = PartMarkSender(
+    readingOrders = readingOrders,
+    syncStream = syncStream,
+    markDao = db.readingOrderPartMarkDao(),
+    partDao = db.readingOrderPartDao(),
+    positionDao = db.playbackPositionDao(),
+    sentMarks = sentMarks,
+)

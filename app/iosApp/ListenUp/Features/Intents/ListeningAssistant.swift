@@ -12,7 +12,7 @@ protocol ListeningAssistant: Sendable {
     func searchBooks(matching query: String) async throws -> [BookEntity]
 
     /// Up to `limit` books in progress (5 when nil), most recently played first.
-    func booksInProgress(limit: Int?) async throws -> [BookEntity]
+    func booksInProgress(limit: Int?) async throws -> BooksInProgress
 
     /// The books `ids` name that this device has and may play, in that order; a book held for review, or
     /// gone since a shortcut kept it, is left out.
@@ -28,11 +28,19 @@ protocol ListeningAssistant: Sendable {
     func shelve(bookId: String, onShelf shelfId: String) async throws -> ShelfAddition
 
     /// Play the book in ListenUp's player at `speed`, refused outside 0.5–3.0 rather than clamped; returns
-    /// that book's title, as Siri says it. After a restart the player's book is the latest one in progress.
+    /// what that book goes by, as Siri says it: the story of it that is loaded, or its title. After a restart the
+    /// player's book is the latest one in progress.
     func changeSpeed(to speed: Double) async throws -> String
 
     /// Move the book in ListenUp's player to the start of chapter `number`, counted from 1.
     func moveToChapter(_ number: Int) async throws -> ChapterMove
+}
+
+/// The books the listener is in the middle of.
+struct BooksInProgress {
+    let books: [BookEntity]
+    /// What each of `books` goes by, in their order: the story in it that Play goes on with, or its title.
+    let names: [String]
 }
 
 /// A book on one of the listener's shelves, after it was asked to be added.

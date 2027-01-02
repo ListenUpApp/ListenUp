@@ -11,6 +11,29 @@ struct RestTests {
         #expect(RestRules.wait(isListening: false) == .seconds(300))
     }
 
+    @Test func aPartsTimeIsSaidAsABooks() {
+        let part = PartValue(name: "The Ferryman's Bell", startMs: 3_600_000, endMs: 10_800_000)
+        #expect(part.timeLeft(at: 4_860_000) == DurationFormatting.timeLeft(ms: 5_940_000))
+    }
+
+    @Test func theTimeStandsApartFromALongChapter() {
+        func place(chapter: String?, isListening: Bool = true, isLastMinute: Bool = false) -> RestWords.Place {
+            RestWords.Place(
+                chapter: chapter, left: "1 hr, 39 min left", isListening: isListening, isLastMinute: isLastMinute
+            )
+        }
+        let chapter = "Chapter 4 · The Lamplighter's Daughter: Chapter the Fourth"
+        #expect(place(chapter: chapter).before == chapter)
+        #expect(place(chapter: chapter).left == "1 hr, 39 min left")
+        #expect(place(chapter: nil).before == nil)
+        let paused = place(chapter: chapter, isListening: false)
+        #expect(paused.before == String(localized: "player.mini_paused"))
+        #expect(paused.left == "1 hr, 39 min left")
+        let ending = place(chapter: chapter, isLastMinute: true)
+        #expect(ending.before == nil)
+        #expect(ending.left == String(localized: "tv.sleep_pausing_soon"))
+    }
+
     @Test func placesJumpAboutEvenly() {
         let places = (0..<3).map(RestRules.place)
         #expect(places.map(\.x) == [0.5, 0.25, 0.75])

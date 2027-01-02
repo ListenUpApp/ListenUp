@@ -17,6 +17,7 @@ extension AppIntentsTests {
     @Test func everyAssistantAnswerCarryingARefusalThrowsItsSharedMessage() async throws {
         let answers = FakeAssistantAnswers()
         answers.bookList = AssistantBookList(books: [], refusal: sharedRefusal)
+        answers.inProgress = AssistantBooksInProgress(books: [], names: [], refusal: sharedRefusal)
         answers.week = AssistantWeek(stats: nil, refusal: sharedRefusal)
         answers.shelfList = AssistantShelfList(shelves: [], refusal: sharedRefusal)
         answers.addition = AssistantShelfAddition(shelf: nil, wasAlreadyOnShelf: false, refusal: sharedRefusal)
@@ -37,11 +38,16 @@ extension AppIntentsTests {
     @Test func theAssistantsBookAnswersMapToEntities() async throws {
         let answers = FakeAssistantAnswers()
         answers.bookList = AssistantBookList(books: [libraryBook("b1", title: "Dune")], refusal: nil)
+        answers.inProgress = AssistantBooksInProgress(
+            books: [libraryBook("b1", title: "Winter Tales")], names: ["The Snow Queen"], refusal: nil
+        )
         answers.playable = [libraryBook("b2", title: "Piranesi")]
         let assistant = KotlinListeningAssistant { answers }
 
         #expect(try await assistant.searchBooks(matching: "dune").map(\.title) == ["Dune"])
-        #expect(try await assistant.booksInProgress(limit: 3).map(\.id) == ["b1"])
+        let inProgress = try await assistant.booksInProgress(limit: 3)
+        #expect(inProgress.books.map(\.title) == ["Winter Tales"])
+        #expect(inProgress.names == ["The Snow Queen"])
         #expect(try await assistant.playableBooks(ids: ["b2", "held"]).map(\.id) == ["b2"])
         #expect(answers.requests == ["search dune", "inProgress 3", "playable b2,held"])
     }

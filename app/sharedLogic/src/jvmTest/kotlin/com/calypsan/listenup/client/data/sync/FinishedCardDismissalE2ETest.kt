@@ -3,10 +3,10 @@ package com.calypsan.listenup.client.data.sync
 import com.calypsan.listenup.api.dto.auth.DeviceInfo
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
-import com.calypsan.listenup.client.data.repository.PartMarksAtFinish
 import com.calypsan.listenup.client.data.repository.PlaybackPositionRepositoryImpl
 import com.calypsan.listenup.client.data.sync.testing.withClientSyncEngineAgainstServer
 import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
+import com.calypsan.listenup.client.test.db.partMarksOnSave
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
 import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.core.BookId
@@ -47,7 +47,7 @@ class FinishedCardDismissalE2ETest :
                 val repo =
                     PlaybackPositionRepositoryImpl(
                         dao = clientDatabase.playbackPositionDao(),
-                        partMarks = PartMarksAtFinish(clientDatabase.readingOrderPartMarkDao(), clientDatabase.bookDao()),
+                        partMarks = partMarksOnSave(clientDatabase),
                         transactionRunner = RoomTransactionRunner(clientDatabase),
                         pendingQueue = queue,
                         authSession = FakeAuthSession(userId = "u1"),

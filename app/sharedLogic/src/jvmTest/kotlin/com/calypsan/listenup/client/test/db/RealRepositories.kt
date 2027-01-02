@@ -20,7 +20,7 @@ import com.calypsan.listenup.client.data.remote.forTest
 import com.calypsan.listenup.client.data.repository.BookDetailJoinSources
 import com.calypsan.listenup.client.data.repository.BookRepositoryImpl
 import com.calypsan.listenup.client.data.repository.ContributorRepositoryImpl
-import com.calypsan.listenup.client.data.repository.PartMarksAtFinish
+import com.calypsan.listenup.client.data.repository.PartMarksOnSave
 import com.calypsan.listenup.client.data.repository.PlaybackPositionRepositoryImpl
 import com.calypsan.listenup.client.data.repository.ReadingOrderEdits
 import com.calypsan.listenup.client.data.repository.ReadingOrderPartsImpl
@@ -30,6 +30,7 @@ import com.calypsan.listenup.client.data.sync.ClientSyncDomainRegistry
 import com.calypsan.listenup.client.data.sync.OfflineEditor
 import com.calypsan.listenup.client.data.sync.PendingOperationQueue
 import com.calypsan.listenup.client.data.sync.PendingOperationSender
+import com.calypsan.listenup.client.data.sync.SentPartMarks
 import com.calypsan.listenup.client.data.sync.SyncDomainHandler
 import com.calypsan.listenup.client.data.sync.domains.booksDomain
 import com.calypsan.listenup.client.data.sync.domains.toHandler
@@ -55,7 +56,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 internal fun mockImageStorage(): ImageStorage = mock<ImageStorage> { every { exists(any()) } returns false }
 
-internal fun realBookRepository(db: ListenUpDatabase): BookRepositoryImpl {
+internal fun realBookRepository(
+    db: ListenUpDatabase,
+    imageStorage: ImageStorage = mockImageStorage(),
+): BookRepositoryImpl {
     val transactionRunner = RoomTransactionRunner(db)
     val genreRepository = mock<GenreRepository> { every { observeGenresForBook(any()) } returns MutableStateFlow([]) }
     val tagRepository =
@@ -73,7 +77,7 @@ internal fun realBookRepository(db: ListenUpDatabase): BookRepositoryImpl {
         searchDao = db.searchDao(),
         collectionBookDao = db.collectionBookDao(),
         transactionRunner = transactionRunner,
-        imageStorage = mockImageStorage(),
+        imageStorage = imageStorage,
         joinSources = BookDetailJoinSources(genreRepository, tagRepository, moodRepository),
         networkMonitor = mock<NetworkMonitor> { every { isOnline() } returns false },
         channel = RpcChannel.forTest(mock<BookService>()),
@@ -114,7 +118,7 @@ internal fun realPlaybackPositionRepository(
 ): PlaybackPositionRepositoryImpl =
     PlaybackPositionRepositoryImpl(
         dao = db.playbackPositionDao(),
-        partMarks = PartMarksAtFinish(db.readingOrderPartMarkDao(), db.bookDao()),
+        partMarks = partMarksOnSave(db),
         transactionRunner = RoomTransactionRunner(db),
         pendingQueue =
             PendingOperationQueue(
@@ -178,3 +182,16 @@ internal fun realReadingOrderRepository(
         appScope = appScope,
     )
 }
+
+/** What saving a place does to the marks on the parts of its book, on [db]. */
+internal fun partMarksOnSave(
+    db: ListenUpDatabase,
+    sentMarks: SentPartMarks = SentPartMarks(),
+) = PartMarksOnSave(
+    markDao = db.readingOrderPartMarkDao(),
+    partDao = db.readingOrderPartDao(),
+    bookDao = db.bookDao(),
+    positionDao = db.playbackPositionDao(),
+    listeningEventDao = db.listeningEventDao(),
+    sentMarks = sentMarks,
+)

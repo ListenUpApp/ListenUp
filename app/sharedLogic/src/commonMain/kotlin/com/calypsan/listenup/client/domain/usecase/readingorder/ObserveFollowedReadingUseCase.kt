@@ -6,6 +6,7 @@ import com.calypsan.listenup.client.domain.model.LoadedBook
 import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
 import com.calypsan.listenup.client.domain.readingorder.BookReadingState
 import com.calypsan.listenup.client.domain.readingorder.FollowedOrder
+import com.calypsan.listenup.client.domain.readingorder.LoadedReading
 import com.calypsan.listenup.client.domain.readingorder.ReadingOrderResolver
 import com.calypsan.listenup.client.domain.readingorder.toReadingState
 import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
@@ -36,11 +37,13 @@ private const val STOP_TIMEOUT_MS = 5_000L
  *
  * @property states by book. One that isn't there is unfinished.
  * @property partStates the same for the parts of books in them, by entry.
+ * @property loaded what is in the player. It counts as in progress in the states.
  */
 internal data class FollowedReading(
     val orders: List<FollowedOrder> = [],
     val states: Map<BookId, BookReadingState> = emptyMap(),
     val partStates: Map<ReadingOrderEntryId, BookReadingState> = emptyMap(),
+    val loaded: LoadedReading = LoadedReading(),
 )
 
 /**
@@ -93,8 +96,13 @@ internal class ObserveFollowedReadingUseCase(
                     readingOrderRepository.observeReadingStates(books.mapTo(HashSet()) { it.bookId }),
                     observePartStates(parts.mapNotNull { it.part }),
                     loaded(),
-                ) { states, partStates, [book, part] ->
-                    FollowedReading(followed, states.withLoaded(book), partStates.withLoaded(part))
+                ) { states, partStates, loaded ->
+                    FollowedReading(
+                        orders = followed,
+                        states = states.withLoaded(loaded.book),
+                        partStates = partStates.withLoaded(loaded.part),
+                        loaded = loaded,
+                    )
                 }
             }
 
@@ -120,12 +128,6 @@ internal class ObserveFollowedReadingUseCase(
                 }
             }.distinctUntilChanged()
 }
-
-/** The [book] in the player, or the [part] of one. */
-private data class LoadedReading(
-    val book: BookId? = null,
-    val part: ReadingOrderEntryId? = null,
-)
 
 private fun <K> Map<K, BookReadingState>.withLoaded(loaded: K?): Map<K, BookReadingState> =
     if (loaded == null ||

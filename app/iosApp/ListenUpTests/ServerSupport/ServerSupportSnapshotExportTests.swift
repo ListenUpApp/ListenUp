@@ -461,7 +461,8 @@ extension ServerSupportSnapshotExportTests {
     private func orderEditor(_ editing: any FeatureAvailability) -> some View {
         let state = ReadingOrderEditorUiStateReady(
             name: "The grand tour", nameError: nil, seriesName: "Oz", hasSubSeries: false, rows: Self.ozRows,
-            liftedEntryId: nil, isOnline: true, deletion: nil, editing: editing
+            liftedEntryId: nil, isOnline: true, deletion: nil, editing: editing,
+            partsSupport: FeatureAvailabilityAvailable.shared, dividableBooks: []
         )
         return ReadingOrderEditorContent(observer: ReadingOrderEditorFixture.observer(state))
     }

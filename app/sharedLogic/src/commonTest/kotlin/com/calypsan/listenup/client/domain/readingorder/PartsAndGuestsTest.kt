@@ -66,20 +66,20 @@ class PartsAndGuestsTest :
             }
         }
 
-        test("an order is offered with the whole books of its series, which are the rows a page has") {
-            val order = mixed(whole("alloy"), whole("guest"), part("story", "guest"))
+        test("an order is offered with the books its entries are of, and says how many are on the page") {
+            val order = mixed(whole("alloy"), part("one", "guest"), part("two", "guest"))
             val resolver = ReadingOrderResolver(cosmereHierarchy(), ReadingOrders([order], readableBooks = setOf(BookId("guest"))))
 
             resolver
                 .offeredOn(COSMERE)
                 .flatMap { it.orders }
                 .single()
-                .run { booksHere to total } shouldBe (1 to 1)
+                .run { booksHere to total } shouldBe (2 to 2)
             resolver
                 .offeredOn(ERA2)
                 .flatMap { it.orders }
                 .single()
-                .run { booksHere to total } shouldBe (1 to 1)
+                .run { booksHere to total } shouldBe (1 to 2)
         }
 
         // ── Up next ─────────────────────────────────────────────────────────────
@@ -98,14 +98,31 @@ class PartsAndGuestsTest :
             afterB.part.shouldBeNull()
         }
 
-        test("no card while a part is in progress") {
-            val order = mixed(part("a", "warbreaker"), part("b", "warbreaker"), whole("elantris"))
+        test("a part in progress is the card, unless the shelf shows it: itself, as another entry, or as its book") {
+            val order =
+                mixed(
+                    part("a", "warbreaker"),
+                    part("b", "warbreaker", startMs = HOUR, endMs = 2 * HOUR),
+                    whole("elantris"),
+                )
 
-            upNextCards(
-                following(order).followed(),
-                emptyMap(),
-                parts("a" to done(1), "b" to BookReadingState.InProgress),
-            ).shouldBeEmpty()
+            fun cardsBeside(vararg shelf: OnTheShelf) =
+                upNextCards(
+                    following(order).followed(),
+                    emptyMap(),
+                    parts("a" to done(1), "b" to BookReadingState.InProgress),
+                    shelf = shelf.toList(),
+                ).map { it.part?.name }
+
+            val book = BookId("warbreaker")
+            cardsBeside() shouldContainExactly ["b"]
+            cardsBeside(OnTheShelf(book, stretch = BookStretch(0, HOUR))) shouldContainExactly ["b"]
+            cardsBeside(OnTheShelf(book, positionMs = HOUR / 2)) shouldContainExactly ["b"]
+            cardsBeside(OnTheShelf(BookId("elantris"))) shouldContainExactly ["b"]
+
+            cardsBeside(OnTheShelf(book, stretch = BookStretch(HOUR, 2 * HOUR))).shouldBeEmpty()
+            cardsBeside(OnTheShelf(book, positionMs = HOUR)).shouldBeEmpty()
+            cardsBeside(OnTheShelf(book)).shouldBeEmpty()
         }
 
         test("a collection that is there whole and in parts: each has its own state") {

@@ -18,6 +18,8 @@ import com.calypsan.listenup.client.domain.repository.UserProfileRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.domain.model.User
 import com.calypsan.listenup.client.test.SimulatedFailure
+import com.calypsan.listenup.client.test.fake.FakePlaybackPositionRepository
+import com.calypsan.listenup.client.test.fake.positionFor
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.sequentiallyReturns
@@ -180,6 +182,7 @@ class DiscoverViewModelTest :
 
         class TestFixture {
             val bookRepository: BookRepository = mock()
+            val positions = FakePlaybackPositionRepository()
             val activeSessionRepository: ActiveSessionRepository = mock()
             val authSession: AuthSession = mock()
             val shelfRepository: ShelfRepository = mock()
@@ -198,6 +201,7 @@ class DiscoverViewModelTest :
             fun build(): DiscoverViewModel =
                 DiscoverViewModel(
                     bookRepository = bookRepository,
+                    positionRepository = positions,
                     activeSessionRepository = activeSessionRepository,
                     authSession = authSession,
                     shelfRepository = shelfRepository,
@@ -918,6 +922,112 @@ class DiscoverViewModelTest :
                 val ready = viewModel.discoverBooksState.value.shouldBeInstanceOf<DiscoverBooksUiState.Ready>()
                 ready.books.size shouldBe 1
                 ready.books.first().id shouldBe "r-1"
+            }
+        }
+
+        test("a pick that is started or finished leaves, and the others stay where they are") {
+            runTest {
+                val picks = ["a", "b", "c"].map { createDiscoveryPick(id = it) }
+                val fixture = createFixture(randomBooks = picks)
+                val viewModel = fixture.build().also { keepStateHot(it.discoverBooksState) }
+
+                fun shown() =
+                    viewModel.discoverBooksState.value
+                        .shouldBeInstanceOf<DiscoverBooksUiState.Ready>()
+                        .books
+                        .map { it.id }
+                advanceUntilIdle()
+                shown() shouldBe ["a", "b", "c"]
+
+                fixture.positions.setPosition(positionFor("a", positionMs = 0))
+                fixture.positions.setPosition(positionFor("b", positionMs = 90_000))
+                advanceUntilIdle()
+                shown() shouldBe ["a", "c"]
+
+                // Marked as finished without a minute heard, its place is still the beginning.
+                fixture.positions.setPosition(positionFor("a", positionMs = 0, isFinished = true))
+                advanceUntilIdle()
+                shown() shouldBe ["c"]
+                verify(VerifyMode.exactly(1)) { fixture.bookRepository.observeRandomUnstartedBooks(any()) }
+
+                every { fixture.bookRepository.observeRandomUnstartedBooks(any()) } returns
+                    flowOf([createDiscoveryPick(id = "d")])
+                fixture.positions.setPosition(positionFor("c", positionMs = 90_000))
+                advanceUntilIdle()
+                shown() shouldBe ["d"]
+            }
+        }
+
+        context("once none of the picks is left") {
+            class Redraw(
+                val fixture: TestFixture,
+                val viewModel: DiscoverViewModel,
+            ) {
+                val state get() = viewModel.discoverBooksState.value
+                val shown get() = state.shouldBeInstanceOf<DiscoverBooksUiState.Ready>().books.map { it.id }
+
+                fun nextDraw(vararg ids: String) =
+                    every { fixture.bookRepository.observeRandomUnstartedBooks(any()) } returns
+                        flowOf(ids.map { createDiscoveryPick(id = it) })
+
+                fun heard(
+                    id: String,
+                    positionMs: Long,
+                ) = fixture.positions.setPosition(positionFor(id, positionMs = positionMs))
+
+                /** Counts the draws since it was last asked. */
+                fun drawn(times: Int) {
+                    verify(VerifyMode.exactly(times)) { val _ = fixture.bookRepository.observeRandomUnstartedBooks(any()) }
+                }
+            }
+
+            suspend fun TestScope.redraws(block: suspend Redraw.() -> Unit) {
+                val fixture = createFixture(randomBooks = [createDiscoveryPick(id = "a")])
+                fixture.recentlyAddedFlow.value = [createDiscoveryBook(id = "a")]
+                val redraw = Redraw(fixture, fixture.build().also { keepStateHot(it.discoverBooksState) })
+                advanceUntilIdle()
+                redraw.block()
+            }
+
+            test("it is the new ones that leave as they are started, and the old ones never come back") {
+                runTest {
+                    redraws {
+                        nextDraw("d", "e")
+                        heard("a", positionMs = 90_000)
+                        advanceUntilIdle()
+                        shown shouldBe ["d", "e"]
+
+                        heard("d", positionMs = 90_000)
+                        advanceUntilIdle()
+                        shown shouldBe ["e"]
+
+                        heard("a", positionMs = 0)
+                        advanceUntilIdle()
+                        shown shouldBe ["e"]
+
+                        nextDraw("f")
+                        heard("e", positionMs = 90_000)
+                        advanceUntilIdle()
+                        shown shouldBe ["f"]
+                        drawn(times = 3)
+                    }
+                }
+            }
+
+            test("a draw that brings nothing, or the same ones, isn't made again at once") {
+                runTest {
+                    redraws {
+                        heard("a", positionMs = 90_000)
+                        advanceUntilIdle()
+                        drawn(times = 2)
+
+                        nextDraw()
+                        heard("b", positionMs = 90_000)
+                        advanceUntilIdle()
+                        state shouldBe DiscoverBooksUiState.AllStarted
+                        drawn(times = 1)
+                    }
+                }
             }
         }
 

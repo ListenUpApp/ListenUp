@@ -72,6 +72,8 @@ final class FakePlaybackController: PlaybackControlling {
 /// request recorded so a test can assert what the intent asked for.
 final class FakeListeningAssistant: ListeningAssistant {
     var books: [BookEntity] = []
+    /// What the books in progress go by; their titles when nil.
+    var names: [String]?
     var week = ListeningStatsEntity()
     var shelves: [ShelfEntity] = []
     var wasAlreadyOnShelf = false
@@ -83,8 +85,9 @@ final class FakeListeningAssistant: ListeningAssistant {
         try answer("search \(query)", books)
     }
 
-    func booksInProgress(limit: Int?) async throws -> [BookEntity] {
-        try answer("inProgress \(limit.map(String.init) ?? "nil")", books)
+    func booksInProgress(limit: Int?) async throws -> BooksInProgress {
+        let inProgress = BooksInProgress(books: books, names: names ?? books.compactMap(\.title))
+        return try answer("inProgress \(limit.map(String.init) ?? "nil")", inProgress)
     }
 
     func playableBooks(ids: [String]) async throws -> [BookEntity] {
@@ -125,6 +128,7 @@ final class FakeListeningAssistant: ListeningAssistant {
 /// native values, or into a thrown `IntentRefusal` when an answer carries a refusal.
 final class FakeAssistantAnswers: AssistantAnswering {
     var bookList = AssistantBookList(books: [], refusal: nil)
+    var inProgress = AssistantBooksInProgress(books: [], names: [], refusal: nil)
     var playable: [BookListItem] = []
     var week = AssistantWeek(stats: nil, refusal: nil)
     var shelfList = AssistantShelfList(shelves: [], refusal: nil)
@@ -139,9 +143,9 @@ final class FakeAssistantAnswers: AssistantAnswering {
         requests.append("search \(query)")
         return bookList
     }
-    func continueListening(limit: Int32?) async throws -> AssistantBookList {
+    func continueListening(limit: Int32?) async throws -> AssistantBooksInProgress {
         requests.append("inProgress \(limit.map(String.init) ?? "nil")")
-        return bookList
+        return inProgress
     }
     func playableBooks(bookIds: [String]) async throws -> [BookListItem] {
         requests.append("playable \(bookIds.joined(separator: ","))")

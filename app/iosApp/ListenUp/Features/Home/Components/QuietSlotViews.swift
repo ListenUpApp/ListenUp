@@ -4,7 +4,7 @@ import SwiftUI
 /// and **Browse the Library**; without one, Browse the Library and Discover.
 struct NothingInProgressView: View {
     let candidate: NextBookItem?
-    let onPlay: (String) -> Void
+    let onPlay: (NextBookItem) -> Void
     let onBrowse: () -> Void
     let onDiscover: () -> Void
 
@@ -20,7 +20,7 @@ struct NothingInProgressView: View {
                     NavigationLink(value: BookDestination(id: candidate.id)) { identity(candidate) }
                         .buttonStyle(.plain)
                     HStack(spacing: Spacing.xs) {
-                        Button { onPlay(candidate.id) } label: {
+                        Button { onPlay(candidate) } label: {
                             Label(String(localized: "common.play"), systemImage: "play.fill")
                         }
                         .prominentAction()
@@ -53,6 +53,7 @@ struct NothingInProgressView: View {
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Text(next.title).font(.title3.bold())
+                if let from = next.from { Text(from).font(.footnote).foregroundStyle(.secondary) }
                 if let narratorLine = next.narratorLine {
                     Text(narratorLine)
                         .font(.footnote)

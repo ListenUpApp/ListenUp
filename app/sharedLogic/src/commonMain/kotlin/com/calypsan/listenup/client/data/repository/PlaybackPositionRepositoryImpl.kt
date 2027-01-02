@@ -21,15 +21,19 @@ import com.calypsan.listenup.client.data.sync.withoutParts
 import com.calypsan.listenup.client.device.DeviceInfoProvider
 import com.calypsan.listenup.client.device.displayName
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
+import com.calypsan.listenup.client.domain.model.isAnotherListenerThan
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+
+private val logger = KotlinLogging.logger {}
 
 /**
  * Implementation of PlaybackPositionRepository using Room.
@@ -61,7 +65,7 @@ import kotlinx.coroutines.withContext
  */
 internal class PlaybackPositionRepositoryImpl(
     private val dao: PlaybackPositionDao,
-    private val partMarks: PartMarksAtFinish,
+    private val partMarks: PartMarksOnSave,
     private val transactionRunner: TransactionRunner,
     private val pendingQueue: PendingOperationQueue,
     private val authSession: AuthSession,
@@ -136,6 +140,7 @@ internal class PlaybackPositionRepositoryImpl(
         update: PlaybackUpdate,
     ): AppResult<Unit> =
         suspendRunCatching {
+            val askedBy = authSession.authState.value
             withContext(saveDispatcher) {
                 val writes = writesOf(bookId)
                 writes.turn.withLock {
@@ -146,14 +151,31 @@ internal class PlaybackPositionRepositoryImpl(
                     // is inbound-only and NewerWins shields the local row, so a lost enqueue would never
                     // reach the server). The drain SIGNAL is deferred to after commit: ticking it inside
                     // the transaction races the drain collector against pre-commit state (see OfflineEditor).
+                    var finished: PartFinish? = null
                     val sent =
                         transactionRunner.atomically {
+                            // Inside the transaction: a sign-out empties the library in one of its own, so this save is
+                            // either wiped by it or finds its listener gone. Nothing of it may reach the next one.
+                            if (authSession.authState.value.isAnotherListenerThan(askedBy)) {
+                                logger.info { "Dropped a save for ${bookId.value}: its listener has signed out" }
+                                return@atomically null
+                            }
                             val before = dao.get(bookId)
                             writes.noteStored(before?.lastPlayedAt)
                             val isWritten = handle(bookId = bookId, update = update, now = now, writes = writes)
                             ifOrNull(isWritten) {
+                                val cleared =
+                                    partMarks.clear(bookId = bookId, update = update, before = before, now = now)
+                                finished =
+                                    partMarks.finishAtItsEnd(
+                                        update = update,
+                                        before = before,
+                                        now = now,
+                                        userId = ::userWithParts,
+                                    )
                                 sendPartMarks(
-                                    partMarks.clear(bookId = bookId, update = update, before = before, now = now),
+                                    cleared + listOfNotNull(finished?.mark) +
+                                        partMarks.takeBack(update, writes::partsFinishedSince),
                                 )
                                 enqueueIfPositionMoving(
                                     bookId = bookId,
@@ -163,6 +185,7 @@ internal class PlaybackPositionRepositoryImpl(
                                 )
                             }
                         }
+                    finished?.let(writes::notePartFinished)
                     if (sent != null) {
                         writes.noteSent(sent.lastPlayedAt)
                         pendingQueue.signalEnqueued()
@@ -273,9 +296,12 @@ internal class PlaybackPositionRepositoryImpl(
 
     // ----- Outbox enqueue -------------------------------------------------------------------
 
+    /** Whose marks on parts are kept, or null when nobody's are: the server is too old for them. */
+    private suspend fun userWithParts(): String? =
+        authSession.getUserId()?.takeIf { serverSupport.supports(ServerFeature.READING_ORDER_PARTS) }
+
     private suspend fun sendPartMarks(marks: List<ReadingOrderPartMarkEntity>) {
-        val userId = authSession.getUserId() ?: return
-        if (!serverSupport.supports(ServerFeature.READING_ORDER_PARTS)) return
+        val userId = userWithParts() ?: return
         for (mark in marks) {
             pendingQueue.enqueue(
                 channel = OutboxChannels.ReadingOrderPartMarks,
@@ -936,6 +962,9 @@ private class BookWrites {
 
     /** The `lastPlayedAt`s this device came up with itself, the latest last. */
     private val ownStamps = ArrayDeque<Long>()
+
+    /** The parts finished only because the listener got to their ends, by entry. */
+    private val finishedParts = mutableMapOf<String, PartFinish>()
     private var storedAt: Long? = null
     private var newestHeardElsewhereAt: Long? = null
 
@@ -956,6 +985,15 @@ private class BookWrites {
         ownStamps += lastPlayedAt
         if (ownStamps.size > OWN_STAMPS) ownStamps.removeFirst()
     }
+
+    /** [finish] was made because the listener got to the end of the part. */
+    fun notePartFinished(finish: PartFinish) {
+        finishedParts[finish.mark.entryId] = finish
+    }
+
+    /** What [notePartFinished] was told at [sinceMs] or later. */
+    fun partsFinishedSince(sinceMs: Long): List<PartFinish> =
+        finishedParts.values.filter { it.mark.updatedAt >= sinceMs }
 
     /** Whether another device played the book after [atMs]. Anything not known to be from here counts as that. */
     fun wasHeardElsewhereAfter(atMs: Long): Boolean = newestHeardElsewhereAt.let { it != null && it > atMs }

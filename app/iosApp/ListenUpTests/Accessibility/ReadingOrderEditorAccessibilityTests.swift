@@ -33,14 +33,14 @@ struct ReadingOrderEditorAccessibilityTests {
         let hosted = await editor()
         defer { hosted.close() }
         let first = try #require(hosted.stop(labelled: "Remove, 1, Elantris, Elantris"), "\(hosted.tree)")
-        #expect(first.customActionNames.sorted() == ["Move Down", "Move to Bottom", "Remove"])
+        #expect(first.customActionNames.sorted() == ["Move Down", "Move to Bottom", "Remove from Order"])
         let middle = try #require(
             hosted.stop(labelled: "Remove, 2, The Final Empire, Mistborn Era 1 · Book 1"), "\(hosted.tree)"
         )
         #expect(middle.customActionNames.sorted()
-            == ["Move Down", "Move Up", "Move to Bottom", "Move to Top", "Remove"])
+            == ["Move Down", "Move Up", "Move to Bottom", "Move to Top", "Remove from Order"])
         let last = try #require(hosted.stop(labelled: "Remove, 4, Warbreaker, Also in Cosmere"), "\(hosted.tree)")
-        #expect(last.customActionNames.sorted() == ["Move Up", "Move to Top", "Remove"])
+        #expect(last.customActionNames.sorted() == ["Move Up", "Move to Top", "Remove from Order"])
     }
 
     @Test func aRowsActionsDoWhatTheySay() async {
@@ -50,7 +50,7 @@ struct ReadingOrderEditorAccessibilityTests {
         )
         defer { hosted.close() }
         let row = "Remove, 2, The Final Empire, Mistborn Era 1 · Book 1"
-        for action in ["Move Up", "Move Down", "Move to Top", "Move to Bottom", "Remove"] {
+        for action in ["Move Up", "Move Down", "Move to Top", "Move to Bottom", "Remove from Order"] {
             #expect(hosted.perform(action, onStopLabelled: row), "\(action)\n\(hosted.tree)")
         }
         #expect(edits.calls == [
@@ -120,7 +120,7 @@ struct ReadingOrderEditorAccessibilityTests {
             ReadingOrderEditorContent(observer: observer), size: CGSize(width: 393, height: 700)
         )
         defer { hosted.close() }
-        observer.undoRemoval()
+        observer.undo()
         observer.apply(Fixture.ready(rows: Self.manyRows))
         for _ in 0..<40 where hosted.stops(labelContaining: "30, Book 30").isEmpty {
             try await Task.sleep(for: .milliseconds(50))
@@ -207,7 +207,7 @@ struct ReadingOrderEditorAccessibilityTests {
         )
         defer { hosted.close() }
         let expected = [
-            "You're Offline", "Name", "Books can come from Cosmere", "Books · 4", "Add Books…", "1, Elantris",
+            "You're Offline", "Name", "Books can come from Cosmere", "In This Order · 4", "Add Books…", "1, Elantris",
             "2, The Final Empire", "3, The Hero of Ages", "4, Warbreaker", "Delete Reading Order"
         ]
         let found = expected.compactMap { hosted.stops(labelContaining: $0).last }
@@ -227,7 +227,7 @@ struct ReadingOrderEditorAccessibilityTests {
         await HostedView(
             NavigationStack {
                 AddBooksToOrderView(
-                    list: AddBooksList(state), seriesName: "Cosmere", onSearch: { _ in },
+                    list: AddBooksList(state), onSearch: { _ in },
                     onToggle: onToggle, onAdd: onAdd
                 )
             },

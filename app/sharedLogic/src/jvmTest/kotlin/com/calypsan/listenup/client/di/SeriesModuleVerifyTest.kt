@@ -20,6 +20,7 @@ import com.calypsan.listenup.client.data.sync.SyncDomainHandler
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.DownloadRepository
+import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.domain.repository.ImageRepository
 import com.calypsan.listenup.client.domain.repository.ImageStagingRepository
 import com.calypsan.listenup.client.domain.repository.ImageStorage
@@ -62,6 +63,7 @@ import org.koin.test.verify.verify
  *  - [PendingImageUploads] — owned by `mediaModule`.
  *  - [BookRepository] — owned by `bookModule`.
  *  - [InboxRepository] — owned by `collectionModule`.
+ *  - [HomeRepository] — owned by `libraryModule`.
  *  - [PlaybackPositionDao] — owned by `persistenceModule`.
  *  - [LoadedBookRepository] — owned by `playerModule`.
  *  - [PlaybackPositionRepository] — owned by `listeningModule`.
@@ -107,6 +109,7 @@ class SeriesModuleVerifyTest :
                         ServerConfig::class,
                         CoroutineScope::class,
                         BookRepository::class,
+                        HomeRepository::class,
                         InboxRepository::class,
                     ] + RPC_CHANNEL_INLINE_ARGUMENTS,
             )

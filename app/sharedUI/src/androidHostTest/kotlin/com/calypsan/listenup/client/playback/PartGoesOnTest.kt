@@ -183,7 +183,14 @@ private class TwoFilesRig(
             strings = { SystemStrings.ENGLISH_FALLBACK },
             playingPart = { playing },
         )
-    private val partEnd = PartEnd(this, timeline = { timeline }, wakeAt = player::wakeAt, publish = {})
+    private val partEnd =
+        PartEnd(
+            transport = this,
+            timeline = { timeline },
+            wakeAt = player::wakeAt,
+            publish = {},
+            movedAtRest = { _, _ -> },
+        )
 
     init {
         player.addListener(partEnd)

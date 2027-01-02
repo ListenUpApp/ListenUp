@@ -1,5 +1,7 @@
 package com.calypsan.listenup.web.features.nowplaying
 
+import com.calypsan.listenup.client.presentation.player.PlayerCardAction
+import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.client.domain.model.LoadedBook
 import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.presentation.player.PlayerOverlay
@@ -25,20 +27,27 @@ fun fixedPlayback(
     preparingBookId: String? = null,
     boostUnavailable: Boolean = false,
     loadedBook: Flow<LoadedBook> = flowOf(state.asLoadedBook()),
+    part: PartPlayback = fixedPartPlayback(),
+    jumps: Flow<UndoableJump> = emptyFlow(),
+    onPlayWholeBook: (BookId) -> Unit = {},
+    onCardAction: (PlayerCardAction) -> Unit = {},
 ): OpenPlayback =
     {
         PlaybackSession(
             state = MutableStateFlow(state),
             progress = MutableStateFlow(progress),
             playingPart = flowOf(null),
+            part = part,
             loadedBook = loadedBook,
             overlay = MutableStateFlow(PlayerOverlay.None),
             preparingBookId = MutableStateFlow(preparingBookId),
             boostUnavailable = MutableStateFlow(boostUnavailable),
             events = emptyFlow(),
+            jumps = jumps,
             onPrimary = {},
             onPlayPause = {},
             onPlayBook = { _, _ -> },
+            onPlayWholeBook = onPlayWholeBook,
             onSeek = {},
             onSkipBack = {},
             onSkipForward = {},
@@ -56,7 +65,7 @@ fun fixedPlayback(
             onRetry = {},
             onDismissError = {},
             onCloseBook = {},
-            onCardAction = {},
+            onCardAction = onCardAction,
             onRate = {},
             close = {},
         )

@@ -157,6 +157,7 @@ internal class FakeReadingOrderRepository(
                 readingOrders.value.orders
                     .first { it.id == id }
                     .entries
+                    .filterIsInstance<ReadingOrderEntry.WholeBook>()
                     .map { it.bookId }
             val added =
                 (bookIds.distinct() - present).map { ReadingOrderEntry(ReadingOrderEntryId("entry-${nextId++}"), it) }
@@ -193,7 +194,7 @@ internal class FakeReadingOrderRepository(
     ): AppResult<Unit> =
         edit {
             change(id) { order ->
-                if (order.entries.any { it.bookId == bookId }) return@change order
+                if (order.entries.any { it is ReadingOrderEntry.WholeBook && it.bookId == bookId }) return@change order
                 val seen = order.entries.filter { it.bookId !in notOnDevice || it.id == after }.map { it.id }
                 val found = seen.indexOf(after)
                 val index = if (after != null && found < 0) seen.size else found + 1
@@ -202,6 +203,11 @@ internal class FakeReadingOrderRepository(
                 order.copy(entries = (order.entries + restored).arrangedBy(requested))
             }
         }
+
+    /** What [observeDividableBooks] answers. */
+    val dividableBooks = MutableStateFlow<Set<BookId>>(emptySet())
+
+    override fun observeDividableBooks(): Flow<Set<BookId>> = dividableBooks
 
     override suspend fun addParts(
         id: ReadingOrderId,

@@ -1,5 +1,9 @@
 package com.calypsan.listenup.client.features.tv
 
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -124,6 +128,7 @@ internal data class TvHomeActions(
  * Home on a television: what was being listened to, large and already in focus, and a few rows of books under it.
  * No menu stands at the side, for there are only three other places to go and they are at the top.
  *
+ * @param isListening Whether something plays or is about to again by itself: then the play keys are the player's.
  * @param hasMicrophone Whether search can be spoken to, which the search bar then shows.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -132,6 +137,7 @@ internal fun TvHomeScreen(
     content: TvHomeContent,
     person: TvPerson?,
     isPlaying: Boolean,
+    isListening: Boolean,
     actions: TvHomeActions,
     isCovered: Boolean = false,
     hasMicrophone: Boolean = false,
@@ -177,7 +183,10 @@ internal fun TvHomeScreen(
                         .onPreviewKeyEvent { event ->
                             if (event.key in Arrows) hasMoved = true
                             false
-                        }.then(if (isFaceOpen || isCovered) Modifier.clearAndSetSemantics {} else Modifier)
+                        }.onPlayKey(
+                            story = { if (isListening) null else content.storyAt(places) },
+                            play = actions.rows.playPart,
+                        ).then(if (isFaceOpen || isCovered) Modifier.clearAndSetSemantics {} else Modifier)
                         .verticalScroll(scroll)
                         .padding(top = PageTop, bottom = 40.dp),
             ) {
@@ -210,6 +219,58 @@ internal fun TvHomeScreen(
 
 internal val Arrows = setOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)
 
+/** The keys that play. While something does, they are the player's own, as they are on any card but a story's. */
+private val PlayKeys = setOf(Key.MediaPlayPause, Key.MediaPlay)
+
+/**
+ * Gives a press of the play keys to [play] when [story] has one as it begins, and plays that as the key comes up. Any
+ * other press is the player's to the end: it pauses on the way down, and a key that is held goes down again and again.
+ */
+@Composable
+private fun Modifier.onPlayKey(
+    story: () -> Pair<String, String>?,
+    play: (entryId: String, bookTitle: String) -> Unit,
+): Modifier {
+    var pressed by remember { mutableStateOf<Pair<String, String>?>(null) }
+    // The key may come up where this page doesn't hear of it.
+    return onFocusChanged { if (!it.hasFocus) pressed = null }.onKeyEvent { event ->
+        if (event.key !in PlayKeys) return@onKeyEvent false
+        if (event.type == KeyEventType.KeyDown) {
+            if (!event.isRepeat) pressed = story()
+            pressed != null
+        } else {
+            val released = pressed
+            pressed = null
+            released?.let { [entryId, bookTitle] -> play(entryId, bookTitle) }
+            released != null
+        }
+    }
+}
+
+/** The story with the focus, by its entry in a reading order, and the title of its book. Null on anything else. */
+private fun TvHomeContent.storyAt(places: TvPlaces): Pair<String, String>? {
+    val row = places.row ?: return null
+    // No story stands at the top, whoever's face is there.
+    val item =
+        rows(hasFace = false)[row]?.let { places.itemOf(row, it) }?.takeIf { places.isFocused(row, it) } ?: return null
+    val page = this as? TvHomeContent.Books ?: return null
+    val books =
+        if (row == REEL) {
+            page.reel
+                ?.books
+                .orEmpty()
+                .map { it.book }
+        } else {
+            page.rows
+                .filterIsInstance<TvRow.Books>()
+                .filter { it.kind.name == row }
+                .flatMap { it.books }
+        }
+    val book = books.find { it.key == item }
+    val entryId = book?.entryId ?: return null
+    return entryId to book.title
+}
+
 /** The rows a remote can go to, each with its items: the first after the top bar is the one to begin on. */
 private fun TvHomeContent.rows(hasFace: Boolean): Map<String, List<String>> =
     buildMap {
@@ -226,7 +287,7 @@ private fun TvHomeContent.rows(hasFace: Boolean): Map<String, List<String>> =
             }
 
             is TvHomeContent.Books -> {
-                content.reel?.let { put(REEL, it.books.map { book -> book.book.id }) }
+                content.reel?.let { put(REEL, it.books.map { book -> book.book.key }) }
                 content.rows.forEach { put(it.kind.name, it.keys()) }
                 if (content.notice != null) put(NOTICE, [ONLY])
             }

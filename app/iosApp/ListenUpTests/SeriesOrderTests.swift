@@ -79,6 +79,22 @@ struct SeriesOrderPageTests {
         #expect(page(Fixture.following(whole)).ownOrderLine == "By Simon · 4 books")
     }
 
+    /// A book the order has only some parts of is listed below as well, and is one of the order's books.
+    @Test func aBookInPartsIsOneOfTheOrdersBooks() {
+        let parts = Fixture.numbered(
+            rows: [Fixture.row(1, Fixture.warbreaker), Fixture.row(2, Fixture.warbreaker)], total: 1,
+            notInOrder: Fixture.books
+        )
+        #expect(page(Fixture.following(parts)).ownOrderLine == "By Simon · 1 of 4 books")
+    }
+
+    @Test func anOrderOfOnlyABookFromOutsideTheSeriesSaysItHasOne() {
+        let outside = Fixture.numbered(
+            rows: [Fixture.row(1, libraryBook("nt", title: "Night Tales"))], total: 1, notInOrder: Fixture.books
+        )
+        #expect(page(Fixture.following(outside)).ownOrderLine == "By Simon · 1 book")
+    }
+
     /// The narrow line under a title wraps after a dot, never before one or inside "Book 2".
     @Test func aRowsDetailWrapsOnlyAfterADot() {
         #expect(
@@ -309,7 +325,7 @@ struct SeriesOrderContinueTests {
         let observer = Fixture.observer(Fixture.ready(order: Fixture.following(), resume: Fixture.resume(at: 4)))
         #expect(!observer.isGrouped)
         #expect(observer.continueButtonTitle == "Continue The Hero of Ages")
-        #expect(observer.continueSubtitle == "Ultimate Read Order · Book 4")
+        #expect(observer.continueSubtitle == "Ultimate Read Order · 4 of 12")
     }
 
     /// The order is finished, so Continue has moved on to a book outside it: no series number beside the order's own.
@@ -333,7 +349,7 @@ struct SeriesOrderContinueTests {
         let inOrder = Fixture.observer(
             Fixture.ready(order: Fixture.following(), childSeries: [child], resume: Fixture.resume(at: 4))
         )
-        #expect(inOrder.continueSubtitle == "Ultimate Read Order · Book 4")
+        #expect(inOrder.continueSubtitle == "Ultimate Read Order · 4 of 12")
         let outside = Fixture.observer(Fixture.ready(childSeries: [child], resume: Fixture.resume(at: nil)))
         #expect(outside.continueSubtitle == "Mistborn Era 1 · Book 3")
     }

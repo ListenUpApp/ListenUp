@@ -31,6 +31,7 @@ import com.calypsan.listenup.client.automotive.CustomActions
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.map
+import com.calypsan.listenup.client.automotive.OpenContinueListening
 import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.model.BookListItem
@@ -1386,6 +1387,7 @@ class ListenUpSessionCallbackTest {
             browseTree = unreachedBrowseTreeProvider(),
             mediaResolver = unreachedMediaResolver(),
             carSignIn = rig.carSignIn,
+            openContinueListening = OpenContinueListening(unfollowedRecentBooks, CoroutineScope(Dispatchers.Unconfined)),
             serviceScope = CoroutineScope(Dispatchers.Unconfined),
             transport = FakePlaybackTransport(null, 0L),
             parts = PlayingParts(),
@@ -1544,6 +1546,7 @@ class ListenUpSessionCallbackTest {
             browseTree = unreachedBrowseTreeProvider(),
             mediaResolver = unreachedMediaResolver(),
             carSignIn = DecisionRig(AuthState.Initializing).carSignIn,
+            openContinueListening = OpenContinueListening(unfollowedRecentBooks, CoroutineScope(Dispatchers.Unconfined)),
             serviceScope = CoroutineScope(Dispatchers.Unconfined),
             transport = FakePlaybackTransport(player, bookPositionMs, part),
             parts = PlayingParts(),
@@ -1602,6 +1605,7 @@ class ListenUpSessionCallbackTest {
                     showMatches = showMatches,
                 ),
             carSignIn = DecisionRig(AuthState.Initializing).carSignIn,
+            openContinueListening = OpenContinueListening(unfollowedRecentBooks, serviceScope),
             serviceScope = serviceScope,
             transport = transport,
             parts = PlayingParts(),

@@ -239,6 +239,10 @@ internal interface PlaybackPositionDao {
     )
     fun observeContinueListeningCandidates(): Flow<List<PlaybackPositionEntity>>
 
+    /** The books that have a place, here or not. */
+    @Query("SELECT bookId FROM playback_positions WHERE deletedAt IS NULL")
+    suspend fun booksWithAPlace(): List<BookId>
+
     /**
      * Observe all playback positions, EXCLUDING soft-deleted (tombstoned) rows (C-C04) and those of a book that is
      * not here: deleted, out of the listener's reach, or still to come. Such a row is kept, as the server keeps it, so

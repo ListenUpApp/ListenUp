@@ -32,7 +32,7 @@ enum SpeedSheetModel {
     /// "32 hr, 25 min left at this speed": the book's remainder in wall time, the sheet's one exception to content
     /// time (S10).
     static func leftLine(ms: Int64) -> String {
-        String(localized: .playerSheetLeftAtSpeed(DurationFormatting.abbreviated(ms: ms)))
+        String(localized: .playerSheetLeftAtSpeed(DurationFormatting.countingDown(ms: ms)))
     }
 }
 

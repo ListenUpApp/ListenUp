@@ -31,6 +31,7 @@ struct HomeView: View {
     /// One observer shared across Home's book carousels → screen-wide selection (de-dup by id is
     /// automatic via the shared `Set` in the VM).
     @State private var selection: BookSelectionObserver?
+    @State private var partStarter: PartStarterObserver?
     /// The scroll view's width; nil until the first layout pass measures it.
     @State private var measuredWidth: CGFloat?
 
@@ -42,8 +43,9 @@ struct HomeView: View {
 
     var body: some View {
         Group {
-            if let home, let stats {
+            if let home, let stats, let partStarter {
                 content(home: home, stats: stats)
+                    .asksBeforeLosingPlace(partStarter, isHere: true)
             } else {
                 loadingContent
             }
@@ -71,6 +73,9 @@ struct HomeView: View {
         .onAppear {
             if home == nil { home = HomeViewModelWrapper() }
             if stats == nil { stats = HomeStatsObserver() }
+            if partStarter == nil {
+                partStarter = PartStarterObserver(viewModel: deps.createPartStarterViewModel())
+            }
             if selection == nil {
                 selection = BookSelectionObserver(viewModel: deps.createBookMultiSelectViewModel())
             }
@@ -172,7 +177,8 @@ struct HomeView: View {
                     items: ready.continueListening,
                     layout: layout,
                     selection: selection,
-                    onOpenInProgress: openLibraryInProgress
+                    onOpenInProgress: openLibraryInProgress,
+                    onPlayPart: { play($0.bookId, part: $0.part) }
                 )
             case .stats:
                 statsCard(stats)
@@ -195,22 +201,22 @@ struct HomeView: View {
         }
     }
 
-    /// Whichever slot applies, drawn: every kind takes the same position. Every play goes through the play
-    /// entry Book Detail uses, from the saved position.
+    /// Whichever slot applies, drawn: every kind takes the same position. Every play of a book goes
+    /// through the play entry Book Detail uses, from the saved position.
     @ViewBuilder
     private func slotContent(_ ready: HomeReady, home: HomeViewModelWrapper) -> some View {
         switch ready.slot {
         case .justFinished(let finished):
             JustFinishedCard(
                 slot: finished,
-                onPlay: { deps.playerObserver.play(bookId: $0) },
+                onPlay: { play($0.id, part: $0.part) },
                 onDismiss: { home.dismissFinished(bookId: finished.bookId) },
                 onRate: { home.rateFinished(bookId: finished.bookId, halfStars: $0) }
             )
         case .nothingInProgress(let candidate):
             NothingInProgressView(
                 candidate: candidate,
-                onPlay: { deps.playerObserver.play(bookId: $0) },
+                onPlay: { play($0.id, part: $0.part) },
                 onBrowse: { onSelectTab(.library) },
                 onDiscover: { onSelectTab(.discover) }
             )
@@ -220,6 +226,15 @@ struct HomeView: View {
             HomeSkeletonView()
         case .absent:
             EmptyView()
+        }
+    }
+
+    /// Plays what comes next, from where it was left: a part of a book, or a book itself.
+    private func play(_ bookId: String, part: PartToPlay?) {
+        if let part {
+            partStarter?.play(part.entryId, of: part.bookTitle)
+        } else {
+            deps.playerObserver.playWholeBook(bookId)
         }
     }
 

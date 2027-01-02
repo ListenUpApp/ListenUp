@@ -82,7 +82,7 @@ struct HistoryTextTests {
     }
 
     @Test func aPlaceNamesItsChapterWhenThereIsOne() {
-        #expect(HistoryText.places(sitting(speed: nil, devices: [])) == "Ch 12 · 4:02 → Ch 14 · 0:31")
+        #expect(HistoryText.places(sitting(speed: nil, devices: [])) == "Ch\u{00A0}12 · 4:02 → Ch\u{00A0}14 · 0:31")
         #expect(HistoryText.place(HistorySpot(from: Fixture.place(nil, 8_045_000))) == "2:14:05")
         let spot = HistorySpot(from: Fixture.place(nil, 724_000, title: "Part One"))
         #expect(HistoryText.place(spot) == "Part One · 12:04")
@@ -100,7 +100,7 @@ struct HistoryTextTests {
         let moments = SittingDetail(from: Fixture.detail()).moments
         let clock = Fixture.clock()
         #expect(moments.map(HistoryText.heading) == [
-            "Started here", "Paused 6 min", "Skipped to Ch 13 · 0:00", "Stopped here"
+            "Started here", "Paused 6 min", "Skipped to Ch\u{00A0}13 · 0:00", "Stopped here"
         ])
         #expect(moments.map { Fixture.plain(HistoryText.supporting($0, clock: clock)) } == [
             "Ch 12 · 4:02 · 9:41 PM", "Ch 12 · 30:00 · 10:07 PM", "from Ch 12 · 35:32 · 10:18 PM", "Ch 14 · 0:31"

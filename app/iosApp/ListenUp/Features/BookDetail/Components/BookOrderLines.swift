@@ -107,15 +107,34 @@ private struct QuietLineButtonStyle: ButtonStyle {
 
 /// What Book Detail says about reading orders.
 enum BookOrderText {
-    /// "Book 4 of 12 in Ultimate Read Order", with the order's name set apart.
+    /// "Book 4 of 12 in Ultimate Read Order", or "The Ferry and Lucky Tom in Winter, in Order" for a book the order
+    /// holds parts of. The order's name is set apart.
     static func place(_ line: BookOrderLineItem) -> AttributedString {
-        let format = String(localized: "book.order_place")
-        var text = AttributedString(String(format: format, Int32(line.number), Int32(line.total), line.orderName))
+        let sentence = if let parts = names(of: line.parts) {
+            String(localized: .bookOrderPartsIn(parts, line.orderName))
+        } else {
+            String(
+                format: String(localized: "book.order_place"), Int32(line.number), Int32(line.total), line.orderName
+            )
+        }
+        var text = AttributedString(sentence)
         if let name = text.range(of: line.orderName, options: .backwards) {
             text[name].font = .subheadline.weight(.semibold).italic()
             text[name].foregroundColor = .luTintInk
         }
         return text
+    }
+
+    /// "The Ferry", "The Ferry and Lucky Tom", "The Ferry, Lucky Tom and 7 more"; nil without any.
+    static func names(of parts: [String]) -> String? {
+        switch parts.count {
+        case 0: nil
+        case 1: parts[0]
+        case 2: String(localized: .bookOrderPartsTwo(parts[0], parts[1]))
+        default: String(
+            format: String(localized: "book.order_parts_more"), parts[0], parts[1], Int32(parts.count - 2)
+        )
+        }
     }
 
     /// "Also in 2 reading orders", or "In 2 reading orders" with no line above it.
@@ -128,8 +147,11 @@ enum BookOrderText {
         }
     }
 
-    /// "Book 9 of 18 · by Jess", or "Book 9 of 18" until its maker's profile has synced.
+    /// "Book 9 of 18 · by Jess", or "Book 9 of 18" until its maker's profile has synced. Parts of a book go by name.
     static func place(_ order: OtherOrderItem) -> String {
+        if let parts = names(of: order.parts) {
+            return order.makerName.map { String(localized: .bookOrderRowPartsBy(parts, $0)) } ?? parts
+        }
         let number = Int32(order.number), total = Int32(order.total)
         guard let maker = order.makerName else {
             return String(format: String(localized: "book.order_row_place"), number, total)

@@ -7,6 +7,7 @@ import com.calypsan.listenup.client.data.local.db.BookEntityMapper
 import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.data.remote.forTest
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
+import com.calypsan.listenup.client.data.local.db.PlaybackPositionEntity
 import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
 import com.calypsan.listenup.client.data.local.db.SeriesEntity
 import com.calypsan.listenup.client.data.sync.ClientSyncDomainRegistry
@@ -72,6 +73,24 @@ class DiscoverSeriesAwareTest :
 
                 val ids = repo.observeRandomUnstartedBooks(limit = 10).first().map { it.id }
                 ids.shouldContainExactlyInAnyOrder("multi")
+            }
+        }
+
+        test("a book marked as finished is none to begin, though its place is still the beginning") {
+            withDiscoverRepo { repo, db ->
+                seedBook(db, "new")
+                seedBook(db, "finished")
+                db.playbackPositionDao().save(
+                    PlaybackPositionEntity(
+                        bookId = BookId("finished"),
+                        positionMs = 0,
+                        playbackSpeed = 1f,
+                        updatedAt = 1,
+                        isFinished = true,
+                    ),
+                )
+
+                repo.observeRandomUnstartedBooks(limit = 10).first().map { it.id } shouldBe ["new"]
             }
         }
 

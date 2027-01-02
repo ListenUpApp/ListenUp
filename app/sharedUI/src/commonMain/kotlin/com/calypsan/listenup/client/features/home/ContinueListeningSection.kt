@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.home
 
+import com.calypsan.listenup.client.design.components.fromBook
 import com.calypsan.listenup.client.design.components.narratorLine
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -228,13 +229,15 @@ internal fun HomeBookCard(
             val blocked = book.needsConnection(connectivity)
             BookCard(
                 cover = book.toCoverModel(),
+                title = book.shownTitle,
+                byline = book.fromLine() ?: book.authorNames,
                 onClick = { if (selection.isActive) selection.onToggle(book.bookId) else onOpenBook(book.bookId) },
                 narratorLine = if (isWide) narratorLine(book.narratorNames, book.narratedByAi) else null,
                 libraryStatus =
                     BookCardStatus.InProgress(
-                        fraction = book.progress,
-                        percent = book.progressPercent,
-                        timeLeftMs = book.timeRemainingMs,
+                        fraction = book.shownProgress,
+                        percent = book.shownPercent,
+                        timeLeftMs = book.shownRemainingMs,
                     ),
                 progressUnderTitle = !isWide,
                 isInSelectionMode = selection.isActive,
@@ -248,10 +251,15 @@ internal fun HomeBookCard(
     }
 }
 
+/** Under a story's name: the book it is from. Null for a book. */
+@Composable
+private fun ContinueListeningBook.fromLine(): String? = part?.let { fromBook(part = it.part.name, book = title) }
+
 /**
  * "Babel, by R. F. Kuang, 11 percent listened, 18h 40m left"; wide windows add "Read by …". The time left
  * is Library's wording on every card, whatever its length (no "Almost done"). A card that
- * [needsConnection] ends "not downloaded, needs a connection" instead.
+ * [needsConnection] ends "not downloaded, needs a connection" instead. A story says the book it is from in the author's
+ * place: "The Ferryman's Bell, from Low Water, 45 percent listened, 1h 39m left".
  */
 @Composable
 internal fun homeCardLabel(
@@ -260,13 +268,15 @@ internal fun homeCardLabel(
     needsConnection: Boolean = false,
 ): String =
     listOfNotNull(
-        book.title,
-        book.authorNames.takeIf { it.isNotBlank() }?.let { stringResource(Res.string.home_card_by_author, it) },
+        book.shownTitle,
+        book.fromLine()
+            ?: book.authorNames.takeIf { it.isNotBlank() }?.let { stringResource(Res.string.home_card_by_author, it) },
         if (withNarrator) narratorLine(book.narratorNames, book.narratedByAi) else null,
-        stringResource(Res.string.library_card_progress_a11y, book.progressPercent),
+        stringResource(Res.string.library_card_progress_a11y, book.shownPercent),
         if (needsConnection) {
             stringResource(Res.string.home_needs_connection_a11y)
         } else {
-            stringResource(Res.string.book_time_left, DurationFormatter.hoursMinutes(book.timeRemainingMs.milliseconds))
+            val timeLeft = DurationFormatter.hoursMinutes(book.shownRemainingMs.milliseconds)
+            stringResource(Res.string.book_time_left, timeLeft)
         },
     ).joinToString(", ")

@@ -68,6 +68,9 @@ import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.features.nowplaying.OverlayDispatch
 import com.calypsan.listenup.client.features.nowplaying.PlayerEventsEffect
 import com.calypsan.listenup.client.features.nowplaying.PlayerNavigation
+import com.calypsan.listenup.client.features.readingorder.PartStarterMessages
+import com.calypsan.listenup.client.design.components.StandingOfferOnCover
+import com.calypsan.listenup.client.design.components.standingOfferClearance
 import com.calypsan.listenup.client.presentation.player.PlayerProgress
 import com.calypsan.listenup.client.presentation.player.PlayerUiState
 import com.calypsan.listenup.client.presentation.player.PlayerViewModel
@@ -143,8 +146,10 @@ internal fun DocumentViewerScreen(
 
     val nowPlayingOverlay by nowPlayingViewModel.overlay.collectAsStateWithLifecycle()
     val playerActions = remember(nowPlayingViewModel) { nowPlayingViewModel.readerPlayerActions() }
-    // This entry's player is its own instance, so its events are collected here, not by the shell's host.
+    // This entry's player is its own instance, so its events are collected here, not by the shell's host. A story that
+    // the next one follows is the app's own part player's, whose starts that host collects under the reader too.
     PlayerEventsEffect(viewModel = nowPlayingViewModel, navigation = playerNavigation)
+    PartStarterMessages(nowPlayingViewModel.storyStarts)
 
     var chromeVisible by remember { mutableStateOf(true) }
     var showGrid by remember { mutableStateOf(false) }
@@ -263,7 +268,8 @@ internal fun DocumentViewerScreen(
 /**
  * The reader's frame: the top bar over the [pages], and the player either as the strip in the bottom dock above the
  * [scrubber] or, when the screen has room ([readerLayout]), as the [ReaderListeningPane] beside the page with the
- * [scrubber] under the page. The window and the fold are read here, as Now Playing reads them.
+ * [scrubber] under the page. The window and the fold are read here, as Now Playing reads them. An offer that stands
+ * ([StandingOfferOnCover]) takes its room at the bottom of the pane, or of the [pages].
  *
  * @param progress reads the playback position; only the strip's and the pane's leaves call it.
  */
@@ -315,9 +321,18 @@ internal fun ReaderFrame(
                         .fillMaxSize()
                         .padding(paddingValues),
             ) {
-                pages()
+                AboveStandingOffer(pages)
             }
         }
+    }
+}
+
+/** [content], and under it the offer that stands, which so covers nothing of it. */
+@Composable
+internal fun AboveStandingOffer(content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().padding(bottom = standingOfferClearance())) { content() }
+        StandingOfferOnCover(Modifier.align(Alignment.BottomCenter))
     }
 }
 

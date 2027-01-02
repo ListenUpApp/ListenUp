@@ -4,6 +4,7 @@ import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.api.dto.auth.DeviceInfo
 import com.calypsan.listenup.client.data.connection.lacks
 import com.calypsan.listenup.client.data.connection.unsupportedByServer
+import com.calypsan.listenup.client.test.db.partMarksOnSave
 import com.calypsan.listenup.core.SecureStorage
 import com.calypsan.listenup.core.SecureStorageUnavailableException
 import com.calypsan.listenup.api.dto.RecordPositionRequest
@@ -25,7 +26,6 @@ import com.calypsan.listenup.client.test.fake.InMemorySecureStorage
 import com.calypsan.listenup.client.data.connection.ServerSupportMonitor
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
 import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
-import com.calypsan.listenup.client.data.repository.PartMarksAtFinish
 import com.calypsan.listenup.client.data.repository.SettingsRepositoryImpl
 import com.calypsan.listenup.client.data.sync.domains.OpKind
 import com.calypsan.listenup.client.data.sync.domains.OutboxChannel
@@ -109,7 +109,7 @@ private class DrainRig(
     val positions =
         PlaybackPositionRepositoryImpl(
             dao = db.playbackPositionDao(),
-            partMarks = PartMarksAtFinish(db.readingOrderPartMarkDao(), db.bookDao()),
+            partMarks = partMarksOnSave(db),
             transactionRunner = RoomTransactionRunner(db),
             pendingQueue = queue,
             authSession = FakeAuthSession(userId = "u1"),

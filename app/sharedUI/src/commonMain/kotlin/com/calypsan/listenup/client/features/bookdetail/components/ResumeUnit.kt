@@ -106,7 +106,10 @@ private fun InProgressUnit(
     }
 }
 
-/** "Finished · 12 Feb – 3 Mar 2026"; "Finished · 3 Mar 2026" with no recorded start; plain "Finished" with no date. */
+/**
+ * "Finished · 12 Feb – 3 Mar 2026"; "Finished · 3 Mar 2026" within a day or with no recorded start;
+ * plain "Finished" with no date.
+ */
 @Composable
 private fun FinishedLine(
     span: FinishedSpan?,
@@ -119,7 +122,7 @@ private fun FinishedLine(
                 stringResource(Res.string.book_detail_finished)
             }
 
-            startedAtMs == null -> {
+            startedAtMs == null || formatBookDay(startedAtMs) == formatBookDay(span.finishedAtMs) -> {
                 stringResource(Res.string.book_detail_finished_on, formatBookDay(span.finishedAtMs))
             }
 

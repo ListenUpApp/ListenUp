@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
@@ -29,15 +30,17 @@ import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.core.DurationFormatter
+import kotlin.time.Duration.Companion.milliseconds
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.player_scrubber_a11y
 import listenup.composeapp.generated.resources.player_scrubber_value_a11y
 import org.jetbrains.compose.resources.stringResource
-import kotlin.time.Duration.Companion.milliseconds
 
 private val HandleSize = DpSize(width = ScrubberHandleWidth, height = 44.dp)
 
@@ -57,6 +60,7 @@ internal val ScrubberWaveAmplitude = SemanticsPropertyKey<Float>("ScrubberWaveAm
  *
  * [fraction], [elapsedMs] and [durationMs] are the chapter's (§3.2: everything that moves is chapter-scoped).
  * [timesBeside] puts the times either side of the track on one row instead of under it, for a one-row toolbar.
+ * [between] stands between the times under the track, for what is left of more than the chapter.
  * [trackModifier] decorates the slider alone, not its times (Now Playing's morph measures the track).
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -70,6 +74,7 @@ fun PlaybackSlider(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     timesBeside: Boolean = false,
+    between: String? = null,
     trackModifier: Modifier = Modifier,
 ) {
     var drag by remember { mutableStateOf<Float?>(null) }
@@ -180,13 +185,32 @@ fun PlaybackSlider(
     }
     Column(modifier.fillMaxWidth()) {
         track(Modifier.fillMaxWidth())
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(elapsed, style = timeStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(remaining, style = timeStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        TimesUnderTrack(elapsed = elapsed, between = between, remaining = remaining, timeStyle = timeStyle)
+    }
+}
+
+@Composable
+private fun TimesUnderTrack(
+    elapsed: String,
+    between: String?,
+    remaining: String,
+    timeStyle: TextStyle,
+) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(elapsed, style = timeStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (between != null) {
+            Text(
+                text = between,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+            )
         }
+        Text(remaining, style = timeStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

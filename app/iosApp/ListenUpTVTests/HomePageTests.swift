@@ -228,8 +228,74 @@ struct HomePageTests {
         #expect(card.name == "The Ferryman's Bell")
         #expect(card.line == DurationFormatting.timeLeft(ms: 5_940_000))
         #expect(card.fraction == 0.45)
-        #expect(card.spoken.hasPrefix("The Ferryman's Bell, "))
-        #expect(card.spoken.contains("Low Water and Other Stories"))
+        #expect(card.from == "from Low Water and Other Stories")
+        #expect(card.spoken == [
+            "The Ferryman's Bell", "from Low Water and Other Stories", DurationFormatting.timeLeft(ms: 5_940_000)
+        ].joined(separator: ", "))
+    }
+
+    private func upNext(_ part: BookPart?) -> HomeCard {
+        HomeCard(UpNextCard(
+            orderId: "order", orderName: "Fenwick in Order", number: 2, total: 9, seriesId: "fenwick",
+            bookId: "low-water", title: "Low Water and Other Stories", authorNames: "Odile Fenwick",
+            narratorNames: nil, narratedByAi: false, coverPath: nil, coverHash: nil, isDownloaded: false, part: part
+        ))
+    }
+
+    @Test func aStoryThatComesNextIsItselfAndNotItsBook() {
+        let card = upNext(BookPart(entryId: "alibi", name: "The Heron's Alibi"))
+        #expect(card.name == "The Heron's Alibi")
+        #expect(card.from == "from Low Water and Other Stories")
+        #expect(card.entryId == "alibi")
+        #expect(card.spoken == "The Heron's Alibi, from Low Water and Other Stories, Fenwick in Order")
+        #expect(upNext(nil).name == "Low Water and Other Stories")
+        #expect(upNext(nil).entryId == nil)
+    }
+
+    /// Its book's page can't start it, so it plays wherever it stands.
+    @Test func aPressPlaysAPartInEveryRowAndOpensABookTheyAreNotIn() {
+        let story = upNext(BookPart(entryId: "alibi", name: "The Heron's Alibi"))
+        for row in [HomeRow.Kind.continueListening, .somethingNew, .upNext, .recentlyAdded] {
+            #expect(story.press(in: row) == .playPart("alibi"))
+        }
+        #expect(upNext(nil).press(in: .upNext) == .open)
+        #expect(card("a").press(in: .somethingNew) == .open)
+        #expect(card("a").press(in: .others) == .open)
+        #expect(inProgress(bell).press(in: .continueListening) == .play)
+        var next = card("b")
+        next.isNext = true
+        #expect(next.press(in: .continueListening) == .playWholeBook)
+        #expect(next.press(in: .somethingNew) == .open)
+    }
+
+    /// The book they are in one story of may have the next one too.
+    @Test func theNextStoryOfTheBookInProgressIsStillOffered() {
+        let next = upNext(BookPart(entryId: "alibi", name: "The Heron's Alibi"))
+        let listening = HomeSources.Listening(inProgress: [inProgress(bell)], upNext: [next])
+        #expect(rows(HomePage(sources(listening))) == [.continueListening, .upNext])
+    }
+
+    /// After a finished book, too, and it is offered once though Up Next has it as well.
+    @Test func aStoryFollowsAFinishedBookBesideTheStoryInProgress() {
+        let heron = BookPart(entryId: "alibi", name: "The Heron's Alibi")
+        let next = HomeCard(follows: NextInSeries(
+            bookId: "low-water", title: "Low Water and Other Stories", coverPath: nil, coverHash: nil,
+            narratorNames: nil, narratedByAi: false, seriesName: "Fenwick", sequenceLabel: "2", durationMs: 5_940_000,
+            order: NextInOrder(name: "Fenwick in Order", number: 2), part: heron
+        ))
+        #expect(next.name == "The Heron's Alibi" && next.entryId == "alibi")
+        #expect(next.from == "from Low Water and Other Stories")
+        #expect(next.isNext && !inProgress(bell).isNext)
+        let listening = HomeSources.Listening(inProgress: [inProgress(bell)], next: next, upNext: [upNext(heron)])
+        let page = HomePage(sources(listening))
+        #expect(rows(page) == [.continueListening])
+        #expect(firstRow(page).count == 2)
+    }
+
+    @Test func onlyAPartSaysWhichBookItIsFrom() {
+        #expect(inProgress(nil).from == nil)
+        #expect(HomeRow(.continueListening, .books([inProgress(nil)]))?.hasParts == false)
+        #expect(HomeRow(.continueListening, .books([inProgress(nil), inProgress(bell)]))?.hasParts == true)
     }
 
     @Test func aBookInProgressSaysWhatIsLeftOfTheBook() {
@@ -248,6 +314,7 @@ struct HomePageTests {
 
         let book = inProgress(bell).playing(nil, positionMs: 5_400_000, bookLeftMs: 66_600_000)
         #expect(book.name == "Low Water and Other Stories")
+        #expect(book.from == nil)
         #expect(book.line == String(localized: .playerSheetPlayingLeft(DurationFormatting.abbreviated(ms: 66_600_000))))
     }
 }

@@ -11,13 +11,14 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import com.calypsan.listenup.client.design.components.rememberPullRefreshGate
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.calypsan.listenup.client.design.components.rememberPullRefreshGate
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.util.PlatformBackHandler
 import com.calypsan.listenup.client.features.library.components.BookSelectionScaffold
 import com.calypsan.listenup.client.features.library.components.plusSelectionToolbar
+import com.calypsan.listenup.client.features.readingorder.PartStarterMessages
 import com.calypsan.listenup.client.features.shell.LocalShellLandings
 import com.calypsan.listenup.client.features.shell.ShellLanding
 import com.calypsan.listenup.client.features.shell.components.AppHeaderSlot
@@ -27,6 +28,7 @@ import com.calypsan.listenup.client.presentation.home.HomeStatsUiState
 import com.calypsan.listenup.client.presentation.home.HomeStatsViewModel
 import com.calypsan.listenup.client.presentation.home.HomeUiState
 import com.calypsan.listenup.client.presentation.home.HomeViewModel
+import com.calypsan.listenup.client.presentation.readingorder.PartStarterViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -36,6 +38,7 @@ import org.koin.compose.viewmodel.koinViewModel
  * @param appHeader The shell header slot; the greeting is its leading content.
  * @param onBookClick Opens a book.
  * @param onPlayBook The player's play entry, from the saved position.
+ * @param onPlayWholeBook Plays the book that comes next as the whole book, though they were in a part of it.
  * @param onNavigateToLibrary Opens the Library: Browse the Library, and In Library where the shell has no landings.
  * @param onNavigateToDiscover Opens Discover: the quiet slots' Discover button, and the stats footer's leaderboard link
  *   where the shell has no landings. Inside the shell, In Library and the footer land through [LocalShellLandings].
@@ -51,6 +54,7 @@ import org.koin.compose.viewmodel.koinViewModel
  * @param viewModel HomeViewModel injected via Koin
  * @param multiSelect Multi-select state of this tab (the shell gives each tab its own)
  * @param statsViewModel HomeStatsViewModel injected via Koin
+ * @param partStarter Plays the story that comes next after a book
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -58,6 +62,7 @@ fun HomeScreen(
     appHeader: AppHeaderSlot,
     onBookClick: (String) -> Unit,
     onPlayBook: (String) -> Unit,
+    onPlayWholeBook: (String) -> Unit,
     onNavigateToLibrary: () -> Unit,
     onNavigateToDiscover: () -> Unit,
     onShelfClick: (String) -> Unit,
@@ -71,7 +76,9 @@ fun HomeScreen(
     viewModel: HomeViewModel = koinViewModel(),
     multiSelect: BookMultiSelectViewModel = koinViewModel(),
     statsViewModel: HomeStatsViewModel = koinViewModel(),
+    partStarter: PartStarterViewModel = koinViewModel(),
 ) {
+    PartStarterMessages(partStarter.events)
     val state by viewModel.state.collectAsStateWithLifecycle()
     val stats by statsViewModel.uiState.collectAsStateWithLifecycle()
     val landings = LocalShellLandings.current
@@ -79,6 +86,9 @@ fun HomeScreen(
         HomeActions(
             onOpenBook = onBookClick,
             onPlay = onPlayBook,
+            onPlayWholeBook = onPlayWholeBook,
+            // The way back from a place this loses is offered after it.
+            onPlayPart = { partStarter.play(it, askFirst = false) },
             onOpenLibrary = onNavigateToLibrary,
             onOpenLeaderboard = {
                 landings?.request(ShellLanding.DiscoverLeaderboard) ?: onNavigateToDiscover()

@@ -122,7 +122,7 @@ struct ReadingOrderEditorTextTests {
         #expect(ReadingOrderEditorText.added(2) == "Added 2 books")
         #expect(ReadingOrderEditorText.addButton(0) == "Add")
         #expect(ReadingOrderEditorText.addButton(1) == "Add (1)")
-        #expect(ReadingOrderEditorText.booksHeading(12) == "Books · 12")
+        #expect(ReadingOrderEditorText.booksHeading(12) == "In This Order · 12")
         #expect(ReadingOrderEditorText.newBooks(1, in: "Cosmere") == "1 new book in Cosmere isn't in this order")
         #expect(ReadingOrderEditorText.newBooks(2, in: "Cosmere") == "2 new books in Cosmere aren't in this order")
         #expect(ReadingOrderEditorText.addNewBooks(1) == "Add It")
@@ -206,12 +206,12 @@ struct ReadingOrderEditorObserverTests {
         #expect(!observer.canUndo)
         observer.handle(ReadingOrderEditorEventRemoved(title: "Elantris", undo: elantris))
         observer.handle(ReadingOrderEditorEventRemoved(title: "Warbreaker", undo: warbreaker))
-        #expect(observer.undoTitle == "Warbreaker")
-        observer.undoRemoval()
-        #expect(observer.undoTitle == "Elantris")
-        observer.undoRemoval()
+        #expect(observer.undoLabel == "Undo removing Warbreaker")
+        observer.undo()
+        #expect(observer.undoLabel == "Undo removing Elantris")
+        observer.undo()
         #expect(!observer.canUndo)
-        observer.undoRemoval()
+        observer.undo()
         #expect(edits.calls == [.undo(ObjectIdentifier(warbreaker)), .undo(ObjectIdentifier(elantris))])
     }
 
@@ -220,10 +220,10 @@ struct ReadingOrderEditorObserverTests {
         let observer = Fixture.observer()
         let token = RemovedBookToken()
         observer.handle(ReadingOrderEditorEventRemoved(title: "Elantris", undo: token))
-        observer.undoRemoval()
+        observer.undo()
         #expect(!observer.canUndo)
         observer.handle(ReadingOrderEditorEventRemoved(title: "Elantris", undo: token))
-        #expect(observer.undoTitle == "Elantris")
+        #expect(observer.undoLabel == "Undo removing Elantris")
         // Another copy of it arriving later isn't the book put back.
         observer.apply(Fixture.ready(rows: Fixture.rows + [SeriesOrderFixture.row(
             5, SeriesOrderFixture.elantris, entryId: "other"
@@ -240,7 +240,7 @@ struct ReadingOrderEditorObserverTests {
         ]
         let observer = Fixture.observer(Fixture.ready(rows: without), announce: { spoken.append($0) })
         observer.handle(ReadingOrderEditorEventRemoved(title: "Elantris", undo: RemovedBookToken()))
-        observer.undoRemoval()
+        observer.undo()
         observer.apply(Fixture.ready(rows: without))
         #expect(observer.reveal == nil)
         let returned = [without[0], SeriesOrderFixture.row(2, SeriesOrderFixture.elantris, entryId: "back")]
@@ -408,11 +408,14 @@ struct ReadingOrderEditorObserverTests {
     }
 
     @Test func addingTheBooksClosesTheList() {
-        let observer = Fixture.observer()
+        let edits = RecordedEdits()
+        let observer = Fixture.observer(edits: edits)
         observer.openAddBooks()
         #expect(observer.isAddingBooks)
         observer.handle(ReadingOrderEditorEventBooksAdded(count: 1))
         #expect(!observer.isAddingBooks)
+        // Those that couldn't be added are chosen again, and stay so.
+        #expect(edits.calls.isEmpty)
     }
 
     /// Every book chosen had come into the order some other way meanwhile.

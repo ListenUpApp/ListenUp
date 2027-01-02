@@ -18,8 +18,16 @@ final class SeriesDetailObserver {
     private(set) var books: [BookRow] = []
     private(set) var bookProgress: [String: ListeningProgress] = [:]
     private(set) var finishedBookIds: Set<String> = []
+    /// How far the reader is with each place of a user-made order, by its id; one they haven't started is not there.
+    /// `bookProgress` and `finishedBookIds` are about whole books only.
+    private(set) var entryProgress: [String: EntryProgress] = [:]
     private(set) var finishedCount: Int = 0
     private(set) var resumeTarget: String?
+
+    /// The part of a book whose sheet is open, by its place in the order.
+    private(set) var openedPart: OpenPart?
+    /// Plays the parts, for the page and the sheet.
+    let partStarter: PartStarterObserver
 
     // MARK: - Hierarchy
 
@@ -58,12 +66,12 @@ final class SeriesDetailObserver {
     }
 
     /// The line under Continue when it names the book: its place in the order showing ("Ultimate Read Order ·
-    /// Book 8"), else in its series ("Mistborn Era 1 · Book 3") — which is also where a book outside that order sits.
+    /// 8 of 12"), else in its series ("Mistborn Era 1 · Book 3") — which is also where a book outside that order sits.
     /// Nil on a flat page in a built-in order.
     var continueSubtitle: String? {
         guard continueNamesTheBook, let resume else { return nil }
         if let place = resume.order {
-            return SeriesHierarchyText.continueWhere(seriesName: place.name, sequence: String(place.number))
+            return SeriesHierarchyText.continueWhere(orderName: place.name, number: place.number, total: place.total)
         }
         return SeriesHierarchyText.continueWhere(seriesName: resume.seriesName, sequence: resume.sequence)
     }
@@ -139,6 +147,7 @@ final class SeriesDetailObserver {
     convenience init(
         viewModel: SeriesDetailViewModel,
         playerObserver: PlayerObserver,
+        partStarter: PartStarterObserver? = nil,
         announce: @escaping @MainActor (String) -> Void = VoiceOverAnnouncement.post
     ) {
         self.init(
@@ -146,6 +155,7 @@ final class SeriesDetailObserver {
             events: viewModel.events.asAsyncSequence(),
             ordersMade: viewModel.orderMade.asAsyncSequence(),
             playerObserver: playerObserver,
+            partStarter: partStarter,
             announce: announce
         )
     }
@@ -158,11 +168,14 @@ final class SeriesDetailObserver {
         ordersMade: OrdersMade,
         opener: (any SeriesPageOpening)? = nil,
         playerObserver: PlayerObserver,
+        partStarter: PartStarterObserver? = nil,
         announce: @escaping @MainActor (String) -> Void
     ) where Events.Element == any SeriesDetailEvent, OrdersMade.Element == OrderMade {
         self.viewModel = viewModel
         self.opener = opener ?? viewModel
         self.announce = announce
+        self.partStarter = partStarter
+            ?? PartStarterObserver(viewModel: Dependencies.shared.createPartStarterViewModel())
         bridge.own(viewModel)
         self.playerObserver = playerObserver
         bridge.bind(viewModel.state) { [weak self] in self?.apply($0) }
@@ -182,8 +195,15 @@ final class SeriesDetailObserver {
         }
     }
 
-    /// Start/resume the series at its resume target.
+    func openPart(_ entryId: String) { openedPart = OpenPart(id: entryId) }
+    func closePart() { openedPart = nil }
+
+    /// Start/resume the series at its resume target: a book, or a part of one.
     func continueSeries() {
+        if let part = resume?.partEntryId {
+            partStarter.play(part, of: order.numbered?.books.first { $0.id == part }?.book.title)
+            return
+        }
         guard let resumeTarget else { return }
         playerObserver.play(bookId: resumeTarget)
     }
@@ -271,6 +291,7 @@ final class SeriesDetailObserver {
             books = r.books.map { BookRow($0, sequence: SeriesSequenceFormatting.label($0.series.first?.sequence)) }
             bookProgress = ListeningProgress.byBookId(r.bookProgress)
             finishedBookIds = Set(r.finishedBookIds.map { String(describing: $0) })
+            entryProgress = r.entryProgress.mapValues { EntryProgress($0) }
             finishedCount = Int(r.finishedCount)
             ancestors = r.ancestors.map(SeriesCrumbItem.init)
             childSeries = r.childSeries.map(ChildSeriesCard.init)
@@ -299,6 +320,11 @@ final class SeriesDetailObserver {
             error = e.message
         }
     }
+}
+
+/// The part of a book whose sheet is open.
+struct OpenPart: Identifiable, Equatable {
+    let id: String
 }
 
 /// The two ways to open a series' page: on what the reader follows, or on an order to look at.

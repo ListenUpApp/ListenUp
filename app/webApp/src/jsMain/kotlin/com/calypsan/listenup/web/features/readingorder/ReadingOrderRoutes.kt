@@ -56,6 +56,7 @@ internal fun ReadingOrderEditorRoute(
         onUndone = { undoRequest++ },
         onFinished = { router.navigate(Routes.series(seriesId)) },
     )
+    PartsAddedToasts(session, onActionToast, onUndone = { undoRequest++ })
     val toast by rememberUpdatedState(onToast)
     val deleting = remember(session) { DeletingNow() }
     LaunchedEffect(session) {
@@ -94,6 +95,7 @@ internal fun ReadingOrderEditorRoute(
         seriesId = seriesId,
         state = session.state.collectAsState().value,
         addBooks = session.addBooks.collectAsState().value,
+        partChooser = session.partChooser.collectAsState().value,
         actions = session.actions,
         // Read at the moment of leaving, not as last drawn: an order that has gone takes the page with it before the
         // page has drawn it gone, and there is nothing left to name.
@@ -167,6 +169,38 @@ private fun EditorEvents(
             }
         } finally {
             dismissRemoved()
+        }
+    }
+}
+
+/** "Added Lucky Tom", with an Undo that takes the parts out again and puts a book they replaced back. */
+@Composable
+private fun PartsAddedToasts(
+    session: ReadingOrderEditorSession,
+    onActionToast: ShowActionToast,
+    onUndone: () -> Unit,
+) {
+    val actionToast by rememberUpdatedState(onActionToast)
+    val undone by rememberUpdatedState(onUndone)
+    LaunchedEffect(session) {
+        var dismiss: DismissToast = {}
+        try {
+            session.partsAdded.collect { added ->
+                // Before the new one shows: two with the same words fold into one, with the older one's Undo.
+                dismiss()
+                dismiss =
+                    actionToast(
+                        text = partsAdded(added),
+                        tone = ToastTone.Notice,
+                        action =
+                            ToastAction("Undo", spokenLabel = spokenUndo(added)) {
+                                session.actions.onUndoPartsAdded(added.undo)
+                                undone()
+                            },
+                    )
+            }
+        } finally {
+            dismiss()
         }
     }
 }

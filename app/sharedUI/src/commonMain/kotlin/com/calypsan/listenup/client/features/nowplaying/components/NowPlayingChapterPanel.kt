@@ -41,20 +41,21 @@ import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.design.MinTouchTarget
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.theme.Spacing
-import com.calypsan.listenup.client.features.nowplaying.chapterRowTag
 import com.calypsan.listenup.client.features.nowplaying.chapterLeftToTheMinute
+import com.calypsan.listenup.client.features.nowplaying.chapterRowTag
+import com.calypsan.listenup.client.features.nowplaying.chaptersSummary
 import com.calypsan.listenup.client.presentation.player.ChapterListFollow
 import com.calypsan.listenup.client.presentation.player.ChapterListMove
+import com.calypsan.listenup.client.presentation.player.PlayerChapterRow as ChapterRowState
 import com.calypsan.listenup.client.presentation.player.PlayerProgress
+import com.calypsan.listenup.client.presentation.player.PlayingPartUiState
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.player_chapters
 import listenup.composeapp.generated.resources.player_np_back_to_current
 import org.jetbrains.compose.resources.stringResource
-import kotlin.time.Duration.Companion.milliseconds
-import com.calypsan.listenup.client.presentation.player.PlayerChapterRow as ChapterRowState
-import com.calypsan.listenup.client.features.nowplaying.chaptersSummary
 
 /** The chapter panel's list's test tag. */
 internal const val CHAPTER_PANEL_TAG = "player-chapter-panel"
@@ -83,6 +84,7 @@ private val BackButtonClearance = 16.dp
  * @param progress The playback position, read in the leaves that show it.
  * @param onSeekToChapter Play from the chapter at this zero-based index.
  * @param listState The list's scroll state; hoisted for tests.
+ * @param part What plays of the book. The list holds a part's own chapters, and offers the rest of the book.
  */
 @Composable
 internal fun NowPlayingChapterPanel(
@@ -93,7 +95,10 @@ internal fun NowPlayingChapterPanel(
     onSeekToChapter: (Int) -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
+    part: PlayingPartUiState = PlayingPartUiState.WholeBook,
 ) {
+    val listed = rememberListedChapters(rows, part)
+    val currentPlace = listed.placeOf(currentIndex)
     val haptics = LocalHaptics.current
     val scope = rememberCoroutineScope()
     val isOmnibus = remember(rows) { rows.any { it.book != null } }
@@ -108,16 +113,21 @@ internal fun NowPlayingChapterPanel(
             if (previous == null) {
                 ChapterListMove.Recentre
             } else {
-                ChapterListFollow.onCurrentChanged(previousRowFullyVisible = listState.isItemFullyVisible(previous))
+                ChapterListFollow.onCurrentChanged(
+                    previousRowFullyVisible = listed.placeOf(previous)?.let(listState::isItemFullyVisible) == true,
+                )
             }
         lastCurrent = currentIndex
-        if (move == ChapterListMove.Recentre) listState.centreOn(currentIndex, animate = previous != null)
+        if (move == ChapterListMove.Recentre && currentPlace != null) {
+            listState.centreOn(currentPlace, animate = previous != null)
+        }
     }
-    val showsBack by remember(currentIndex) {
+    val showsBack by remember(currentPlace) {
         derivedStateOf {
             lastCurrent != null &&
+                currentPlace != null &&
                 ChapterListFollow.showsBackToCurrent(
-                    currentRowFullyVisible = listState.isItemFullyVisible(currentIndex),
+                    currentRowFullyVisible = listState.isItemFullyVisible(currentPlace),
                 )
         }
     }
@@ -142,10 +152,17 @@ internal fun NowPlayingChapterPanel(
                     modifier = Modifier.semantics { heading() },
                 )
                 Text(
-                    text = chaptersSummary(rows, bookDurationMs.milliseconds),
+                    text =
+                        chaptersSummary(
+                            rows = listed.rows,
+                            length =
+                                (if (listed.holdsPartAlone) listed.rows.sumOf { it.durationMs } else bookDurationMs)
+                                    .milliseconds,
+                        ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                LeavingNote(listed)
             }
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 LazyColumn(
@@ -155,7 +172,7 @@ internal fun NowPlayingChapterPanel(
                     // The last rows scroll clear of Back to current chapter, which floats over the list's foot.
                     contentPadding = PaddingValues(bottom = backButtonHeight + BackButtonClearance),
                 ) {
-                    items(rows, key = { it.index }, contentType = { "chapter" }) { row ->
+                    items(listed.rows, key = { it.index }, contentType = { "chapter" }) { row ->
                         val isCurrent = row.index == currentIndex
                         PlayerChapterItem(
                             chapter = row,
@@ -167,12 +184,13 @@ internal fun NowPlayingChapterPanel(
                             modifier = Modifier.testTag(chapterRowTag(row.index)),
                         )
                     }
+                    toggleOf(listed)
                 }
                 BackToCurrentChapter(
                     visible = showsBack,
                     onClick = {
                         haptics.press()
-                        scope.launch { listState.centreOn(currentIndex, animate = true) }
+                        currentPlace?.let { scope.launch { listState.centreOn(it, animate = true) } }
                     },
                     modifier =
                         Modifier

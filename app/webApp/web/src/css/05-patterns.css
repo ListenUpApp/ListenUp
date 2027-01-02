@@ -156,7 +156,7 @@
    the page you happen to be scrolled to. `pointer-events:none` on the column with it restored on
    each chip, so the empty space beside a short toast does not eat clicks on the page beneath. */
 .toastwrap {
-  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(24px + var(--player-h, 0px)); z-index: 60;
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(24px + var(--player-h, 0px) + var(--refused-h, 0px)); z-index: 60;
   pointer-events: none; max-width: min(560px, calc(100vw - 32px));
   /* Its own width, not what is left of the half of the window right of centre. */
   width: max-content;
@@ -612,6 +612,15 @@ div.panel-pop {
 @media (min-width: 1024px) { .np-cols { grid-template-columns:380px minmax(0, 1fr); } }
 .np-bookcol { display:flex; flex-direction:column; gap:var(--sp-12); min-width:0; }
 .np-cover { display:block; width:380px; max-width:100%; }
+/* The cover's words are the column's own lines, until the end sets them beside a smaller cover: what comes next then
+   stays in view above the bar. */
+.np-who { display:contents; }
+@media (min-width: 760px) {
+  .np-bookcol.is-over { display:grid; grid-template-columns:128px minmax(0, 1fr); align-items:center; column-gap:var(--sp-16); }
+  .np-bookcol.is-over > * { grid-column:1 / -1; }
+  .np-bookcol.is-over > .np-cover { grid-column:1; width:100%; }
+  .np-bookcol.is-over > .np-who { grid-column:2; display:flex; flex-direction:column; gap:var(--sp-8); min-width:0; }
+}
 .np-page p { margin:0; }
 .np-page .np-series { display:block; font-size:var(--fs-small); font-weight:600; color:var(--ink-2); }
 .np-page .np-sep { color:var(--ink-3); }
@@ -761,6 +770,24 @@ div.panel-pop {
 .np-card-actions .btn { min-height:44px; }
 .np-cardslot { margin-top:var(--sp-8); }
 
+/* A part of a book that a reading order plays: how much of it is left, the whole book's chapters, the way back to it,
+   and whether its book is finished, asked below what comes next. */
+.np-part-left { font-size:var(--fs-small); font-weight:600; color:var(--ink); font-variant-numeric:tabular-nums; }
+.np-scrubber > .np-part-left { grid-column:2; grid-row:2; text-align:center; }
+.np-page .np-part-note { font-size:var(--fs-ui); font-weight:600; color:var(--ink); text-align:center; }
+.np-all-ch { align-self:flex-start; }
+.np-leaves { margin:0; font-size:var(--fs-small); line-height:1.5; color:var(--ink-2); }
+.np-listwrap .np-leaves { padding-inline:var(--sp-12); }
+.np-back-part { align-self:flex-start; max-width:100%; margin-top:var(--sp-8); }
+.np-part-end .btn, .np-back-part { height:auto; padding-block:var(--sp-8); white-space:normal; }
+.np-book-q {
+  display:flex; flex-direction:column; align-items:flex-start; gap:var(--sp-8);
+  margin-top:var(--sp-4); padding-top:var(--sp-12); border-top:1px solid var(--line);
+}
+.np-book-q .btn { min-height:44px; }
+.np-book-q-t { display:flex; align-items:center; gap:var(--sp-8); font-size:var(--fs-ui); font-weight:600; }
+.np-book-q-t svg { flex:none; color:var(--success); }
+
 /* Below 760px: the whole screen, its own transport; from 760px the bar is the transport (C8). */
 .np-mob { display:none; }
 @media (max-width: 759px) {
@@ -771,6 +798,7 @@ div.panel-pop {
     position:absolute; width:1px; height:1px; margin:-1px; padding:0; border:0;
     overflow:hidden; clip-path:inset(50%); white-space:nowrap;
   }
+  .np-back-part { align-self:center; }
   .np-bookcol { align-items:center; text-align:center; gap:var(--sp-8); }
   .np-cover { width:300px; margin-bottom:var(--sp-8); }
   /* The phone's identity is the title, the chapter and who narrates it (Simon, 2026-10-27): the wider page's series and

@@ -185,6 +185,8 @@ struct PlayerObserverTests {
         #expect(ChapterRowModel.summary(of: snapshot.chapterRows, durationMs: 180_000)
             == String(format: String(localized: "player.chapters_count_summary"), 2,
                       DurationFormatting.abbreviated(ms: 180_000)))
+        #expect(ChapterRowModel.summary(of: Array(snapshot.chapterRows.prefix(1)), durationMs: 840_000)
+            == "1 chapter · " + DurationFormatting.abbreviated(ms: 840_000))
     }
 
     @Test("Downloaded, Streaming and downloaded-offline have no status; Offline says Offline")

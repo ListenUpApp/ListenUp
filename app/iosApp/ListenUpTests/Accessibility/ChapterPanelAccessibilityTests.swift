@@ -239,6 +239,33 @@ struct ChapterPanelAccessibilityTests {
         #expect(isCentred(current, in: scroll), "row \(current.frame) list \(scroll.convert(scroll.bounds, to: nil))")
     }
 
+    /// A part's few chapters all fit, so the one that plays is in view from the start and there is nowhere to go back to.
+    @Test(arguments: [36, 37, 39])
+    func aPartWhoseChaptersAllFitOffersNoWayBack(current: Int) async throws {
+        let part = PartValue(name: "The Ferryman", startMs: 36 * 60_000, endMs: 40 * 60_000)
+        let hosted = await hostPlayer(.detached(
+            Self.state(current: current), progress: Self.progress(current: current),
+            part: .playing(part, canComeBack: true)))
+        defer { hosted.close() }
+        try await Task.sleep(for: .seconds(1))
+        await hosted.settle()
+        let row = try #require(hosted.stop(labelled: currentLabel(current)), "\(hosted.tree)")
+        let list = try #require(panelScroll(holding: row, in: hosted), "\(hosted.tree)")
+        let shown = list.convert(list.bounds, to: nil).insetBy(dx: -0.5, dy: -0.5)
+        #expect(shown.contains(row.frame), "row \(row.frame) list \(shown)")
+        #expect(hosted.stop(labelled: backToCurrent) == nil, "\(hosted.tree)")
+    }
+
+    /// The first and the last chapters of a long book can't be centred, but they are in view all the same.
+    @Test(arguments: [0, 1, 67])
+    func anEndOfALongBookOffersNoWayBack(current: Int) async throws {
+        let hosted = await hostPlayer(Self.observer(current: current))
+        defer { hosted.close() }
+        await hosted.settle()
+        #expect(hosted.stop(labelled: currentLabel(current)) != nil, "\(hosted.tree)")
+        #expect(hosted.stop(labelled: backToCurrent) == nil, "\(hosted.tree)")
+    }
+
     // Holding after the reader scrolls away, and the way back, are the shared rule's (`ChapterPanelFollowTests`): the
     // panel's `.scrollPosition(id:)` restores its list after a programmatic UIKit offset change, so a hosted test cannot
     // stand in for a reader's drag. The way back's own button is hosted below, where the list cannot show the whole row.

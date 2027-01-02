@@ -29,6 +29,7 @@ struct ChapterRowModel: Identifiable, Equatable, Sendable {
         let count = rows.count { $0.number != nil }
         let length = DurationFormatting.abbreviated(ms: durationMs)
         guard count > 0 else { return length }
+        if count == 1 { return String(format: String(localized: "player.chapters_count_summary_one"), length) }
         return String(format: String(localized: "player.chapters_count_summary"), count, length)
     }
 }
@@ -382,6 +383,12 @@ final class PlayerObserver {
     /// The shared player's one-shot requests (a PDF, Go to book, Open Inbox, Sign in), held until the
     /// front window's shell claims one — so a second iPad window never acts on the same request.
     let requests = PlayerRequestRouter()
+    /// What is different while it plays a part of the book.
+    let parts: PlayingPartObserver
+    /// Goes on after a finished book, and asks first where that would lose a place.
+    let storyStarter: PartStarterObserver
+    /// The part of the loaded book that plays, if it is not the book itself.
+    var part: PartState { parts.state(of: currentBookId) }
 
     // view-model-owner: nobody. The observer lasts as long as the open profile (`Dependencies.playerObserver`),
     // and the shared `IosProfiles` closes its `PlayerViewModel` with that profile. Both are nil only for a detached
@@ -394,11 +401,11 @@ final class PlayerObserver {
     /// An observer frozen at `state`, bound to nothing: actions do nothing. For hosting Now Playing in tests and review
     /// snapshots without a player or an engine.
     static func detached(
-        _ state: any PlayerUiState, progress: PlayerProgressRow = PlayerProgressRow()
+        _ state: any PlayerUiState, progress: PlayerProgressRow = PlayerProgressRow(), part: PartState = .wholeBook
     ) -> PlayerObserver {
         PlayerObserver(
             snapshot: PlayerSnapshot.from(state), sleepRemainingMs: PlayerSnapshot.sleepRemainingMs(of: state),
-            progress: progress)
+            progress: progress, part: part)
     }
 
     /// Moves a detached observer to `state`, as a new frame from the shared player would: a hosted test's playhead
@@ -409,18 +416,26 @@ final class PlayerObserver {
         self.progress = progress
     }
 
-    private init(snapshot: PlayerSnapshot, sleepRemainingMs: Int64, progress: PlayerProgressRow) {
+    private init(snapshot: PlayerSnapshot, sleepRemainingMs: Int64, progress: PlayerProgressRow, part: PartState) {
         viewModel = nil
         coordinator = nil
+        parts = PlayingPartObserver(showing: part, of: snapshot.currentBookId)
+        storyStarter = PartStarterObserver(commands: .nothing)
         self.snapshot = snapshot
         self.sleepRemainingMs = sleepRemainingMs
         self.progress = progress
     }
     #endif
 
-    init(viewModel: PlayerViewModel, coordinator: PlayerCoordinator) {
+    init(
+        viewModel: PlayerViewModel, coordinator: PlayerCoordinator, answers: PartStarterViewModel,
+        parts: PlayingPartObserver = PlayingPartObserver()
+    ) {
         self.viewModel = viewModel
         self.coordinator = coordinator
+        self.parts = parts
+        storyStarter = PartStarterObserver(answeringWith: answers) { viewModel.playNextBook(askFirst: true) }
+        bridge.bind(viewModel.storyStarts) { [weak self] in self?.storyStarter.apply($0) }
         bridge.bind(viewModel.uiState) { [weak self] state in
             let next = PlayerSnapshot.from(state)
             if self?.snapshot != next { self?.snapshot = next }
@@ -451,10 +466,6 @@ final class PlayerObserver {
     var chapterIndex: Int { snapshot.chapterIndex }
     var chapterNumber: Int? { snapshot.chapterNumber }
     var totalChapters: Int { snapshot.totalChapters }
-    /// "68 chapters · 1 hr, 8 min", above every chapter list.
-    var chaptersSummary: String {
-        ChapterRowModel.summary(of: snapshot.chapterRows, durationMs: snapshot.bookDurationMs)
-    }
     var chapterTitle: String? { snapshot.chapterTitle }
     var chapterDurationMs: Int64 { snapshot.chapterDurationMs }
     var chapterStartMs: Int64 { snapshot.chapterStartMs }
@@ -541,6 +552,8 @@ final class PlayerObserver {
     func play(bookId: String, startAtMs: Int64? = nil) {
         viewModel?.playBook(bookId: BookId(value: bookId), startAtMs: startAtMs)
     }
+    /// Plays the book itself from where it was left, where `play` would go on with the part of it they were in.
+    func playWholeBook(_ bookId: String) { viewModel?.playWholeBook(bookId: BookId(value: bookId)) }
     func togglePlayback() { viewModel?.playPause() }
     /// Pauses what plays or is on its way to; a book at rest stays at rest, where `togglePlayback` would start it.
     func pause() { viewModel?.pause() }
@@ -554,7 +567,9 @@ final class PlayerObserver {
     func skipBackward() { viewModel?.skipBack() }
     func previousChapter() { viewModel?.previousChapter() }
     func nextChapter() { viewModel?.nextChapter() }
-    func selectChapter(index: Int) { viewModel?.seekToChapter(index: Int32(index)) }
+    func selectChapter(index: Int) {
+        if part.part == nil { viewModel?.seekToChapter(index: Int32(index)) } else { parts.goToChapter(index) }
+    }
     func setSpeed(_ speed: Float) { viewModel?.setSpeed(speed: speed) }
     /// One 0.05× step slower or faster, counted in the shared whole hundredths so repeated steps never drift.
     func stepSpeed(_ direction: SpeedStep) { viewModel?.stepSpeed(direction: direction) }
@@ -571,7 +586,13 @@ final class PlayerObserver {
     func openCurrentBookPdf() { viewModel?.openCurrentPdf() }
     func closeBook() { viewModel?.closeBook() }
     /// A state card's button: the shared dispatcher carries it out (Retry, Dismiss, Close Book, Sign In, …).
-    func onCardAction(_ action: PlayerCardModel.Action) { viewModel?.onCardAction(action: action.kotlin) }
+    func onCardAction(_ action: PlayerCardModel.Action) {
+        if action == .playNextBook, case .finished(let finished) = card?.kind {
+            storyStarter.playNext(of: finished.next?.part?.bookTitle)
+        } else {
+            viewModel?.onCardAction(action: action.kotlin)
+        }
+    }
     /// The finished card's rating, in half stars (2...10).
     func rate(halfStars: Int) { viewModel?.rate(halfStars: Int32(halfStars)) }
     /// Go to the loaded book's detail; the shared player emits the navigation.

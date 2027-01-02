@@ -56,6 +56,7 @@ private class LogoutFixture {
         playerSession: PlayerSession? = null,
         sendHeldFinish: suspend () -> Unit = {},
         stopPlayback: suspend () -> Unit = {},
+        settleSaves: suspend () -> Unit = {},
     ): LogoutUseCase =
         LogoutUseCase(
             authRepository = authRepository,
@@ -70,6 +71,7 @@ private class LogoutFixture {
             playerSession = playerSession,
             sendHeldFinish = sendHeldFinish,
             stopPlayback = stopPlayback,
+            settleSaves = settleSaves,
         )
 }
 
@@ -236,6 +238,29 @@ class LogoutUseCaseTest :
 
                     hasTokens shouldBe false
                     verifySuspend { fixture.userRepository.clearUsers() }
+                }
+            }
+
+            test("$name settles the player's last saves once it has stopped, and before the library is emptied") {
+                runTest {
+                    val fixture = createFixture()
+                    fixture.engine.loadedBookId.value = BookId("b1")
+                    val steps = mutableListOf<String>()
+                    everySuspend {
+                        fixture.libraryResetHelper.clearLibraryData(discardPendingOperations = true)
+                    } calls { steps += "emptied" }
+                    val useCase =
+                        fixture.build(
+                            settleSaves = {
+                                fixture.engine.loadedBookId.value
+                                    .shouldBeNull()
+                                steps += "settled"
+                            },
+                        )
+
+                    signOut(useCase)
+
+                    steps shouldBe ["settled", "emptied"]
                 }
             }
         }

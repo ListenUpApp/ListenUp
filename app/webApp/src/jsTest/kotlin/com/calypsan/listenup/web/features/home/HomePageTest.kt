@@ -3,6 +3,8 @@ package com.calypsan.listenup.web.features.home
 import com.calypsan.listenup.api.error.UnexpectedClientError
 import com.calypsan.listenup.web.features.library.testBookSelection
 import com.calypsan.listenup.client.domain.GenreShare
+import com.calypsan.listenup.client.domain.model.BookPart
+import com.calypsan.listenup.client.domain.model.BookPartInProgress
 import com.calypsan.listenup.client.domain.model.ContinueListeningItem
 import com.calypsan.listenup.client.presentation.home.HomeConnectivity
 import com.calypsan.listenup.client.presentation.home.HomeSlot
@@ -148,6 +150,32 @@ class HomePageTest :
             (card.querySelector(".progress") as HTMLElement).getAttribute("aria-hidden") shouldBe "true"
         }
 
+        test("a book left in a story is that story's card: its name, where it is from, and its own bar and time left") {
+            val story = BookPartInProgress(BookPart("bell", "The Ferryman's Bell"), percent = 45, remainingMs = 5_940_000L)
+            var opened: String? = null
+            val host =
+                homePage(
+                    readyHome(continueListening = [continuing("low-water", "Low Water", part = story)]),
+                    actions = homeActions(onOpenBook = { opened = it }),
+                )
+            val card = host.querySelector(".home-card") as HTMLElement
+
+            card.textOf(".home-card-t") shouldBe "The Ferryman's Bell"
+            card.textOf(".home-card-a") shouldBe "from Low Water"
+            card.textOf(".home-card-sub") shouldBe "1h 39m left"
+            card.getAttribute("aria-label") shouldBe "The Ferryman's Bell, from Low Water, 45% listened, 1h 39m left"
+            (card.querySelector(".progress-fill") as HTMLElement).style.transform shouldBe "scaleX(0.45)"
+            card.click()
+            opened shouldBe "low-water"
+        }
+
+        test("a story called the same as its book is a part of the book") {
+            val story = BookPartInProgress(BookPart("title", "Low Water"), percent = 45, remainingMs = 5_940_000L)
+            val host = homePage(readyHome(continueListening = [continuing("low-water", "Low Water", part = story)]))
+
+            host.textOf(".home-card-a") shouldBe "Part of the book"
+        }
+
         test("the book in the player bar is the first card") {
             val host =
                 homePage(readyHome(continueListening = [continuing("loaded", "The Loaded Book"), continuing("b1", "Babel")]))
@@ -194,6 +222,28 @@ class HomePageTest :
             next.querySelector(".home-card-a")?.textContent shouldBe "Ultimate Read Order"
             next.querySelector(".progress") shouldBe null
             babel.getAttribute("aria-label").orEmpty() shouldStartWith "Babel"
+        }
+
+        test("a story that is up next goes by its own name, and says the book it is from") {
+            fun card(name: String): HTMLElement {
+                val next =
+                    upNextCard(
+                        title = "Winter Tales",
+                        orderName = "By lamplight",
+                        number = 1,
+                        part = BookPart("ferry", name),
+                    )
+                return homePage(readyHome(upNext = [next])).querySelector(".home-card") as HTMLElement
+            }
+            val ferry = card("The Ferry")
+            ferry.getAttribute("aria-label") shouldBe "Up next in By lamplight: The Ferry, from Winter Tales, 1 of 12"
+            ferry.querySelector(".home-up-next")?.textContent shouldBe "Up next · 1 of 12"
+            ferry.querySelector(".home-card-t")?.textContent shouldBe "The Ferry"
+            ferry.querySelector(".home-card-a")?.textContent shouldBe "from Winter Tales"
+
+            val namesake = card("winter tales")
+            namesake.querySelector(".home-card-a")?.textContent shouldBe "Part of the book"
+            namesake.getAttribute("aria-label") shouldBe "Up next in By lamplight: winter tales, Part of the book, 1 of 12"
         }
 
         test("Up next alone still draws Continue listening") {

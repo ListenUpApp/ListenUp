@@ -29,7 +29,6 @@ internal object HistoryWords {
     const val ALL_FOR_THIS_BOOK = "All listening for this book"
     const val HELD = "This book is waiting for an admin's review, so it can't be played."
     const val REMOVED_BOOK = "A book no longer in your library"
-    const val UNDO = "Undo"
     private const val IMPORTED = "Imported"
 
     /** "47m", "1h 16m", "2h", or "14s" under a minute. */
@@ -75,7 +74,7 @@ internal object HistoryWords {
     /** "Ch 12 · 4:02", "Part One · 4:02" in a chapter without a number, or "2:14:05" where the book has no chapter. */
     fun place(place: HistoryPlace): String {
         val position = DurationFormatter.playbackClock(place.inChapterMs.milliseconds)
-        val chapter = place.chapterNumber?.let { "Ch $it" } ?: place.chapterTitle
+        val chapter = place.chapterNumber?.let { "Ch\u00A0$it" } ?: place.chapterTitle
         return listOfNotNull(chapter, position).joinToString(" · ")
     }
 

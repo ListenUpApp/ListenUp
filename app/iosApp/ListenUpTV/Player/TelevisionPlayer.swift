@@ -7,7 +7,12 @@ import ListenupContract
 final class TelevisionPlayer {
     /// Whether the player's page is open. The book plays on without it.
     var isOpen = false {
-        didSet { if oldValue, !isOpen { parts.leaveEnding() } }
+        didSet {
+            guard oldValue, !isOpen else { return }
+            parts.leaveEnding()
+            storyStarter.dismissQuestion()
+            observer.storyStarter.dismissQuestion()
+        }
     }
     /// Whether they asked to sign in again from the player.
     var isSigningIn = false
@@ -16,6 +21,8 @@ final class TelevisionPlayer {
     var part: PartState { heard.bookId == observer.currentBookId ? heard.state : .wholeBook }
 
     let observer: PlayerObserver
+    /// Goes on after a part, and asks first where that would lose a place.
+    let storyStarter: PartStarterObserver
     private let coordinator: PlayerCoordinator
     private let parts: PlayingPartViewModel
     private let bridge = FlowBridge()
@@ -66,6 +73,8 @@ final class TelevisionPlayer {
         guard let player = open else { return }
         open = nil
         player.isOpen = false
+        player.storyStarter.release()
+        player.observer.storyStarter.release()
         player.bridge.release()
         await player.coordinator.close()
     }
@@ -82,10 +91,18 @@ final class TelevisionPlayer {
             preferences: shared.getPlaybackPreferences(),
             bandwidthCoordinator: shared.getPlaybackBandwidthCoordinator()
         )
-        observer = PlayerObserver(viewModel: shared.getPlayerViewModel(), coordinator: coordinator)
-        parts = shared.getPlayingPartViewModel()
+        observer = PlayerObserver(
+            viewModel: shared.getPlayerViewModel(), coordinator: coordinator,
+            answers: shared.getPartStarterViewModel()
+        )
+        let parts = shared.getPlayingPartViewModel()
+        self.parts = parts
+        storyStarter = PartStarterObserver(answeringWith: shared.getPartStarterViewModel()) {
+            parts.playNext(askFirst: true)
+        }
         bridge.own(parts)
         bridge.bind(parts.uiState) { [weak self] in self?.heard = PartState.read($0) }
+        bridge.bind(parts.storyStarts) { [weak self] in self?.storyStarter.apply($0) }
     }
 
     // MARK: - Playing
@@ -99,6 +116,12 @@ final class TelevisionPlayer {
                 Task { @MainActor in self?.isOpen = true }
             }
         }
+    }
+
+    /// Plays the book itself, also when they were in a part of it, and opens the player.
+    func playWholeBook(_ bookId: String) {
+        observer.playWholeBook(bookId)
+        isOpen = true
     }
 
     func play(_ bookId: String, from startMs: Int64) {
@@ -124,7 +147,9 @@ final class TelevisionPlayer {
     }
 
     func returnToPart() { parts.returnToPart() }
-    func playNextPart() { parts.playNext() }
+    func playNextPart() {
+        if case .ended(let ended) = part { storyStarter.playNext(of: ended.next?.book.title) }
+    }
     func keepPlayingTheBook() { parts.keepPlayingTheBook() }
     func listenAgainToPart() { parts.listenAgain() }
     func markBookFinished() { parts.markBookFinished() }

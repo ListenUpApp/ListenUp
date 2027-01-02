@@ -8,6 +8,8 @@ struct PartValue: Equatable {
     let startMs: Int64
     let endMs: Int64
 
+    var lengthMs: Int64 { endMs - startMs }
+
     func leftMs(at positionMs: Int64) -> Int64 { endMs - min(max(positionMs, startMs), endMs) }
 
     func holds(_ placeMs: Int64) -> Bool { placeMs >= startMs && placeMs < endMs }
@@ -45,6 +47,56 @@ struct PartEndedValue: Equatable {
     let book: PartsBook
     /// Whether the sleep timer was up there too.
     let isTimerUp: Bool
+    /// When they heard it this time, or nil when that isn't known.
+    var listened: PartListenedValue?
+
+    /// What there is to do, the most likely first. What concerns the book stays at its place, so that taking it back
+    /// needs no other button.
+    var actions: [PartEndedAction] {
+        let withTheBook: PartEndedAction? = switch book {
+        case .keepPlaying: .keepPlaying
+        case .markFinished: .markBookFinished
+        case .markedFinished: .undoBookFinished
+        case .over: nil
+        }
+        return [next == nil ? nil : .playNext, withTheBook, next == nil ? .listenAgain : nil].compactMap(\.self)
+    }
+
+    /// What else there is to know: that the order is over, that every part was heard, that the timer was up.
+    /// With `bookTitle` they name the book.
+    func notes(bookTitle: String? = nil) -> [String] {
+        let heardEvery = bookTitle.map { String(localized: .partHeardEveryNamed($0)) }
+            ?? String(localized: "part.heard_every")
+        let markedFinished = bookTitle.map { String(localized: .partBookMarkedFinishedNamed($0)) }
+            ?? String(localized: "part.book_marked_finished")
+        return [
+            next == nil ? completedOrder.map { String(localized: .partLastInOrder($0)) } : nil,
+            book == .markFinished ? heardEvery : nil,
+            book == .markedFinished ? markedFinished : nil,
+            isTimerUp ? String(localized: "part.timer_stopped") : nil
+        ].compactMap(\.self)
+    }
+}
+
+/// When a listener began a part, and when they heard the last of it.
+struct PartListenedValue: Equatable {
+    let startedAt: Date
+    let finishedAt: Date
+}
+
+/// Something to do at the end of a part.
+enum PartEndedAction: Equatable {
+    case playNext, keepPlaying, markBookFinished, undoBookFinished, listenAgain
+
+    var title: String {
+        switch self {
+        case .playNext: String(localized: "part.play_next").titleStyled
+        case .keepPlaying: String(localized: "part.keep_playing").titleStyled
+        case .markBookFinished: String(localized: "part.mark_book_finished").titleStyled
+        case .undoBookFinished: String(localized: "part.undo").titleStyled
+        case .listenAgain: PlayerCardModel.Action.listenAgain.title
+        }
+    }
 }
 
 struct PartLeftValue: Equatable {
@@ -99,7 +151,17 @@ private extension PartEndedValue {
     init(_ ended: PartEnded) {
         self.init(
             part: PartValue(ended.part), next: ended.next.map { AfterPart($0) }, completedOrder: ended.completedOrder,
-            book: PartsBook(ended.book), isTimerUp: ended.isTimerUp
+            book: PartsBook(ended.book), isTimerUp: ended.isTimerUp,
+            listened: ended.listened.map { PartListenedValue($0) }
+        )
+    }
+}
+
+private extension PartListenedValue {
+    init(_ listened: PartListened) {
+        self.init(
+            startedAt: Date(timeIntervalSince1970: TimeInterval(listened.startedAtMs) / 1000),
+            finishedAt: Date(timeIntervalSince1970: TimeInterval(listened.finishedAtMs) / 1000)
         )
     }
 }

@@ -286,6 +286,7 @@ struct ChapterEditorTests {
     @Test func theHeaderLeavesOutACountOfNothing() {
         #expect(ChapterEditorSubtitle.text(bookTitle: "The Long Orbit", chapterCount: 11)
             == "The Long Orbit · 11 chapters")
+        #expect(ChapterEditorSubtitle.text(bookTitle: "The Long Orbit", chapterCount: 1) == "The Long Orbit · 1 chapter")
         #expect(ChapterEditorSubtitle.text(bookTitle: "The Long Orbit", chapterCount: 0) == "The Long Orbit")
     }
 

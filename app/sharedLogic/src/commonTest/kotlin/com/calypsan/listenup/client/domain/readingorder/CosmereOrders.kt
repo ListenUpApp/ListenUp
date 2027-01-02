@@ -79,7 +79,8 @@ internal fun resolver(
     orders: List<ReadingOrder> = [],
     choices: Map<SeriesId, ReadingOrderChoice> = emptyMap(),
     memberships: List<SeriesBookRef> = MEMBERSHIPS,
-) = ReadingOrderResolver(cosmereHierarchy(memberships), ReadingOrders(orders, choices))
+    readable: Set<BookId> = emptySet(),
+) = ReadingOrderResolver(cosmereHierarchy(memberships), ReadingOrders(orders, choices, readable))
 
 internal fun cosmereHierarchy(memberships: List<SeriesBookRef> = MEMBERSHIPS): SeriesHierarchy {
     fun series(

@@ -77,6 +77,7 @@ class ContinueButtonSequenceTest {
                                 ),
                         ),
                     onPlayBook = {},
+                    onPlayPart = {},
                 )
             }
         }

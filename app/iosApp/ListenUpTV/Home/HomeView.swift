@@ -9,6 +9,7 @@ struct HomeView: View {
     @State private var observer = HomeObserver(
         home: KoinHelper.shared.getHomeViewModel(), discover: KoinHelper.shared.getDiscoverViewModel()
     )
+    @State private var partStarter = PartStarterObserver(viewModel: KoinHelper.shared.getPartStarterViewModel())
     /// The card in focus, by row: one book may be in several.
     @FocusState private var focused: Spot?
     /// Whether something else of the page has it: the words over an empty page, or a button under them.
@@ -30,6 +31,8 @@ struct HomeView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background { WashView(colour: wash.colour).ignoresSafeArea() }
             .task(id: focused) { await wash.follow(book(at: focused)) }
+            .onChange(of: partStarter.startCount) { TelevisionPlayer.current.isOpen = true }
+            .asksBeforeLosingPlace(partStarter)
             .onChange(of: loaded, initial: true) { _, card in observer.follow(loaded: card) }
             .onChange(of: page) { before, page in
                 ScreenRest.shared.covers = page.covers
@@ -148,7 +151,8 @@ struct HomeView: View {
                             let spot = Spot(row: row.kind, id: card.id)
                             HomeCardView(
                                 card: card, size: row.kind.coverSize,
-                                showsWords: row.kind.isLarge || focused == spot
+                                showsWords: row.kind.isLarge || focused == spot, isBesideParts: row.hasParts,
+                                playPart: card.entryId.map { part in { play(part, of: card.book) } }
                             ) { open(card, in: row.kind) }
                             .focused($focused, equals: spot)
                         }
@@ -165,14 +169,16 @@ struct HomeView: View {
         .focusSection()
     }
 
-    /// What they are in the middle of plays. Of anything else they see first what it is.
     private func open(_ card: HomeCard, in row: HomeRow.Kind) {
-        if row == .continueListening {
-            TelevisionPlayer.current.play(card.book.id)
-        } else {
-            places.open(.book(card.book.id))
+        switch card.press(in: row) {
+        case .playPart(let part): play(part, of: card.book)
+        case .playWholeBook: TelevisionPlayer.current.playWholeBook(card.book.id)
+        case .play: TelevisionPlayer.current.play(card.book.id)
+        case .open: places.open(.book(card.book.id))
         }
     }
+
+    private func play(_ part: String, of book: BookRow) { partStarter.play(part, of: book.title) }
 
     private func first(of row: HomeRow) -> Spot? {
         switch row.content {

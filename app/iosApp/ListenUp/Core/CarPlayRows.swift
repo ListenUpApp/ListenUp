@@ -10,7 +10,7 @@ struct CarPlayRow: Equatable, Identifiable {
     /// Book id — what selecting the row hands to `PlayerObserver.play(bookId:)`.
     let id: String
     let title: String
-    /// The secondary line: author and remaining time, whichever of them exist.
+    /// The secondary line: author (or the book a story is from) and remaining time, whichever of them exist.
     let detailText: String
     let isPlayable: Bool
     /// Local cover-image file path, `nil` when no cover is cached — the row renders text-only.
@@ -38,7 +38,7 @@ enum CarPlayRows {
                 CarPlayRow(
                     id: item.id,
                     title: item.title,
-                    detailText: detailText(author: item.author, timeLeft: item.timeLeft),
+                    detailText: detailText(byline: item.byline, timeLeft: item.timeLeft),
                     isPlayable: true,
                     coverPath: item.coverPath
                 )
@@ -66,8 +66,8 @@ enum CarPlayRows {
 
     /// Joins the parts of a row's secondary line, skipping whichever are absent so a missing
     /// author or an unknown remaining time never leaves a dangling separator.
-    static func detailText(author: String, timeLeft: String) -> String {
-        [author, timeLeft]
+    static func detailText(byline: String, timeLeft: String) -> String {
+        [byline, timeLeft]
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
             .joined(separator: " • ")

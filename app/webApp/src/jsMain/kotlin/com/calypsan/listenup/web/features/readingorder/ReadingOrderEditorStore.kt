@@ -2,6 +2,10 @@ package com.calypsan.listenup.web.features.readingorder
 
 import androidx.lifecycle.ViewModelStore
 import com.calypsan.listenup.client.presentation.readingorder.AddBooksUiState
+import com.calypsan.listenup.client.presentation.readingorder.PartChooserEvent
+import com.calypsan.listenup.client.presentation.readingorder.PartChooserUiState
+import com.calypsan.listenup.client.presentation.readingorder.PartsAdded
+import com.calypsan.listenup.client.presentation.readingorder.PartsAddedToken
 import com.calypsan.listenup.client.presentation.readingorder.ReadingOrderEditorEvent
 import com.calypsan.listenup.client.presentation.readingorder.ReadingOrderEditorUiState
 import com.calypsan.listenup.client.presentation.readingorder.ReadingOrderEditorViewModel
@@ -17,8 +21,12 @@ class ReadingOrderEditorSession(
     val state: StateFlow<ReadingOrderEditorUiState>,
     /** The books that can be added. Collect it only while they are on screen: it works only then. */
     val addBooks: StateFlow<AddBooksUiState>,
+    /** The chapter chooser, which makes a part of a book. Collect it only while the editor is on screen. */
+    val partChooser: StateFlow<PartChooserUiState>,
     /** What to say, and the Undo after a removal. One collector. */
     val events: Flow<ReadingOrderEditorEvent>,
+    /** Parts that were added: what to say, and the Undo for it. One collector. */
+    val partsAdded: Flow<PartsAdded>,
     val actions: ReadingOrderEditorActions,
     override val close: () -> Unit,
 ) : RouteSession
@@ -49,6 +57,11 @@ class ReadingOrderEditorActions(
     val onUndoRemove: (RemovedBookToken) -> Unit,
     val onBookQuery: (query: String) -> Unit,
     val onToggleBook: (bookId: String) -> Unit,
+    /** Add the whole of a book, instead of the parts chosen of it. */
+    val onChooseWholeBook: (bookId: String) -> Unit,
+    /** Open, use and close the chapter chooser. */
+    val onPartChooser: (PartChooserEvent) -> Unit,
+    val onUndoPartsAdded: (PartsAddedToken) -> Unit,
     /** The list of books went away without adding: forget its search and what was chosen. */
     val onClearBooks: () -> Unit,
     val onAddBooks: () -> Unit,
@@ -71,7 +84,9 @@ fun graphReadingOrderEditor(koin: Koin): OpenReadingOrderEditor =
         ReadingOrderEditorSession(
             state = viewModel.state,
             addBooks = viewModel.addBooks,
+            partChooser = viewModel.partChooser,
             events = viewModel.events,
+            partsAdded = viewModel.partsAdded,
             actions =
                 ReadingOrderEditorActions(
                     onCommitName = viewModel::commitName,
@@ -91,6 +106,9 @@ fun graphReadingOrderEditor(koin: Koin): OpenReadingOrderEditor =
                     onUndoRemove = viewModel::undoRemove,
                     onBookQuery = viewModel::changeBookQuery,
                     onToggleBook = viewModel::toggleBook,
+                    onChooseWholeBook = viewModel::chooseWholeBook,
+                    onPartChooser = viewModel::onPartChooserEvent,
+                    onUndoPartsAdded = viewModel::undoPartsAdded,
                     onClearBooks = viewModel::clearBookPicker,
                     onAddBooks = viewModel::addSelectedBooks,
                     onOpenDelete = viewModel::openDelete,

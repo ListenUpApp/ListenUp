@@ -47,6 +47,22 @@ class PlayerSessionNativePartTest :
             }
         }
 
+        test("signing out while a part plays leaves neither it nor its book loaded for the next person") {
+            nativePartSpec {
+                play(first)
+                swiftTakes(1)
+                engine.onPhase(1, EnginePhase.PLAYING)
+                engine.onPosition(1, 50_000)
+                test.runCurrent()
+
+                rig.session.signOut()
+                test.runCurrent()
+
+                rig.session.state.value shouldBe PlayerSessionState.NothingLoaded
+                rig.session.playingPart.value shouldBe null
+            }
+        }
+
         test("the book itself, asked for while a part of it plays, isn't taken for that part before Swift has it") {
             nativePartSpec {
                 play(first)

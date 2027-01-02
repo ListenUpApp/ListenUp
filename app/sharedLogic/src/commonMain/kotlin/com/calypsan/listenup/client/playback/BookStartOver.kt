@@ -43,7 +43,12 @@ internal class PlayerStartOver(
         val hasMoved = standing?.let { session.wayBack.moveBackTo(it.copy(positionMs = 0L, part = null)) } == true
         val written = progressTracker.places.startOver(bookId, keepsPlaying = hasMoved, write = write)
         if (standing != null && !hasMoved) {
-            session.wayBack.returnTo(bookId, isPlaying = standing.isPlaying, playedAs = null)
+            session.wayBack.returnTo(
+                bookId = bookId,
+                isPlaying = standing.isPlaying,
+                playedAs = null,
+                isAsPlaced = false,
+            )
         }
         return written.await()
     }

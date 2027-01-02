@@ -24,19 +24,12 @@ struct ReaderListeningPane: View {
                 Spacer().frame(height: 20)
                 // Bylines are links that leave the reader; the pane keeps to what is playing.
                 NowPlayingTitleBlock(observer: observer, onViewContributor: { _ in }, form: .oneLine)
+                PartReturnButton(observer: observer)
                 Spacer().frame(height: 18)
                 ChapterScrubberSection(observer: observer)
                     .disabled(isShowingProblem)
                 Spacer().frame(height: 14)
-                if let card = observer.card {
-                    PlayerStateCardView(
-                        card: card,
-                        onAction: { observer.onCardAction($0) },
-                        onRate: { observer.rate(halfStars: $0) }
-                    )
-                } else {
-                    PlayerTransportControls(observer: observer)
-                }
+                PlayerMainControls(observer: observer)
                 Spacer().frame(height: 12)
                 PlayerSecondaryControls(observer: observer, showsChaptersControl: false, onShowChapters: {})
             }

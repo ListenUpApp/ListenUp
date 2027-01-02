@@ -99,6 +99,9 @@ internal class ReadingOrderPartsImpl(
             .distinctUntilChanged()
     }
 
+    override fun observeDividableBooks(): Flow<Set<BookId>> =
+        chapterDao.observeBooksWithSeveralChapters().map { it.toSet() }.distinctUntilChanged()
+
     override suspend fun addParts(
         id: ReadingOrderId,
         parts: List<ReadingOrderPart>,
@@ -251,17 +254,7 @@ internal class ReadingOrderPartsImpl(
             val before = stored?.takeIf { it.deletedAt == null }.toMark()
             val after = change(StoredPart(part, before))
             val now = currentEpochMilliseconds()
-            val row =
-                ReadingOrderPartMarkEntity(
-                    id = markId,
-                    entryId = part.id,
-                    finishedAt = after.finishedAtMs,
-                    countsFrom = after.countsFromMs,
-                    revision = stored?.revision ?: 0,
-                    createdAt = stored?.createdAt ?: now,
-                    updatedAt = now,
-                    deletedAt = null,
-                )
+            val row = stored.saying(mark = after, id = markId, entryId = part.id, now = now)
             markDao.upsert(row)
             queue(
                 channel = OutboxChannels.ReadingOrderPartMarks,
@@ -406,3 +399,20 @@ internal fun ReadingOrderPartEntity.toEntry(bookDurationMs: Long? = null) =
         hasLostChapters = chaptersLost,
         isOutOfReach = chaptersLost && bookDurationMs != null && firstStartMs >= bookDurationMs,
     )
+
+/** The row [id], this one if there is any, once the reader says [mark] of the part [entryId]. */
+internal fun ReadingOrderPartMarkEntity?.saying(
+    mark: PartMark,
+    id: String,
+    entryId: String,
+    now: Long,
+) = ReadingOrderPartMarkEntity(
+    id = id,
+    entryId = entryId,
+    finishedAt = mark.finishedAtMs,
+    countsFrom = mark.countsFromMs,
+    revision = this?.revision ?: 0,
+    createdAt = this?.createdAt ?: now,
+    updatedAt = now,
+    deletedAt = null,
+)

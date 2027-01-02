@@ -36,13 +36,13 @@ import listenup.composeapp.generated.resources.match_list_many
 import listenup.composeapp.generated.resources.match_list_two
 import listenup.composeapp.generated.resources.match_moods
 import listenup.composeapp.generated.resources.match_reason_different_chapter_count
+import listenup.composeapp.generated.resources.match_reason_different_chapter_count_one
 import listenup.composeapp.generated.resources.match_reason_different_edition
 import listenup.composeapp.generated.resources.match_reason_different_narrators
 import listenup.composeapp.generated.resources.match_reason_different_store
 import listenup.composeapp.generated.resources.match_reason_length_unknown
 import listenup.composeapp.generated.resources.match_reason_length_within
 import listenup.composeapp.generated.resources.match_reason_longer
-import listenup.composeapp.generated.resources.match_reason_same_chapter_count
 import listenup.composeapp.generated.resources.match_reason_same_length
 import listenup.composeapp.generated.resources.match_reason_same_narrator
 import listenup.composeapp.generated.resources.match_reason_shorter
@@ -228,11 +228,15 @@ internal fun MatchReason.displayText(): String =
         }
 
         is MatchReason.SameChapterCount -> {
-            stringResource(Res.string.match_reason_same_chapter_count, count)
+            chapterCountText(count)
         }
 
         is MatchReason.DifferentChapterCount -> {
-            stringResource(Res.string.match_reason_different_chapter_count, theirs)
+            if (theirs == 1) {
+                stringResource(Res.string.match_reason_different_chapter_count_one)
+            } else {
+                stringResource(Res.string.match_reason_different_chapter_count, theirs)
+            }
         }
 
         is MatchReason.DifferentStore -> {

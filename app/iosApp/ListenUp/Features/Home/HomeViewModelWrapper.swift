@@ -212,8 +212,11 @@ struct ArrivalCount: Equatable {
 /// a `Loading` item (sync in-flight) maps to a skeleton card (`isLoading == true`).
 struct ContinueItem: Identifiable, Equatable {
     let id: String
+    /// What it goes by: the story they are in, or the book.
     let title: String
     let author: String
+    /// "from Low Water": the book a story is from, or nil for a book.
+    let from: String?
     let coverPath: String?
     let coverHash: String?
     let progress: Double
@@ -233,6 +236,9 @@ struct ContinueItem: Identifiable, Equatable {
     let isLoading: Bool
     /// Out of reach and not downloaded: the card dims and reads "Needs a connection" (the shared rule).
     var needsConnection = false
+
+    /// Under the title: the book a story is from, or who wrote the book.
+    var byline: String { from ?? author }
 
     /// "Read by …" or "Narrated by AI".
     var narratorLine: String? { NarratorLine.text(names: narrators, narratedByAi: narratedByAi) }
@@ -274,6 +280,7 @@ struct ContinueItem: Identifiable, Equatable {
         progress: Double,
         progressPercent: Int,
         timeLeft: String,
+        from: String? = nil,
         remainingMs: Int64 = 0,
         totalMs: Int64 = 0,
         narrators: String? = nil,
@@ -285,6 +292,7 @@ struct ContinueItem: Identifiable, Equatable {
         self.id = id
         self.title = title
         self.author = author
+        self.from = from
         self.coverPath = coverPath
         self.coverHash = coverHash
         self.progress = progress
@@ -302,14 +310,15 @@ struct ContinueItem: Identifiable, Equatable {
     init(book: ContinueListeningBook) {
         self.init(
             id: book.bookId,
-            title: book.title,
+            title: book.shownTitle,
             author: book.authorNames,
             coverPath: book.coverPath,
             coverHash: book.coverHash,
-            progress: Double(book.progress),
-            progressPercent: Int(book.progressPercent),
-            timeLeft: book.timeRemainingFormatted,
-            remainingMs: book.timeRemainingMs,
+            progress: Double(book.shownProgress),
+            progressPercent: Int(book.shownPercent),
+            timeLeft: book.shownTimeLeft,
+            from: book.note.flatMap { PartLine.from($0) },
+            remainingMs: book.shownRemainingMs,
             totalMs: book.totalDurationMs,
             narrators: book.narratorNames,
             narratedByAi: book.narratedByAi,
@@ -322,7 +331,7 @@ struct ContinueItem: Identifiable, Equatable {
 
 // MARK: - Up Next item
 
-/// One Up Next card: the next book in a reading order you follow.
+/// One Up Next card: the next book in a reading order you follow, or the next part of one, say a story of a collection.
 struct UpNextItem: Identifiable, Equatable {
     /// The order: each has one card, and it keeps its place when its next book changes.
     let id: String
@@ -332,11 +341,17 @@ struct UpNextItem: Identifiable, Equatable {
     /// The series page that shows the order.
     let seriesId: String
     let bookId: String
+    /// A part goes by its own name.
     let title: String
+    /// Nil for a whole book.
+    let part: PartToPlay?
     let coverPath: String?
     let coverHash: String?
     /// Out of reach and not downloaded, by the rule a book in progress follows.
     let needsConnection: Bool
+
+    /// "from Low Water and Other Stories": the book a part is from. Nil for a book.
+    var from: String? { part.map { PartLine.from(part: title, book: $0.bookTitle) } }
 
     init(from card: UpNextCard, connectivity: HomeConnectivity) {
         let rules = ExportedKotlinPackages.com.calypsan.listenup.client.presentation.home.self
@@ -346,7 +361,8 @@ struct UpNextItem: Identifiable, Equatable {
         self.total = Int(card.total)
         self.seriesId = card.seriesId
         self.bookId = card.bookId
-        self.title = card.title
+        self.title = card.part?.name ?? card.title
+        self.part = card.part.map { PartToPlay(entryId: $0.entryId, bookTitle: card.title) }
         self.coverPath = card.coverPath
         self.coverHash = card.coverHash
         self.needsConnection = rules.needsConnection(card, connectivity: connectivity)

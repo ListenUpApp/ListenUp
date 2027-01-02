@@ -54,23 +54,44 @@ struct RestWords: Equatable {
     let bookId: String
     let title: String
     let author: String
-    /// "Chapter 12 · 6h 41m left", or what the book is about to do.
-    let place: String
+    let place: Place
+
+    /// "Chapter 12 · 6h 41m left", or what the book is about to do. In two, because a long chapter gives way to the time.
+    struct Place: Hashable {
+        let before: String?
+        let left: String
+
+        init(chapter: String?, left: String, isListening: Bool, isLastMinute: Bool) {
+            if !isListening {
+                before = String(localized: "player.mini_paused")
+                self.left = left
+            } else if isLastMinute {
+                before = nil
+                self.left = String(localized: "tv.sleep_pausing_soon")
+            } else {
+                before = chapter
+                self.left = left
+            }
+        }
+    }
 
     init(_ player: TelevisionPlayer) {
         let observer = player.observer
         bookId = observer.currentBookId ?? ""
         title = player.part.part?.name ?? observer.bookTitle
         author = observer.authorName
-        let left = PlayerWords.left(player)
-        if !TelevisionPlayer.isListening {
-            place = [String(localized: "player.mini_paused"), left].joined(separator: " · ")
-        } else if PlayerWords.isLastMinute(observer) {
-            place = String(localized: "tv.sleep_pausing_soon")
-        } else {
-            place = [PlayerWords.chapter(observer), left].compactMap(\.self).joined(separator: " · ")
-        }
+        place = Place(
+            chapter: PlayerWords.chapter(observer),
+            left: player.part.part?.timeLeft(at: observer.displayBookPositionMs) ?? PlayerWords.left(player),
+            isListening: TelevisionPlayer.isListening,
+            isLastMinute: PlayerWords.isLastMinute(observer)
+        )
     }
+}
+
+extension PartValue {
+    /// "1 hr, 39 min left", in the words of a book: on a resting screen nothing else says how long anything is.
+    func timeLeft(at positionMs: Int64) -> String { DurationFormatting.timeLeft(ms: leftMs(at: positionMs)) }
 }
 
 /// What a resting screen shows, one picture at a time, and the dark between two. The next is made in that dark, so that

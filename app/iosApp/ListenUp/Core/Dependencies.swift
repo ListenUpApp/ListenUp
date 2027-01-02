@@ -79,6 +79,7 @@ final class Dependencies: Sendable {
     // MARK: - Library services
 
     var homeRepository: HomeRepository { resolve { KoinHelper.shared.getHomeRepository() } }
+    var recentBooks: any RecentBooks { resolve { KoinHelper.shared.getRecentBooks() } }
     var imageStorage: ImageStorage { resolve { KoinHelper.shared.getImageStorage() } }
     var imageRepository: ImageRepository { resolve { KoinHelper.shared.getImageRepository() } }
     var userProfileRepository: UserProfileRepository { resolve { KoinHelper.shared.getUserProfileRepository() } }
@@ -110,7 +111,13 @@ final class Dependencies: Sendable {
     /// `PlayerViewModel`.
     var playerObserver: PlayerObserver {
         if let observer = observerSlot.observer { return observer }
-        let observer = PlayerObserver(viewModel: KoinHelper.shared.getPlayerViewModel(), coordinator: playerCoordinator)
+        let observer = PlayerObserver(
+            viewModel: KoinHelper.shared.getPlayerViewModel(), coordinator: playerCoordinator,
+            answers: createPartStarterViewModel(),
+            parts: PlayingPartObserver(
+                viewModel: KoinHelper.shared.getPlayingPartViewModel(), answers: createPartStarterViewModel()
+            )
+        )
         observerSlot.observer = observer
         return observer
     }
@@ -118,6 +125,8 @@ final class Dependencies: Sendable {
     /// Saves the listener's place, ends the player and forgets every object of the open profile. The next read of
     /// anything here resolves from whichever profile is open then.
     func closeProfile() async {
+        observerSlot.observer?.parts.release()
+        observerSlot.observer?.storyStarter.release()
         await playerSlot.coordinator?.close()
         observerSlot.observer = nil
         playerSlot.coordinator = nil
@@ -165,6 +174,12 @@ final class Dependencies: Sendable {
         KoinHelper.shared.getBookListeningViewModel(bookId: bookId)
     }
     func createSeriesDetailViewModel() -> SeriesDetailViewModel { KoinHelper.shared.getSeriesDetailViewModel() }
+    /// Plays a part of a book from a reading order.
+    func createPartStarterViewModel() -> PartStarterViewModel { KoinHelper.shared.getPartStarterViewModel() }
+    /// The sheet of exactly this part of a book. Parametrized, so a fresh instance per place in an order.
+    func createPartSheetViewModel(entryId: String) -> PartSheetViewModel {
+        KoinHelper.shared.getPartSheetViewModel(entryId: entryId)
+    }
     func createSeriesEditViewModel() -> SeriesEditViewModel { KoinHelper.shared.getSeriesEditViewModel() }
     /// The editor of exactly this reading order. Parametrized, so a fresh instance per order.
     func createReadingOrderEditorViewModel(orderId: String) -> ReadingOrderEditorViewModel {

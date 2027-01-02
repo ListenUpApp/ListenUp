@@ -15,6 +15,7 @@ import com.calypsan.listenup.client.domain.repository.BookRatingRepository
 import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.ContributorRepository
 import com.calypsan.listenup.client.domain.repository.DocumentRepository
+import com.calypsan.listenup.client.domain.repository.ListeningHistoryRepository
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.domain.repository.PlaybackPreferences
 import com.calypsan.listenup.client.domain.repository.Reachability
@@ -22,6 +23,8 @@ import com.calypsan.listenup.client.domain.repository.ServerReachability
 import com.calypsan.listenup.client.domain.repository.UserPreferencesRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.domain.usecase.series.ObserveNextInSeriesUseCase
+import com.calypsan.listenup.client.playback.PartsOnRecord
+import com.calypsan.listenup.client.playback.PlaceJump
 import com.calypsan.listenup.client.playback.PlayerEngine
 import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.playback.PlayerSession
@@ -29,8 +32,12 @@ import com.calypsan.listenup.client.playback.PlayerSessionState
 import com.calypsan.listenup.client.playback.SleepTimerMode
 import com.calypsan.listenup.client.playback.SleepTimerState
 import com.calypsan.listenup.client.playback.SpeedStep
+import com.calypsan.listenup.client.playback.playWholeBook
 import com.calypsan.listenup.client.presentation.WhileSubscribedForUi
+import com.calypsan.listenup.client.presentation.readingorder.PartStarter
+import com.calypsan.listenup.client.presentation.readingorder.PartStarterEvent
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.error.ErrorBus
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -55,7 +62,7 @@ import kotlinx.coroutines.launch
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @Suppress("TooManyFunctions", "LongParameterList") // one function per user intent; one input per source
-class PlayerViewModel(
+class PlayerViewModel internal constructor(
     private val session: PlayerSession,
     engine: PlayerEngine,
     private val bookRepository: BookRepository,
@@ -71,8 +78,26 @@ class PlayerViewModel(
     serverReachability: ServerReachability,
     playbackPreferences: PlaybackPreferences,
     private val sheetState: PlayerSheetState,
+    partsOnRecord: PartsOnRecord,
+    placeJump: PlaceJump,
+    history: ListeningHistoryRepository,
     private val errorBus: ErrorBus,
 ) : ViewModel() {
+    private val storyStarter =
+        PartStarter(
+            partsOnRecord = partsOnRecord,
+            placeJump = placeJump,
+            history = history,
+            errorBus = errorBus,
+            scope = viewModelScope,
+        )
+
+    /**
+     * What came of [playNextBook] going on with a part of a book, as [PartStarterEvent] says: offer its way back, or ask.
+     * One collector, for as long as this view model.
+     */
+    val storyStarts: Flow<PartStarterEvent> get() = storyStarter.events
+
     private val eventChannel = Channel<PlayerEvent>(Channel.BUFFERED)
 
     /** One-shot navigation for the platform. */
@@ -310,6 +335,14 @@ class PlayerViewModel(
         session.playBook(bookId, startAtMs)
     }
 
+    /**
+     * Play [bookId] as the whole book, from where it was left, though that was in a part of it: the next book that a
+     * screen names, where [playBook] would go on with the part, or start one that has ended over.
+     */
+    fun playWholeBook(bookId: BookId) {
+        session.playWholeBook(bookId)
+    }
+
     /** Toggle play and pause. */
     fun playPause() {
         session.playPause()
@@ -364,7 +397,7 @@ class PlayerViewModel(
 
             PlayerCardAction.ListenAgain -> listenAgain()
 
-            PlayerCardAction.PlayNextBook -> playNextBook()
+            PlayerCardAction.PlayNextBook -> playNextBook(askFirst = false)
 
             PlayerCardAction.KeepListening -> cancelSleepTimer()
         }
@@ -474,10 +507,21 @@ class PlayerViewModel(
         session.playBook(BookId(loaded.book.id), null)
     }
 
-    /** Play the next book in the series. */
-    fun playNextBook() {
+    /**
+     * Play what comes next in the series or the reading order: the part of a book when that is what the order goes on
+     * to, else the book itself. A part starts as every other does: its way back is in [storyStarts], and with [askFirst]
+     * one that would lose a place in its book only asks there. The answer is to call this again without it.
+     *
+     * A whole book needs neither: it goes on from where it was left, so its place stays.
+     */
+    fun playNextBook(askFirst: Boolean) {
         val next = (uiState.value as? PlayerUiState.Loaded)?.finished?.nextBook ?: return
-        session.playBook(BookId(next.bookId), null)
+        val part = next.part
+        if (part == null) {
+            session.playWholeBook(BookId(next.bookId))
+        } else {
+            storyStarter.play(ReadingOrderEntryId(part.entryId), askFirst)
+        }
     }
 
     /** Rate the finished book in half stars (2..10). A failure goes to the error bus. */

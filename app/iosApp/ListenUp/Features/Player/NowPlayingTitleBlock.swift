@@ -95,12 +95,13 @@ struct NowPlayingTitleBlock: View {
     /// The iPhone's block: three centred lines, the title the screen's heading.
     private var phoneBlock: some View {
         VStack(alignment: .center, spacing: 6) {
-            Text(observer.bookTitle)
+            Text(observer.shownTitle)
                 .font(.title2.bold())
                 .foregroundStyle(.primary)
                 .multilineTextAlignment(.center)
-                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 2)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                 .accessibilityAddTraits(.isHeader)
+            partNote.multilineTextAlignment(.center)
             Text(Self.phoneChapterLine(
                 number: observer.chapterNumber,
                 title: observer.chapterTitle ?? "",
@@ -122,6 +123,17 @@ struct NowPlayingTitleBlock: View {
         }
         .frame(maxWidth: .infinity, alignment: .center)
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// The book a part is from, under its name.
+    @ViewBuilder
+    private var partNote: some View {
+        if let note = observer.partNote {
+            Text(note)
+                .font(.subheadline)
+                .foregroundStyle(Color.luOnWashSecondary)
+                .lineLimit(form == .oneLine ? 1 : (dynamicTypeSize.isAccessibilitySize ? nil : 2))
+        }
     }
 
     /// The mic and "Narrated by", then each narrator a link; more than three fold to a menu of them. One centred flow:
@@ -170,11 +182,12 @@ struct NowPlayingTitleBlock: View {
             if showsSeries, !isOneLine, let series = observer.series.first {
                 seriesLink(series)
             }
-            Text(observer.bookTitle)
+            Text(observer.shownTitle)
                 .font(.title2.bold())
                 .foregroundStyle(.primary)
-                .lineLimit(isOneLine ? 1 : (isLarge ? 3 : 2))
+                .lineLimit(isOneLine ? 1 : (isLarge ? nil : 2))
                 .accessibilityAddTraits(.isHeader)
+            partNote
 
             if !isOneLine {
                 byline(lead: nil, observer.authors)

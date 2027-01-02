@@ -11,13 +11,16 @@ import androidx.test.core.app.ApplicationProvider
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.automotive.BrowseTree
+import com.calypsan.listenup.client.automotive.OpenContinueListening
 import com.calypsan.listenup.client.domain.model.AuthState
+import com.calypsan.listenup.client.domain.model.ContinueListeningBook
 import com.calypsan.listenup.client.domain.playback.PlaybackTimeline
 import com.calypsan.listenup.client.domain.playback.TimelineFileInput
 import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
+import com.calypsan.listenup.client.domain.repository.RecentBooks
 import com.calypsan.listenup.client.domain.repository.SearchRepository
 import com.calypsan.listenup.client.localization.SystemStringsHolder
 import com.calypsan.listenup.client.testing.testFailedStartReasons
@@ -37,8 +40,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -130,7 +135,16 @@ internal class ServiceRig(
             refusalNotifier = refusalNotifier,
             goesOnAfterFailure = { false },
         )
-    private val partEnd = PartEnd(this, timeline = { timeline.value }, wakeAt = { _, _, _ -> {} }, publish = {})
+    private val partEnd =
+        PartEnd(
+            transport = this,
+            timeline = { timeline.value },
+            wakeAt = { _, _, _ -> {} },
+            publish = {},
+            movedAtRest = { part, ms ->
+                tracker.onSeek(part.bookId, ms, speed = 1f, durationMs = part.bookDurationMs)
+            },
+        )
     private val wrapper =
         ChapterWindowPlayer(
             player = player,
@@ -305,6 +319,7 @@ internal class ServiceRig(
                     failedStartReasons = testFailedStartReasons(),
                 ),
             carSignIn = DecisionRig(AuthState.Initializing).carSignIn,
+            openContinueListening = OpenContinueListening(unfollowedRecentBooks, scope),
             serviceScope = scope,
             transport = this,
             parts = tracker.parts,
@@ -362,4 +377,10 @@ private fun PlaybackUpdate.told(bookId: BookId): String =
         is PlaybackUpdate.SettlePartsQuestion,
         is PlaybackUpdate.PutBack,
         -> toString()
+    }
+
+/** For a session that no car opens Continue Listening of. */
+internal val unfollowedRecentBooks =
+    object : RecentBooks {
+        override fun observe(limit: Int): Flow<List<ContinueListeningBook>> = emptyFlow()
     }

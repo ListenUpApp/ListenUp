@@ -46,8 +46,10 @@ struct SeriesOrderAccessibilityTests {
         let hosted = await host(Fixture.ready(
             order: Fixture.following(),
             resume: Fixture.resume(at: 3),
-            progress: [BookId(value: "hoa"): Fixture.progress(percent: 42)],
-            finished: [BookId(value: "el")]
+            entryProgress: [
+                "entry-1": EntryProgressUiFinished.shared,
+                "entry-3": EntryProgressUiInProgress(percent: 42, fraction: 0.42, remainingMs: 3_600_000)
+            ]
         ))
         defer { hosted.close() }
         #expect(hosted.stop(labelled: "1, Elantris, Elantris, Finished") != nil, "\(hosted.tree)")

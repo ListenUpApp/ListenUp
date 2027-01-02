@@ -17,6 +17,8 @@ final class ReadingOrderEditorObserver {
     private(set) var isOnline = true
     /// Whether the connected server takes books added, moved and removed.
     private(set) var booksEditing = OptionAvailability.available
+    /// Whether it takes parts of books.
+    private(set) var partsEditing = OptionAvailability.available
     private(set) var deletion: ReadingOrderDeletion?
     /// The list of books to add is open.
     private(set) var isAddingBooks = false
@@ -31,8 +33,8 @@ final class ReadingOrderEditorObserver {
     private var dropWait: Task<Void, Never>?
     /// Whether a row is being dragged, which only the list knows.
     @ObservationIgnored var isDragging: () -> Bool = { false }
-    /// The removals that can still be undone, newest last.
-    private var removals: [Removal] = []
+    /// The changes that can still be undone, newest last.
+    private var undoable: [Change] = []
     /// The title of a book being put back, until its row is here to show.
     private var returningTitle: String?
     /// Done was pressed, and the name is on its way to being saved or refused.
@@ -41,9 +43,15 @@ final class ReadingOrderEditorObserver {
     private(set) var orderName = ""
     private var deleteNews = DeleteNews.none
 
-    var canUndo: Bool { !removals.isEmpty }
-    /// The book Undo would put back.
-    var undoTitle: String? { removals.last?.title }
+    var canUndo: Bool { !undoable.isEmpty }
+    /// What Undo takes back: "Undo removing Elantris".
+    var undoLabel: String? {
+        switch undoable.last {
+        case .removal(let title, _): ReadingOrderEditorText.undoRemoving(title)
+        case .addition(let undoWords, _): undoWords
+        case nil: nil
+        }
+    }
     /// Delete was pressed, and the question waits to hear who follows the order: an open dialog keeps the sentence it
     /// opened with.
     var isCountingFollowers: Bool { deletion?.step == .counting }
@@ -54,15 +62,20 @@ final class ReadingOrderEditorObserver {
     var canAddBooks: Bool { !isCountingFollowers && !isDeleting }
     /// Whether the books can be moved and removed.
     var canEditBooks: Bool { booksEditing.isAvailable && !isDeleting }
+    /// Whether a part of a book can be added, and one in the order changed.
+    var canEditParts: Bool { canEditBooks && partsEditing.isAvailable }
 
     /// The reader's own delete, said once: whichever comes first of the order going and the event saying so. The sheet
     /// closes on the one and may never hear the other.
     private enum DeleteNews { case none, awaited, told }
 
-    private struct Removal {
-        let title: String
-        let token: RemovedBookToken
+    private enum Change {
+        case removal(title: String, token: RemovedBookToken)
+        case addition(undoWords: String, token: PartsAddedToken)
     }
+
+    /// The chooser of a part's chapters, over the order or the list of books to add.
+    let partChooser: PartChooserObserver
 
     private let editing: any ReadingOrderEditing
     private let announce: @MainActor (String) -> Void
@@ -80,6 +93,8 @@ final class ReadingOrderEditorObserver {
             announce: VoiceOverAnnouncement.post
         )
         bridge.own(viewModel)
+        bridge.bind(viewModel.partChooser) { [weak self] in self?.partChooser.apply($0) }
+        bridge.bind(viewModel.partsAdded) { [weak self] in self?.handle($0) }
     }
 
     /// Over flows of the caller's own, so a test can send what the ViewModel does and see what it is asked.
@@ -90,6 +105,7 @@ final class ReadingOrderEditorObserver {
         Books.Element == any AddBooksUiState {
         self.editing = editing
         self.announce = announce
+        partChooser = PartChooserObserver(editing: editing, announce: announce)
         bindBooks = { bridge, show in bridge.bind(books(), to: show) }
         bridge.bind(states) { [weak self] in self?.apply($0) }
         bridge.bind(events) { [weak self] in self?.handle($0) }
@@ -151,11 +167,18 @@ final class ReadingOrderEditorObserver {
     func moveToBottom(_ id: String) { editing.moveToBottom(entryId: id) }
     func remove(_ id: String) { editing.removeEntry(entryId: id) }
 
-    /// Puts the last removed book back where it was. The list goes to it once it is there.
-    func undoRemoval() {
-        guard let removal = removals.popLast() else { return }
-        returningTitle = removal.title
-        editing.undoRemove(token: removal.token)
+    /// Takes back the last change: a removed book goes back where it was, and the list to it once it is there. Parts
+    /// that were added go, with the books added together with them.
+    func undo() {
+        switch undoable.popLast() {
+        case .removal(let title, let token):
+            returningTitle = title
+            editing.undoRemove(token: token)
+        case .addition(_, let token):
+            editing.undoPartsAdded(token: token)
+        case nil:
+            break
+        }
     }
 
     // MARK: - Adding books
@@ -166,16 +189,26 @@ final class ReadingOrderEditorObserver {
         bindBooks(booksBridge) { [weak self] in self?.booksToAdd = AddBooksList($0) }
     }
 
-    /// The list closed, with books added or without. What it showed stays until it has slid away.
+    /// The reader left the list without adding, which forgets the choice.
     func closeAddBooks() {
         guard isAddingBooks else { return }
-        isAddingBooks = false
-        booksBridge.cancelAll()
+        hideAddBooks()
         editing.clearBookPicker()
+    }
+
+    /// The list goes, and what it showed stays until it has slid away. The choice is the shared code's: books that
+    /// couldn't be added are chosen again.
+    private func hideAddBooks() {
+        guard isAddingBooks else { return }
+        isAddingBooks = false
+        partChooser.close()
+        booksBridge.cancelAll()
     }
 
     func searchBooks(_ query: String) { editing.changeBookQuery(query: query) }
     func toggleBook(_ id: String) { editing.toggleBook(bookId: id) }
+    /// The whole book again, instead of the parts chosen of it.
+    func chooseWholeBook(_ id: String) { editing.chooseWholeBook(bookId: id) }
     func addSelectedBooks() { editing.addSelectedBooks() }
 
     // MARK: - Deleting
@@ -212,11 +245,12 @@ final class ReadingOrderEditorObserver {
         seriesName = ready.seriesName
         hasSubSeries = ready.hasSubSeries
         let before = latestRows
-        latestRows = ready.rows.map(ReadingOrderRow.init)
+        latestRows = ready.rows.map { ReadingOrderRow($0, offersPart: ready.offersPartOf(row: $0)) }
         showLatestRows()
         showReturned(since: before)
         isOnline = ready.isOnline
         booksEditing = OptionAvailability(ready.editing)
+        partsEditing = OptionAvailability(ready.partsSupport)
         let (wasDeleting, wasCounting) = (isDeleting, isCountingFollowers)
         deletion = ready.deletion.map { ReadingOrderDeletion($0, orderName: savedName) }
         if isCountingFollowers, !wasCounting { announce(String(localized: "common.accessibility_loading")) }
@@ -273,6 +307,16 @@ final class ReadingOrderEditorObserver {
         reveal = ReadingOrderReveal(place: place, count: (reveal?.count ?? 0) + 1)
     }
 
+    /// Parts are in the order, from the chooser or the list of books; or an Undo of them couldn't be saved.
+    func handle(_ added: PartsAdded) {
+        hideAddBooks()
+        let (names, bookCount) = (Array(added.names), Int(added.bookCount))
+        undoable.append(.addition(
+            undoWords: ReadingOrderEditorText.undoAdding(partNames: names, bookCount: bookCount), token: added.undo
+        ))
+        announce(PartChooserText.added(partNames: names, bookCount: bookCount))
+    }
+
     func handle(_ event: any ReadingOrderEditorEvent) {
         switch event.sealedType() {
         case .moved(let movedType):
@@ -282,10 +326,10 @@ final class ReadingOrderEditorObserver {
             let removed = removedType.value
             // Or it is an Undo that couldn't be saved, and the book isn't coming.
             returningTitle = nil
-            removals.append(Removal(title: removed.title, token: removed.undo))
+            undoable.append(.removal(title: removed.title, token: removed.undo))
             announce(ReadingOrderEditorText.removed(removed.title))
         case .booksAdded(let addedType):
-            closeAddBooks()
+            hideAddBooks()
             let count = Int(addedType.value.count)
             if count > 0 { announce(ReadingOrderEditorText.added(count)) }
         case .deleted(let deletedType):

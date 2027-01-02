@@ -55,11 +55,12 @@ extension WidgetContent {
 
 extension NowListeningBook {
     static func fixture(
-        id: String = "b1", coverPath: String? = nil, coverHash: String? = "h1", timeLeftMs: Int64 = 20_160_000
+        id: String = "b1", coverPath: String? = nil, coverHash: String? = "h1", timeLeftMs: Int64 = 20_160_000,
+        partName: String? = nil
     ) -> NowListeningBook {
         NowListeningBook(
             bookId: id, title: "The Long Orbit", authorNames: "Mara Ellison", coverPath: coverPath,
-            coverHash: coverHash, progress: 0.5, timeLeftMs: timeLeftMs
+            coverHash: coverHash, progress: 0.5, timeLeftMs: timeLeftMs, partName: partName
         )
     }
 }

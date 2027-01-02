@@ -3,6 +3,8 @@ package com.calypsan.listenup.web.features.home
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.client.domain.DayBucket
 import com.calypsan.listenup.client.domain.GenreShare
+import com.calypsan.listenup.client.domain.model.BookPart
+import com.calypsan.listenup.client.domain.model.BookPartInProgress
 import com.calypsan.listenup.client.domain.model.ContinueListeningBook
 import com.calypsan.listenup.client.domain.model.ContinueListeningItem
 import com.calypsan.listenup.client.domain.model.NextInOrder
@@ -30,6 +32,7 @@ internal fun continuing(
     progress: Float = 0.5f,
     totalHours: Long = 10,
     narrators: String? = null,
+    part: BookPartInProgress? = null,
 ): ContinueListeningItem.Ready =
     ContinueListeningItem.Ready(
         bookId = id,
@@ -45,6 +48,7 @@ internal fun continuing(
                 narratorNames = narrators,
                 lastPlayedAtMs = 1_704_067_200_000L,
                 isDownloaded = false,
+                part = part,
             ),
     )
 
@@ -85,6 +89,7 @@ internal fun upNextCard(
     orderName: String = "Ultimate Read Order",
     number: Int = 8,
     total: Int = 12,
+    part: BookPart? = null,
 ): UpNextCard =
     UpNextCard(
         orderId = "order-$bookId",
@@ -99,6 +104,7 @@ internal fun upNextCard(
         coverPath = null,
         coverHash = null,
         isDownloaded = false,
+        part = part,
     )
 
 /** A shelf with enough shape for Home to render a card for it. */
@@ -185,6 +191,21 @@ internal fun nextBook(
         order = order,
     )
 
+/** The next in a reading order is a story of a collection: "The Ferry", from "Winter Tales", 6h 17m of it. */
+internal fun nextStory(name: String = "The Ferry"): NextInSeries =
+    NextInSeries(
+        bookId = "winter",
+        title = "Winter Tales",
+        coverPath = null,
+        coverHash = null,
+        narratorNames = "Ada Finch",
+        seriesName = "Tales of the Year",
+        sequenceLabel = "1",
+        durationMs = 22_620_000L,
+        order = NextInOrder("Winter, in order", number = 5),
+        part = BookPart("ferry", name),
+    )
+
 /** The just-finished kind: "The Way of Kings", 45h 30m, finished an hour before [BOARD_NOW]. */
 internal fun finishedSlot(
     next: NextInSeries? = nextBook(),
@@ -223,7 +244,8 @@ internal fun welcomeSlot(covers: Int = 4): HomeSlot.NewListener =
 @Suppress("LongParameterList")
 internal fun homeActions(
     onOpenBook: (String) -> Unit = {},
-    onPlay: (String) -> Unit = {},
+    onPlayWholeBook: (String) -> Unit = {},
+    onPlayPart: (String) -> Unit = {},
     onOpenLibrary: () -> Unit = {},
     onOpenDiscover: () -> Unit = {},
     onOpenShelf: (String) -> Unit = {},
@@ -242,7 +264,8 @@ internal fun homeActions(
 ): HomeActions =
     HomeActions(
         onOpenBook = onOpenBook,
-        onPlay = onPlay,
+        onPlayWholeBook = onPlayWholeBook,
+        onPlayPart = onPlayPart,
         onOpenLibrary = onOpenLibrary,
         onOpenDiscover = onOpenDiscover,
         onOpenShelf = onOpenShelf,

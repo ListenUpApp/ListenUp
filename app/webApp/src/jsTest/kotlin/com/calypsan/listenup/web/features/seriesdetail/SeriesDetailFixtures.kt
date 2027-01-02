@@ -1,6 +1,7 @@
 package com.calypsan.listenup.web.features.seriesdetail
 
 import androidx.compose.runtime.Composable
+import com.calypsan.listenup.client.presentation.seriesdetail.OrderedBookRow
 import com.calypsan.listenup.domain.BookProgress
 import com.calypsan.listenup.client.domain.model.BookContributor
 import com.calypsan.listenup.client.domain.model.BookListItem
@@ -25,6 +26,8 @@ internal fun testSeriesDetailPage(
     onOpenLibrary: () -> Unit = {},
     onOpenBook: (String) -> Unit = {},
     onPlayBook: (String) -> Unit = {},
+    onPlayPart: (String) -> Unit = {},
+    onOpenPart: (OrderedBookRow) -> Unit = {},
     onEdit: () -> Unit = {},
     onOpenSeries: (String) -> Unit = {},
     onToggleSection: (String) -> Unit = {},
@@ -44,6 +47,8 @@ internal fun testSeriesDetailPage(
         onOpenLibrary = onOpenLibrary,
         onOpenBook = onOpenBook,
         onPlayBook = onPlayBook,
+        onPlayPart = onPlayPart,
+        onOpenPart = onOpenPart,
         onEdit = onEdit,
         onOpenSeries = onOpenSeries,
         onToggleSection = onToggleSection,

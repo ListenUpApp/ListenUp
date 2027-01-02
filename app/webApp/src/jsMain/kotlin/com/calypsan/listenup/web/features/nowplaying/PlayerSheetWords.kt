@@ -98,7 +98,11 @@ internal object PlayerSheetWords {
     ): String {
         val count = rows.count { it.number != null }
         val length = DurationFormatter.hoursMinutes(bookDurationMs.milliseconds)
-        return if (count == 0) length else "$count chapters · $length"
+        return when (count) {
+            0 -> length
+            1 -> "1 chapter · $length"
+            else -> "$count chapters · $length"
+        }
     }
 
     /**

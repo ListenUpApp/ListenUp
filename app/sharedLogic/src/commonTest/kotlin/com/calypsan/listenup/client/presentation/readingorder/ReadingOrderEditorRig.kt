@@ -5,13 +5,18 @@ import com.calypsan.listenup.api.dto.auth.Permission
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.BookListItem
+import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.domain.model.ReadingOrder
 import com.calypsan.listenup.client.domain.model.ReadingOrders
+import com.calypsan.listenup.client.domain.model.Series
 import com.calypsan.listenup.client.domain.repository.ReadingOrderRepository
 import com.calypsan.listenup.client.presentation.seriesdetail.cosmereRepository
+import com.calypsan.listenup.client.presentation.seriesdetail.cosmereSeries
 import com.calypsan.listenup.client.presentation.seriesdetail.library
 import com.calypsan.listenup.client.presentation.seriesdetail.order
 import com.calypsan.listenup.client.presentation.seriesdetail.reader
+import com.calypsan.listenup.client.test.fake.FakeAddableBookSearch
+import com.calypsan.listenup.client.test.fake.FakeBookRepository
 import com.calypsan.listenup.client.test.fake.FakeFeatureAvailabilities
 import com.calypsan.listenup.client.test.fake.FakeNetworkMonitor
 import com.calypsan.listenup.client.test.fake.FakePermissionsRepository
@@ -127,6 +132,9 @@ internal fun TestScope.openEditor(
     isAdmin: Boolean = false,
     cosmere: List<BookListItem> = library,
     held: Set<String> = emptySet(),
+    guests: List<BookListItem> = [],
+    chapters: Map<String, List<Chapter>> = emptyMap(),
+    series: List<Series> = cosmereSeries,
 ): OpenEditor {
     val orders = FakeReadingOrderRepository(MutableStateFlow(readingOrders))
     val writes = HeldUpOrders(orders)
@@ -139,7 +147,9 @@ internal fun TestScope.openEditor(
         ReadingOrderEditorViewModel(
             orderId = "ultimate",
             readingOrderRepository = writes,
-            seriesRepository = cosmereRepository(books, held),
+            bookRepository = FakeBookRepository(cosmere + guests, chapters),
+            addableBooks = FakeAddableBookSearch(cosmere + guests, chapters),
+            seriesRepository = cosmereRepository(books, held, series),
             userRepository = FakeUserRepository().apply { currentUser.value = reader(readerId, isAdmin) },
             permissionsRepository = access,
             networkMonitor = network,

@@ -22,12 +22,16 @@ import androidx.compose.ui.test.pressKey
 import com.calypsan.listenup.client.domain.model.BookPart
 import com.calypsan.listenup.client.domain.model.BookPartInProgress
 import com.calypsan.listenup.client.features.devicesignin.RoomTheme
+import com.calypsan.listenup.client.features.home.finishedSlot
 import com.calypsan.listenup.client.features.home.homeReady
 import com.calypsan.listenup.client.features.home.readyItem
+import com.calypsan.listenup.client.features.home.storyAsNext
 import com.calypsan.listenup.client.features.serversupport.savePicture
 import com.calypsan.listenup.client.presentation.bookdetail.PrimaryAction
 import com.calypsan.listenup.client.presentation.discover.RecentlyAddedUiState
 import com.calypsan.listenup.client.presentation.home.HomeSlot
+import com.calypsan.listenup.client.presentation.home.HomeUiState
+import com.calypsan.listenup.client.presentation.player.FinishedInfo
 import com.calypsan.listenup.client.presentation.player.PartEdge
 import com.calypsan.listenup.client.presentation.player.PartEnded
 import com.calypsan.listenup.client.presentation.player.PartEndedBook
@@ -178,6 +182,38 @@ class TvStorySnapshotExportTest(
     fun homeLongName() = home("22-home-long-name", LONG_STORY)
 
     @Test
+    fun homeAfterABook() =
+        picture("28-home-story-next-after-a-book") {
+            HomePage(homeReady(finishedSlot(next = storyAsNext()), [readyItem("low-water"), readyItem("b")]))
+        }
+
+    @Test
+    fun endOfABook() {
+        val finished = FinishedInfo(null, null, 46_800_000L, yourHalfStars = 8, nextBook = storyAsNext())
+        player("29-end-of-a-book-story-next", PlayingPartUiState.WholeBook, endedCollection().copy(finished = finished))
+    }
+
+    @Test
+    fun placeThatWouldBeLost() =
+        picture("30-place-that-would-be-lost") {
+            Player(PlayingPartUiState.Ended(storyEnded()), endedCollection(), PlayerOverlay.None, isCovered = true)
+            TvLostPlacePanel(askingAbout("The Heron's Alibi"))
+        }
+
+    @Test
+    fun placeThatWouldBeLostLongName() =
+        picture("31-place-that-would-be-lost-long-name") {
+            Player(PlayingPartUiState.Ended(storyEnded()), endedCollection(), PlayerOverlay.None, isCovered = true)
+            TvLostPlacePanel(askingAbout(LONG_STORY))
+        }
+
+    private fun askingAbout(story: String) =
+        TvStoryStarter { _, _ -> }.apply {
+            start("alibi", bookTitle = "Low Water and Other Stories")
+            ask(lostPlace("alibi", story))
+        }
+
+    @Test
     fun bookPage() =
         picture("23-book-page", then = ::waitForTheDescription) {
             TvBookScreen(
@@ -298,8 +334,9 @@ private fun Player(
     part: PlayingPartUiState,
     state: PlayerUiState.Loaded,
     overlay: PlayerOverlay,
+    isCovered: Boolean = false,
 ) {
-    TvPlayerScreen(state, part, { state.twelveMinutesIn() }, null, overlay, noActions)
+    TvPlayerScreen(state, part, { state.twelveMinutesIn() }, null, overlay, noTvActions, isCovered)
 }
 
 @Composable
@@ -309,16 +346,22 @@ private fun HomePage(story: String) {
             val part = BookPartInProgress(BookPart("bell", story), percent = 45, remainingMs = 5_940_000L)
             copy(book = book.copy(title = "Low Water and Other Stories", part = part))
         }
+    HomePage(homeReady(HomeSlot.Absent, [item, readyItem("b"), readyItem("c")]))
+}
+
+@Composable
+private fun HomePage(home: HomeUiState.Ready) {
     TvHomeScreen(
         content =
             tvHomeContent(
                 sources(
-                    homeReady(HomeSlot.Absent, [item, readyItem("b"), readyItem("c")]),
+                    home,
                     recent = RecentlyAddedUiState.Ready((1..9).map { recentBook("$it") }),
                 ),
             ),
         person = TvPerson("me", "Ines Varga"),
         isPlaying = false,
+        isListening = false,
         actions =
             TvHomeActions(
                 search = {},
@@ -327,10 +370,11 @@ private fun HomePage(story: String) {
                 tryAgain = {},
                 switchProfile = {},
                 leave = {},
-                reel = ReelActions(play = {}, open = {}),
+                reel = ReelActions(play = {}, playWholeBook = {}, playPart = { _, _ -> }, open = {}),
                 rows =
                     RowActions(
                         openBook = {},
+                        playPart = { _, _ -> },
                         openShelf = {},
                         seeAllBooks = {},
                         seeAllShelves = {},
@@ -339,35 +383,3 @@ private fun HomePage(story: String) {
             ),
     )
 }
-
-private val noActions =
-    TvPlayerActions(
-        playPause = {},
-        skipBack = {},
-        skipForward = {},
-        seekTo = {},
-        previousChapter = {},
-        nextChapter = {},
-        chapter = {},
-        returnToPlaceLeft = {},
-        part =
-            TvPartActions(
-                returnToIt = {},
-                playNext = {},
-                keepPlayingTheBook = {},
-                listenAgain = {},
-                markBookFinished = {},
-                undoMarkBookFinished = {},
-            ),
-        speed = {},
-        stepSpeed = {},
-        sleep = SleepActions(set = {}, extend = {}, cancel = {}),
-        open = {},
-        closePanel = {},
-        book = {},
-        retry = {},
-        card = {},
-        rate = {},
-        close = {},
-        home = {},
-    )

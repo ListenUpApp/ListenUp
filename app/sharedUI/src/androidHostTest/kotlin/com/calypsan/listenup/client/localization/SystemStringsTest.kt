@@ -38,6 +38,7 @@ class SystemStringsTest {
             loaded.playerSystemTrackLeft shouldBe "%1\$s · %2\$s left"
             loaded.playerMiniChapter shouldBe "Chapter %1\$d"
             loaded.carBookSubtitle shouldBe "%1\$s - %2\$s"
+            loaded.partFrom shouldBe "from %1\$s"
 
             // The skip labels joined this group in #1300: the seconds are the user's synced
             // setting, read at render time, so the loader must NOT bake a number in here.

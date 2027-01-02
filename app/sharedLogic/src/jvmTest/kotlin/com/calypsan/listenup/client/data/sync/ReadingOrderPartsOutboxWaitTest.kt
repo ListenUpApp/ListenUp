@@ -16,6 +16,7 @@ import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import kotlin.time.Duration.Companion.seconds
 
 private val UNAVAILABLE = TransportError.Server5xx(statusCode = 503)
 
@@ -287,6 +288,34 @@ class ReadingOrderPartsOutboxWaitTest :
                 rig.server.calls shouldContainExactly
                     ["add part p1", "add part p1", "add part p2", "remove e1", "reorder ro"]
                 rig.queued().shouldBeEmpty()
+            }
+        }
+
+        test("a new order, its stories and a mark wait out a failure for as long as the app does, and then all go") {
+            withOrderRig(retrySchedule = RetrySchedule()) { rig ->
+                rig.server.createFailures += CreateFailure(UNAVAILABLE)
+                rig.server.entryFailures["add part p1"] = UNAVAILABLE
+                rig.makeOrder("ro")
+                rig.addPart("p1", "ro")
+                rig.addPart("p2", "ro")
+                rig.markPart("p2")
+
+                rig.queue.drain()
+                // Something else wakes the queue long before the order is due again.
+                rig.now += 1.seconds.inWholeMilliseconds
+                rig.queue.drain().waiting shouldBe 1
+                rig.server.calls shouldContainExactly ["create ro"]
+
+                rig.now += 2.seconds.inWholeMilliseconds
+                rig.queue.drain()
+                rig.queue.drain()
+                rig.server.calls shouldContainExactly ["create ro", "create ro", "add part p1"]
+
+                rig.now += 2.seconds.inWholeMilliseconds
+                rig.queue.drain()
+                rig.server.calls.drop(3) shouldContainExactly ["add part p1", "add part p2", "mark p2"]
+                rig.queued().shouldBeEmpty()
+                rig.deadLetters().shouldBeEmpty()
             }
         }
 

@@ -53,6 +53,8 @@ open class LogoutUseCase(
     private val sendHeldFinish: suspend () -> Unit = {},
     /** Returns once nothing plays any more, where [playbackStateProvider] only asks for that. */
     private val stopPlayback: suspend () -> Unit = {},
+    /** Returns once the player's last saves have landed, or been given up. */
+    private val settleSaves: suspend () -> Unit = {},
 ) {
     open suspend operator fun invoke() {
         // While this is still their session: what they marked as finished is theirs.
@@ -117,6 +119,8 @@ open class LogoutUseCase(
             turnAssistantsOff()
             // The next person to sign in here has their own PIN, or none. A lapsed session never comes this way and keeps it.
             profilePin.forgetOnThisDevice()
+            // What the player was still saving goes with the library. Landing later, it would be the next person's.
+            settleSaves()
             // 3. Clear library data, including any still-queued pending operations — a
             // signed-out user's unsent edits are deliberately discarded, not carried into
             // the next login (same or different user starts with a clean slate).

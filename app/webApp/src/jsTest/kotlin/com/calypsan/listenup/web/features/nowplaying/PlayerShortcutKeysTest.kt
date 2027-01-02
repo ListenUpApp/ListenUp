@@ -6,6 +6,7 @@ import com.calypsan.listenup.client.presentation.player.PlayerChapterRow
 import com.calypsan.listenup.client.presentation.player.PlayerContributor
 import com.calypsan.listenup.client.presentation.player.PlayerOverlay
 import com.calypsan.listenup.client.presentation.player.PlayerUiState
+import com.calypsan.listenup.client.presentation.player.PlayingPartUiState
 import com.calypsan.listenup.web.awaitFrame
 import com.calypsan.listenup.web.awaitPopstate
 import com.calypsan.listenup.web.mountAt
@@ -41,12 +42,14 @@ private fun wayOfKings(phase: PlayerPhase = PlayerPhase.Playing): PlayerUiState.
 private fun recordingPlayback(
     state: PlayerUiState,
     calls: MutableList<String>,
+    part: PlayingPartUiState = PlayingPartUiState.WholeBook,
 ): OpenPlayback =
     {
         PlaybackSession(
             state = MutableStateFlow(state),
             progress = MutableStateFlow(playerProgress()),
             playingPart = flowOf(null),
+            part = fixedPartPlayback(part),
             loadedBook =
                 flowOf(
                     if (state is PlayerUiState.Loaded) {
@@ -59,9 +62,11 @@ private fun recordingPlayback(
             preparingBookId = MutableStateFlow(null),
             boostUnavailable = MutableStateFlow(false),
             events = emptyFlow(),
+            jumps = emptyFlow(),
             onPrimary = { calls += "primary" },
             onPlayPause = { calls += "play/pause" },
             onPlayBook = { _, _ -> },
+            onPlayWholeBook = {},
             onSeek = { calls += "seek $it" },
             onSkipBack = { calls += "skip back" },
             onSkipForward = { calls += "skip forward" },
@@ -269,6 +274,35 @@ class PlayerShortcutKeysTest :
             } finally {
                 composition.dispose()
                 router.dispose()
+            }
+        }
+
+        val endings =
+            [
+                "a book" to PlayingPartUiState.WholeBook,
+                "a story" to PlayingPartUiState.Ended(WinterTales.ended()),
+            ]
+        endings.forEach { [what, part] ->
+            test("once $what has ended, C and the bar's Chapters still take focus to the chapter it stopped in") {
+                val state = WinterTales.book(chapterIndex = 5, phase = PlayerPhase.Finished)
+                val playback = recordingPlayback(state, mutableListOf(), part)
+                val [host, router, composition] = mountAt("/playing", openPlayback = playback)
+                try {
+                    awaitFrame()
+                    val ways: List<() -> Unit> = [{ press("c") }, { (host.querySelector(".tport-ch") as HTMLElement).click() }]
+                    ways.forEach { open ->
+                        (document.activeElement as? HTMLElement)?.blur()
+                        open()
+                        awaitFrame()
+                        val row = document.activeElement as HTMLElement
+                        row.getAttribute("data-i") shouldBe "5"
+                        row.classList.contains("np-row") shouldBe true
+                        row.hasAttribute("aria-current") shouldBe false
+                    }
+                } finally {
+                    composition.dispose()
+                    router.dispose()
+                }
             }
         }
 

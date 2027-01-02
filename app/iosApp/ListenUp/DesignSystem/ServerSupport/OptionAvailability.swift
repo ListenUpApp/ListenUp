@@ -56,6 +56,9 @@ enum ExplainedName: Equatable {
     case markingAiNarration
     /// Choosing by hand what becomes of the track that opens a part: something to do as well.
     case mergingByHand
+    /// Adding part of a book to a reading order, and a book from outside the order's series: two more things to do.
+    case addingPartOfBook
+    case addingOutsideBooks
 
     /// New Reading Order, Add Books and the edits of a book in an order: commands, which read oddly in a sentence.
     static var readingOrderEditing: ExplainedName { .label(String(localized: "server_support.option_order_editing")) }
@@ -83,6 +86,8 @@ struct ServerSupportExplanation: Equatable {
     private static var signingIn: String { String(localized: "device_sign_in.row_option") }
     private static var markingAi: String { String(localized: "server_support.ai_narration_option") }
     private static var merging: String { String(localized: "server_support.part_opening_option") }
+    private static var addingPart: String { String(localized: "server_support.book_parts_option") }
+    private static var addingOutside: String { String(localized: "server_support.outside_books_option") }
 
     /// "Bedtime needs a newer server"
     private static func title(_ name: ExplainedName) -> String {
@@ -92,6 +97,8 @@ struct ServerSupportExplanation: Equatable {
         case .signingInDevices: title(.label(signingIn))
         case .markingAiNarration: title(.label(markingAi))
         case .mergingByHand: title(.label(merging))
+        case .addingPartOfBook: title(.label(addingPart))
+        case .addingOutsideBooks: title(.label(addingOutside))
         }
     }
 
@@ -103,6 +110,8 @@ struct ServerSupportExplanation: Equatable {
         case .signingInDevices: String(localized: "device_sign_in.row_connect")
         case .markingAiNarration: String(localized: "server_support.ai_narration_connect")
         case .mergingByHand: String(localized: "server_support.part_opening_connect")
+        case .addingPartOfBook: String(localized: "server_support.book_parts_connect")
+        case .addingOutsideBooks: String(localized: "server_support.outside_books_connect")
         }
     }
 
@@ -123,6 +132,10 @@ struct ServerSupportExplanation: Equatable {
             fact(.label(markingAi), needed: needed, running: running)
         case (.mergingByHand, _):
             fact(.label(merging), needed: needed, running: running)
+        case (.addingPartOfBook, _):
+            fact(.label(addingPart), needed: needed, running: running)
+        case (.addingOutsideBooks, _):
+            fact(.label(addingOutside), needed: needed, running: running)
         }
     }
 
@@ -135,6 +148,8 @@ struct ServerSupportExplanation: Equatable {
         case (true, .signingInDevices): String(localized: "device_sign_in.row_admin")
         case (true, .markingAiNarration): String(localized: "server_support.ai_narration_admin")
         case (true, .mergingByHand): String(localized: "server_support.part_opening_admin")
+        case (true, .addingPartOfBook): String(localized: "server_support.book_parts_admin")
+        case (true, .addingOutsideBooks): String(localized: "server_support.outside_books_admin")
         }
     }
 }

@@ -21,6 +21,10 @@ import com.calypsan.listenup.web.features.licences.LicencesUiState
 import com.calypsan.listenup.web.features.readingorder.FakeOrderEditor
 import com.calypsan.listenup.web.design.LocalToastQueue
 import com.calypsan.listenup.web.design.ToastQueue
+import com.calypsan.listenup.web.features.readingorder.FakePartDialog
+import com.calypsan.listenup.web.features.readingorder.FakePartStarter
+import com.calypsan.listenup.web.features.readingorder.OpenPartDialog
+import com.calypsan.listenup.web.features.readingorder.OpenPartStarter
 import com.calypsan.listenup.web.features.readingorder.OpenReadingOrderEditor
 import com.calypsan.listenup.web.features.admin.OpenAdmin
 import com.calypsan.listenup.web.features.admin.fixedAdmin
@@ -217,6 +221,8 @@ internal fun mountAt(
     openSeriesDetail: OpenSeriesDetail = fixedSeriesDetail(SeriesDetailUiState.Loading),
     openSeriesEdit: OpenSeriesEdit = fixedSeriesEdit(SeriesEditUiState.Loading),
     openReadingOrderEditor: OpenReadingOrderEditor = FakeOrderEditor().open,
+    openPartStarter: OpenPartStarter = FakePartStarter().open,
+    openPartDialog: OpenPartDialog = FakePartDialog().open,
     openChapterEditor: OpenChapterEditor = fixedChapterEditor(ChapterEditorUiState.Loading),
     matchDetails: MatchDetailsGraph = fixedMatchDetails(),
     openNotifications: OpenNotifications = fixedNotifications(NotificationsUiState.Empty),
@@ -307,6 +313,8 @@ internal fun mountAt(
                                 openSeriesDetail = openSeriesDetail,
                                 openSeriesEdit = openSeriesEdit,
                                 openReadingOrderEditor = openReadingOrderEditor,
+                                openPartStarter = openPartStarter,
+                                openPartDialog = openPartDialog,
                                 openNotifications = openNotifications,
                                 openNotificationPrefs = openNotificationPrefs,
                                 openProfile = openProfile,

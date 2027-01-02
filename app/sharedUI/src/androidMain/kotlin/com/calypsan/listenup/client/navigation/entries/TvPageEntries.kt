@@ -1,7 +1,7 @@
 package com.calypsan.listenup.client.navigation.entries
 
 import com.calypsan.listenup.client.features.tv.PersonPhoto
-import com.calypsan.listenup.client.features.tv.inBook
+import com.calypsan.listenup.client.features.nowplaying.inBook
 import com.calypsan.listenup.client.features.tv.isSortedBy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect

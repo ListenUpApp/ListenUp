@@ -13,12 +13,14 @@ import com.calypsan.listenup.client.domain.playback.PlaybackTimeline
  *
  * @property wakeAt asks the local player to call back when it plays past a place, and answers how to call that off.
  * @property publish tells the app where the player is: while paused, nothing else does.
+ * @property movedAtRest a paused player was moved to the end of the part, or away from it. No pause follows to say so.
  */
 internal class PartEnd(
     private val transport: PlaybackTransport,
     private val timeline: () -> PlaybackTimeline?,
     private val wakeAt: (mediaItemIndex: Int, positionInFileMs: Long, onReached: () -> Unit) -> (() -> Unit),
     private val publish: (bookPositionMs: Long) -> Unit,
+    private val movedAtRest: (part: PlayingPart, bookPositionMs: Long) -> Unit,
 ) : Player.Listener {
     private var callOff: (() -> Unit)? = null
 
@@ -69,10 +71,19 @@ internal class PartEnd(
         val part = transport.playingPart() ?: return
         val positionMs = transport.bookRelativePositionMs()
         val withinMs = part.clamp(positionMs)
+        val isAtRest = transport.activeTransportPlayer()?.playWhenReady == false
+        val isAtEnd = part.isAtEnd(withinMs)
         if (withinMs != positionMs) seekTo(withinMs)
         publish(withinMs)
-        if (part.isAtEnd(withinMs)) pause() else watchForTheEnd()
+        if (isAtRest && isAtEnd != wasAtTheEndOf(part, oldPosition)) movedAtRest(part, withinMs)
+        if (isAtEnd) pause() else watchForTheEnd()
     }
+
+    private fun wasAtTheEndOf(
+        part: PlayingPart,
+        position: Player.PositionInfo,
+    ): Boolean =
+        timeline()?.let { part.isAtEnd(it.toBookPosition(position.mediaItemIndex, position.positionMs)) } == true
 
     /** The audio is over. A part that ends there rests at its end like any other, where Play finds it. */
     override fun onPlaybackStateChanged(playbackState: Int) {

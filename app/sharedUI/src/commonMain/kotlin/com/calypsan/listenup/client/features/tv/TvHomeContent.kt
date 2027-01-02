@@ -22,7 +22,6 @@ import com.calypsan.listenup.client.presentation.home.HomeUiState
 
 /** The most books the large place holds. */
 private const val MOST_IN_REEL = 10
-private const val WHOLE = 100f
 
 /** What a television's Home shows. */
 internal sealed interface TvHomeContent {
@@ -62,7 +61,7 @@ internal data class TvReel(
         /** Books already chosen: OK plays. */
         ContinueListening,
 
-        /** Books nobody has chosen yet: OK opens. */
+        /** Books nobody has chosen yet: OK opens. A story plays here too, for its book's page can't start it. */
         SomethingNew,
     }
 }
@@ -74,6 +73,8 @@ internal data class TvReelBook(
     /** Null for a book not started. */
     val place: Place?,
     val durationMs: Long?,
+    /** It follows what they finished: a whole book is then meant whole, though they were in a part of it. */
+    val comesNext: Boolean = false,
 ) {
     /** How far the listener is, and what is left. */
     data class Place(
@@ -86,6 +87,7 @@ internal data class TvReelBook(
  * A book's cover and the words under it.
  *
  * @property part The part of the book that is meant, by its name, or null for the book itself.
+ * @property entryId The part to start, by its entry in a reading order, when that is what comes next.
  */
 internal data class TvBook(
     val id: String,
@@ -94,7 +96,11 @@ internal data class TvBook(
     val coverPath: String?,
     val coverHash: String?,
     val part: String? = null,
-)
+    val entryId: String? = null,
+) {
+    /** Tells it from everything else on the page: a story to start may stand beside its book. */
+    val key: String get() = entryId ?: id
+}
 
 /** The line over a title: the one thing worth knowing about the book right now. */
 internal sealed interface TvNote {
@@ -126,7 +132,7 @@ internal sealed interface TvRow {
     /** Which row it is, in the order they stand. [SoFar] is what has arrived while a library is still arriving. */
     enum class Kind { UpNext, RecentlyAdded, SoFar, Shelves, Others }
 
-    /** A row of covers. OK opens the book. */
+    /** A row of covers. OK opens a book, and plays a story. */
     data class Books(
         override val kind: Kind,
         val books: List<TvBook>,
@@ -163,6 +169,12 @@ internal val PlayerPhase.isOver: Boolean
     get() =
         this == PlayerPhase.Finished ||
             (this is PlayerPhase.Unavailable && reason is PlaybackError.NoLongerAvailable)
+
+/** Audio is playing, or is about to again by itself. */
+internal val PlayerPhase.isListening: Boolean
+    get() =
+        this == PlayerPhase.Playing || this == PlayerPhase.Buffering || this == PlayerPhase.Reconnecting ||
+            this == PlayerPhase.SleepFading
 
 /** Whether the player has [bookId]. */
 internal fun TvLoadedBook?.holds(bookId: String): Boolean = this != null && book.id == bookId
@@ -227,12 +239,12 @@ private fun booksContent(
     reel: TvReel?,
     recent: List<TvBook>,
 ): TvHomeContent.Books {
-    val inReel = reel?.books.orEmpty().map { it.book.id }
+    val inReel = reel?.books.orEmpty()
     val upNext =
         home.upNext
             .map { it.toTvBook() }
-            .filterNot { it.id in inReel }
-            .distinctBy { it.id }
+            .filterNot { next -> inReel.any { next.isShownAs(it.book) } }
+            .distinctBy { it.key }
     val others = (sources.others as? CurrentlyListeningUiState.Ready)?.sessions.orEmpty()
     return TvHomeContent.Books(
         reel = reel,
@@ -278,18 +290,24 @@ private fun startedBooks(
         (home.slot as? HomeSlot.JustFinished)
             ?.card
             ?.nextBook(home.isOffline)
-            ?.takeIf { next -> inProgress.none { it.book.id == next.book.id } }
+            ?.takeIf { next -> inProgress.none { next.book.isShownAs(it.book) } }
     val started = listOfNotNull(next) + inProgress
     // In its closing credits a book is no longer in progress, and nor is a story heard before. It stays within
     // reach while the player can go on with it, paused too. A pause in the credits finishes the book, and it is over.
     val inPlayer =
         loaded
-            ?.takeIf { !it.isOver && started.none { book -> book.book.id == it.book.id } }
+            ?.takeIf { !it.isOver && started.none { next -> next.book.isShownAs(it.book) } }
             ?.run {
                 TvReelBook(book = book, note = noteOn(book.id, home.isOffline), place = null, durationMs = null)
             }
     return (listOfNotNull(inPlayer) + started).take(MOST_IN_REEL)
 }
+
+/**
+ * Whether [other] is the same thing to listen to. A book has one place, so each of its cards is that book; a story to
+ * start is only itself.
+ */
+private fun TvBook.isShownAs(other: TvBook): Boolean = id == other.id && (entryId == null || part == other.part)
 
 private fun FinishedCard.nextBook(isOffline: Boolean): TvReelBook? {
     val book = next ?: return null
@@ -303,7 +321,7 @@ private fun newBooks(
     sources: TvHomeSources,
 ): TvReel? {
     val candidate = (home.slot as? HomeSlot.NothingInProgress)?.candidate?.toReelBook(note = null)
-    // The books are drawn once and then stay put, so the one they have just had may still be among them.
+    // A pick leaves once a place in it is saved, which the one in the player may still be waiting for.
     val picks =
         (sources.fresh as? DiscoverBooksUiState.Ready)
             ?.books
@@ -343,24 +361,28 @@ private fun ContinueListeningBook.toReelBook(
         note =
             loaded.noteOn(bookId, isOffline)
                 ?: if (narratedByAi) TvNote.NarratedByAi else narratorNames?.ifBlank { null }?.let(TvNote::NarratedBy),
-        place =
-            part?.run { TvReelBook.Place(percent / WHOLE, remainingMs) } ?: TvReelBook.Place(progress, timeRemainingMs),
+        place = TvReelBook.Place(shownProgress, shownRemainingMs),
         durationMs = totalDurationMs,
+    )
+
+internal fun NextInSeries.onTelevision() =
+    TvBook(
+        id = bookId,
+        title = title,
+        authors = null,
+        coverPath = coverPath,
+        coverHash = coverHash,
+        part = part?.run { name },
+        entryId = part?.entryId,
     )
 
 private fun NextInSeries.toReelBook(note: TvNote?): TvReelBook =
     TvReelBook(
-        book =
-            TvBook(
-                id = bookId,
-                title = title,
-                authors = null,
-                coverPath = coverPath,
-                coverHash = coverHash,
-            ),
+        book = onTelevision(),
         note = note,
         place = null,
         durationMs = durationMs,
+        comesNext = true,
     )
 
 private fun DiscoverUiBook.toReelBook(): TvReelBook =
@@ -394,4 +416,6 @@ private fun UpNextCard.toTvBook() =
         authors = authorNames,
         coverPath = coverPath,
         coverHash = coverHash,
+        part = part?.run { name },
+        entryId = part?.entryId,
     )

@@ -295,6 +295,7 @@ internal val clientAuthModule: Module
                     playerSession = getOrNull<PlayerSession>(),
                     sendHeldFinish = { sendHeldFinish(koin) },
                     stopPlayback = { koin.getOrNull<NativePlayerEngine>()?.stopAndWait() },
+                    settleSaves = { settleSaves(koin) },
                 )
             }
             // Every sign-out of a library that isn't on a shared device. Outlives the screen that asked, and runs on the

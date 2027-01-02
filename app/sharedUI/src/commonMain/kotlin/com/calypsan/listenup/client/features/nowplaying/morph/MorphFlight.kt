@@ -23,34 +23,35 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import com.calypsan.listenup.client.design.icons.ListenUpIcons
-import com.calypsan.listenup.client.design.text.LayoutStart
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import com.calypsan.listenup.client.design.components.BookCoverImage
 import com.calypsan.listenup.client.design.components.ListenUpLoadingIndicator
 import com.calypsan.listenup.client.design.components.PLAY_BUSY_INDICATOR_TAG
 import com.calypsan.listenup.client.design.components.PlayMorphPlayingCorner
-import com.calypsan.listenup.client.design.components.BookCoverImage
 import com.calypsan.listenup.client.design.components.ScrubberHandleGap
 import com.calypsan.listenup.client.design.components.ScrubberHandleWidth
 import com.calypsan.listenup.client.design.components.ScrubberTrackGeometry
 import com.calypsan.listenup.client.design.components.drawScrubberWave
 import com.calypsan.listenup.client.design.components.scrubberTrackGeometry
 import com.calypsan.listenup.client.design.components.scrubberWaveAmplitude
-import com.calypsan.listenup.client.features.nowplaying.isAudible
+import com.calypsan.listenup.client.design.icons.ListenUpIcons
+import com.calypsan.listenup.client.design.text.LayoutStart
 import com.calypsan.listenup.client.features.nowplaying.authorLine
 import com.calypsan.listenup.client.features.nowplaying.components.MiniLineFit
 import com.calypsan.listenup.client.features.nowplaying.components.MiniPlayerLineText
 import com.calypsan.listenup.client.features.nowplaying.components.SkipGlyphs
+import com.calypsan.listenup.client.features.nowplaying.isAudible
+import com.calypsan.listenup.client.features.nowplaying.shownTitle
 import com.calypsan.listenup.client.presentation.player.BackPreviewWeight
 import com.calypsan.listenup.client.presentation.player.MiniPlayerLine
 import com.calypsan.listenup.client.presentation.player.MiniPlayerLines
@@ -114,8 +115,8 @@ internal fun PlayerMorphFlight(
     Box(Modifier.fillMaxSize().clearAndSetSemantics {}, contentAlignment = AbsoluteAlignment.TopLeft) {
         LineFlight(morph, progress, isPlaying = state.isAudible)
         CoverFlight(morph, state, isRtl)
-        TitleFlight(morph, state.book.title, isPage = false)
-        TitleFlight(morph, state.book.title, isPage = true)
+        TitleFlight(morph, state.shownTitle(), isPage = false)
+        TitleFlight(morph, state.shownTitle(), isPage = true)
         if (playFlies(state, line)) PlayFlight(morph, state.primary, isRtl)
         BarRiders(morph = morph, state = state, line = line, progress = progress, skipBackwardSec = skipBackwardSec)
     }

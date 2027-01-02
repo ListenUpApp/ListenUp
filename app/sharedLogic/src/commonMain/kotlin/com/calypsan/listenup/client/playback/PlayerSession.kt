@@ -349,54 +349,6 @@ class PlayerSession(
         if (wasLoading) engine.abandonLoad()
     }
 
-    // ── Load ─────────────────────────────────────────────────────────────────────────────────────────
-
-    /**
-     * Play [bookId] (the play entry for every surface and Home). [startAtMs] starts there (book ms);
-     * null resumes from the saved position.
-     *
-     * - A plain repeat tap for the book already preparing is swallowed (a double tap).
-     * - The book the engine already holds, not finished, not failed and not halted by a failure, is a resume: a
-     *   seek when [startAtMs] is given (else to a newer place another device saved, [resumeHeldBook]), then play.
-     *   A re-prepare only when the held stream's signed URLs have lapsed; otherwise never (the web rule, now
-     *   everyone's).
-     * - Anything else starts a load, which supersedes any load in flight. A plain Play of the loaded book starts
-     *   where the listener moved it before Play.
-     * - While a part of it is loaded, this leaves the part: the book plays on from there.
-     */
-    fun playBook(
-        bookId: BookId,
-        startAtMs: Long?,
-    ) {
-        onPlayer {
-            // The listener's Play, of any book, makes whatever a caller began the listener's: the caller can't call it off.
-            callerClaim.release()
-            val left = part.of(bookId)
-            // A plain repeat tap for the book already preparing is swallowed (a double tap).
-            if (left == null && startAtMs == null && preparingBookId.value == bookId) {
-                return@onPlayer retries.askedAgain(bookId)
-            }
-            if (left == null) part.chooseBook(bookId)
-            val start = left?.let { part.openBook(it, startAtMs, loadedOrNull()) }
-            if (start == null) beginPlay(bookId, startAtMs, isListener = true) else loadFor(bookId, start)
-        }
-    }
-
-    /**
-     * [playBook] for a caller that may call off what it began ([abandonStart]). A start already under way for the book
-     * (the listener's, or another caller's) is not this caller's: it began nothing, so it has nothing to call off.
-     */
-    internal fun playBookFor(start: CallerStart) {
-        onPlayer {
-            awaitedStarts.add(start)
-            if (preparingBookId.value == start.bookId) return@onPlayer
-            val underWay = loadedOrNull()?.let { it.bookId == start.bookId && it.phase.isUnderWay } == true
-            if (!underWay) retries.takenBack()
-            beginPlay(start.bookId, startAtMs = null, isListener = false)
-            if (!underWay) callerClaim.claim(start)
-        }
-    }
-
     /** The part of the loaded book that plays, or null when it is the book itself. */
     val playingPart: StateFlow<PlayingPart?> get() = parts.loaded
 
@@ -413,20 +365,71 @@ class PlayerSession(
             takeOver = callerClaim::release,
             askedAgain = retries::askedAgain,
             load = ::loadFor,
-            resume = { bookId -> beginPlay(bookId, startAtMs = null, isListener = true) },
+            resume = { bookId, startAtMs -> beginPlay(bookId, startAtMs, isListener = true) },
             goOnFrom = { bookId, positionMs ->
                 retries.asked(bookId, PlaybackStart.At(positionMs))
                 resumeHeldBook(bookId, heldBookResume.plan(bookId, positionMs, durationMs.value))
             },
         )
 
+    /** What Play of a book plays, for whoever names it before. */
+    internal val playChoice = part.choice(heldBookResume, ::loadedOrNull, pendingStart)
+
+    // ── Load ─────────────────────────────────────────────────────────────────────────────────────────
+
+    /**
+     * Play [bookId] (the play entry for every surface and Home). [startAtMs] starts there (book ms);
+     * null resumes from the saved position.
+     *
+     * - A plain repeat tap for the book already preparing is swallowed (a double tap).
+     * - The book the engine already holds, not finished, not failed and not halted by a failure, is a resume: a
+     *   seek when [startAtMs] is given (else to a newer place another device saved, [resumeHeldBook]), then play.
+     *   A re-prepare only when the held stream's signed URLs have lapsed; otherwise never (the web rule, now
+     *   everyone's).
+     * - Anything else starts a load, which supersedes any load in flight. A plain Play of the loaded book starts
+     *   where the listener moved it before Play.
+     * - A book left partway through a part of it, loaded or not, goes on with that part, and one that has ended starts
+     *   over. With [startAtMs], or once the whole book is finished, it is the book itself that plays.
+     */
+    fun playBook(
+        bookId: BookId,
+        startAtMs: Long?,
+    ) {
+        partPlay.playBook(bookId, startAtMs, isWholeBook = false)
+    }
+
+    /**
+     * [playBook] for a caller that may call off what it began ([abandonStart]). A start already under way for the book
+     * (the listener's, or another caller's) is not this caller's: it began nothing, so it has nothing to call off.
+     */
+    internal fun playBookFor(start: CallerStart) {
+        onPlayer {
+            awaitedStarts.add(start)
+            if (preparingBookId.value == start.bookId) return@onPlayer
+            val underWay = loadedOrNull()?.let { it.bookId == start.bookId && it.phase.isUnderWay } == true
+            if (!underWay) retries.takenBack()
+            // As in [playBook]: once the whole book is finished, it is the book that plays, and not the part before.
+            val bookFrom = part.openBookIfOver(start.bookId, loadedOrNull())
+            if (bookFrom != null) loadAt(start.bookId, bookFrom) else beginPlay(start.bookId, null, isListener = false)
+            if (!underWay) callerClaim.claim(start)
+        }
+    }
+
     /** Load [bookId] at [start] because the listener asked for it there, whatever was loaded or on its way. */
     private fun loadFor(
         bookId: BookId,
         start: PlaybackStart,
     ) {
-        awaitedStarts.replacedBy(bookId)
         retries.asked(bookId, start)
+        loadAt(bookId, start)
+    }
+
+    /** Load [bookId] at [start], whatever was loaded or on its way. */
+    private fun loadAt(
+        bookId: BookId,
+        start: PlaybackStart,
+    ) {
+        awaitedStarts.replacedBy(bookId)
         retries.listenOver()
         startLoad(bookId, start)
     }
@@ -438,6 +441,7 @@ class PlayerSession(
         isListener: Boolean,
     ) {
         awaitedStarts.replacedBy(bookId)
+        part.turnTo(bookId)
         // A plain Play of the loaded, not-prepared book honours where the listener moved it.
         val pending = pendingStart.value.takeIf { stage.value?.bookId == bookId }
         val start = startAtMs?.let(PlaybackStart::At) ?: pending ?: PlaybackStart.Resume
@@ -445,8 +449,7 @@ class PlayerSession(
         if (loadedOrNull().resumesOnPlay(bookId, stage.value)) {
             resumeHeldBook(bookId, heldBookResume.plan(bookId, startAtMs, durationMs.value))
         } else {
-            retries.listenOver()
-            startLoad(bookId, start)
+            loadAt(bookId, start)
         }
     }
 
@@ -907,6 +910,11 @@ internal data class FinishDates(
     val finishedAtMs: Long?,
     val startedAtMs: Long?,
 )
+
+/** [PlayerSession.playBook] for the book itself: a part of it that is loaded is left, and the book plays on from there. */
+internal fun PlayerSession.playWholeBook(bookId: BookId) {
+    partPlay.playBook(bookId, startAtMs = null, isWholeBook = true)
+}
 
 /**
  * What is loaded, as a command must see it. [PlayerSession.state] follows the stage a moment later, so a command given

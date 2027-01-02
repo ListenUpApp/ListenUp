@@ -1,5 +1,8 @@
 package com.calypsan.listenup.client.features.nowplaying
 
+import com.calypsan.listenup.client.features.readingorder.PartStarterMessages
+import com.calypsan.listenup.client.presentation.readingorder.PartStarterViewModel
+import org.koin.compose.viewmodel.koinViewModel
 import androidx.compose.animation.core.MutableTransitionState
 import com.calypsan.listenup.client.features.nowplaying.morph.BarHome
 import com.calypsan.listenup.client.features.nowplaying.morph.NowPlayingStage
@@ -70,6 +73,7 @@ internal fun NowPlayingHost(
     onNavigateToContributor: (String) -> Unit,
     navigation: PlayerNavigation,
     viewModel: PlayerViewModel,
+    parts: PlayingPartViewModel,
     onBarFootprintChanged: (Dp) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -82,6 +86,9 @@ internal fun NowPlayingHost(
     val provideProgress = { progressState.value }
 
     PlayerEventsEffect(viewModel = viewModel, navigation = navigation)
+    PartStarterMessages(viewModel.storyStarts)
+    PartStarterMessages(parts.storyStarts)
+    OnEndingOutOfSight(isOpen = viewModel.expanded, onLeft = parts::leaveEnding, onStopped = parts::keepMark)
     val isSnackbarVisible = snackbarHostState?.currentSnackbarData != null
 
     // Pick the bar by the *live* window width, not a static device label: a foldable folded to its
@@ -199,7 +206,7 @@ internal fun NowPlayingHost(
                 onNextChapter = viewModel::nextChapter,
                 onSpeedClick = viewModel::showSpeedPicker,
                 onChaptersClick = viewModel::showChapterPicker,
-                onSeekToChapter = viewModel::seekToChapter,
+                onSeekToChapter = chapterPicker(viewModel),
                 onSleepTimerClick = viewModel::showSleepTimer,
                 onGoToContributor = { contributorId ->
                     viewModel.collapse()
@@ -273,6 +280,7 @@ internal fun TvNowPlayingHost(
     viewModel: PlayerViewModel,
     parts: PlayingPartViewModel,
     onBarFootprintChanged: (Dp) -> Unit,
+    partStarter: PartStarterViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val overlay by viewModel.overlay.collectAsStateWithLifecycle()
@@ -292,7 +300,7 @@ internal fun TvNowPlayingHost(
                     Modifier.align(Alignment.BottomCenter).padding(nowPlayingToolbarPadding(besideRail = false)),
             )
         }
-        TvPlayerHost(viewModel, parts, onHome = onOpenHome)
+        TvPlayerHost(viewModel = viewModel, parts = parts, partStarter = partStarter, onHome = onOpenHome)
         // The open player has panels of its own.
         if (!isExpanded) {
             OverlayDispatch(
@@ -339,6 +347,11 @@ internal fun PlayerEventsEffect(
     }
 }
 
+/** Plays the chapter at an index. One outside the part that plays leaves it, with a way back. */
+@Composable
+private fun chapterPicker(viewModel: PlayerViewModel): (index: Int) -> Unit =
+    LocalPlayerPart.current?.run { actions.goToChapter } ?: viewModel::seekToChapter
+
 /** Goes where [event] leads. Every page opens under the open player, so that closes first. */
 internal fun PlayerNavigation.follow(
     event: PlayerEvent,
@@ -368,6 +381,7 @@ internal fun OverlayDispatch(
     viewModel: PlayerViewModel,
     onNavigateToContributor: (String) -> Unit,
 ) {
+    val goToChapter = chapterPicker(viewModel)
     when (overlay) {
         PlayerOverlay.None -> { /* no overlay */ }
 
@@ -376,7 +390,11 @@ internal fun OverlayDispatch(
                 ChapterPickerSheet(
                     chapters = loaded.chapters,
                     playingLeft = { progress().chapterLeftToTheMinute },
-                    onChapterSelected = viewModel::seekToChapter,
+                    part = loaded.partState(),
+                    onChapterSelected = { index ->
+                        goToChapter(index)
+                        viewModel.hideOverlay()
+                    },
                     onDismiss = viewModel::hideOverlay,
                 )
             }

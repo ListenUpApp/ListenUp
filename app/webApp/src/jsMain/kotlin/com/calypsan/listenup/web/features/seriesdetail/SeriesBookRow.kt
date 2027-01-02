@@ -2,7 +2,8 @@ package com.calypsan.listenup.web.features.seriesdetail
 
 import androidx.compose.runtime.Composable
 import com.calypsan.listenup.client.domain.model.BookListItem
-import com.calypsan.listenup.domain.BookProgress
+import com.calypsan.listenup.client.presentation.seriesdetail.EntryProgressUi
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
 import com.calypsan.listenup.web.design.Cover
 import com.calypsan.listenup.web.design.Icon
 import com.calypsan.listenup.web.design.ProgressBar
@@ -28,8 +29,7 @@ import org.jetbrains.compose.web.dom.Text
 internal fun SeriesBookRow(
     book: BookListItem,
     seriesId: String,
-    progress: BookProgress.InProgress?,
-    isFinished: Boolean,
+    progress: EntryProgressUi?,
     onOpen: () -> Unit,
 ) {
     BookRow(
@@ -39,7 +39,6 @@ internal fun SeriesBookRow(
         lead = sequenceLabel(book, seriesId),
         detail = authorAndLength(book),
         progress = progress,
-        isFinished = isFinished,
         onOpen = onOpen,
     )
 }
@@ -50,6 +49,9 @@ internal fun SeriesBookRow(
  * @param lead what the list orders by, in a column before the cover: "#1", a place in an order, a year. Null for none.
  * @param detail the line under the title.
  * @param leadClass how [lead]'s column is drawn.
+ * @param title what the row is called: the book, or the part of it the row stands for.
+ * @param progress where the reader is with what the row stands for, or null when they haven't started it.
+ * @param spoken what a screen reader says instead of the row's text; null for the text itself.
  * @param isNext whether this is the place Continue resumes.
  */
 @Composable
@@ -57,9 +59,10 @@ internal fun BookRow(
     book: BookListItem,
     lead: String?,
     detail: String,
-    progress: BookProgress.InProgress?,
-    isFinished: Boolean,
+    progress: EntryProgressUi?,
     onOpen: () -> Unit,
+    title: String = book.title,
+    spoken: String? = null,
     leadClass: String = "sd-seq",
     isNext: Boolean = false,
 ) {
@@ -70,6 +73,7 @@ internal fun BookRow(
             attr("aria-current", "true")
         }
         attr("type", "button")
+        spoken?.let { attr("aria-label", it) }
         onClick { onOpen() }
     }) {
         lead?.let { Span(attrs = { classes(leadClass) }) { Text(it) } }
@@ -84,10 +88,8 @@ internal fun BookRow(
                 decorative = true,
                 overlay = { RestrictedMarker(book.id.value, compact = true) },
             )
-            // `bookProgress` carries in-progress books ONLY — the ViewModel moves anything at or
-            // past its finished threshold into `finishedBookIds` instead — so an unstarted book
-            // draws no bar rather than a zero-width one that reads as data.
-            progress?.let {
+            // Only what is under way: an unstarted book draws no bar rather than a zero-width one that reads as data.
+            (progress as? EntryProgressUi.InProgress)?.let {
                 ProgressBar(
                     value = it.fraction,
                     label = "Listening progress",
@@ -98,11 +100,11 @@ internal fun BookRow(
         }
 
         Div(attrs = { classes("sd-book-text") }) {
-            Div(attrs = { classes("sd-book-t") }) { Text(book.title) }
+            Div(attrs = { classes("sd-book-t") }) { Text(title) }
             Div(attrs = { classes("sd-book-sub") }) { Text(detail) }
         }
 
-        if (isFinished) {
+        if (progress == EntryProgressUi.Finished) {
             Span(attrs = { classes("sd-done") }) {
                 Icon(WebIcon.Check, size = DONE_ICON_SIZE)
                 Text("Finished")
@@ -110,6 +112,14 @@ internal fun BookRow(
         }
     }
 }
+
+/** Where the reader is with a whole book, as its row draws it. */
+internal fun SeriesDetailUiState.Ready.progressOf(book: BookListItem): EntryProgressUi? =
+    if (book.id in finishedBookIds) {
+        EntryProgressUi.Finished
+    } else {
+        bookProgress[book.id]?.let { EntryProgressUi.InProgress(it.percent, it.fraction, it.remainingMs) }
+    }
 
 /** This book's position in [seriesId], as a person would write it — `"#1"`, `"#1.5"`, or null. */
 private fun sequenceLabel(

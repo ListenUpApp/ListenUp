@@ -3,6 +3,7 @@ package com.calypsan.listenup.web.features.seriesdetail
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.calypsan.listenup.client.domain.model.BookListItem
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesCrumb
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderChoiceUi
@@ -183,8 +184,22 @@ class SeriesOrderedBooksTest :
             page(CosmereOrders.ultimate().withNumbered { copy(notInOrder = []) }).source() shouldBe "By Simon · 5 books"
         }
 
+        test("an order that holds only one book, of the series or from outside it, says so") {
+            val page = CosmereOrders.ultimate()
+
+            fun sourceOfOnly(book: BookListItem) =
+                page(
+                    page.withNumbered {
+                        copy(rows = [rows[0].copy(book = book)], total = 1, totalBooks = 1, notInOrder = page.books)
+                    },
+                ).source()
+
+            sourceOfOnly(page.books[0]) shouldBe "By Simon · 1 of 5 books"
+            sourceOfOnly(page.books[0].copy(id = BookId("outside"))) shouldBe "By Simon · 1 book"
+        }
+
         test("the page's own empty order says so, and lists nothing") {
-            val root = page(CosmereOrders.ultimate().withNumbered { copy(rows = [], total = 0) })
+            val root = page(CosmereOrders.ultimate().withNumbered { copy(rows = [], total = 0, totalBooks = 0) })
 
             root.source() shouldBe "By Simon · No books in this order yet"
             root.querySelector("ol.sd-books") shouldBe null
@@ -208,7 +223,7 @@ class SeriesOrderedBooksTest :
             page(one).source() shouldContain
                 "1 of its 12 books is in Mistborn Era 1. The number is its place in the full order."
 
-            page(CosmereOrders.eraOne().withNumbered { copy(total = 2) }).source() shouldContain
+            page(CosmereOrders.eraOne().withNumbered { copy(total = 2, totalBooks = 2) }).source() shouldContain
                 "All of its books are in Mistborn Era 1."
         }
 
@@ -219,7 +234,7 @@ class SeriesOrderedBooksTest :
         }
 
         test("an empty order from above never claims all of its books are here") {
-            val source = page(CosmereOrders.eraOne().withNumbered { copy(rows = [], total = 0) }).source()
+            val source = page(CosmereOrders.eraOne().withNumbered { copy(rows = [], total = 0, totalBooks = 0) }).source()
 
             source shouldContain "No books in this order yet"
             source shouldNotContain "All of its books"
@@ -246,14 +261,14 @@ class SeriesOrderedBooksTest :
             val root = page(CosmereOrders.ultimate())
 
             root.texts(".sd-actions button") shouldBe ["Continue The Hero of Ages"]
-            root.texts(".sd-resume-where") shouldBe ["Ultimate Read Order · Book 4"]
+            root.texts(".sd-resume-where") shouldBe ["Ultimate Read Order · 4 of 12"]
         }
 
         test("a flat page names the book and its place too, once it follows an order") {
             val root = page(CosmereOrders.eraOne())
 
             root.texts(".sd-actions button") shouldBe ["Continue The Hero of Ages"]
-            root.texts(".sd-resume-where") shouldBe ["Ultimate Read Order · Book 4"]
+            root.texts(".sd-resume-where") shouldBe ["Ultimate Read Order · 4 of 12"]
         }
 
         test("a flat page past the end of its order still names the book, over its place in the series") {

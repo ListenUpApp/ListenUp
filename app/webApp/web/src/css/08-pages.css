@@ -647,6 +647,7 @@ dialog.dlg.tz-panel .empty-line { padding: 2rem 0; text-align: center; }
 .luw .home-hero-next-text { display: flex; flex-direction: column; }
 .luw .home-hero-next-k { font-size: var(--fs-caption); color: var(--ink-2); }
 .luw .home-hero-next-t { font-size: var(--fs-ui); font-weight: 700; }
+.luw .home-hero-next-n { font-size: var(--fs-small); color: var(--ink-2); }
 /* Spec §2.4: the slot's primary is a 52px pill (`.btn-lg`'s height), spanning the card, one size on every width. */
 .luw .home-hero-resume { align-self: stretch; border-radius: var(--r-pill); }
 .luw .home-hero-why { margin: 0; font-size: var(--fs-small); color: var(--ink-2); }

@@ -81,6 +81,12 @@ enum SeriesHierarchyText {
         return String(localized: .seriesContinueWhere(seriesName, sequence))
     }
 
+    /// "Ultimate Read Order · 17 of 28"
+    static func continueWhere(orderName: String, number: Int, total: Int) -> String {
+        let place = String(format: String(localized: "series.x_of_y"), Int32(number), Int32(total))
+        return "\(orderName) · \(place)"
+    }
+
     /// "Also in Cosmere" — a series' own books, after its sub-series.
     static func alsoIn(_ seriesName: String) -> String {
         String(localized: .seriesAlsoIn(seriesName))

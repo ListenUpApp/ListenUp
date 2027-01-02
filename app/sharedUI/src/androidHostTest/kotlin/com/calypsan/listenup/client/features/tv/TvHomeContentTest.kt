@@ -1,10 +1,9 @@
 package com.calypsan.listenup.client.features.tv
 
 import com.calypsan.listenup.api.error.InternalError
+import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.client.domain.model.BookPart
 import com.calypsan.listenup.client.domain.model.BookPartInProgress
-import com.calypsan.listenup.api.error.PlaybackError
-import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.domain.model.ContinueListeningItem
 import com.calypsan.listenup.client.features.home.finishedSlot
 import com.calypsan.listenup.client.features.home.fourShelves
@@ -12,8 +11,10 @@ import com.calypsan.listenup.client.features.home.homeReady
 import com.calypsan.listenup.client.features.home.nextBook
 import com.calypsan.listenup.client.features.home.nothingSlot
 import com.calypsan.listenup.client.features.home.readyItem
+import com.calypsan.listenup.client.features.home.storyAsNext
 import com.calypsan.listenup.client.features.home.upNextCard
 import com.calypsan.listenup.client.features.home.welcomeSlot
+import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.presentation.discover.DiscoverBooksUiState
 import com.calypsan.listenup.client.presentation.discover.RecentlyAddedUiState
 import com.calypsan.listenup.client.presentation.home.HomeConnectivity
@@ -117,6 +118,13 @@ class TvHomeContentTest :
             }
         }
 
+        test("a book that buffers is listened to as much as one that plays") {
+            listOf(PlayerPhase.Playing, PlayerPhase.Buffering, PlayerPhase.Reconnecting, PlayerPhase.SleepFading).forEach {
+                it.isListening shouldBe true
+            }
+            listOf(PlayerPhase.Paused, PlayerPhase.Restored, PlayerPhase.Finished).forEach { it.isListening shouldBe false }
+        }
+
         test("without the server a book needs a connection, unless it still plays") {
             val home = homeReady(HomeSlot.Absent, inProgress, connectivity = HomeConnectivity.ServerUnreachable)
             val content = books(sources(home, loaded = loaded("a", isPlaying = true)))
@@ -139,6 +147,35 @@ class TvHomeContentTest :
         test("a next book already started keeps the place its progress gives it") {
             val content = books(sources(homeReady(finishedSlot(next = nextBook(id = "b")), inProgress)))
             content.reelIds() shouldContainExactly ["a", "b"]
+        }
+
+        fun story(name: String) = BookPartInProgress(BookPart("other", name), percent = 45, remainingMs = 5_940_000L)
+
+        test("a story that is next is there though another part of its book is in progress") {
+            val started = readyItem("low-water").run { copy(book = book.copy(part = story("Salt Road"))) }
+            val content = books(sources(homeReady(finishedSlot(next = storyAsNext()), [started])))
+            content.reel?.run { books.map { it.book.name } } shouldBe ["The Ferryman's Bell", "Salt Road"]
+            content.reel?.run { books.map { it.book.key }.distinct().size } shouldBe 2
+            content.firstNote() shouldBe TvNote.NextIn("Ultimate Read Order", "The Way of Kings")
+        }
+
+        test("and though its book is in the player as something else") {
+            val home = homeReady(finishedSlot(next = storyAsNext()), [])
+            books(sources(home, loaded = loaded("low-water", isPlaying = true)))
+                .reel
+                ?.run { books.map { it.book.name } } shouldBe ["low-water", "The Ferryman's Bell"]
+        }
+
+        test("a story that is next and already started keeps the place its progress gives it") {
+            val started = readyItem("low-water").run { copy(book = book.copy(part = story("The Ferryman's Bell"))) }
+            books(sources(homeReady(finishedSlot(next = storyAsNext()), [readyItem("a"), started])))
+                .reelIds() shouldContainExactly ["a", "low-water"]
+        }
+
+        test("a story is up next though its book is in the large place") {
+            val next = upNextCard(title = "Book a", story = "The Ferryman's Bell").copy(bookId = "a")
+            val rows = books(sources(homeReady(HomeSlot.Absent, inProgress, upNext = [next]))).rows
+            rows.filterIsInstance<TvRow.Books>().single().run { books.map { it.name } } shouldBe ["The Ferryman's Bell"]
         }
 
         test("with nothing started it offers books to begin, a followed series first") {

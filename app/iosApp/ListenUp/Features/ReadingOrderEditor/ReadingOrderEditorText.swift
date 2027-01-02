@@ -6,9 +6,9 @@ import Shared
 enum ReadingOrderEditorText {
     // MARK: - The editor
 
-    /// "Books · 12"
+    /// "In This Order · 12"
     static func booksHeading(_ count: Int) -> String {
-        String(format: String(localized: "series.order_books_heading"), Int32(count))
+        String(format: String(localized: "series.order_books_heading_ios"), Int32(count))
     }
 
     /// Under an order's series, new or made: "Books can come from Cosmere and its sub-series. Everyone who can see
@@ -42,9 +42,6 @@ enum ReadingOrderEditorText {
 
     // MARK: - Books to add
 
-    /// "Search Cosmere"
-    static func search(_ seriesName: String) -> String { String(localized: .seriesOrderAddSearchIos(seriesName)) }
-
     /// "Add (2)", or "Add" while nothing is chosen.
     static func addButton(_ count: Int) -> String {
         count == 0
@@ -52,7 +49,7 @@ enum ReadingOrderEditorText {
             : String(format: String(localized: "series.order_add_count_ios"), Int32(count))
     }
 
-    /// The line under a book's title: "In the order · 2", "Book 3.5 · added at the end", "Book 4".
+    /// The line under a book's title: "In the order · 2", "Book 3.5 · added at the end", "Added at the end", "Book 4".
     static func bookToAdd(sequence: String?, numberInOrder: Int?, isSelected: Bool) -> String? {
         if let numberInOrder {
             return String(format: String(localized: "series.order_already_in_short"), Int32(numberInOrder))
@@ -61,7 +58,30 @@ enum ReadingOrderEditorText {
             sequence.map { String(localized: .seriesBookSequence($0)) },
             isSelected ? String(localized: "series.order_will_be_added_ios") : nil
         ].compactMap(\.self)
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        guard !parts.isEmpty else { return nil }
+        let line = parts.joined(separator: " · ")
+        return line.prefix(1).localizedUppercase + line.dropFirst()
+    }
+
+    /// "Mara Voss · 9 hr, 12 min", for a book from outside the series.
+    static func origin(of book: BookRow) -> String? {
+        let facts = [
+            book.authorNames.isEmpty ? nil : book.authorNames,
+            book.duration > 0 ? DurationFormatting.abbreviated(ms: book.duration) : nil
+        ].compactMap(\.self)
+        return facts.isEmpty ? nil : facts.joined(separator: " · ")
+    }
+
+    /// "2 Parts", for a book of which parts are chosen.
+    static func parts(_ count: Int) -> String {
+        count == 1
+            ? String(localized: "series.order_part_count_one_ios")
+            : String(format: String(localized: "series.order_part_count_ios"), Int32(count))
+    }
+
+    /// "Chapters changed. Choose Again"
+    static var chaptersChanged: String {
+        "\(String(localized: "series.order_chapters_changed")) \(String(localized: "series.order_choose_again_ios"))"
     }
 
     // MARK: - What VoiceOver hears
@@ -73,6 +93,19 @@ enum ReadingOrderEditorText {
 
     /// "Removed Elantris"
     static func removed(_ title: String) -> String { String(localized: .seriesOrderBookRemoved(title)) }
+
+    /// "Undo: added Low Water", "Undo: added 2 parts", or "Undo: added 3 to the order" with whole books among them.
+    static func undoAdding(partNames: [String], bookCount: Int) -> String {
+        if bookCount > 0 {
+            return String(
+                format: String(localized: "series.order_added_mixed_undo_a11y"), Int32(partNames.count + bookCount)
+            )
+        }
+        if partNames.count == 1, let name = partNames.first {
+            return String(localized: .seriesOrderAddedUndoA11Y(name))
+        }
+        return String(format: String(localized: "series.order_added_parts_undo_a11y"), Int32(partNames.count))
+    }
 
     /// "Undo removing Elantris"
     static func undoRemoving(_ title: String) -> String { String(localized: .seriesOrderUndoRemoveA11YIos(title)) }

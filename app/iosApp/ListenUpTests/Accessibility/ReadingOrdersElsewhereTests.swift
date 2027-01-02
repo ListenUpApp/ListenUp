@@ -49,6 +49,25 @@ struct ReadingOrdersElsewhereTests {
         #expect(text.runs.count == 2)
     }
 
+    /// An order that holds parts of the book names them, and has no number for it.
+    @Test func partsOfABookGoByTheirNames() {
+        func line(_ parts: String...) -> String {
+            let item = BookOrderLineItem(
+                orderId: "o", orderName: "Tidewater", number: 4, total: 12, seriesId: "s", parts: parts
+            )
+            return String(BookOrderText.place(item).characters)
+        }
+        #expect(line("The Ferry") == "The Ferry in Tidewater")
+        #expect(line("The Ferry", "Lucky Tom") == "The Ferry and Lucky Tom in Tidewater")
+        #expect(line("The Ferry", "Lucky Tom", "The Weir", "Salt") == "The Ferry, Lucky Tom and 2 more in Tidewater")
+        let row = ElsewhereFixture.otherRow(
+            "o", "Tidewater", maker: "Jess", number: 4, total: 12, parts: ["The Ferry", "Lucky Tom"]
+        )
+        #expect(BookOrderText.place(OtherOrderItem(row)) == "The Ferry and Lucky Tom · by Jess")
+        let unknown = ElsewhereFixture.otherRow("o", "Tidewater", maker: nil, number: 4, total: 12, parts: ["Salt"])
+        #expect(BookOrderText.place(OtherOrderItem(unknown)) == "Salt")
+    }
+
     /// A long name wraps in full at the largest text, inside the screen.
     @Test func aLongOrderNameFitsTheLargestText() async throws {
         let line = BookOrderLineItem(
@@ -199,6 +218,44 @@ struct ReadingOrdersElsewhereTests {
         #expect(hosted.stop(labelled: "Continue Listening") != nil)
     }
 
+    @Test func aNextStoryIsItselfAndNotItsBook() async {
+        let hosted = await HostedView(NavigationStack { ElsewhereFixture.row(cards: [ElsewhereFixture.upNextStory()]) })
+        defer { hosted.close() }
+        let label = "Up next in Ultimate Read Order: The Ferryman's Bell, "
+            + "from Low Water and Other Stories, book 8 of 12"
+        #expect(hosted.stop(labelled: label)?.isButton == true, "\(hosted.tree)")
+    }
+
+    @Test func theNextStoryAfterABookSaysWhichBookItIsFrom() async {
+        let next = NextBookItem(from: NextInSeries(
+            bookId: "low", title: "Low Water and Other Stories", coverPath: nil, coverHash: nil, narratorNames: nil,
+            narratedByAi: false, seriesName: "Tidewater", sequenceLabel: "4", durationMs: 5_940_000,
+            order: NextInOrder(name: "Ultimate Read Order", number: 8),
+            part: BookPart(entryId: "bell", name: "The Ferryman's Bell")
+        ))
+        var played: [NextBookItem] = []
+        let hosted = await HostedView(NavigationStack {
+            NothingInProgressView(candidate: next, onPlay: { played.append($0) }, onBrowse: {}, onDiscover: {})
+        })
+        defer { hosted.close() }
+        let card = hosted.stops(labelContaining: "The Ferryman's Bell").first?.label ?? ""
+        #expect(card.contains("from Low Water and Other Stories"), "\(hosted.tree)")
+        #expect(!card.contains("Book 4"), "\(hosted.tree)")
+        #expect(hosted.activate(labelled: String(localized: "common.play")), "\(hosted.tree)")
+        #expect(played == [next])
+    }
+
+    /// The menu's own button, outside a menu.
+    @Test func playInAStorysMenuPlaysTheStory() async {
+        var plays = 0
+        let hosted = await HostedView(
+            VStack { BookContextMenuItems(bookId: "low", selection: nil, onPlay: { plays += 1 }) }
+        )
+        defer { hosted.close() }
+        #expect(hosted.activate(labelled: String(localized: "common.play")), "\(hosted.tree)")
+        #expect(plays == 1)
+    }
+
     @Test func aNextBookOutOfReachSaysSo() async {
         let hosted = await host(connectivity: HomeConnectivity.Offline)
         defer { hosted.close() }
@@ -252,7 +309,7 @@ struct ReadingOrdersElsewhereTests {
                 from: ElsewhereFixture.upNextCard(orderName: name), connectivity: HomeConnectivity.Online
             )
             let hosted = await HostedView(
-                UpNextCardView(item: item, width: 170), size: CGSize(width: 170, height: 1600),
+                UpNextCardView(item: item, width: 170, onPlayPart: { _ in }), size: CGSize(width: 170, height: 1600),
                 dynamicTypeSize: .accessibility5
             )
             defer { hosted.close() }

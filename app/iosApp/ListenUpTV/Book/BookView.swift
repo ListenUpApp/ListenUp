@@ -169,12 +169,12 @@ struct BookView: View {
     private func playWords(_ page: BookPage) -> String {
         if let picked = observer.picked {
             return picked.leftMs > 0
-                ? String(localized: .partResumeLeft(DurationFormatting.abbreviated(ms: picked.leftMs)))
+                ? String(localized: .partResumeLeft(DurationFormatting.countingDown(ms: picked.leftMs)))
                 : String(localized: "book.detail_listen_again_ios")
         }
         if page.isFinished { return String(localized: "book.detail_listen_again_ios") }
         if page.progress != nil, let left = page.leftMs {
-            return String(localized: .tvResumeLeft(DurationFormatting.abbreviated(ms: left)))
+            return String(localized: .tvResumeLeft(DurationFormatting.countingDown(ms: left)))
         }
         return String(localized: "book.detail_play_ios")
     }

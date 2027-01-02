@@ -8,7 +8,6 @@ import com.calypsan.listenup.api.sync.BookChapterPayload
 import com.calypsan.listenup.api.sync.ListeningEventSyncPayload
 import com.calypsan.listenup.client.data.local.db.ChapterEntity
 import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
-import com.calypsan.listenup.client.data.repository.PartMarksAtFinish
 import com.calypsan.listenup.client.data.repository.PlaybackPositionRepositoryImpl
 import com.calypsan.listenup.client.data.repository.unsyncedBook
 import com.calypsan.listenup.client.data.sync.testing.AnotherDevice
@@ -17,6 +16,9 @@ import com.calypsan.listenup.client.data.sync.testing.withClientSyncEngineAgains
 import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
 import com.calypsan.listenup.client.domain.readingorder.PartProgress
 import com.calypsan.listenup.client.domain.repository.ReadingOrderRepository
+import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
+import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
+import com.calypsan.listenup.client.test.db.partMarksOnSave
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
 import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.core.BookId
@@ -24,13 +26,17 @@ import com.calypsan.listenup.core.ChapterId
 import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.ReadingOrderId
 import com.calypsan.listenup.core.SeriesId
+import com.calypsan.listenup.core.currentEpochMilliseconds
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlin.random.Random
+import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
@@ -156,6 +162,112 @@ class ReadingOrderPartsE2ETest :
                 val progress = other.progress(id)
                 progress[first] shouldBe PartProgress.NotStarted
                 progress[second].shouldBeInstanceOf<PartProgress.Finished>()
+            }
+        }
+
+        test("a story skipped to its end offline is finished everywhere, unless it was marked as not finished since") {
+            withClientSyncEngineAgainstServer {
+                val id = readingOrderRepository.create(seedSaga("tales"), "Mine").value()
+                val [first, second] = readingOrderRepository.addParts(id, [story(1), story(2)]).value()
+                drainAll()
+                positions(FakeServerSupport()).reachesTheEndOf(first, number = 1)
+                positions(FakeServerSupport()).reachesTheEndOf(second, number = 2)
+                delay(5.milliseconds)
+                val since = currentEpochMilliseconds()
+                serverReadingOrderService.markReadingOrderPart(first, finishedAt = since, countsFrom = null).value()
+                serverReadingOrderService.markReadingOrderPart(first, finishedAt = null, countsFrom = null).value()
+
+                engine.start(currentUserId = USER)
+                waitUntilDrained()
+
+                val other = openAnotherDevice()
+                other.sync()
+                val elsewhere = other.progress(id)
+                elsewhere[first] shouldBe PartProgress.NotStarted
+                elsewhere[second].shouldBeInstanceOf<PartProgress.Finished>()
+                waitUntil {
+                    val here = entries(id).filterIsInstance<ReadingOrderEntry.Part>()
+                    readingOrderRepository.observePartProgress(here).first() == elsewhere
+                }
+            }
+        }
+
+        test("an undone start leaves no finish behind, though this device's clock is ahead of the server's") {
+            withClientSyncEngineAgainstServer(partMarkClock = clockBehindBy(2.seconds)) {
+                val id = readingOrderRepository.create(seedSaga("tales"), "Mine").value()
+                val [first] = readingOrderRepository.addParts(id, [story(1)]).value()
+                engine.start(currentUserId = USER)
+                waitUntilDrained()
+                val here = positions(FakeServerSupport())
+                val startedAt = currentEpochMilliseconds()
+                here.reachesTheEndOf(first, number = 1)
+                val finishedAt = markHere(first)?.finishedAt.shouldNotBeNull()
+                waitUntilDrained()
+                // The server has given the finish a time of its own, and that has come back.
+                waitUntil { markHere(first)?.finishedAt.let { it != null && it < finishedAt } }
+
+                here.undoesStart(startedAt)
+                waitUntilDrained()
+
+                withClue("on this device") { waitUntil { markHere(first)?.finishedAt == null } }
+                val other = openAnotherDevice()
+                other.sync()
+                other.progress(id)[first] shouldBe PartProgress.NotStarted
+            }
+        }
+
+        test("an undone start leaves another device's finish alone, also one this device hadn't heard of") {
+            withClientSyncEngineAgainstServer {
+                val id = readingOrderRepository.create(seedSaga("tales"), "Mine").value()
+                val [first] = readingOrderRepository.addParts(id, [story(1)]).value()
+                drainAll()
+                val earlier = currentEpochMilliseconds() - 60_000
+                serverReadingOrderService.markReadingOrderPart(first, finishedAt = earlier, countsFrom = null).value()
+                val here = positions(FakeServerSupport())
+                val startedAt = currentEpochMilliseconds()
+                here.reachesTheEndOf(first, number = 1)
+                here.undoesStart(startedAt)
+
+                engine.start(currentUserId = USER)
+                waitUntilDrained()
+
+                val other = openAnotherDevice()
+                other.sync()
+                other.progress(id)[first] shouldBe PartProgress.Finished(earlier)
+                waitUntil { markHere(first)?.finishedAt == earlier }
+            }
+        }
+
+        test("a story finished on two devices keeps its first day on both, whichever of them was offline") {
+            withClientSyncEngineAgainstServer {
+                val id = readingOrderRepository.create(seedSaga("tales"), "Mine").value()
+                val [first] = readingOrderRepository.addParts(id, [story(1)]).value()
+                drainAll()
+                val here = positions(FakeServerSupport())
+                val startedAt = currentEpochMilliseconds()
+                here.reachesTheEndOf(first, number = 1)
+                val firstDay = markHere(first)?.finishedAt.shouldNotBeNull()
+                delay(20.milliseconds)
+                val later = currentEpochMilliseconds()
+                serverReadingOrderService.markReadingOrderPart(first, finishedAt = later, countsFrom = null).value()
+                val other = openAnotherDevice()
+                other.sync()
+                other.progress(id)[first] shouldBe PartProgress.Finished(later)
+
+                engine.start(currentUserId = USER)
+                waitUntilDrained()
+
+                other.sync()
+                other.progress(id)[first] shouldBe PartProgress.Finished(firstDay)
+                waitUntil { markHere(first).let { it?.finishedAt == firstDay && it.revision > 0 } }
+
+                withClue("Undone, the other device's own finish is what is left") {
+                    here.undoesStart(startedAt)
+                    waitUntilDrained()
+                    other.sync()
+                    other.progress(id)[first] shouldBe PartProgress.Finished(later)
+                    waitUntil { markHere(first)?.finishedAt == later }
+                }
             }
         }
 
@@ -322,10 +434,37 @@ private suspend fun ClientEngineScope.hearsStoryOneOnServer() {
         ).shouldBeInstanceOf<AppResult.Success<*>>()
 }
 
+private fun clockBehindBy(lag: Duration) =
+    object : Clock {
+        override fun now() = Clock.System.now() - lag
+    }
+
+/** What this device holds about the part [entryId]. */
+private suspend fun ClientEngineScope.markHere(entryId: ReadingOrderEntryId) =
+    clientDatabase.readingOrderPartMarkDao().findById("$USER:${entryId.value}")
+
+/** The listener skips to the end of the story with this [number], the part [entryId]. */
+private suspend fun PlaybackPositionRepository.reachesTheEndOf(
+    entryId: ReadingOrderEntryId,
+    number: Int,
+) = savePlaybackState(
+    BookId("tales"),
+    PlaybackUpdate.PeriodicUpdate(
+        positionMs = number * STORY_MS - 1,
+        speed = 1f,
+        readingOrderEntryId = entryId.value,
+        reachesPartEnd = true,
+    ),
+).value()
+
+/** The listener takes back the start they made at [startedAt], in a book that had no place before. */
+private suspend fun PlaybackPositionRepository.undoesStart(startedAt: Long) =
+    savePlaybackState(BookId("tales"), PlaybackUpdate.PutBack(place = null, jumpedAtMs = startedAt)).value()
+
 private fun ClientEngineScope.positions(support: FakeServerSupport) =
     PlaybackPositionRepositoryImpl(
         dao = clientDatabase.playbackPositionDao(),
-        partMarks = PartMarksAtFinish(clientDatabase.readingOrderPartMarkDao(), clientDatabase.bookDao()),
+        partMarks = partMarksOnSave(clientDatabase, sentPartMarks),
         transactionRunner = RoomTransactionRunner(clientDatabase),
         pendingQueue = queue,
         authSession = FakeAuthSession(userId = USER),

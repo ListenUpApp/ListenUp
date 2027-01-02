@@ -78,11 +78,16 @@ sealed interface PlaybackUpdate {
         val speed: Float,
     ) : PlaybackUpdate
 
-    /** Periodic flush during active playback (every 5-10 s, by platform). */
+    /**
+     * Periodic flush during active playback (every 5-10 s, by platform). [reachesPartEnd] says that the listener has got
+     * to the end of the part they play, heard or skipped, which finishes it. [positionMs] doesn't always tell: the last
+     * part of a book rests at its beginning.
+     */
     data class PeriodicUpdate(
         val positionMs: Long,
         val speed: Float,
         val readingOrderEntryId: String? = null,
+        val reachesPartEnd: Boolean = false,
     ) : PlaybackUpdate
 
     /**
@@ -153,9 +158,11 @@ sealed interface PlaybackUpdate {
     /**
      * Undo a jump: the book goes back to [place], its finish and dates included, or to not started when it had no
      * place (null). It wins over what the jump itself saved, here and on every other device, but not over what another
-     * device has saved since. Speed and boost are left as they are.
+     * device has saved since. Speed and boost are left as they are. Parts of the book finished only by getting to their
+     * ends since [jumpedAtMs], when the jump was made, are not finished any more.
      */
     data class PutBack(
         val place: PlaybackPosition?,
+        val jumpedAtMs: Long? = null,
     ) : PlaybackUpdate
 }

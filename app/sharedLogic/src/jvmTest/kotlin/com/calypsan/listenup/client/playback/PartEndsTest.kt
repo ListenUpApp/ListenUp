@@ -1,7 +1,12 @@
 package com.calypsan.listenup.client.playback
 
 import com.calypsan.listenup.api.error.PlaybackError
+import com.calypsan.listenup.client.data.repository.LoadedBookRepositoryImpl
+import com.calypsan.listenup.client.test.fake.FakeHomeRepository
+import com.calypsan.listenup.client.test.fake.FakeLoadedBookStore
 import com.calypsan.listenup.client.test.fake.FakePlayer
+import com.calypsan.listenup.client.test.fake.FakePlayerEngine
+import com.calypsan.listenup.core.BookId
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
@@ -22,12 +27,32 @@ class PartEndsTest :
                         heard(2 * MIN)
                         restsUnfinishedAt(STORY_ENDS)
 
-                        session.session.playBook(tales, null)
+                        session.session.playWholeBook(tales)
                         testScope.runCurrent()
                         heard(MIN)
                         pause()
                         place(tales).isFinished shouldBe false
                         queued(tales).finished shouldBe false
+                    }
+                }
+
+                test("the next launch doesn't bring back a part that has ended, and does one they were in") {
+                    partSpec(serviceSaves = serviceSaves, keepsHistory = true) {
+                        if (serviceSaves) startService()
+                        hears(firstStory, to = 30 * MIN)
+                        pause()
+                        loadedAtNextLaunch() shouldBe tales
+                        hears(firstStory, to = 59 * MIN)
+                        heard(2 * MIN)
+                        loadedAtNextLaunch().shouldBeNull()
+                        hears(lastStory, to = 119 * MIN)
+                        pause()
+                        loadedAtNextLaunch() shouldBe tales
+                        session.session.playPause()
+                        testScope.runCurrent()
+                        heard(2 * MIN)
+                        restsUnfinishedAt(STORY_ENDS)
+                        loadedAtNextLaunch().shouldBeNull()
                     }
                 }
 
@@ -275,7 +300,7 @@ class PartEndsTest :
                     pause()
                     savePlace(tales, 90 * MIN, entryId = lastStory, lastPlayedAt = NEWEST)
                     testScope.runCurrent()
-                    session.session.playBook(tales, null)
+                    session.session.playWholeBook(tales)
                     testScope.runCurrent()
                     tracker.parts.of(tales).shouldBeNull()
                     player.positionMs.value shouldBe 90 * MIN
@@ -286,7 +311,7 @@ class PartEndsTest :
                 partSpec {
                     playing(tales, 10 * MIN)
                     pause()
-                    session.session.playBook(tales, null)
+                    session.session.playWholeBook(tales)
                     heard(MIN)
                     pause()
                     savePlace(tales, 90 * MIN, entryId = lastStory, lastPlayedAt = NEWEST)
@@ -333,6 +358,43 @@ class PartEndsTest :
             }
         }
 
+        test("Play starts the whole book over once that is marked as finished, with the part paused midway") {
+            partSpec {
+                hears(firstStory, to = 30 * MIN)
+                pause()
+                positions.markComplete(tales)
+                testScope.runCurrent()
+                session.session.playBook(tales, null)
+                testScope.runCurrent()
+                tracker.parts.of(tales).shouldBeNull()
+                player.positionMs.value shouldBe 0L
+            }
+        }
+
+        test("Play goes on with a part picked after the book was finished") {
+            partSpec {
+                finishTales()
+                hears(firstStory, to = 30 * MIN)
+                pause()
+                session.session.playBook(tales, null)
+                testScope.runCurrent()
+                tracker.parts.of(tales)?.entryId shouldBe firstStory
+                player.positionMs.value shouldBe 30 * MIN
+            }
+        }
+
+        test("Play on a book left partway through a part goes on with the part, after another book too") {
+            partSpec {
+                hears(firstStory, to = 30 * MIN)
+                pause()
+                playing(BookId("book-a"), 5 * MIN)
+                session.session.playBook(tales, null)
+                testScope.runCurrent()
+                tracker.parts.of(tales)?.entryId shouldBe firstStory
+                player.positionMs.value shouldBe 30 * MIN
+            }
+        }
+
         test("the place a part would lose is told, but not when it goes on there") {
             partSpec {
                 savePlace(tales, 90 * MIN)
@@ -359,3 +421,15 @@ private suspend fun JumpRig.restsUnfinishedAt(positionMs: Long) {
     queued(tales).positionMs shouldBe positionMs
     queued(tales).finished shouldBe false
 }
+
+/** The book the player holds once the app has been closed and opened again, with nothing else in progress. */
+private suspend fun JumpRig.loadedAtNextLaunch(): BookId? =
+    LoadedBookRepositoryImpl(
+        store = FakeLoadedBookStore(session.store.stored),
+        bookRepository = session.books,
+        positionRepository = positions,
+        homeRepository = FakeHomeRepository(),
+        engine = FakePlayerEngine(),
+        parts = PlayingParts(),
+        partsOnRecord = realPartsOnRecord(db),
+    ).loadedBookId()

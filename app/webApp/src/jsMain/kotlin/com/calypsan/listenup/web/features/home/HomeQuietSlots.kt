@@ -12,6 +12,7 @@ import com.calypsan.listenup.web.design.ButtonSize
 import com.calypsan.listenup.web.design.Cover
 import com.calypsan.listenup.web.design.RestrictedMarker
 import com.calypsan.listenup.web.design.coverUrl
+import com.calypsan.listenup.web.features.readingorder.words
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.H2
 import org.jetbrains.compose.web.dom.P
@@ -56,7 +57,7 @@ internal fun NothingInProgressSlot(
                     Button(
                         kind = ButtonKind.Primary,
                         size = ButtonSize.Lg,
-                        onClick = { actions.onPlay(candidate.bookId) },
+                        onClick = { actions.playNext(candidate) },
                         attrs = { classes("home-hero-resume") },
                     ) { Text(HomeWords.PLAY) }
                     SecondaryButton(HomeWords.BROWSE_LIBRARY, actions.onOpenLibrary)
@@ -66,7 +67,7 @@ internal fun NothingInProgressSlot(
     }
 }
 
-/** Cover, "Next in a series you're reading" (or in a reading order), title, narrators and the series line: one control into the book. */
+/** Cover, "Next in a series you're reading" (or in a reading order), title (a story says its book too), narrators and the series line: one control into the book. */
 @Composable
 private fun CandidateIdentity(
     next: NextInSeries,
@@ -86,18 +87,13 @@ private fun CandidateIdentity(
         )
         Span(attrs = { classes("home-hero-text") }) {
             Span(attrs = { classes("home-hero-eyebrow") }) { Text(nextBookLabel(next, HomeWords.NEXT_IN_A_SERIES)) }
-            Span(attrs = { classes("home-hero-t") }) { Text(next.title) }
+            Span(attrs = { classes("home-hero-t") }) { Text(next.name) }
+            next.note?.let { note -> Span(attrs = { classes("home-hero-n") }) { Text(note.words()) } }
             AiNarrationWords.narratorLine(next.narratorNames, next.narratedByAi)?.let { line ->
                 Span(attrs = { classes("home-hero-n") }) { Text(line) }
             }
             Span(attrs = { classes("home-hero-n") }) {
-                Text(
-                    HomeWords.seriesLine(
-                        series = next.seriesName,
-                        sequence = next.sequenceLabel,
-                        length = DurationFormatter.hoursMinutes(next.durationMs.milliseconds),
-                    ),
-                )
+                Text(HomeWords.seriesLine(next, DurationFormatter.hoursMinutes(next.durationMs.milliseconds)))
             }
         }
     }

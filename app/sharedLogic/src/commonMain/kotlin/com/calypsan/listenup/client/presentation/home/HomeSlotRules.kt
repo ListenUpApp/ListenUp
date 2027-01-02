@@ -263,8 +263,18 @@ internal fun seriesCandidateOf(
     positionsByBookId: Map<String, PlaybackPosition>,
 ): NextInSeries? =
     nextOfFinished.firstOrNull { next ->
-        next != null && positionsByBookId[next.bookId].let { it == null || (it.positionMs == 0L && !it.isFinished) }
+        next != null && positionsByBookId[next.bookId]?.let { next.isUntouchedAt(it) } != false
     }
+
+/**
+ * Whether this is still to begin with its book left at [place]. An entry of an order is begun only by a place reached in
+ * it: one in another part of the book says nothing. A part has its own finish, which the order has already looked at.
+ */
+private fun NextInSeries.isUntouchedAt(place: PlaybackPosition): Boolean {
+    val isOwnPlace = order == null || place.readingOrderEntryId == part?.entryId
+    val isBegun = isOwnPlace && place.positionMs > 0L
+    return !isBegun && (part != null || !place.isFinished)
+}
 
 /** Up to [ALSO_FINISHED_NAMES] names and the count of everyone else; a nameless finisher is counted, never shown. Pure. */
 internal fun alsoFinishedOf(otherFinishers: List<String>): AlsoFinished {

@@ -47,6 +47,10 @@ fun TransportBarHost(
     TransportBar(
         state = state,
         progress = playback.progress.collectAsState().value,
+        playingPart =
+            playback.part.state
+                .collectAsState()
+                .value,
         onPrimary = playback.onPrimary,
         onSeek = playback.onSeek,
         onSkipBack = playback.onSkipBack,

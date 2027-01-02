@@ -21,6 +21,7 @@ import com.calypsan.listenup.core.SeriesId
  */
 internal fun readingOrderOutboxBindings(
     channel: RpcChannel<ReadingOrderService>,
+    marks: PartMarkSender,
 ): List<Pair<OutboxChannel<*>, PendingOperationSender>> =
     [
         // The op's entityId is the client-minted order id; Create carries the rest of the order.
@@ -117,13 +118,5 @@ internal fun readingOrderOutboxBindings(
             }
         },
         // The op's entityId is the mark's id; the payload carries the part.
-        outboxBinding(OutboxChannels.ReadingOrderPartMarks) { _, mutation ->
-            channel.call { service ->
-                service.markReadingOrderPart(
-                    entryId = ReadingOrderEntryId(mutation.entryId),
-                    finishedAt = mutation.finishedAt,
-                    countsFrom = mutation.countsFrom,
-                )
-            }
-        },
+        outboxBinding(OutboxChannels.ReadingOrderPartMarks, marks::send),
     ]

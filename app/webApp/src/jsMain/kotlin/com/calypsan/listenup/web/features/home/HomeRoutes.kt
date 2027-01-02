@@ -6,6 +6,7 @@ import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.web.features.library.BookSelectionScaffold
 import com.calypsan.listenup.web.features.library.FeedSelection
 import com.calypsan.listenup.web.features.nowplaying.PlaybackSession
+import com.calypsan.listenup.web.features.readingorder.PartStarterSession
 import com.calypsan.listenup.web.features.search.SearchRoute
 import com.calypsan.listenup.web.nav.READERS_SECTION
 import com.calypsan.listenup.web.nav.Router
@@ -31,6 +32,7 @@ internal fun HomeRoute(
     openHome: OpenHome,
     feeds: FeedSelection,
     playback: PlaybackSession,
+    partStarter: PartStarterSession,
 ) {
     val session = rememberSession { openHome() }
     val actions =
@@ -39,8 +41,8 @@ internal fun HomeRoute(
                 feeds.onHeroBookIdChange(id)
                 router.navigate(Routes.Book.detail(id))
             },
-            // The play entry Book Detail and Series use.
-            onPlay = { id -> playback.onPlayBook(BookId(id), null) },
+            onPlayWholeBook = { id -> playback.onPlayWholeBook(BookId(id)) },
+            onPlayPart = partStarter.onPlay,
             onOpenLibrary = { router.navigate(Routes.library) },
             onOpenDiscover = { router.navigate(Routes.discover) },
             onOpenInProgress = { router.navigate(Routes.libraryInProgress) },

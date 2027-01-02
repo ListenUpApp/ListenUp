@@ -1,5 +1,9 @@
 package com.calypsan.listenup.client.presentation.discover
 
+import kotlinx.coroutines.flow.transformWhile
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.Flow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.calypsan.listenup.api.result.AppResult
@@ -10,6 +14,7 @@ import com.calypsan.listenup.client.core.error.ErrorMapper
 import com.calypsan.listenup.client.core.TypedAppErrorException
 import com.calypsan.listenup.client.core.fallbackTo
 import com.calypsan.listenup.client.domain.model.ActiveSession
+import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.model.Shelf
 import com.calypsan.listenup.client.domain.repository.ActiveSessionRepository
 import com.calypsan.listenup.client.domain.model.AuthState
@@ -18,10 +23,12 @@ import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.DiscoveryBook
 import com.calypsan.listenup.client.domain.repository.DiscoveryPick
 import com.calypsan.listenup.client.domain.repository.Reachability
+import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.repository.ServerReachability
 import com.calypsan.listenup.client.domain.repository.ShelfRepository
 import com.calypsan.listenup.client.domain.repository.UserProfileRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
+import com.calypsan.listenup.domain.BookProgress
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -59,6 +66,7 @@ private val logger = KotlinLogging.logger {}
 @OptIn(ExperimentalCoroutinesApi::class)
 class DiscoverViewModel(
     private val bookRepository: BookRepository,
+    private val positionRepository: PlaybackPositionRepository,
     activeSessionRepository: ActiveSessionRepository,
     private val authSession: AuthSession,
     private val shelfRepository: ShelfRepository,
@@ -208,14 +216,16 @@ class DiscoverViewModel(
         discoverBooksDraws
             .flatMapLatest {
                 flow<DiscoverBooksUiState> {
-                    val drawn = drawPicks()
+                    var drawn = drawPicks()
                     emit(drawn)
                     if (drawn == DiscoverBooksUiState.Ready([])) {
                         // An empty library may only be one still syncing in: draw again once it has books,
                         // rather than saying "Nothing new just yet" beside them for the rest of the visit.
                         bookRepository.observeRecentlyAddedBooks(limit = 1).first { it.isNotEmpty() }
-                        emit(drawPicks())
+                        drawn = drawPicks()
+                        emit(drawn)
                     }
+                    if (drawn is DiscoverBooksUiState.Ready && drawn.books.isNotEmpty()) emitAll(stillNew(drawn.books))
                 }.fallbackTo { e ->
                     logger.error(e) { "Error loading discover books" }
                     DiscoverBooksUiState.Error(ErrorMapper.map(e))
@@ -225,6 +235,43 @@ class DiscoverViewModel(
                 started = WhileSubscribedForUi,
                 initialValue = DiscoverBooksUiState.Loading,
             )
+
+    /**
+     * What is left of [drawn] as the listener starts or finishes them: a page that stays open, as a television's Home
+     * does, must not offer the book they have just had as new. The others stay where they are. Once none is left there
+     * are new ones, followed in the same way, until a draw brings none. A change brings one draw at most, so one that
+     * brings back what has just left isn't made again at once.
+     */
+    private fun stillNew(drawn: List<DiscoverUiBook>): Flow<DiscoverBooksUiState> =
+        flow {
+            var picks = drawn
+            emitAll(
+                positionRepository
+                    .observeAll()
+                    .map { places ->
+                        places.values.filter(::isBegun).mapTo(HashSet()) { it.bookId }
+                    }.distinctUntilChanged()
+                    .transformWhile { begun ->
+                        val left = picks.filterNot { it.id in begun }
+                        if (left.isNotEmpty()) {
+                            emit(DiscoverBooksUiState.Ready(left))
+                        } else {
+                            val next = drawPicks()
+                            emit(next)
+                            picks = (next as? DiscoverBooksUiState.Ready)?.books.orEmpty()
+                        }
+                        picks.isNotEmpty()
+                    },
+            )
+        }
+
+    /**
+     * Whether the listener has started or finished the book at [place]. Any place past the start counts, so its length,
+     * which a place doesn't carry, decides nothing here: at the very start a book is finished only if it is marked so.
+     */
+    private fun isBegun(place: PlaybackPosition): Boolean =
+        place.positionMs > 0 ||
+            BookProgress.of(place.positionMs, durationMs = 0, place.isFinished) is BookProgress.Finished
 
     /**
      * One draw of ten picks. An empty draw means "started everything" only when the library has books at all;

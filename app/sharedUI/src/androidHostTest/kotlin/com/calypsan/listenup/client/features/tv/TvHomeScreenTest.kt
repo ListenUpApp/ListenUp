@@ -1,5 +1,15 @@
 package com.calypsan.listenup.client.features.tv
 
+import androidx.compose.ui.test.KeyInjectionScope
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.input.key.Key
+import com.calypsan.listenup.client.presentation.discover.DiscoverBooksUiState
+import com.calypsan.listenup.client.features.home.nothingSlot
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -17,9 +27,13 @@ import com.calypsan.listenup.client.design.components.NamedAvatar
 import com.calypsan.listenup.client.domain.model.BookPart
 import com.calypsan.listenup.client.domain.model.BookPartInProgress
 import com.calypsan.listenup.client.features.devicesignin.RoomTheme
+import com.calypsan.listenup.client.features.home.finishedSlot
 import com.calypsan.listenup.client.features.home.fourShelves
 import com.calypsan.listenup.client.features.home.homeReady
+import com.calypsan.listenup.client.features.home.nextBook
 import com.calypsan.listenup.client.features.home.readyItem
+import com.calypsan.listenup.client.features.home.storyAsNext
+import com.calypsan.listenup.client.features.home.upNextCard
 import com.calypsan.listenup.client.presentation.discover.RecentlyAddedUiState
 import com.calypsan.listenup.client.presentation.home.HomeConnectivity
 import com.calypsan.listenup.client.presentation.home.HomeSlot
@@ -42,6 +56,9 @@ class TvHomeScreenTest {
     private val recent = RecentlyAddedUiState.Ready((1..9).map { recentBook("$it") })
     private val full = books(started.map { it.bookId })
     private var content by mutableStateOf<TvHomeContent>(full)
+    private var isPlaying by mutableStateOf(true)
+    private var isListening by mutableStateOf(true)
+    private lateinit var focus: FocusManager
 
     private fun books(
         ids: List<String>,
@@ -62,12 +79,14 @@ class TvHomeScreenTest {
     private fun show(first: TvHomeContent = full) {
         content = first
         composeRule.setContent {
+            focus = LocalFocusManager.current
             CompositionLocalProvider(LocalInputModeManager provides RemoteKeys) {
                 RoomTheme {
                     TvHomeScreen(
                         content = content,
                         person = TvPerson("me", "Ines Varga"),
-                        isPlaying = true,
+                        isPlaying = isPlaying,
+                        isListening = isListening,
                         actions = actions(),
                     )
                 }
@@ -84,10 +103,17 @@ class TvHomeScreenTest {
             tryAgain = { calls += "again" },
             switchProfile = { calls += "switch" },
             leave = { calls += "leave" },
-            reel = ReelActions(play = { calls += "play $it" }, open = { calls += "open $it" }),
+            reel =
+                ReelActions(
+                    play = { calls += "play $it" },
+                    playWholeBook = { calls += "play whole $it" },
+                    playPart = { entryId, bookTitle -> calls += "play story $entryId of $bookTitle" },
+                    open = { calls += "open $it" },
+                ),
             rows =
                 RowActions(
                     openBook = { calls += "open $it" },
+                    playPart = { entryId, bookTitle -> calls += "play story $entryId of $bookTitle" },
                     openShelf = { calls += "shelf $it" },
                     seeAllBooks = { calls += "all books" },
                     seeAllShelves = { calls += "all shelves" },
@@ -246,4 +272,127 @@ class TvHomeScreenTest {
         press("OK")
         calls shouldContainExactly ["play a"]
     }
+
+    @Test
+    fun `a story that follows a finished book is spoken by its own name, and OK plays it and not its book`() {
+        show(tvHomeContent(sources(homeReady(finishedSlot(next = storyAsNext()), [readyItem("low-water")]))))
+        assertOn("The Ferryman's Bell, from Low Water")
+        press("OK")
+        calls shouldContainExactly ["play story entry-in-low-water of Low Water"]
+        press("Right", "OK")
+        calls shouldContainExactly ["play story entry-in-low-water of Low Water", "play low-water"]
+    }
+
+    @Test
+    fun `a whole book that follows a finished one plays as itself, and a started one goes on`() {
+        show(tvHomeContent(sources(homeReady(finishedSlot(next = nextBook("wor")), [readyItem("a")]))))
+        press("OK", "Right", "OK")
+        calls shouldContainExactly ["play whole wor", "play a"]
+    }
+
+    @Test
+    fun `a story that is up next is spoken by its own name and where it is from`() {
+        val story = upNextCard(title = "Low Water", story = "The Ferryman's Bell")
+        show(tvHomeContent(sources(homeReady(HomeSlot.Absent, [readyItem("a")], upNext = [story]))))
+        press("Down")
+        assertOn("The Ferryman's Bell, from Low Water")
+        press("OK")
+        calls shouldContainExactly ["play story entry-of-ultimate of Low Water"]
+    }
+
+    @Test
+    fun `holding OK on a story that is up next opens its book, and a book that is up next opens`() {
+        val cards = [upNextCard(title = "Low Water", story = "The Ferryman's Bell"), upNextCard(orderId = "other")]
+        show(tvHomeContent(sources(homeReady(HomeSlot.Absent, [readyItem("a")], upNext = cards))))
+        press("Down")
+        composeRule.onNode(isFocused()).performSemanticsAction(SemanticsActions.OnLongClick)
+        press("Right", "OK")
+        calls shouldContainExactly ["open next-in-ultimate", "open next-in-other"]
+    }
+
+    @Test
+    fun `with nothing started OK plays a story, and opens a book to see first what it is`() {
+        val fresh = DiscoverBooksUiState.Ready([freshBook("x")])
+        show(tvHomeContent(sources(homeReady(nothingSlot(storyAsNext()), []), fresh = fresh)))
+        press("OK", "Right", "OK")
+        calls shouldContainExactly ["play story entry-in-low-water of Low Water", "open x"]
+    }
+
+    private fun showStory() {
+        val story = upNextCard(title = "Low Water", story = "The Ferryman's Bell")
+        show(tvHomeContent(sources(homeReady(HomeSlot.Absent, [readyItem("a")], upNext = [story]))))
+        press("Down")
+        assertOn("The Ferryman's Bell")
+    }
+
+    private fun rests() {
+        isPlaying = false
+        isListening = false
+        composeRule.waitForIdle()
+    }
+
+    private fun playKey(gesture: KeyInjectionScope.() -> Unit) {
+        composeRule.onNode(isRoot()).performKeyInput(gesture)
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun `the Play key plays the story in focus, and is the player's own on any other card or while something plays`() {
+        showStory()
+        press("Play")
+        calls shouldContainExactly []
+        rests()
+        press("Play")
+        calls shouldContainExactly ["play story entry-of-ultimate of Low Water"]
+        press("Up", "Play")
+        calls shouldContainExactly ["play story entry-of-ultimate of Low Water"]
+    }
+
+    @Test
+    fun `a Play key that pauses what plays starts no story, however long it is held`() {
+        showStory()
+        playKey { keyDown(Key.MediaPlayPause) }
+        // The player pauses as the key goes down.
+        rests()
+        playKey { advanceEventTime(HELD_MS) }
+        playKey { keyUp(Key.MediaPlayPause) }
+        calls shouldContainExactly []
+    }
+
+    @Test
+    fun `a Play key held on a story plays it once`() {
+        showStory()
+        rests()
+        playKey { keyDown(Key.MediaPlayPause) }
+        playKey { advanceEventTime(HELD_MS) }
+        calls shouldContainExactly []
+        playKey { keyUp(Key.MediaPlayPause) }
+        calls shouldContainExactly ["play story entry-of-ultimate of Low Water"]
+    }
+
+    @Test
+    fun `a Play key let go of elsewhere leaves nothing behind for the next press`() {
+        showStory()
+        rests()
+        playKey { keyDown(Key.MediaPlayPause) }
+        composeRule.runOnIdle { focus.clearFocus(force = true) }
+        playKey { keyUp(Key.MediaPlayPause) }
+        isListening = true
+        press("Down")
+        assertOn("The Ferryman's Bell")
+        press("Play")
+        calls shouldContainExactly []
+    }
+
+    @Test
+    fun `while another book buffers the Play key is the player's own`() {
+        showStory()
+        isPlaying = false
+        composeRule.waitForIdle()
+        press("Play")
+        calls shouldContainExactly []
+    }
 }
+
+/** Long enough for a key to go down again several times. */
+private const val HELD_MS = 800L

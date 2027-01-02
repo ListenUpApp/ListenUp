@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -315,7 +316,7 @@ private fun Words(
         Column(verticalArrangement = Arrangement.spacedBy(BetweenLines)) {
             Line(name, title, maxLines = TITLE_LINES)
             if (author.isNotBlank()) Line(author, others)
-            Crossfade(whereItIs(book, mood), animationSpec = tween(WORDS_CHANGE_MS)) { Line(it, others) }
+            Crossfade(whereItIs(book, mood), animationSpec = tween(WORDS_CHANGE_MS)) { PlaceLine(it, others) }
         }
     }
 }
@@ -325,34 +326,57 @@ private fun Line(
     text: String,
     style: TextStyle,
     maxLines: Int = 1,
+    modifier: Modifier = Modifier.width(FrontWidth),
 ) = Text(
     text = text,
     style = style,
     maxLines = maxLines,
     overflow = TextOverflow.Ellipsis,
-    modifier = Modifier.width(FrontWidth),
+    modifier = modifier,
 )
 
-/** "Chapter 12 · 6h 41m left". */
+/** With spaces that count as part of its width, also at the end of a text. */
+private const val BETWEEN = "\u00A0·\u00A0"
+
+/** [place] on one line. Where there is too little room for it, what comes before the time gives way. */
+@Composable
+private fun PlaceLine(
+    place: RestingPlace,
+    style: TextStyle,
+) {
+    Row(Modifier.width(FrontWidth)) {
+        if (place.before != null) {
+            Line(place.before, style, modifier = Modifier.weight(1f, fill = false))
+            Line(BETWEEN, style, modifier = Modifier)
+        }
+        Line(place.left, style, modifier = Modifier)
+    }
+}
+
+/** "Chapter 12 · 6h 41m left": what is [left], and what stands [before] it. */
+private data class RestingPlace(
+    val before: String?,
+    val left: String,
+)
+
 @Composable
 private fun whereItIs(
     book: RestingBook,
     mood: RestingMood,
-): String {
+): RestingPlace {
     val left = everySecond(book) { it.timeLeft() }
     val timeLeft = stringResource(Res.string.book_time_left, shortDuration(left.inWholeMilliseconds))
     return when (mood) {
         RestingMood.LAST_MINUTE -> {
-            stringResource(Res.string.tv_sleep_pausing_soon)
+            RestingPlace(before = null, left = stringResource(Res.string.tv_sleep_pausing_soon))
         }
 
         RestingMood.PAUSED -> {
-            "${stringResource(Res.string.player_mini_paused)} · $timeLeft"
+            RestingPlace(before = stringResource(Res.string.player_mini_paused), left = timeLeft)
         }
 
         RestingMood.PLAYING -> {
-            val chapter = book.chapter?.takeIf { it != ChapterName.WholeBook }?.text()
-            listOfNotNull(chapter, timeLeft).joinToString(" · ")
+            RestingPlace(before = book.chapter?.takeIf { it != ChapterName.WholeBook }?.text(), left = timeLeft)
         }
     }
 }

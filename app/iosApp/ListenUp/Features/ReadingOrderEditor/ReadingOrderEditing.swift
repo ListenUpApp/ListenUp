@@ -19,7 +19,11 @@ protocol ReadingOrderEditing: AnyObject {
     func changeBookQuery(query: String)
     func toggleBook(bookId: String)
     func addSelectedBooks()
+    func chooseWholeBook(bookId: String)
     func clearBookPicker()
+
+    func onPartChooserEvent(event: any PartChooserEvent)
+    func undoPartsAdded(token: PartsAddedToken)
 
     func openDelete()
     func dismissDelete()

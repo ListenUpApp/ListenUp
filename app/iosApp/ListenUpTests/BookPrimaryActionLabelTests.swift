@@ -56,5 +56,9 @@ struct BookPrimaryActionLabelTests {
         let one = ResumeUnit.finishedText(BookFinishedSpan(startedAtMs: nil, finishedAtMs: 1_772_496_000_000))
         #expect(one.hasPrefix("Finished · "))
         #expect(!one.contains(" – "))
+        let sameDay = ResumeUnit.finishedText(
+            BookFinishedSpan(startedAtMs: 1_772_496_000_000, finishedAtMs: 1_772_496_000_000)
+        )
+        #expect(sameDay == one)
     }
 }

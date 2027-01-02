@@ -1,16 +1,18 @@
 package com.calypsan.listenup.client.appfunctions
 
-import com.calypsan.listenup.client.assistant.AssistantQueries
 import androidx.appfunctions.AppFunctionInvalidArgumentException
 import androidx.appfunctions.AppFunctionPermissionRequiredException
 import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.assistant.AssistantQueries
 import com.calypsan.listenup.client.assistant.AssistantRequests
 import com.calypsan.listenup.client.assistant.AssistantSignIn
 import com.calypsan.listenup.client.domain.GenreShare
 import com.calypsan.listenup.client.domain.WeeklyStats
 import com.calypsan.listenup.client.domain.model.BookDownloadStatus
+import com.calypsan.listenup.client.domain.model.BookPart
+import com.calypsan.listenup.client.domain.model.BookPartInProgress
 import com.calypsan.listenup.client.domain.model.BookSeries
 import com.calypsan.listenup.client.domain.repository.StatsRepository
 import com.calypsan.listenup.core.BookId
@@ -191,6 +193,23 @@ class AssistantLibraryTest {
         }
 
     @Test
+    fun `a book left in a story is told as that story, with what is left of it`() =
+        runTest {
+            home.books =
+                [
+                    inProgress("b1", positionMs = 400_000L, durationMs = 1_000_000L)
+                        .copy(part = BookPartInProgress(BookPart("e1", "The Snow Queen"), percent = 75, remainingMs = 90_000L)),
+                ]
+            books.byId += "b1" to book("b1")
+
+            val answer = library.continueListening(limit = null).single()
+            answer.bookId shouldBe "b1"
+            answer.title shouldBe "The Snow Queen"
+            answer.progressPercent shouldBe 75
+            answer.remainingSeconds shouldBe 90L
+        }
+
+    @Test
     fun `an author whose name holds a comma stays one author`() =
         runTest {
             home.books = [inProgress("b1", positionMs = 1L, durationMs = 2L)]
@@ -281,16 +300,5 @@ class AssistantLibraryTest {
                     totalSecondsThisWeek = 7_200L,
                     topGenres = ["Science Fiction", "Mystery"],
                 )
-        }
-
-    // ── titles ───────────────────────────────────────────────────────────────────────────────────────
-
-    @Test
-    fun `a book's title is its own, and a book this device doesn't have has none`() =
-        runTest {
-            books.byId += "b1" to book("b1", title = "Dune")
-
-            library.titleOf(BookId("b1")) shouldBe "Dune"
-            library.titleOf(BookId("missing")) shouldBe null
         }
 }

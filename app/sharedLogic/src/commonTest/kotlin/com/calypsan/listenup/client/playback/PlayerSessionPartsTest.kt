@@ -84,6 +84,47 @@ class PlayerSessionPartsTest :
             }
         }
 
+        context("an engine that lets go of its book") {
+            fun PartTest.letsGo() {
+                rig.engine.loadedBookId.value = null
+                rig.engine.phase.value = EnginePhase.IDLE
+                runCurrent()
+            }
+
+            test("leaves a part that has ended over, until it is played again") {
+                partTest {
+                    plays(secondTale, at = secondTale.stopMs)
+                    letsGo()
+                    rig.loaded.isEngineBound shouldBe false
+                    rig.loaded.phase shouldBe PlayerPhase.Finished
+
+                    rig.engine.preparedPositionMs = secondTale.startMs
+                    rig.session.playPause()
+                    runCurrent()
+                    rig.loaded.phase shouldBe PlayerPhase.Playing
+                }
+            }
+
+            test("leaves a part over only until it is picked again") {
+                partTest {
+                    plays(secondTale, at = secondTale.stopMs)
+                    letsGo()
+                    rig.nowMs = 1
+                    plays(secondTale, at = 150_000)
+                    letsGo()
+                    rig.loaded.phase shouldBe PlayerPhase.Restored
+                }
+            }
+
+            test("leaves a part that was paused to go on with") {
+                partTest {
+                    plays(secondTale, at = 150_000)
+                    letsGo()
+                    rig.loaded.phase shouldBe PlayerPhase.Restored
+                }
+            }
+        }
+
         context("a part ends once") {
             test("when it plays through, however late the player says so") {
                 partTest {
@@ -201,23 +242,23 @@ class PlayerSessionPartsTest :
                 }
             }
 
-            test("by opening the book, which plays on from where it is") {
+            test("by the whole book in a reading order, which plays on from where it is") {
                 partTest {
                     plays(secondTale, at = 150_000)
-                    rig.session.playBook(winterTales, null)
+                    rig.session.playWholeBook(winterTales)
                     runCurrent()
                     rig.engine.loads.size shouldBe 1
                     playsOnAsTheBook()
                 }
             }
 
-            test("by opening the book while the part is still loading") {
+            test("by the whole book while the part is still loading") {
                 partTest {
                     rig.engine.loadSuspension = { CompletableDeferred<Unit>().await() }
                     rig.session.partPlay.play(secondTale)
                     runCurrent()
                     rig.engine.loadSuspension = {}
-                    rig.session.playBook(winterTales, null)
+                    rig.session.playWholeBook(winterTales)
                     runCurrent()
                     rig.engine.loads.last() shouldBe (winterTales to PlaybackStart.Resume)
                     playsOnAsTheBook()
@@ -225,10 +266,107 @@ class PlayerSessionPartsTest :
             }
         }
 
+        context("Play on the book the part is in") {
+            test("goes on with the part when it is paused") {
+                partTest {
+                    plays(secondTale, at = 150_000)
+                    rig.session.playPause()
+                    runCurrent()
+                    rig.session.playBook(winterTales, null)
+                    runCurrent()
+                    rig.engine.loads.size shouldBe 1
+                    rig.engine.positionMs.value shouldBe 150_000
+                    playsTheSecondTale()
+                }
+            }
+
+            test("changes nothing while it plays") {
+                partTest {
+                    plays(secondTale, at = 150_000)
+                    rig.session.playBook(winterTales, null)
+                    runCurrent()
+                    rig.engine.loads.size shouldBe 1
+                    playsTheSecondTale()
+                }
+            }
+
+            test("and a second tap while the part loads is swallowed") {
+                partTest {
+                    rig.engine.loadSuspension = { CompletableDeferred<Unit>().await() }
+                    rig.session.partPlay.play(secondTale)
+                    runCurrent()
+                    rig.session.playBook(winterTales, null)
+                    runCurrent()
+                    rig.engine.loads shouldBe [winterTales to PlaybackStart.Part]
+                    rig.session.playingPart.value
+                        ?.entryId shouldBe secondTale.entryId
+                }
+            }
+
+            test("starts the part over once it has ended") {
+                partTest {
+                    plays(secondTale, at = 200_000)
+                    rig.session.playBook(winterTales, null)
+                    runCurrent()
+                    rig.engine.loads.last() shouldBe (winterTales to PlaybackStart.Resume)
+                    playsTheSecondTale()
+                }
+            }
+
+            test("plays the book itself once the whole of it is finished") {
+                partTest {
+                    plays(secondTale, at = 200_000)
+                    finished()
+                    rig.session.playBook(winterTales, null)
+                    runCurrent()
+                    rig.session.playingPart.value
+                        .shouldBeNull()
+                }
+            }
+
+            test("from a widget or an assistant goes on with the paused part") {
+                partTest {
+                    plays(secondTale, at = 150_000)
+                    rig.session.playPause()
+                    runCurrent()
+                    rig.session.playBookFor(CallerStart(winterTales))
+                    runCurrent()
+                    rig.engine.positionMs.value shouldBe 150_000
+                    playsTheSecondTale()
+                }
+            }
+
+            test("from a widget or an assistant starts the part over once it has ended") {
+                partTest {
+                    plays(secondTale, at = 200_000)
+                    rig.session.playBookFor(CallerStart(winterTales))
+                    runCurrent()
+                    rig.engine.loads.last() shouldBe (winterTales to PlaybackStart.Resume)
+                    playsTheSecondTale()
+                }
+            }
+
+            [150_000L, 200_000L].forEach { left ->
+                test("from a widget or an assistant plays the book itself once the whole of it is finished, left at $left") {
+                    partTest {
+                        plays(secondTale, at = left)
+                        if (rig.loaded.phase == PlayerPhase.Playing) rig.session.playPause()
+                        runCurrent()
+                        finished()
+                        rig.session.playBookFor(CallerStart(winterTales))
+                        runCurrent()
+                        rig.session.playingPart.value
+                            .shouldBeNull()
+                        rig.loaded.phase shouldBe PlayerPhase.Playing
+                    }
+                }
+            }
+        }
+
         test("the book opened from the end credits starts before them, or it would be finished a minute later") {
             partTest {
                 plays(lastTale, at = 299_000)
-                rig.session.playBook(winterTales, null)
+                rig.session.playWholeBook(winterTales)
                 runCurrent()
                 rig.engine.loads.last() shouldBe (winterTales to PlaybackStart.At(lastTale.placeToSave(299_000)))
                 rig.session.playingPart.value
@@ -352,6 +490,12 @@ private class PartTest(
         rig.loaded.phase shouldBe PlayerPhase.Finished
         rig.session.playingPart.value
             ?.entryId shouldBe part.entryId
+    }
+
+    fun playsTheSecondTale() {
+        rig.session.playingPart.value
+            ?.entryId shouldBe secondTale.entryId
+        rig.loaded.phase shouldBe PlayerPhase.Playing
     }
 
     fun playsOnAsTheBook() {

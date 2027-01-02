@@ -14,7 +14,6 @@ import com.calypsan.listenup.api.sync.PlaybackPositionSyncPayload
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
 import com.calypsan.listenup.client.data.local.db.PlaybackPositionEntity
 import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
-import com.calypsan.listenup.client.data.repository.PartMarksAtFinish
 import com.calypsan.listenup.client.data.repository.PlaybackPositionRepositoryImpl
 import com.calypsan.listenup.client.data.sync.PendingOperationQueue
 import com.calypsan.listenup.client.domain.model.AuthState
@@ -22,6 +21,7 @@ import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackPrepareRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
+import com.calypsan.listenup.client.test.db.partMarksOnSave
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
 import com.calypsan.listenup.client.test.fake.FakeDownloadRepository
 import com.calypsan.listenup.client.test.fake.FakePlayer
@@ -38,14 +38,18 @@ import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import kotlinx.datetime.TimeZone
 
@@ -176,6 +180,11 @@ internal suspend fun TestScope.withRig(
         rig.block()
     } finally {
         rig.session.close()
+        // Whoever closes the database next finds nobody still using it.
+        withContext(NonCancellable) {
+            rig.session.scope.coroutineContext.job
+                .cancelAndJoin()
+        }
     }
 }
 
@@ -234,7 +243,7 @@ internal class JumpRig(
     private val storedPositions =
         PlaybackPositionRepositoryImpl(
             dao = db.playbackPositionDao(),
-            partMarks = PartMarksAtFinish(db.readingOrderPartMarkDao(), db.bookDao()),
+            partMarks = partMarksOnSave(db),
             transactionRunner = RoomTransactionRunner(db),
             pendingQueue =
                 PendingOperationQueue(dao = db.pendingOperationV2Dao(), sender = { AppResult.Success(Unit) }),
@@ -439,6 +448,7 @@ internal class JumpRig(
                 }
             }
         val _ = session.scope.launch { player.positionMs.collect { stopsAtTheEndOfThePart() } }
+        val _ = session.scope.launch { player.positionMs.collect(::movedAtRest) }
     }
 
     /** Whether Android's session is slow to answer: the app has sent the player its queue, and [queueLands] later. */
@@ -471,6 +481,18 @@ internal class JumpRig(
         if (player.state.value != PlaybackState.Playing) return
         player.pause()
         player.seekTo(part.stopMs)
+    }
+
+    private var wasAtTheEnd = false
+
+    /** Android's service says when a paused player was moved to the end of the part, or away from it. */
+    private fun movedAtRest(positionMs: Long) {
+        val part = soundsAs
+        val isAtTheEnd = part?.isAtEnd(positionMs) == true
+        if (part != null && player.state.value == PlaybackState.Paused && isAtTheEnd != wasAtTheEnd) {
+            tracker.onSeek(part.bookId, positionMs, speed = 1f, durationMs = BOOK_MS)
+        }
+        wasAtTheEnd = isAtTheEnd
     }
 
     /** A headset, the lock screen or a car says Play. It reaches the player itself, through the session's own rule. */

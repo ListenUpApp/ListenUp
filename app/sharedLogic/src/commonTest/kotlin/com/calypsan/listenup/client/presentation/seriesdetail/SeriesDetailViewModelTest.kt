@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.presentation.seriesdetail
 
+import com.calypsan.listenup.client.test.fake.FakeBookRepository
 import com.calypsan.listenup.client.test.fake.FakeFeatureAvailabilities
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.FolderId
@@ -75,6 +76,7 @@ class SeriesDetailViewModelTest :
                 SeriesDetailViewModel(
                     seriesRepository = seriesRepository,
                     readingOrderRepository = FakeReadingOrderRepository(),
+                    bookRepository = FakeBookRepository(),
                     imageRepository = imageRepository,
                     playbackPositionRepository = playbackPositionRepository,
                     permissionsRepository = permissions,

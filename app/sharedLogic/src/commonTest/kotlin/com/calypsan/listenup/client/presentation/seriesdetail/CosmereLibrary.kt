@@ -42,17 +42,21 @@ internal val library: List<BookListItem> =
         book("warbreaker", "cosmere", null, 2009),
     ]
 
-internal fun hierarchyOf(books: List<BookListItem>) =
-    SeriesHierarchy(
-        series =
-            [
-                Series(SeriesId("cosmere"), "Cosmere"),
-                Series(SeriesId("mistborn"), "Mistborn", parentId = SeriesId("cosmere"), parentPosition = 0),
-                Series(SeriesId("era1"), "Mistborn Era 1", parentId = SeriesId("mistborn"), parentPosition = 0),
-                Series(SeriesId("era2"), "Mistborn Era 2", parentId = SeriesId("mistborn"), parentPosition = 1),
-            ],
-        memberships = books.flatMap { book -> book.series.map { SeriesBookRef(it.seriesId, book.id.value) } },
-    )
+internal val cosmereSeries: List<Series> =
+    [
+        Series(SeriesId("cosmere"), "Cosmere"),
+        Series(SeriesId("mistborn"), "Mistborn", parentId = SeriesId("cosmere"), parentPosition = 0),
+        Series(SeriesId("era1"), "Mistborn Era 1", parentId = SeriesId("mistborn"), parentPosition = 0),
+        Series(SeriesId("era2"), "Mistborn Era 2", parentId = SeriesId("mistborn"), parentPosition = 1),
+    ]
+
+internal fun hierarchyOf(
+    books: List<BookListItem>,
+    series: List<Series> = cosmereSeries,
+) = SeriesHierarchy(
+    series = series,
+    memberships = books.flatMap { book -> book.series.map { SeriesBookRef(it.seriesId, book.id.value) } },
+)
 
 internal fun SeriesHierarchy.seriesWithBooks(
     id: String,
@@ -78,15 +82,17 @@ internal fun SeriesHierarchy.seriesWithBooks(
 internal fun cosmereRepository(
     books: MutableStateFlow<List<BookListItem>>,
     held: Set<String> = emptySet(),
+    series: List<Series> = cosmereSeries,
 ): SeriesRepository =
     mock {
-        every { observeHierarchy() } returns books.map { all -> hierarchyOf(all.filter { it.id.value !in held }) }
+        every { observeHierarchy() } returns
+            books.map { all -> hierarchyOf(all.filter { it.id.value !in held }, series) }
         every { observeSeriesWithBooks(any()) } calls
-            { [id: String] -> books.map { hierarchyOf(it).seriesWithBooks(id, it) } }
+            { [id: String] -> books.map { hierarchyOf(it, series).seriesWithBooks(id, it) } }
         every { observeSeriesLineage(any()) } calls
             { [id: String] ->
                 books.map { library ->
-                    val hierarchy = hierarchyOf(library)
+                    val hierarchy = hierarchyOf(library, series)
                     SeriesLineageResolver(hierarchy.series)
                         .resolve(id, library.filter { it.id.value in hierarchy.subtreeBookIds(id) })
                 }

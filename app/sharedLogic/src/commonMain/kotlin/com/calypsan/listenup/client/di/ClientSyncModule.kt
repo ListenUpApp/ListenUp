@@ -22,12 +22,15 @@ import com.calypsan.listenup.client.data.sync.ClientSyncDomainRegistry
 import com.calypsan.listenup.client.data.sync.ConnectionState
 import com.calypsan.listenup.client.data.sync.DomainDigestClient
 import com.calypsan.listenup.client.data.sync.OfflineEditor
+import com.calypsan.listenup.client.data.sync.PartMarkSender
 import com.calypsan.listenup.client.data.sync.PendingImageUploadScheduler
 import com.calypsan.listenup.client.data.sync.PendingOperationQueue
 import com.calypsan.listenup.client.data.connection.ConnectedServerAnswer
 import com.calypsan.listenup.client.data.sync.PendingOperationSender
+import com.calypsan.listenup.client.data.sync.PermissionRefusalWatcher
 import com.calypsan.listenup.client.data.sync.PresenceRefreshSignal
 import com.calypsan.listenup.client.data.sync.RpcSyncStreamClient
+import com.calypsan.listenup.client.data.sync.SentPartMarks
 import com.calypsan.listenup.client.data.sync.ServerOutboxEditFitter
 import com.calypsan.listenup.client.data.sync.SyncCatchUpClient
 import com.calypsan.listenup.client.data.sync.SyncCursorStore
@@ -83,6 +86,8 @@ private const val APP_SCOPE = "appScope"
  */
 internal val clientSyncModule =
     module {
+        // What this device told the server about parts: the sender notes it, and an undo asks.
+        single { SentPartMarks() }
         // DAOs needed by the sync engine. Mirrors the `repositoryModule`
         // DAO-exposure pattern so Koin's `verify()` can see them as direct deps.
         single { get<ListenUpDatabase>().syncCursorDao() }
@@ -180,7 +185,18 @@ internal val clientSyncModule =
                         entityChannel = rpcChannel(),
                         worldEventChannel = rpcChannel(),
                     ) +
-                    readingOrderOutboxBindings(rpcChannel())
+                    readingOrderOutboxBindings(
+                        channel = rpcChannel(),
+                        marks =
+                            PartMarkSender(
+                                readingOrders = rpcChannel(),
+                                syncStream = rpcChannel(),
+                                markDao = get(),
+                                partDao = get(),
+                                positionDao = get(),
+                                sentMarks = get(),
+                            ),
+                    )
             outboxSender(bindings.toMap())
         }
         single {
@@ -401,6 +417,16 @@ internal val clientSyncModule =
                 networkMonitor = get(),
                 syncEngineState = get(),
                 serverAnswers = get<ConnectedServerAnswer>().answers,
+                errorBus = get(),
+                scope = get(qualifier = named(APP_SCOPE)),
+            ).apply { val _ = start() } // the watch job lives as long as the app scope
+        }
+
+        // Tells the user about an edit they may not make any more, and catches up on what they may.
+        single(createdAtStart = true) {
+            PermissionRefusalWatcher(
+                queue = get(),
+                userRepository = get(),
                 errorBus = get(),
                 scope = get(qualifier = named(APP_SCOPE)),
             ).apply { val _ = start() } // the watch job lives as long as the app scope

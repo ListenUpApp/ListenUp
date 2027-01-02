@@ -1,14 +1,10 @@
 package com.calypsan.listenup.web.features.listeninghistory
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
-import com.calypsan.listenup.web.design.ShowActionToast
+import com.calypsan.listenup.web.features.nowplaying.JumpToast
 import com.calypsan.listenup.web.nav.DAY_QUERY_KEY
 import com.calypsan.listenup.web.nav.Route
 import com.calypsan.listenup.web.nav.RouteChange
@@ -17,36 +13,15 @@ import com.calypsan.listenup.web.nav.Routes
 import com.calypsan.listenup.web.nav.lastRouteChange
 import com.calypsan.listenup.web.nav.rememberSession
 import com.calypsan.listenup.web.nav.savedScrollFor
-import kotlinx.coroutines.CoroutineScope
 
 /** What outlives a visit to a history page: the toast its last jump left, and how each list was laid out. */
 internal class HistoryMemory(
-    scope: CoroutineScope,
-    showToast: ShowActionToast,
-    tell: (String) -> Unit,
+    val jumpToast: JumpToast,
 ) {
-    val jumpToast = JumpToast(scope, showToast, tell)
-
     private val lists = HashMap<String?, HistoryListMemory>()
 
     /** The list of [bookId]'s listening, or of everything when null. */
     fun listFor(bookId: String?): HistoryListMemory = lists.getOrPut(bookId) { HistoryListMemory() }
-}
-
-/** The shell's one [HistoryMemory]. */
-@Composable
-internal fun rememberHistoryMemory(
-    onActionToast: ShowActionToast,
-    onToast: (String) -> Unit,
-): HistoryMemory {
-    val showToast by rememberUpdatedState(onActionToast)
-    val tell by rememberUpdatedState(onToast)
-    val scope = rememberCoroutineScope()
-    val memory =
-        remember { HistoryMemory(scope, { text, tone, action -> showToast(text, tone, action) }) { tell(it) } }
-    // Toasts outlive the shell, which signing out takes down: nobody else gets to undo this reader's jump.
-    DisposableEffect(memory) { onDispose { memory.jumpToast.withdraw() } }
-    return memory
 }
 
 /** `/history` and `/book/{id}/history`, either of them at one day with `?day=2026-12-15`. */

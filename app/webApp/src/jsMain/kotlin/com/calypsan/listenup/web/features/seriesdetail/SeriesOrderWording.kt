@@ -64,11 +64,16 @@ internal fun ownOrderLine(
     state: SeriesDetailUiState.Ready,
     list: SeriesOrderList.Numbered,
 ): String {
-    val booksInOrder = state.books.size - list.notInOrder.size
+    val booksInOrder = state.booksInOrder
     val coverage =
         when {
             list.rows.isEmpty() -> EMPTY_ORDER
-            list.notInOrder.isEmpty() -> seriesBookCount(booksInOrder)
+
+            booksInOrder == state.books.size -> seriesBookCount(booksInOrder)
+
+            // All it holds is from outside the series.
+            booksInOrder == 0 -> seriesBookCount(list.totalBooks)
+
             else -> "$booksInOrder of ${state.books.size} books"
         }
     return facts(
@@ -86,20 +91,20 @@ internal fun shareOfFullOrder(
 ): String {
     val here = list.booksHere
     return when {
-        list.total == 0 -> {
+        list.totalBooks == 0 -> {
             EMPTY_ORDER
         }
 
-        here == list.total -> {
+        here == list.totalBooks -> {
             "All of its books are in $pageName."
         }
 
         here == 1 -> {
-            "1 of its ${list.total} books is in $pageName. The number is its place in the full order."
+            "1 of its ${list.totalBooks} books is in $pageName. The number is its place in the full order."
         }
 
         else -> {
-            "$here of its ${list.total} books are in $pageName. Numbers are their places in the full order."
+            "$here of its ${list.totalBooks} books are in $pageName. Numbers are their places in the full order."
         }
     }
 }

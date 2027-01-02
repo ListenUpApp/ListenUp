@@ -155,12 +155,16 @@ struct NotInOrderHeader: View {
 }
 
 /// One place of a user-made order: its number in the whole order, the cover, the title and where the book sits among
-/// the series. A book outside the order has no number. One VoiceOver element: "4, The Hero of Ages, Mistborn Era 1 ·
-/// Book 3, 42%, Up next".
+/// the series, or the name of a part of a book and where that is from. A book outside the order has no number. One
+/// VoiceOver element: "4, The Hero of Ages, Mistborn Era 1 · Book 3, 42%, Up next".
 struct SeriesOrderedBookRow: View {
     let book: BookRow
+    /// The name of the part of `book`, where the row is one.
+    var partName: String?
     let number: Int?
     let place: String
+    /// `place` for VoiceOver, where it says it otherwise.
+    var spokenPlace: String?
     let progress: ListeningProgress?
     let isFinished: Bool
     /// The place Continue resumes.
@@ -169,6 +173,8 @@ struct SeriesOrderedBookRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.restrictedBooks) private var restrictedBooks
     @ScaledMetric(relativeTo: .headline) private var numberWidth: CGFloat = 28
+
+    private var title: String { partName ?? book.title }
 
     private var status: String? {
         SeriesOrderText.status(percent: progress?.percent, isFinished: isFinished, isNext: isNext)
@@ -191,7 +197,7 @@ struct SeriesOrderedBookRow: View {
                 SeriesBookCover(book: book, isFinished: isFinished)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(book.title)
+                Text(title)
                     .font(.body.weight(.semibold))
                     .foregroundStyle(.primary)
                 Text(SeriesOrderText.rowDetail(place, status: status))
@@ -210,8 +216,8 @@ struct SeriesOrderedBookRow: View {
         .accessibilityLabel(
             SeriesOrderText.rowLabel(
                 number: number,
-                title: RestrictedMarker.label(book.title, isRestricted: restrictedBooks?.isRestricted(book.id) == true),
-                place: place,
+                title: RestrictedMarker.label(title, isRestricted: restrictedBooks?.isRestricted(book.id) == true),
+                place: spokenPlace ?? place,
                 status: SeriesOrderText.spokenStatus(
                     percent: progress?.percent, isFinished: isFinished, isNext: isNext
                 )

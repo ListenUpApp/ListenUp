@@ -47,9 +47,9 @@ internal data class BookListening(
 )
 
 /**
- * What someone set by hand on one part.
+ * What someone set by hand on one part, or by getting to its end past what they didn't hear.
  *
- * @property finishedAtMs when they marked it as finished.
+ * @property finishedAtMs when they marked it as finished, or got to its end.
  * @property countsFromMs when they marked it as not finished although it had been heard: nothing heard earlier counts,
  *   nor does the book's finish. Recording a new finish of the book clears this, on the server and on the device. So while
  *   it is set, any finish the book has is the old one, whatever its date: a finish can be dated back, or stamped by a
@@ -113,8 +113,8 @@ internal fun partProgressOf(
 
 /**
  * Whether this is a place reached in the part [entryId] itself, further in than a rewind goes and short of its end,
- * where a skip leaves it with nothing heard. What was heard is stored only at a pause, and the place while it plays, so
- * another device can know this first.
+ * which is marked as finished by whoever got there. What was heard is stored only at a pause, and the place while it
+ * plays, so another device can know this first.
  */
 private fun SavedPlace?.isWellInto(
     part: BookStretch,
@@ -125,16 +125,51 @@ private fun SavedPlace?.isWellInto(
 
 /**
  * Where to go on in [part] when the listener picks it: the last place they reached inside it, or null when it starts at
- * its beginning, because there is none or they are done with it.
+ * its beginning, because there is none or they are done with it. A finished part they started again goes on too, until
+ * they reach its ending.
+ *
+ * @param entryId the part's entry, which the places reached in it name.
  */
 internal fun placeToGoOnFrom(
     part: BookStretch,
     book: BookListening,
     mark: PartMark,
+    entryId: ReadingOrderEntryId? = null,
 ): Long? {
-    if (partProgressOf(part, book, mark) is PartProgress.Finished) return null
+    val progress = partProgressOf(part, book, mark)
     val [heard, place] = book.countedIn(part, mark)
+    if (progress is PartProgress.Finished) {
+        return place
+            ?.takeIf {
+                it.savedAtMs > progress.atMs && it.isWellInto(part, entryId) && it.positionMs < part.endMs - ENDING_MS
+            }?.positionMs
+    }
     return lastPlaceIn(part, heard, place).takeIf { it > part.startMs }
+}
+
+/** When a part was heard, from its beginning on. */
+internal data class HeardWhen(
+    val startedAtMs: Long,
+    val endedAtMs: Long,
+)
+
+/**
+ * When the listener last heard [part], which they have finished: from the last time they began it, however far they had
+ * come before. Null while it isn't finished, as once they have marked it so, or nothing heard of it counts.
+ */
+internal fun lastHeard(
+    part: BookStretch,
+    book: BookListening,
+    mark: PartMark,
+): HeardWhen? {
+    if (partProgressOf(part, book, mark) !is PartProgress.Finished) return null
+    val heard = book.countedIn(part, mark).spans
+    if (heard.isEmpty()) return null
+    val lastBegun = heard.filter { it.stretch.startMs <= part.startMs + REWOUND_MS }.maxOfOrNull { it.startedAtMs }
+    return HeardWhen(
+        startedAtMs = lastBegun ?: heard.minOf { it.startedAtMs },
+        endedAtMs = heard.maxOf { it.endedAtMs },
+    )
 }
 
 /** What was heard inside [part] and where the book was left, leaving out all from before the listener started afresh. */
@@ -197,7 +232,8 @@ private fun lastPlaceIn(
         ?.positionMs
         ?: part.startMs
 
-private fun BookStretch.inProgressAt(positionMs: Long): PartProgress.InProgress =
+/** How far through this part a listener is at [positionMs], a place in it. */
+internal fun BookStretch.inProgressAt(positionMs: Long): PartProgress.InProgress =
     PartProgress.InProgress(
         positionMs = positionMs,
         percent = BookProgress.wholePercent(positionMs - startMs, lengthMs),

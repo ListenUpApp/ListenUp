@@ -47,6 +47,27 @@ struct HomeWrapperTests {
         #expect(item.totalMs == 10_000)
     }
 
+    @Test func aBookLeftInAStoryIsThatStorysCard() {
+        let book = clBook("a", story: "The Ferryman's Bell")
+        let item = ContinueItem(from: ContinueListeningItemReady(bookId: "a", book: book))
+        #expect(item.id == "a")
+        #expect(item.title == "The Ferryman's Bell")
+        #expect(item.byline == "from Book a")
+        #expect(abs(item.progress - 0.45) < 0.0001)
+        #expect(item.progressPercent == 45)
+        #expect(item.remainingMs == 5_940_000)
+        #expect(item.timeLeft == "1 hr 39 min left")
+
+        let row = CarPlayRows.continueListening(from: [item])[0]
+        #expect(row.title == "The Ferryman's Bell")
+        #expect(row.detailText == "from Book a • 1 hr 39 min left")
+    }
+
+    @Test func aStoryCalledTheSameAsItsBookIsAPartOfTheBook() {
+        let item = ContinueItem(from: ContinueListeningItemReady(bookId: "a", book: clBook("a", story: "Book a")))
+        #expect(item.byline == "Part of the book")
+    }
+
     @Test func aBookNarratedByAiSaysSoWhereANarratorWouldBe() {
         let ai = ContinueItem(from: ContinueListeningItemReady(bookId: "a", book: clBook("a", narratedByAi: true)))
         #expect(ai.narratorLine == "Narrated by AI")
@@ -220,19 +241,25 @@ struct HomeWrapperTests {
 
     // MARK: - Slot
 
-    private func clBook(_ id: String, narratedByAi: Bool = false) -> ContinueListeningBook {
-        ContinueListeningBook(
+    private func clBook(_ id: String, narratedByAi: Bool = false, story: String? = nil) -> ContinueListeningBook {
+        let part = story.map {
+            BookPartInProgress(part: BookPart(entryId: "story", name: $0), percent: 45, remainingMs: 5_940_000)
+        }
+        return ContinueListeningBook(
             bookId: id, title: "Book \(id)", authorNames: "A. Writer", narratorNames: nil,
             narratedByAi: narratedByAi, coverPath: nil, coverHash: nil, currentPositionMs: 1_000,
-            totalDurationMs: 2_000, lastPlayedAtMs: 0, isDownloaded: false, part: nil
+            totalDurationMs: 2_000, lastPlayedAtMs: 0, isDownloaded: false, part: part
         )
     }
 
-    private func next(_ id: String, order: NextInOrder? = nil, narratedByAi: Bool = false) -> NextInSeries {
+    private func next(
+        _ id: String, order: NextInOrder? = nil, narratedByAi: Bool = false, part: BookPart? = nil
+    ) -> NextInSeries {
         NextInSeries(
             bookId: id, title: "Words of Radiance", coverPath: nil, coverHash: nil,
             narratorNames: narratedByAi ? nil : "Kate Reading", narratedByAi: narratedByAi,
-            seriesName: "The Stormlight Archive", sequenceLabel: "2", durationMs: 173_700_000, order: order
+            seriesName: "The Stormlight Archive", sequenceLabel: "2", durationMs: 173_700_000, order: order,
+            part: part
         )
     }
 
@@ -395,6 +422,22 @@ struct HomeWrapperTests {
         #expect(!UpNextItem(from: upNextCard(isDownloaded: true), connectivity: offline).needsConnection)
     }
 
+    @Test func anUpNextStorySaysWhichBookItIsFrom() {
+        let story = UpNextItem(from: ElsewhereFixture.upNextStory(), connectivity: HomeConnectivity.Online)
+        #expect(story.title == "The Ferryman's Bell")
+        #expect(story.from == "from Low Water and Other Stories")
+        #expect(story.part == PartToPlay(entryId: "bell", bookTitle: "Low Water and Other Stories"))
+
+        let namesake = UpNextItem(
+            from: ElsewhereFixture.upNextStory("Low Water", from: "Low Water"), connectivity: HomeConnectivity.Online
+        )
+        #expect(namesake.from == "Part of the book")
+
+        let book = UpNextItem(from: upNextCard(), connectivity: HomeConnectivity.Online)
+        #expect(book.title == "The Alloy of Law")
+        #expect(book.from == nil && book.part == nil)
+    }
+
     @Test func aNextBookIsNamedAfterTheOrderItComesFrom() {
         let inOrder = NextBookItem(from: next("words", order: NextInOrder(name: "Ultimate Read Order", number: 7)))
         #expect(UpNextText.nextInSeries(inOrder) == "Next in Ultimate Read Order")
@@ -402,6 +445,25 @@ struct HomeWrapperTests {
         let inSeries = NextBookItem(from: next("words"))
         #expect(UpNextText.nextInSeries(inSeries) == String(localized: "home.next_in_series_ios"))
         #expect(UpNextText.nextInASeries(inSeries) == String(localized: "home.next_in_a_series"))
+    }
+
+    @Test func aStoryThatIsNextHasItsOwnNameAndNotItsBooksNumber() {
+        let story = NextBookItem(from: next(
+            "words", order: NextInOrder(name: "Ultimate Read Order", number: 7),
+            part: BookPart(entryId: "bell", name: "The Ferryman's Bell")
+        ))
+        #expect(story.title == "The Ferryman's Bell")
+        #expect(story.from == "from Words of Radiance")
+        #expect(story.sequenceLabel == nil)
+        #expect(story.playTitle == "Play Next")
+        #expect(story.spokenPlayTitle == "Play Next: The Ferryman's Bell")
+        #expect(story.part == PartToPlay(entryId: "bell", bookTitle: "Words of Radiance"))
+
+        let book = NextBookItem(from: next("words"))
+        #expect(book.title == "Words of Radiance" && book.sequenceLabel == "2")
+        #expect(book.from == nil && book.part == nil)
+        #expect(book.playTitle == "Play Next Book")
+        #expect(book.spokenPlayTitle == "Play Next Book: Words of Radiance")
     }
 
     private func upNextCard(isDownloaded: Bool = false) -> UpNextCard {

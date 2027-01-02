@@ -149,6 +149,10 @@ internal val AuthState.listenerId: String?
             -> null
         }
 
+/** Whether whoever was listening as of [earlier] is known not to be the listener any more. */
+internal fun AuthState.isAnotherListenerThan(earlier: AuthState): Boolean =
+    isDecided && earlier.isDecided && listenerId != earlier.listenerId
+
 /**
  * The signed-in listener's id, from the same [AuthState] the repositories and the outbox key their writes by: their
  * [listenerId], null once signed out, and nothing at all while that is undecided ([isDecided]). "Nobody" is an answer

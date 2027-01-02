@@ -11,6 +11,7 @@ import com.calypsan.listenup.client.presentation.player.PlayerCards
 import com.calypsan.listenup.client.presentation.player.PlayerUiState
 import com.calypsan.listenup.client.presentation.player.PrimaryControl
 import com.calypsan.listenup.web.MountRegistry
+import com.calypsan.listenup.web.features.home.nextStory
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -138,6 +139,26 @@ class PlayerStateCardTest :
 
             host.querySelector(".np-card-next-k")?.textContent shouldBe "Next in Ultimate Read Order"
             host.querySelector(".np-card-next-n")?.textContent shouldBe "Book 7"
+        }
+
+        test("a story that is next goes by its own name and says its book, never the book's number") {
+            val state =
+                wayOfKings(
+                    phase = PlayerPhase.Finished,
+                    primary = PrimaryControl.ListenAgain,
+                    finished = finishedInfo(nextStory()),
+                )
+            val actions = mutableListOf<PlayerCardAction>()
+            val host = card(state, actions)
+
+            host.querySelector(".np-card-next-k")?.textContent shouldBe "Next in Winter, in order"
+            host.querySelector(".np-card-next-t")?.textContent shouldBe "The Ferry"
+            host.querySelector(".np-card-next-n")?.textContent shouldBe "from Winter Tales"
+            buttons(host) shouldBe ["Play next", "Listen again"]
+            val play = host.querySelector(".np-card-actions button") as HTMLElement
+            play.getAttribute("aria-label") shouldBe "Play next: The Ferry"
+            play.click()
+            actions shouldBe [PlayerCardAction.PlayNextBook]
         }
 
         test("finished with no next book: Listen again alone") {

@@ -52,10 +52,12 @@ class HomeFinishedCardTest {
 
     @Test
     fun `Play next book plays the next book, not the finished one`() {
-        var played: String? = null
-        render(finishedSlot(next = nextBook("wor")).card, HomeActions.None.copy(onPlay = { played = it }))
+        val played = mutableListOf<String>()
+        val actions =
+            HomeActions.None.copy(onPlay = { played += "go on with $it" }, onPlayWholeBook = { played += "book $it" })
+        render(finishedSlot(next = nextBook("wor")).card, actions)
         composeRule.onNodeWithContentDescription("Play next book: Words of Radiance").performScrollTo().performClick()
-        played shouldBe "wor"
+        played shouldBe ["book wor"]
     }
 
     @Test
@@ -69,6 +71,26 @@ class HomeFinishedCardTest {
     fun `a next book from no order is the next in the series`() {
         render(finishedSlot().card)
         composeRule.onNodeWithText("Next in the series", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `a story that is next goes by its own name, says which book it is from, and is what plays`() {
+        val played = mutableListOf<String>()
+        val actions =
+            HomeActions.None.copy(onPlayWholeBook = { played += "book $it" }, onPlayPart = { played += "story $it" })
+        render(finishedSlot(next = storyAsNext()).card, actions)
+        composeRule.onNodeWithText("The Ferryman's Bell").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("from Low Water").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Play next: The Ferryman's Bell").performScrollTo().performClick()
+        composeRule.onNodeWithText("Play next").assertExists()
+        composeRule.onNodeWithText("Play next book").assertDoesNotExist()
+        played shouldBe ["story entry-in-low-water"]
+    }
+
+    @Test
+    fun `a story called the same as its book is part of the book`() {
+        render(finishedSlot(next = storyAsNext(story = "Low Water")).card)
+        composeRule.onNodeWithText("Part of the book").assertExists()
     }
 
     @Test

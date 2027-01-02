@@ -46,6 +46,7 @@ class PlaybackServiceCarTest {
                 modules(
                     module {
                         single<AuthSession> { auth }
+                        single { unfollowedRecentBooks }
                         single { SignInDecision(auth, CoroutineScope(Dispatchers.Main)) }
                     },
                 )

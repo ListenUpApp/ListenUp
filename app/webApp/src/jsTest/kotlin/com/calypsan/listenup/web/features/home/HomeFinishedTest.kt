@@ -3,6 +3,10 @@ package com.calypsan.listenup.web.features.home
 import com.calypsan.listenup.client.domain.model.NextInOrder
 import com.calypsan.listenup.client.presentation.home.HomeSlot
 import com.calypsan.listenup.web.MountRegistry
+import com.calypsan.listenup.web.awaitFrame
+import com.calypsan.listenup.web.features.nowplaying.fixedPlayback
+import com.calypsan.listenup.web.features.readingorder.FakePartStarter
+import com.calypsan.listenup.web.mountAt
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
@@ -52,7 +56,7 @@ class HomeFinishedTest :
 
         test("Play next book plays the next book through the play entry") {
             var played: String? = null
-            card(actions = homeActions(onPlay = { played = it }))
+            card(actions = homeActions(onPlayWholeBook = { played = it }))
                 .buttonsNamed("Play next book: Words of Radiance")
                 .single()
                 .click()
@@ -65,6 +69,59 @@ class HomeFinishedTest :
             label(finishedSlot()) shouldBe "Next in the series"
             label(finishedSlot(next = nextBook(order = NextInOrder("Ultimate Read Order", number = 7)))) shouldBe
                 "Next in Ultimate Read Order"
+        }
+
+        test("the next book plays as the whole book inside the press, though it was left in a story") {
+            val played = mutableListOf<String>()
+            val home = fixedHome(readyHome(slot = finishedSlot()))
+            val playback = fixedPlayback(onPlayWholeBook = { played += it.value })
+            val [host, router, composition] = mountAt("/", openHome = home, openPlayback = playback)
+            try {
+                awaitFrame()
+                host.buttonsNamed("Play next book: Words of Radiance").single().click()
+                played shouldBe ["wor"]
+            } finally {
+                composition.dispose()
+                router.dispose()
+            }
+        }
+
+        test("a story that is next goes by its own name, says its book, and is what the button plays") {
+            val played = mutableListOf<String>()
+            val actions =
+                homeActions(
+                    onPlayWholeBook = { played += "book $it" },
+                    onPlayPart = { played += "story $it" },
+                )
+            val host = card(finishedSlot(next = nextStory()), actions)
+
+            host.querySelector(".home-hero-next-t")?.textContent shouldBe "The Ferry"
+            host.querySelector(".home-hero-next-n")?.textContent shouldBe "from Winter Tales"
+            val row = host.querySelector(".home-hero-next")?.textContent.orEmpty()
+            row.contains("Book 1") shouldBe false
+            val play = host.buttonsNamed("Play next: The Ferry").single()
+            play.textContent?.trim() shouldBe "Play next"
+            play.click()
+            played shouldBe ["story ferry"]
+        }
+
+        test("a story called the same as its book is part of the book") {
+            val host = card(finishedSlot(next = nextStory(name = "Winter Tales")))
+            host.querySelector(".home-hero-next-n")?.textContent shouldBe "Part of the book"
+        }
+
+        test("the player is told to play the story inside the press, by the entry it has in its order") {
+            val starter = FakePartStarter()
+            val home = fixedHome(readyHome(slot = finishedSlot(next = nextStory())))
+            val [host, router, composition] = mountAt("/", openHome = home, openPartStarter = starter.open)
+            try {
+                awaitFrame()
+                host.buttonsNamed("Play next: The Ferry").single().click()
+                starter.calls shouldBe ["play:ferry"]
+            } finally {
+                composition.dispose()
+                router.dispose()
+            }
         }
 
         test("dismiss calls the session's action with the finished book") {

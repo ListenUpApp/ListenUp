@@ -84,6 +84,8 @@ struct BookOrderLineItem: Identifiable, Hashable {
     let total: Int
     /// The series page that shows you the order.
     let seriesId: String
+    /// The names of the book's parts in it, when it holds those and not the whole book.
+    var parts: [String] = []
 }
 
 extension BookOrderLineItem {
@@ -93,7 +95,8 @@ extension BookOrderLineItem {
             orderName: line.orderName,
             number: Int(line.number),
             total: Int(line.total),
-            seriesId: line.seriesId
+            seriesId: line.seriesId,
+            parts: Array(line.parts)
         )
     }
 }
@@ -112,6 +115,8 @@ struct OtherOrderItem: Identifiable, Hashable {
     let seriesName: String
     /// Another series you follow it on, one that doesn't hold this book.
     var followingOn: String?
+    /// As a followed order's.
+    var parts: [String] = []
 }
 
 extension OtherOrderItem {
@@ -124,7 +129,8 @@ extension OtherOrderItem {
             total: Int(row.total),
             seriesId: row.seriesId,
             seriesName: row.seriesName,
-            followingOn: row.followingOn
+            followingOn: row.followingOn,
+            parts: Array(row.parts)
         )
     }
 }

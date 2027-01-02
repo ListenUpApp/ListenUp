@@ -50,11 +50,15 @@ enum MatchCopy {
         case .lengthUnknown:
             return String(localized: "match.reason_length_unknown")
         case .sameChapterCount(let sameType):
-            return String(format: String(localized: "match.reason_same_chapter_count"), Int(sameType.value.count))
+            let count = Int(sameType.value.count)
+            return count == 1
+                ? String(localized: "match.chapter_count_one")
+                : String(format: String(localized: "match.reason_same_chapter_count"), count)
         case .differentChapterCount(let differentType):
-            return String(
-                format: String(localized: "match.reason_different_chapter_count"), Int(differentType.value.theirs)
-            )
+            let theirs = Int(differentType.value.theirs)
+            return theirs == 1
+                ? String(localized: "match.reason_different_chapter_count_one")
+                : String(format: String(localized: "match.reason_different_chapter_count"), theirs)
         case .differentStore(let storeType):
             return String(localized: .matchReasonDifferentStore(storeType.value.region.displayName))
         case .differentEdition(let editionType):

@@ -22,8 +22,9 @@ import kotlinx.rpc.annotations.Rpc
  * Who may do what:
  * - making an order needs the "make reading orders" permission (ROOT/ADMIN hold it implicitly); a
  *   member without it gets [com.calypsan.listenup.api.error.AuthError.PermissionDenied];
- * - changing one needs ROOT/ADMIN, or being its maker while still holding the permission, else
- *   [com.calypsan.listenup.api.error.ReadingOrderError.Forbidden];
+ * - changing one needs ROOT/ADMIN, or being its maker, else
+ *   [com.calypsan.listenup.api.error.ReadingOrderError.Forbidden]; a maker who no longer holds the permission gets
+ *   [com.calypsan.listenup.api.error.AuthError.PermissionDenied];
  * - following, and marking a part one can see, need nothing.
  *
  * An order whose series is not live (deleted, merged away or purged) is dormant: every write to it is

@@ -134,7 +134,7 @@ struct TransportView: View {
                 Text(PlayerWords.left(player))
             } else {
                 Text(String(localized: .tvLeftInChapter(
-                    DurationFormatting.abbreviated(ms: observer.progress.chapterRemainingMs)
+                    DurationFormatting.countingDown(ms: observer.progress.chapterRemainingMs)
                 )))
             }
         }

@@ -9,9 +9,12 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.ReadingOrder
 import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
+import com.calypsan.listenup.client.domain.model.isAvailable
 import com.calypsan.listenup.client.domain.readingorder.isAboutTheName
 import com.calypsan.listenup.client.domain.readingorder.observeReadingOrderAccess
 import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
+import com.calypsan.listenup.client.domain.repository.AddableBookSearch
+import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.domain.repository.PermissionsRepository
 import com.calypsan.listenup.client.domain.repository.ReadingOrderRepository
@@ -20,10 +23,12 @@ import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.presentation.WhileSubscribedForUi
 import com.calypsan.listenup.client.presentation.seriesdetail.OrderedBookRow
 import com.calypsan.listenup.client.presentation.shelf.reorderedBy
+import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.ReadingOrderId
 import com.calypsan.listenup.core.error.ErrorBus
 import com.calypsan.listenup.domain.readingorder.ReadingOrderArrangement
+import com.calypsan.listenup.domain.readingorder.ReadingOrderPartName
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -33,6 +38,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -59,6 +65,8 @@ import kotlin.time.Duration.Companion.seconds
 class ReadingOrderEditorViewModel internal constructor(
     orderId: String,
     private val readingOrderRepository: ReadingOrderRepository,
+    bookRepository: BookRepository,
+    addableBooks: AddableBookSearch,
     seriesRepository: SeriesRepository,
     userRepository: UserRepository,
     permissionsRepository: PermissionsRepository,
@@ -66,6 +74,12 @@ class ReadingOrderEditorViewModel internal constructor(
     availabilities: FeatureAvailabilities,
     private val errorBus: ErrorBus,
 ) : ViewModel() {
+    /**
+     * The rule for a part's name, and how long one may be. Exposed because Swift Export reaches only what a public
+     * signature names.
+     */
+    val partNameRule: ReadingOrderPartName = ReadingOrderPartName
+
     private val id = ReadingOrderId(orderId)
 
     private val inputs = MutableStateFlow(EditorInputs())
@@ -79,11 +93,36 @@ class ReadingOrderEditorViewModel internal constructor(
             orderId = id,
             readingOrders = readingOrderRepository,
             seriesRepository = seriesRepository,
+            bookRepository = bookRepository,
             access = observeReadingOrderAccess(userRepository, permissionsRepository),
         ).onEach { if (it is ReadingOrderContents.Open) catchUp(it) }
             .stateIn(viewModelScope, WhileSubscribedForUi, ReadingOrderContents.Loading)
 
-    private val bookPicker = ReadingOrderBookPicker(contents)
+    private val eventChannel = Channel<ReadingOrderEditorEvent>(Channel.BUFFERED)
+
+    /** The removals that can still be undone. */
+    private val undoable = mutableMapOf<RemovedBookToken, RemovedBook>()
+
+    private val neighbours = EntryNeighbours()
+
+    private val additions =
+        ReadingOrderAdditions(
+            id = id,
+            orders = readingOrderRepository,
+            contents = contents,
+            books = bookRepository,
+            search = addableBooks,
+            guestsSupport = availabilities.observe(ServerFeature.READING_ORDER_GUESTS),
+            errorBus = errorBus,
+            write = ::write,
+            neighbours = neighbours,
+            withRemoved = { it.withRemoved() },
+            onBooksAdded = { count ->
+                val _ = eventChannel.trySend(ReadingOrderEditorEvent.BooksAdded(count))
+            },
+        )
+
+    private val partsSupport: Flow<FeatureAvailability> = availabilities.observe(ServerFeature.READING_ORDER_PARTS)
 
     /** The order being edited. */
     val state: StateFlow<ReadingOrderEditorUiState> =
@@ -92,7 +131,8 @@ class ReadingOrderEditorViewModel internal constructor(
             flow2 = inputs,
             flow3 = networkMonitor.onlineFlow,
             flow4 = availabilities.observe(ServerFeature.EDIT_READING_ORDER),
-        ) { current, input, online, editing ->
+            flow5 = partsSupport,
+        ) { current, input, online, editing, parts ->
             when (current) {
                 is ReadingOrderContents.Loading -> {
                     ReadingOrderEditorUiState.Loading
@@ -108,16 +148,28 @@ class ReadingOrderEditorViewModel internal constructor(
                         input = input,
                         isOnline = online,
                         editing = editing,
-                    )
+                    ).copy(partsSupport = parts, dividableBooks = current.dividableBooks)
                 }
             }
         }.stateIn(viewModelScope, WhileSubscribedForUi, ReadingOrderEditorUiState.Loading)
 
     /** The books that could go in the order. Worked out only while something collects it. */
     val addBooks: StateFlow<AddBooksUiState> =
-        bookPicker.state.stateIn(viewModelScope, WhileSubscribedForUi, AddBooksUiState.Loading)
+        combine(additions.picker.state, partsSupport) { books, parts ->
+            if (books is AddBooksUiState.Ready) books.copy(partsSupport = parts) else books
+        }.stateIn(viewModelScope, WhileSubscribedForUi, AddBooksUiState.Loading)
 
-    private val eventChannel = Channel<ReadingOrderEditorEvent>(Channel.BUFFERED)
+    /** What the chapter chooser shows, and the part it would save. */
+    private val partChoice: StateFlow<PartChoice> =
+        additions.chooser.choice
+            .stateIn(viewModelScope, WhileSubscribedForUi, PartChoice(PartChooserUiState.Closed))
+
+    /** The chapter chooser, which makes a part of a book: see [onPartChooserEvent]. */
+    val partChooser: StateFlow<PartChooserUiState> =
+        partChoice.map { it.state }.stateIn(viewModelScope, WhileSubscribedForUi, PartChooserUiState.Closed)
+
+    /** Parts were added, from the chooser or the list of books: what to announce, and to offer Undo for. */
+    val partsAdded: Flow<PartsAdded> = additions.partsAdded
 
     /** One-shot events: what to announce, and what to offer Undo for. */
     val events: Flow<ReadingOrderEditorEvent> = eventChannel.receiveAsFlow()
@@ -130,9 +182,6 @@ class ReadingOrderEditorViewModel internal constructor(
 
     /** The question to the server how many people follow the order, for the delete dialog that is open. */
     private var counting: Job? = null
-
-    /** The removals that can still be undone. */
-    private val undoable = mutableMapOf<RemovedBookToken, RemovedBook>()
 
     // ── Name ────────────────────────────────────────────────────────────────────
 
@@ -355,23 +404,24 @@ class ReadingOrderEditorViewModel internal constructor(
         event: (title: String, position: Int, total: Int) -> ReadingOrderEditorEvent,
     ) {
         val row = rows.firstOrNull { it.entryId == entryId } ?: return
-        val _ = eventChannel.trySend(event(row.book.title, row.number, rows.size))
+        val _ = eventChannel.trySend(event(row.title, row.number, rows.size))
     }
 
     // ── Books ───────────────────────────────────────────────────────────────────
 
-    /** Take a row out of the order. [ReadingOrderEditorEvent.Removed] follows, once, with its Undo. */
+    /** Take a row, a book or a part of one, out of the order. [ReadingOrderEditorEvent.Removed] follows, once, with its Undo. */
     fun removeEntry(entryId: String) {
         val contents = open() ?: return
         val rows = inputs.value.restingRows(contents)
         val row = rows.firstOrNull { it.entryId == entryId } ?: return
+        val entry = contents.order.entries.firstOrNull { it.id.value == entryId } ?: return
         if (!leaving.add(entryId)) return
         val token = RemovedBookToken()
         // On record at once, so that the next removal knows this book's place even before this one is saved.
         undoable[token] =
             RemovedBook(
-                title = row.book.title,
-                entry = row.asEntry(),
+                title = row.title,
+                entry = entry,
                 above =
                     contents
                         .entriesAs(rows)
@@ -382,7 +432,7 @@ class ReadingOrderEditorViewModel internal constructor(
         write {
             when (val result = readingOrderRepository.removeEntry(id, ReadingOrderEntryId(entryId))) {
                 is AppResult.Success -> {
-                    val _ = eventChannel.trySend(ReadingOrderEditorEvent.Removed(row.book.title, token))
+                    val _ = eventChannel.trySend(ReadingOrderEditorEvent.Removed(row.title, token))
                 }
 
                 is AppResult.Failure -> {
@@ -395,7 +445,7 @@ class ReadingOrderEditorViewModel internal constructor(
     }
 
     /**
-     * Put the book [token] stands for back where it was. Works once. If it can't be saved,
+     * Put what [token] stands for back where it was. Works once. If it can't be saved,
      * [ReadingOrderEditorEvent.Removed] comes again with the same token, so that Undo is on offer again.
      */
     fun undoRemove(token: RemovedBookToken) {
@@ -418,14 +468,17 @@ class ReadingOrderEditorViewModel internal constructor(
     private fun List<ReadingOrderEntry>.withRemoved(): List<ReadingOrderEntry> =
         undoable.values.fold(this) { entries, removed ->
             if (removed.entry in entries) return@fold entries
-            val at = entries.indexOf(removed.neighbourIn(entries)) + 1
+            val at = entries.indexOf(neighbours.nearest(removed.above, entries)) + 1
             entries.take(at) + removed.entry + entries.drop(at)
         }
 
     /** Puts [removed] back behind the nearest entry that was above it and is still here, or first when none is. */
     private suspend fun restore(removed: RemovedBook): AppResult<Unit> {
-        val after = storedOrder()?.let { removed.neighbourIn(it.entries) }?.id
-        return readingOrderRepository.restoreBook(id, removed.entry.bookId, after)
+        val after = storedOrder()?.let { neighbours.nearest(removed.above, it.entries) }?.id
+        return when (removed.entry) {
+            is ReadingOrderEntry.WholeBook -> readingOrderRepository.restoreBook(id, removed.entry.bookId, after)
+            is ReadingOrderEntry.Part -> readingOrderRepository.restorePart(id, removed.entry.id, after)
+        }
     }
 
     /** The order as stored at this moment. [contents] may not have caught up with the change saved just before. */
@@ -438,38 +491,102 @@ class ReadingOrderEditorViewModel internal constructor(
 
     /** Search the books to add by title. */
     fun changeBookQuery(query: String) {
-        bookPicker.changeQuery(query)
+        additions.picker.changeQuery(query)
     }
 
-    /** Choose a book to add, or take the choice back. */
+    /** Choose a book to add, or take the choice back, whole or in parts. */
     fun toggleBook(bookId: String) {
-        bookPicker.toggle(bookId)
+        additions.picker.toggle(bookId)
+    }
+
+    /** Add the whole book, and not the parts chosen of it: "Whole book" beside "Choose parts…". */
+    fun chooseWholeBook(bookId: String) {
+        additions.picker.useWhole(bookId)
     }
 
     /** Forget the search and the chosen books: the list was closed without adding. */
     fun clearBookPicker() {
-        bookPicker.clear()
+        additions.picker.clear()
     }
 
     /**
-     * Add the chosen books at the end, in the order the list shows them, and start the list afresh. The list may
-     * close at once. [ReadingOrderEditorEvent.BooksAdded] follows; if they can't be added, they are chosen again.
+     * Add the chosen books, and parts of books, at the end, in the order the list shows them, and start the list
+     * afresh. The list may close at once. [ReadingOrderEditorEvent.BooksAdded] follows, or [partsAdded] when there are
+     * parts among them; if they can't be added, they are chosen again.
      */
     fun addSelectedBooks() {
-        // Taken now, not when their turn to be written comes: closing the list meanwhile forgets the choice.
-        val taken = open()?.let(bookPicker::take) ?: return
-        write {
-            when (val result = readingOrderRepository.addBooks(id, taken.books)) {
-                is AppResult.Success -> {
-                    val _ = eventChannel.trySend(ReadingOrderEditorEvent.BooksAdded(result.data))
-                }
+        open()?.let(additions::addSelected)
+    }
 
-                is AppResult.Failure -> {
-                    bookPicker.putBack(taken)
-                    errorBus.emit(result.error)
-                }
+    // ── Parts of books ──────────────────────────────────────────────────────────
+
+    /** The reader did something in the chapter chooser, or opened it. A server that takes no parts opens none. */
+    fun onPartChooserEvent(event: PartChooserEvent) {
+        val contents = open() ?: return
+        val takesParts = (state.value as? ReadingOrderEditorUiState.Ready)?.run { partsSupport.isAvailable } == true
+        val chooser = additions.chooser
+        when (event) {
+            is PartChooserEvent.OpenForRow -> {
+                if (takesParts) chooser.openForRow(event.entryId, contents)
+            }
+
+            is PartChooserEvent.OpenForBook -> {
+                val bookId = BookId(event.bookId)
+                if (takesParts) chooser.openForBook(bookId, additions.picker.partsOf(bookId))
+            }
+
+            is PartChooserEvent.ToggleStory -> {
+                chooser.toggleStory(event.index, partChoice.value)
+            }
+
+            is PartChooserEvent.SelectAllStories -> {
+                chooser.selectAll(event.isChosen, partChoice.value)
+            }
+
+            is PartChooserEvent.TakeBookOut -> {
+                chooser.takeBookOut(event.leaves)
+            }
+
+            is PartChooserEvent.ChooseChapters -> {
+                chooser.show(byStory = false)
+            }
+
+            is PartChooserEvent.ChooseStories -> {
+                chooser.show(byStory = true)
+            }
+
+            is PartChooserEvent.ChangeQuery -> {
+                chooser.changeQuery(event.query)
+            }
+
+            is PartChooserEvent.PickChapter -> {
+                chooser.pick(event.index, partChoice.value)
+            }
+
+            is PartChooserEvent.MoveMarker -> {
+                chooser.moveMarker(event.end)
+            }
+
+            is PartChooserEvent.Rename -> {
+                chooser.rename(event.name)
+            }
+
+            is PartChooserEvent.Done -> {
+                additions.finishChoosing(partChoice.value)
+            }
+
+            is PartChooserEvent.Close -> {
+                chooser.close()
             }
         }
+    }
+
+    /**
+     * Take out again what [PartsAdded] brought [token] for. Works once. If it can't be saved, [partsAdded] comes again
+     * with the same token.
+     */
+    fun undoPartsAdded(token: PartsAddedToken) {
+        if (open() != null) additions.undo(token)
     }
 
     // ── Deleting ────────────────────────────────────────────────────────────────
@@ -606,9 +723,9 @@ private data class Arrangement(
 )
 
 /**
- * A book taken out.
+ * A book taken out, or a part of one.
  *
- * @property entry as it was. Put back, the book gets a new one.
+ * @property entry as it was. Put back, a whole book gets a new one, and a part has this one again.
  * @property above the entries that were above it, the nearest first, those the editor doesn't list included: a book
  *   held for review stays where it was. So are those taken out before it and not yet put back, so that neighbours
  *   return to their places whichever is put back first.
@@ -617,24 +734,13 @@ private data class RemovedBook(
     val title: String,
     val entry: ReadingOrderEntry,
     val above: List<ReadingOrderEntry>,
-) {
-    /**
-     * The one of [entries] it goes back behind: the nearest that was above it, or null when none is left. One that
-     * has itself been put back since is known by its book, its entry being new.
-     */
-    fun neighbourIn(entries: List<ReadingOrderEntry>): ReadingOrderEntry? =
-        above.firstNotNullOfOrNull { wanted ->
-            entries.firstOrNull { it.id == wanted.id } ?: entries.firstOrNull { it.bookId == wanted.bookId }
-        }
-}
+)
 
 /** Every entry of the order in the sequence [rows] shows, those not among them beside what they follow. */
 private fun ReadingOrderContents.Open.entriesAs(rows: List<OrderedBookRow>): List<ReadingOrderEntry> {
     val byId = order.entries.associateBy { it.id.value }
     return ReadingOrderArrangement.arrange(byId.keys.toList(), rows.map { it.entryId }).map(byId::getValue)
 }
-
-private fun OrderedBookRow.asEntry() = ReadingOrderEntry.WholeBook(ReadingOrderEntryId(entryId), book.id)
 
 /**
  * A row picked up.

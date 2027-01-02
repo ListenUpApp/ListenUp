@@ -1,7 +1,8 @@
 package com.calypsan.listenup.client.presentation.player
 
-import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewModelScope
+import app.cash.turbine.test
 import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.api.dto.auth.SessionId
 import com.calypsan.listenup.api.dto.auth.UserId
@@ -24,18 +25,25 @@ import com.calypsan.listenup.client.playback.STORY_ENDS
 import com.calypsan.listenup.client.playback.STORY_STARTS
 import com.calypsan.listenup.client.playback.SleepTimerMode
 import com.calypsan.listenup.client.playback.TALES_MS
+import com.calypsan.listenup.client.playback.WhatPlays
 import com.calypsan.listenup.client.playback.bothStories
 import com.calypsan.listenup.client.playback.chaptersOfTales
 import com.calypsan.listenup.client.playback.firstStory
+import com.calypsan.listenup.client.playback.heardBefore
 import com.calypsan.listenup.client.playback.hears
 import com.calypsan.listenup.client.playback.jumpSpec
 import com.calypsan.listenup.client.playback.lastStory
+import com.calypsan.listenup.client.playback.onRecord
+import com.calypsan.listenup.client.playback.playWholeBook
 import com.calypsan.listenup.client.playback.realPartsOnRecord
+import com.calypsan.listenup.client.playback.story
 import com.calypsan.listenup.client.playback.tales
+import com.calypsan.listenup.client.presentation.readingorder.PartStarterEvent
 import com.calypsan.listenup.client.test.db.realBookRepository
 import com.calypsan.listenup.client.test.db.realReadingOrderRepository
 import com.calypsan.listenup.client.test.db.realSeriesRepository
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
+import com.calypsan.listenup.client.test.fake.FakeListeningHistoryPlaces
 import com.calypsan.listenup.client.test.fake.UP_TO_DATE_SERVER
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
@@ -51,8 +59,8 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
-import kotlinx.coroutines.CompletableDeferred
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -61,6 +69,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.job
@@ -75,6 +85,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 private const val HALF_WAY = 30 * MIN
 private val afterTales = BookId("book-c")
 private val anotherBook = BookId("book-a")
+private val coda = ReadingOrderEntryId("coda")
 
 /**
  * A story of a book in a reading order, through the real player over a real Room table. The book is "book-b": a preface,
@@ -90,7 +101,7 @@ class PlayingPartViewModelTest :
                 part.name shouldBe "The Snow Queen"
                 part.leftMs(rig.session.session.positionMs.value) shouldBe STORY_ENDS - HALF_WAY
 
-                rig.session.session.playBook(tales, null)
+                rig.session.session.playWholeBook(tales)
                 state().part.shouldBeNull()
             }
         }
@@ -153,6 +164,20 @@ class PlayingPartViewModelTest :
                 }
             }
 
+            test("starts the whole book over when that was marked as finished with the story paused midway") {
+                storySpec {
+                    rig.hears(firstStory, to = HALF_WAY)
+                    rig.pause()
+                    rig.positions.markComplete(tales)
+                    settle()
+                    viewModel.observePicked(tales).first().shouldBeNull()
+                    viewModel.play(tales)
+                    settle()
+                    state().part.shouldBeNull()
+                    rig.session.session.positionMs.value shouldBe 0L
+                }
+            }
+
             test("plays the book once that has been marked as finished") {
                 storySpec {
                     rig.hears(firstStory, to = STORY_ENDS)
@@ -209,6 +234,56 @@ class PlayingPartViewModelTest :
                 rig.player.advancePosition(STORY_STARTS + 5_000L)
                 settle()
                 viewModel.endReachedBySkip(isForward = false) shouldBe PartEdge.Start
+            }
+        }
+
+        context("another book is played while the story is paused") {
+            test("the story is gone from the screen while that book loads, and its chapters are that book's own") {
+                storySpec {
+                    rig.hears(firstStory, to = HALF_WAY)
+                    rig.pause()
+                    val leftAt = rig.place(tales).positionMs
+                    rig.server.hold()
+                    rig.session.session.playBook(anotherBook, null)
+                    settle()
+
+                    rig.session.session.playingPart.value
+                        .shouldBeNull()
+                    state() shouldBe PlayingPartUiState.WholeBook
+                    viewModel.goToChapter(0)
+                    settle()
+                    rig.server.release()
+                    settle()
+                    rig.session.session.currentBookId shouldBe anotherBook
+                    rig.place(tales).positionMs shouldBe leftAt
+                }
+            }
+
+            test("and stays gone when that book can't be loaded") {
+                storySpec {
+                    rig.hears(firstStory, to = HALF_WAY)
+                    rig.pause()
+                    rig.server.fails = true
+                    rig.session.session.playBook(anotherBook, null)
+                    settle()
+
+                    state() shouldBe PlayingPartUiState.WholeBook
+                    viewModel.goToChapter(0)
+                    settle()
+                    rig.session.session.currentBookId shouldBe anotherBook
+                }
+            }
+
+            test("a part of a book that is not the loaded one is neither shown nor acted on") {
+                storySpec {
+                    rig.playing(anotherBook, 5 * MIN)
+                    rig.tracker.parts.choose(rig.onRecord(firstStory))
+                    state() shouldBe PlayingPartUiState.WholeBook
+                    viewModel.endReachedBySkip(isForward = false).shouldBeNull()
+                    viewModel.listenAgain()
+                    settle()
+                    rig.session.session.currentBookId shouldBe anotherBook
+                }
             }
         }
 
@@ -325,6 +400,81 @@ class PlayingPartViewModelTest :
                 }
             }
 
+            test("goes on with a story of another book inside the tap, and offers the way back to where that was left") {
+                storySpec {
+                    storyOfNextBook()
+                    rig.hears(firstStory, to = STORY_ENDS)
+                    ending { it.next?.partEntryId == coda }
+                    viewModel.storyStarts.test {
+                        viewModel.playNext()
+                        rig.tracker.parts
+                            .of(anotherBook)
+                            ?.entryId shouldBe coda
+                        settle()
+                        val started = awaitItem().shouldBeInstanceOf<PartStarterEvent.Started>()
+                        started.left.shouldNotBeNull().bookMs shouldBe 90 * MIN
+
+                        started.undo.undo()
+                        settle()
+                        rig.place(anotherBook).run { positionMs to readingOrderEntryId } shouldBe (90 * MIN to null)
+                    }
+                }
+            }
+
+            test("asked first, says which place a story of another book would lose, and plays nothing") {
+                storySpec {
+                    storyOfNextBook()
+                    rig.hears(firstStory, to = STORY_ENDS)
+                    ending { it.next?.partEntryId == coda }
+                    viewModel.storyStarts.test {
+                        viewModel.playNext(askFirst = true)
+                        settle()
+                        awaitItem().shouldBeInstanceOf<PartStarterEvent.WouldLosePlace>().lost.bookMs shouldBe 90 * MIN
+                        rig.session.loaded.bookId shouldBe tales
+                    }
+                }
+            }
+
+            test("goes on with a whole book from where that was left, though it was in a story: no place is lost") {
+                storySpec {
+                    rig.savePlace(afterTales, 40 * MIN, entryId = ReadingOrderEntryId("elsewhere"))
+                    orders.markPartFinished(lastStory).shouldBeInstanceOf<AppResult.Success<*>>()
+                    rig.hears(firstStory, to = STORY_ENDS)
+                    ending { it.next?.bookId == afterTales.value }
+                    viewModel.playNext()
+                    settle()
+                    rig.session.loaded.bookId shouldBe afterTales
+                    rig.session.session.positionMs.value shouldBe 40 * MIN
+                    state().part.shouldBeNull()
+                }
+            }
+
+            test("says when the story was begun, days ago, and when the last of it was heard") {
+                storySpec {
+                    rig.heardBefore(0, 10 * MIN, at = 1_000L)
+                    rig.savePlace(tales, 10 * MIN, entryId = firstStory, lastPlayedAt = 1_000L)
+                    rig.hears(firstStory, to = STORY_ENDS)
+                    // The last of it isn't stored yet: no date from days ago passes for today's.
+                    ending { it.next != null }.listened.shouldBeNull()
+
+                    rig.heardBefore(10 * MIN, STORY_ENDS, at = TODAY)
+                    ending { it.listened != null }.listened shouldBe PartListened(startedAtMs = 1_000L, finishedAtMs = TODAY)
+                }
+            }
+
+            test("no longer says when it was heard once the reader marks it as not finished") {
+                storySpec {
+                    rig.hears(firstStory, to = HALF_WAY)
+                    rig.session.session.seekTo(STORY_ENDS)
+                    settle()
+                    rig.heardBefore(0, HALF_WAY, at = TODAY)
+                    ending { it.listened != null }
+
+                    orders.markPartNotFinished(firstStory).shouldBeInstanceOf<AppResult.Success<*>>()
+                    ending { it.listened == null }.part.entryId shouldBe firstStory
+                }
+            }
+
             test("without a followed order offers the rest of the book, which plays on") {
                 storySpec(isFollowed = false) {
                     rig.hears(firstStory, to = STORY_ENDS)
@@ -365,11 +515,65 @@ class PlayingPartViewModelTest :
                 storySpec {
                     rig.hears(firstStory, to = STORY_ENDS)
                     ending { it.next?.partEntryId == lastStory }
-                    gone += lastStory
+                    gone.value = setOf(lastStory)
+                    settle()
                     viewModel.playNext()
                     settle()
                     rig.session.loaded.phase shouldBe PlayerPhase.Finished
                     state().part?.entryId shouldBe firstStory
+                }
+            }
+
+            test("offers what comes after the book while that is marked, when the order has the book itself as well") {
+                storySpec {
+                    wholeBookToo()
+                    everyStoryIsHeard()
+                    ending { it.next?.bookId == tales.value }
+
+                    viewModel.markBookFinished()
+                    ending { it.next?.bookId == afterTales.value }.book shouldBe PartEndedBook.MarkedFinished
+                    viewModel.undoMarkBookFinished()
+                    ending { it.next?.bookId == tales.value }.book shouldBe PartEndedBook.MarkFinished
+
+                    viewModel.markBookFinished()
+                    ending { it.next?.bookId == afterTales.value }
+                    viewModel.playNext()
+                    settle()
+                    rig.session.session.currentBookId shouldBe afterTales
+                    rig.place(tales).isFinished shouldBe true
+                    finishes() shouldBe 1
+                }
+            }
+
+            test("says that the order is complete while the book is marked, when that was the last thing left in it") {
+                storySpec {
+                    wholeBookToo()
+                    rig.db.readingOrderBookDao().upsert(nextBook().copy(deletedAt = 1))
+                    everyStoryIsHeard()
+                    ending { it.next?.bookId == tales.value }.completedOrder.shouldBeNull()
+
+                    viewModel.markBookFinished()
+                    ending { it.next == null }.completedOrder shouldBe "Winter, in order"
+                    viewModel.leaveEnding()
+                    settle()
+                    ending { it.book != PartEndedBook.MarkedFinished }.next.shouldBeNull()
+                }
+            }
+
+            test("doesn't ask while a short story of the book is still to be heard, but after that one") {
+                storySpec {
+                    rig.story(lastStory, startMs = STORY_ENDS, endMs = 108 * MIN, name = "The Little Match Girl", position = 1)
+                    rig.story(coda, startMs = 108 * MIN, endMs = 117 * MIN, name = "The Coda", position = 2)
+                    orders.markPartFinished(firstStory).shouldBeInstanceOf<AppResult.Success<*>>()
+
+                    rig.hears(lastStory, to = 108 * MIN)
+                    ending { it.next?.partEntryId == coda }.book shouldBe PartEndedBook.KeepPlaying
+                    viewModel.playNext()
+                    settle()
+                    rig.place(tales).partsQuestionAt.shouldBeNull()
+
+                    rig.hears(coda, to = 117 * MIN)
+                    ending { it.book == PartEndedBook.MarkFinished }
                 }
             }
 
@@ -615,11 +819,13 @@ private class StoryRig(
     val orders = realReadingOrderRepository(rig.db, auth, ordersScope)
 
     /** Stories that have just gone from the order, before any screen has heard of it. */
-    val gone = mutableSetOf<ReadingOrderEntryId>()
+    val gone = MutableStateFlow(emptySet<ReadingOrderEntryId>())
     private val onRecord = realPartsOnRecord(rig.db)
     private val partsOnRecord =
         object : PartsOnRecord by onRecord {
-            override suspend fun find(entryId: ReadingOrderEntryId) = onRecord.find(entryId).takeUnless { entryId in gone }
+            override fun observeAll() = combine(onRecord.observeAll(), gone) { all, gone -> all - gone }
+
+            override suspend fun find(entryId: ReadingOrderEntryId) = onRecord.find(entryId).takeUnless { entryId in gone.value }
         }
     val viewModel =
         PlayingPartViewModel(
@@ -639,7 +845,8 @@ private class StoryRig(
                     positions = rig.positions,
                 ),
             partsOnRecord = partsOnRecord,
-            positions = rig.positions,
+            history = FakeListeningHistoryPlaces,
+            whatPlays = WhatPlays(rig.session.session, rig.positions, partsOnRecord),
             books = realBookRepository(rig.db),
             errorBus = rig.errorBus,
         )
@@ -663,6 +870,32 @@ private class StoryRig(
 
     /** How often a book was marked as finished. */
     fun finishes(): Int = rig.saves.count { it is PlaybackUpdate.FinishedByParts }
+
+    /** The last ten minutes of [anotherBook] come next after the first story, and that book was left as a whole. */
+    suspend fun storyOfNextBook() {
+        HeldBookFixture.publish(rig.db, anotherBook.value)
+        rig.db.bookSeriesDao().insert(BookSeriesCrossRef(anotherBook, SeriesId("winter-tales"), 3.0))
+        rig.story(coda, startMs = 110 * MIN, endMs = TALES_MS, name = "The Coda", bookId = anotherBook, position = 2)
+        rig.savePlace(anotherBook, 90 * MIN)
+        orders.markPartFinished(lastStory).shouldBeInstanceOf<AppResult.Success<*>>()
+        settle()
+    }
+
+    /** What the order goes on with after the stories: [afterTales], whole. */
+    fun nextBook() =
+        ReadingOrderBookEntity(
+            readingOrderId = "winter",
+            bookId = afterTales.value,
+            syncId = "winter-c",
+            position = 9,
+            createdAt = 1,
+        )
+
+    /** The order has the stories' own book as well, between them and [afterTales]. */
+    suspend fun wholeBookToo() {
+        rig.db.readingOrderBookDao().upsert(nextBook().copy(bookId = tales.value, syncId = "winter-tales-whole", position = 5))
+        settle()
+    }
 
     /** The first story ends, the last one of the book that was left to hear. */
     suspend fun everyStoryIsHeard() {
@@ -697,15 +930,7 @@ private class StoryRig(
                 updatedAt = 1,
             ),
         )
-        rig.db.readingOrderBookDao().upsert(
-            ReadingOrderBookEntity(
-                readingOrderId = "winter",
-                bookId = afterTales.value,
-                syncId = "winter-c",
-                position = 9,
-                createdAt = 1,
-            ),
-        )
+        rig.db.readingOrderBookDao().upsert(nextBook())
         if (isFollowed) {
             orders
                 .choose(SeriesId("winter-tales"), ReadingOrderChoice.UserMade(ReadingOrderId("winter")))
@@ -747,3 +972,6 @@ private suspend fun JumpRig.storiesInOrder() {
         dao.upsert(story.copy(position = if (story.id == firstStory.value) 0 else 1))
     }
 }
+
+/** Later than the test's clock starts. */
+private const val TODAY = 5_000_000L

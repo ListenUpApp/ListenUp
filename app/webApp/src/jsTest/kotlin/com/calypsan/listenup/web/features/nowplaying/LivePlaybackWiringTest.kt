@@ -73,6 +73,21 @@ class LivePlaybackWiringTest :
             }
         }
 
+        test("the whole next book spends the tap on the audio element too, before anything suspends") {
+            val segment = silentSegment(SEGMENT_MS)
+            val koin = bootBrowserGraph(fakePlaybackManager(segment, title = DUNE, prepare = PrepareOutcome.NEVER_RETURNS))
+            val session = graphPlayback(koin)()
+            try {
+                session.onPlayWholeBook(BookId(BOOK_ID))
+
+                koin.get<HtmlAudioPlayer>().state.value shouldBe PlaybackState.Buffering
+            } finally {
+                session.onCloseBook()
+                session.close()
+                URL.revokeObjectURL(segment.url)
+            }
+        }
+
         test("the Play control drives a real prepare all the way to audible playback") {
             val segment = silentSegment(SEGMENT_MS)
             val koin = bootBrowserGraph(fakePlaybackManager(segment, title = DUNE))

@@ -11,7 +11,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.api.error.PlaybackError
+import com.calypsan.listenup.client.domain.model.NextInOrder
 import com.calypsan.listenup.client.domain.model.NextInSeries
+import com.calypsan.listenup.client.features.home.storyAsNext
 import com.calypsan.listenup.client.features.nowplaying.components.PlayerStateCard
 import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.presentation.player.FinishedInfo
@@ -27,7 +29,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import com.calypsan.listenup.client.domain.model.NextInOrder
 import org.robolectric.annotation.GraphicsMode
 
 /** P32 and §3.7: the card per state, its words, and that each button sends its action. */
@@ -120,6 +121,17 @@ class PlayerStateCardTest {
         composeRule.onNodeWithText("Book 6").assertExists()
         composeRule.onNodeWithText("Next in the series").assertDoesNotExist()
         composeRule.onNodeWithText("Book 2").assertDoesNotExist()
+    }
+
+    @Test
+    fun `finished, with a story next - its own name and the book it is from, not a number`() {
+        card(cardFor(PlayerPhase.Finished, PrimaryControl.ListenAgain, finished(storyAsNext())))
+        composeRule.onNodeWithText("Next in Ultimate Read Order").assertExists()
+        composeRule.onNodeWithText("The Ferryman's Bell").assertExists()
+        composeRule.onNodeWithText("from Low Water").assertExists()
+        composeRule.onNodeWithText("Book", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Play next").performClick()
+        actions shouldBe [PlayerCardAction.PlayNextBook]
     }
 
     @Test

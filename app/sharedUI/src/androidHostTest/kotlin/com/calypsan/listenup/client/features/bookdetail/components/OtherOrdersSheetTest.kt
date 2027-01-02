@@ -86,6 +86,15 @@ class OtherOrdersSheetTest {
     }
 
     @Test
+    fun `an order that holds parts of the book names them where the place stands`() {
+        val parts = ["The Ferry", "Lucky Tom"]
+        render(chronology.copy(parts = parts), newcomers.copy(parts = parts, makerName = null))
+
+        row("In-world chronology", "The Ferry and Lucky Tom · by Jess").assertExists()
+        row("Cosmere for newcomers", "The Ferry and Lucky Tom").assertExists()
+    }
+
+    @Test
     fun `only an order followed on another series says so`() {
         render(chronology.copy(followingOn = "The Stormlight Archive"), newcomers)
 

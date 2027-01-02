@@ -30,7 +30,7 @@ private val logger = KotlinLogging.logger {}
 private const val MAX_ITEMS_PER_LEVEL = 100
 
 /** The continue-listening shelf stays a small curated row — a deliberate product choice. */
-private const val CONTINUE_LISTENING_LIMIT = 8
+internal const val CONTINUE_LISTENING_LIMIT = 8
 
 /**
  * Provides browse tree data for Android Auto.
@@ -339,6 +339,14 @@ class BrowseTreeProvider(
             )
         }
 
+    /** Where a story is from, or null for a book. */
+    private fun ContinueListeningBook.fromLine(): String? =
+        when (part?.run { part.name }) {
+            null -> null
+            title -> copy.partOfTheBook
+            else -> copy.partFrom.format(Locale.getDefault(), title)
+        }
+
     private fun createPlayableBookItem(book: ContinueListeningBook): MediaItem =
         MediaItem
             .Builder()
@@ -346,9 +354,13 @@ class BrowseTreeProvider(
             .setMediaMetadata(
                 MediaMetadata
                     .Builder()
-                    .setTitle(book.title)
+                    .setTitle(book.shownTitle)
                     .setSubtitle(
-                        copy.carBookSubtitle.format(Locale.getDefault(), book.authorNames, book.timeRemainingFormatted),
+                        copy.carBookSubtitle.format(
+                            Locale.getDefault(),
+                            book.fromLine() ?: book.authorNames,
+                            book.shownTimeLeft,
+                        ),
                     ).setArtist(book.authorNames)
                     .setArtworkUri(CoverUri.forBook(packageName, book.bookId))
                     .setIsPlayable(true)

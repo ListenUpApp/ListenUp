@@ -27,6 +27,8 @@ import com.calypsan.listenup.web.features.admin.fixedServerSettings
 import com.calypsan.listenup.web.features.admin.fixedLibrarySettings
 import com.calypsan.listenup.web.features.devices.fixedDevices
 import com.calypsan.listenup.web.features.hardcover.fixedHardcover
+import com.calypsan.listenup.web.features.readingorder.FakePartDialog
+import com.calypsan.listenup.web.features.readingorder.FakePartStarter
 import com.calypsan.listenup.web.features.settings.FakeSettingsSearch
 import com.calypsan.listenup.web.features.settings.fixedSettings
 import com.calypsan.listenup.web.features.shelf.fixedShelfDetail
@@ -158,6 +160,8 @@ class BookDetailPanesTest :
                                 openSeriesDetail = fixedSeriesDetail(SeriesDetailUiState.Loading),
                                 openSeriesEdit = fixedSeriesEdit(SeriesEditUiState.Loading),
                                 openReadingOrderEditor = FakeOrderEditor().open,
+                                openPartStarter = FakePartStarter().open,
+                                openPartDialog = FakePartDialog().open,
                                 openNotifications = fixedNotifications(NotificationsUiState.Empty),
                                 openNotificationPrefs = fixedNotificationPrefs(NotificationPrefsUiState.Loading),
                                 openProfile = fixedProfile(UserProfileUiState.Loading),

@@ -6,16 +6,20 @@ import com.calypsan.listenup.api.dto.ReadingOrderPartMutation
 import com.calypsan.listenup.api.dto.RecordPositionRequest
 import com.calypsan.listenup.api.dto.auth.DeviceInfo
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.api.sync.ReadingOrderPartMarkSyncPayload
 import com.calypsan.listenup.client.data.local.db.PlaybackPositionEntity
 import com.calypsan.listenup.client.data.local.db.ReadingOrderPartMarkEntity
 import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
 import com.calypsan.listenup.client.data.sync.PendingOperationQueue
+import com.calypsan.listenup.client.data.sync.SentPartMark
+import com.calypsan.listenup.client.data.sync.SentPartMarks
 import com.calypsan.listenup.client.data.sync.domains.OpKind
 import com.calypsan.listenup.client.data.sync.domains.OutboxChannels
 import com.calypsan.listenup.client.data.sync.unsentPart
 import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.client.data.local.db.HeldBookFixture
+import com.calypsan.listenup.client.test.db.partMarksOnSave
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
 import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.client.test.fake.serverRunning
@@ -168,6 +172,140 @@ class PlaybackPositionPartsTest :
 
                     countsFrom(STORY) shouldBe 1_000
                     sentMarks().shouldBeEmpty()
+                }
+            }
+        }
+
+        context("getting to the end of a part") {
+            val atItsEnd =
+                PlaybackUpdate.PeriodicUpdate(
+                    positionMs = 999,
+                    speed = 1f,
+                    readingOrderEntryId = "story",
+                    reachesPartEnd = true,
+                )
+
+            test("stores the finish with the place, in one save, and sends both") {
+                partsRig {
+                    markNotFinished(at = 1_000)
+
+                    val acted = timed { save(atItsEnd) }
+
+                    place()?.positionMs shouldBe 999
+                    val [mark] = sentMarks()
+                    mark.finishedAt.shouldNotBeNull() shouldBeInRange acted
+                    mark.countsFrom shouldBe 1_000
+                }
+            }
+
+            test("where the book rested already is not getting there again") {
+                partsRig {
+                    markNotFinished(at = 1_000)
+                    row(positionMs = 999, lastPlayedAt = 900, entryId = "story")
+
+                    save(atItsEnd)
+
+                    sentMarks().shouldBeEmpty()
+                }
+            }
+
+            test("is not said of a part that has been taken out of its order") {
+                partsRig {
+                    save(atItsEnd)
+
+                    sentMarks().shouldBeEmpty()
+                }
+            }
+
+            test("is not kept for a server that knows no parts") {
+                partsRig(FakeServerSupport(abilities = serverRunning("0.9.21"))) {
+                    markNotFinished(at = 1_000)
+
+                    save(atItsEnd)
+
+                    db
+                        .readingOrderPartMarkDao()
+                        .findById(STORY)
+                        ?.finishedAt
+                        .shouldBeNull()
+                }
+            }
+        }
+
+        context("undoing the start of a part whose end was reached") {
+            val atItsEnd =
+                PlaybackUpdate.PeriodicUpdate(
+                    positionMs = 999,
+                    speed = 1f,
+                    readingOrderEntryId = "story",
+                    reachesPartEnd = true,
+                )
+
+            suspend fun PartsRig.mark() = db.readingOrderPartMarkDao().findById(STORY).shouldNotBeNull()
+
+            /** What sync brings for the part. */
+            suspend fun PartsRig.arrives(
+                finishedAt: Long?,
+                revision: Long,
+            ) = db.readingOrderPartMarkDao().upsert(
+                mark().copy(finishedAt = finishedAt, revision = revision, updatedAt = finishedAt ?: 0),
+            )
+
+            test("takes the finish back, and is as old as what was said before") {
+                partsRig {
+                    markNotFinished(at = 1_000)
+                    save(atItsEnd)
+
+                    save(PlaybackUpdate.PutBack(place = null, jumpedAtMs = 0))
+
+                    mark().finishedAt.shouldBeNull()
+                    mark().updatedAt shouldBe 1
+                    sentMarks().last().finishedAt.shouldBeNull()
+                    countsFrom(STORY) shouldBe 1_000
+                }
+            }
+
+            test("leaves the finish that another device's replaced it with, though that is earlier") {
+                partsRig {
+                    markNotFinished(at = 1_000)
+                    save(atItsEnd)
+                    arrives(finishedAt = 5_000, revision = 9)
+
+                    save(PlaybackUpdate.PutBack(place = null, jumpedAtMs = 0))
+
+                    mark().finishedAt shouldBe 5_000
+                }
+            }
+
+            test("takes back the server's copy of the finish, but not what the reader or another device said after it") {
+                partsRig {
+                    markNotFinished(at = 1_000)
+                    save(atItsEnd)
+                    val finish = mark()
+                    val copy =
+                        ReadingOrderPartMarkSyncPayload(
+                            id = STORY,
+                            entryId = "story",
+                            finishedAt = finish.finishedAt.shouldNotBeNull() - 200,
+                            countsFrom = 1_000,
+                            revision = 9,
+                            updatedAt = 1,
+                            createdAt = 1,
+                        )
+                    marksSent.note(STORY, SentPartMark(finish.toMutation(), saidAt = finish.updatedAt, stored = copy))
+
+                    val byHand = copy.finishedAt.shouldNotBeNull() + 7
+                    arrives(finishedAt = byHand, revision = 9)
+                    save(PlaybackUpdate.PutBack(place = null, jumpedAtMs = 0))
+                    mark().finishedAt shouldBe byHand
+
+                    arrives(finishedAt = copy.finishedAt, revision = 10)
+                    save(PlaybackUpdate.PutBack(place = null, jumpedAtMs = 0))
+                    mark().finishedAt shouldBe copy.finishedAt
+
+                    arrives(finishedAt = copy.finishedAt, revision = 9)
+                    save(PlaybackUpdate.PutBack(place = null, jumpedAtMs = 0))
+                    mark().finishedAt.shouldBeNull()
                 }
             }
         }
@@ -357,6 +495,7 @@ private class PartsRig(
     server: FakeServerSupport,
 ) {
     val db = createInMemoryTestDatabase()
+    val marksSent = SentPartMarks()
     private val outbox = db.pendingOperationV2Dao()
 
     /** How far ahead of the real time the device's clock stamps what is queued. */
@@ -376,7 +515,7 @@ private class PartsRig(
     private val positions =
         PlaybackPositionRepositoryImpl(
             dao = db.playbackPositionDao(),
-            partMarks = PartMarksAtFinish(db.readingOrderPartMarkDao(), db.bookDao()),
+            partMarks = partMarksOnSave(db, marksSent),
             transactionRunner = RoomTransactionRunner(db),
             pendingQueue = queue,
             authSession = FakeAuthSession(userId = "u1"),

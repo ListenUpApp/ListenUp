@@ -20,6 +20,8 @@ struct SelectableBookCard<Label: View>: View {
     let selection: BookSelectionObserver?
     /// An Up Next card's reading order, as the series page to open: its menu offers Show Reading Order.
     var orderSeriesId: String?
+    /// What Play in the menu does when the card is for a part of the book; nil plays the book.
+    var onPlay: (() -> Void)?
     @ViewBuilder let label: () -> Label
 
     var body: some View {
@@ -33,11 +35,15 @@ struct SelectableBookCard<Label: View>: View {
             // library grid's `bookCell` (BooksContent).
             NavigationLink(value: BookDestination(id: bookId)) { label() }
                 .buttonStyle(.pressScaleCard)
-                .bookContextMenu(bookId: bookId, selection: selection, orderSeriesId: orderSeriesId) { label() }
+                .bookContextMenu(
+                    bookId: bookId, selection: selection, orderSeriesId: orderSeriesId, onPlay: onPlay
+                ) { label() }
         } else {
             NavigationLink(value: BookDestination(id: bookId)) { label() }
                 .buttonStyle(.pressScaleCard)
-                .bookContextMenu(bookId: bookId, selection: nil, orderSeriesId: orderSeriesId) { label() }
+                .bookContextMenu(
+                    bookId: bookId, selection: nil, orderSeriesId: orderSeriesId, onPlay: onPlay
+                ) { label() }
         }
     }
 }

@@ -24,6 +24,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import listenup.composeapp.generated.resources.player_chapters_count_summary
+import listenup.composeapp.generated.resources.player_chapters_count_summary_one
 import com.calypsan.listenup.client.presentation.player.PlayerChapterRow
 import com.calypsan.listenup.client.presentation.player.ChapterName
 import com.calypsan.listenup.client.presentation.player.ChapterNaming
@@ -61,9 +62,12 @@ internal fun chaptersSummary(
     rows: List<PlayerChapterRow>,
     length: Duration,
 ): String {
-    val count = rows.count { it.number != null }
     val clock = DurationFormatter.hoursMinutes(length)
-    return if (count == 0) clock else stringResource(Res.string.player_chapters_count_summary, count, clock)
+    return when (val count = rows.count { it.number != null }) {
+        0 -> clock
+        1 -> stringResource(Res.string.player_chapters_count_summary_one, clock)
+        else -> stringResource(Res.string.player_chapters_count_summary, count, clock)
+    }
 }
 
 /** The chapter's own title; "Whole book" for a chapterless book, "Chapter N" for an untitled one. */

@@ -1,13 +1,14 @@
 package com.calypsan.listenup.client.domain.readingorder
 
 import com.calypsan.listenup.client.core.comparableName
+import com.calypsan.listenup.client.domain.chapter.ChapterNumbering
 import com.calypsan.listenup.client.domain.chapter.ChapterNumbers
 import com.calypsan.listenup.client.domain.chapter.WRITTEN_NUMBER
 import com.calypsan.listenup.client.domain.model.BookSeries
 import com.calypsan.listenup.client.domain.model.Chapter
 
-/** What an entry's row says about where it is from. */
-internal sealed interface EntryNote {
+/** What the row of a part or of a book from outside the order's series says about where it is from. */
+sealed interface EntryNote {
     /** A part, "from Winter Tales". */
     data class FromBook(
         val bookTitle: String,
@@ -26,8 +27,8 @@ internal sealed interface EntryNote {
     data object OutsideThisSeries : EntryNote
 }
 
-/** The note for a part called [partName] of the book [bookTitle]. */
-internal fun partNote(
+/** The note for a part called [partName] of the book [bookTitle], wherever it is named: a row, the player, Home. */
+fun partNote(
     partName: String,
     bookTitle: String,
 ): EntryNote =
@@ -42,22 +43,36 @@ internal fun guestNote(series: List<BookSeries>): EntryNote =
     series.firstOrNull()?.let { EntryNote.OtherSeries(it.seriesName, it.sequenceLabel) } ?: EntryNote.OutsideThisSeries
 
 /**
- * The chapters from the [first] to the [last] place, from 0, as a part's row shows them after "Ch": "73–89", or "62" for a
- * single one. These are the numbers the book page shows, so a part that starts with a merged track counts from the
+ * The numbers of the chapters a part runs from and to, as the book page shows them.
+ *
+ * @property last the same as [first] for a single chapter.
+ */
+data class ShownChapters(
+    val first: Int,
+    val last: Int,
+) {
+    /** What a part's row shows after "Ch": "73–89", or "62" for a single chapter. */
+    val label: String get() = if (first == last) "$first" else "$first–$last"
+}
+
+/**
+ * The numbers of the chapters from the [first] to the [last] place, from 0. These are the numbers the book page shows, so a part that starts with a merged track counts from the
  * chapter after it. Null when no chapter there has a number, or when they are in different books of one audiobook, each
  * with its own numbers.
  */
 internal fun List<Chapter>.shownChapterNumbers(
     first: Int,
     last: Int,
-): String? {
-    val numbers = ChapterNumbers.of(this)
-    val shown = (first..last).mapNotNull(numbers::numberAt)
-    return when {
-        shown.isEmpty() || shown.zipWithNext().any { [one, next] -> next <= one } -> null
-        shown.size == 1 -> "${shown.single()}"
-        else -> "${shown.first()}–${shown.last()}"
-    }
+): ShownChapters? = ChapterNumbers.of(this).shownChapterNumbers(first, last)
+
+/** [shownChapterNumbers] of the chapters these numbers are for, for a caller that asks more than once. */
+internal fun ChapterNumbering.shownChapterNumbers(
+    first: Int,
+    last: Int,
+): ShownChapters? {
+    val shown = (first..last).mapNotNull(::numberAt)
+    val isRange = shown.isNotEmpty() && shown.zipWithNext().all { [one, next] -> next > one }
+    return if (isRange) ShownChapters(shown.first(), shown.last()) else null
 }
 
 /**

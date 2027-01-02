@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.calypsan.listenup.client.domain.model.NextInSeries
 import com.calypsan.listenup.client.presentation.home.TimeOfDay
 import kotlinx.browser.window
 import org.w3c.dom.events.Event
@@ -14,8 +15,10 @@ import org.w3c.dom.events.Event
 data class HomeActions(
     /** Opens a book. */
     val onOpenBook: (String) -> Unit,
-    /** The player's play entry, from the saved position. */
-    val onPlay: (String) -> Unit,
+    /** Plays a book as a whole, from where it was left. Call it straight from the press. */
+    val onPlayWholeBook: (String) -> Unit,
+    /** Plays a story of a book by its entry in a reading order. Call it straight from the press. */
+    val onPlayPart: (entryId: String) -> Unit,
     /** Opens the Library (Browse the Library). */
     val onOpenLibrary: () -> Unit,
     /** Opens Discover: the quiet slots' Discover button. */
@@ -46,7 +49,13 @@ data class HomeActions(
     val onOpenDay: (String) -> Unit,
     /** Opens the My shelves list: My shelves' See all. */
     val onSeeAllShelves: () -> Unit,
-)
+) {
+    /** Plays [next]: the story when it is one, else the whole book, though it was left in a story. */
+    fun playNext(next: NextInSeries) {
+        val part = next.part
+        if (part != null) onPlayPart(part.entryId) else onPlayWholeBook(next.bookId)
+    }
+}
 
 /**
  * "Good evening, Simon": worded here, never by the ViewModel. A new listener is greeted

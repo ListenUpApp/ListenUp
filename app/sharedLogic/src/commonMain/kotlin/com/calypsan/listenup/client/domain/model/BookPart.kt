@@ -19,4 +19,11 @@ data class BookPartInProgress(
     val part: BookPart,
     val percent: Int,
     val remainingMs: Long,
-)
+) {
+    /** [percent] as a bar draws it, `0..1`. */
+    internal val fraction: Float get() = percent / WHOLE
+
+    private companion object {
+        const val WHOLE = 100f
+    }
+}

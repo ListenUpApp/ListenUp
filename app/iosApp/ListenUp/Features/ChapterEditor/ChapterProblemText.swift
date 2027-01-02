@@ -6,6 +6,7 @@ enum ChapterEditorSubtitle {
     /// The count every other surface shows, left out when there is nothing to count: a book of merged parts alone.
     static func text(bookTitle: String, chapterCount: Int) -> String {
         guard chapterCount > 0 else { return bookTitle }
+        if chapterCount == 1 { return String(format: String(localized: "chapter_editor.subtitle_one"), bookTitle) }
         return String(format: String(localized: "chapter_editor.subtitle"), bookTitle, chapterCount)
     }
 }

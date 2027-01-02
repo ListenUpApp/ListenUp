@@ -27,8 +27,8 @@ extension WidgetBook {
         let shortest = DurationFormatting.hoursMinutes(ms: book.timeLeftMs)
         self.init(
             id: book.bookId,
-            title: book.title,
-            authors: book.authorNames,
+            title: book.shownTitle,
+            authors: book.note.flatMap { PartLine.from($0) } ?? book.authorNames,
             cover: WidgetCover(book)?.name,
             progress: Double(book.progress),
             timeLeft: WidgetTimeLeft(

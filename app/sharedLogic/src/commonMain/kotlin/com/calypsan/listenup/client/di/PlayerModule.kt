@@ -1,8 +1,10 @@
 package com.calypsan.listenup.client.di
 
 import com.calypsan.listenup.client.data.repository.LoadedBookRepositoryImpl
+import com.calypsan.listenup.client.data.repository.RecentBooksImpl
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
+import com.calypsan.listenup.client.domain.repository.RecentBooks
 import com.calypsan.listenup.client.domain.repository.UserPreferencesRepository
 import com.calypsan.listenup.client.playback.BedtimeDismissalStore
 import com.calypsan.listenup.client.playback.BedtimeSettings
@@ -17,6 +19,7 @@ import com.calypsan.listenup.client.playback.PlayerSession
 import com.calypsan.listenup.client.playback.PlayerStartOver
 import com.calypsan.listenup.client.playback.ProgressTracker
 import com.calypsan.listenup.client.playback.SleepTimerManager
+import com.calypsan.listenup.client.playback.WhatPlays
 import com.calypsan.listenup.client.presentation.nowlistening.ObserveNowListening
 import com.calypsan.listenup.client.presentation.player.PlayerSheetState
 import com.calypsan.listenup.client.presentation.player.PlayingPartViewModel
@@ -116,15 +119,29 @@ internal val playerModule =
                 inboxRepository = get(),
             )
         }
+        // What Play of a book plays, for everything that names it.
+        single { WhatPlays(session = get(), positions = get(), partsOnRecord = get()) }
+        // What the launcher, iOS's quick actions and a car's open list offer.
+        single<RecentBooks> {
+            RecentBooksImpl(
+                playerStates = get<PlayerSession>().state,
+                homeRepository = get(),
+                bookRepository = get(),
+                bookDao = get(),
+                positionDao = get(),
+                partDao = get(),
+                partMarkDao = get(),
+            )
+        }
         // What the home-screen widgets show.
         single {
             ObserveNowListening(
                 authStates = get<AuthSession>().authState,
                 playerStates = get<PlayerSession>().state,
+                whatPlays = get<WhatPlays>()::observe,
                 playhead = get(),
                 homeRepository = get(),
                 bookRepository = get(),
-                positionRepository = get(),
                 inboxRepository = get(),
             )
         }
@@ -166,6 +183,9 @@ internal val playerModule =
                 serverReachability = get(),
                 playbackPreferences = get(),
                 sheetState = get(),
+                partsOnRecord = get(),
+                placeJump = get(),
+                history = get(),
                 errorBus = get(),
             )
         }
@@ -177,7 +197,8 @@ internal val playerModule =
                 progressTracker = get(),
                 partEnding = get(),
                 partsOnRecord = get(),
-                positions = get(),
+                whatPlays = get(),
+                history = get(),
                 books = get(),
                 errorBus = get(),
             )

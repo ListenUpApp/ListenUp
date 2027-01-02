@@ -84,6 +84,7 @@ internal fun switchablePlayback(state: MutableStateFlow<PlayerUiState>): OpenPla
             state = state,
             progress = MutableStateFlow(PlayerProgress.Zero),
             playingPart = flowOf(null),
+            part = fixedPartPlayback(),
             loadedBook =
                 state.map { current ->
                     (current as? PlayerUiState.Loaded)?.let {
@@ -99,9 +100,11 @@ internal fun switchablePlayback(state: MutableStateFlow<PlayerUiState>): OpenPla
             preparingBookId = MutableStateFlow(null),
             boostUnavailable = MutableStateFlow(false),
             events = emptyFlow(),
+            jumps = emptyFlow(),
             onPrimary = {},
             onPlayPause = {},
             onPlayBook = { _, _ -> },
+            onPlayWholeBook = {},
             onSeek = {},
             onSkipBack = {},
             onSkipForward = {},

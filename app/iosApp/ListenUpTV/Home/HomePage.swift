@@ -3,8 +3,12 @@ import Foundation
 /// A cover on Home and the words under it.
 struct HomeCard: Identifiable, Equatable {
     let book: BookRow
-    /// The part of the book they are in, if a reading order plays one: say a story of a collection.
+    /// The part of the book they are in or that comes next, if a reading order plays one: say a story of a collection.
     var part: String?
+    /// The part to start, by its place in the reading order, if that is what comes next.
+    var entryId: String?
+    /// Whether it comes after what they finished, so that a book is meant as itself: not the part they were in.
+    var isNext = false
     /// The one thing worth knowing about the book here: what is left of it, or who wrote it.
     var line: String?
     /// How far a started book is.
@@ -19,11 +23,25 @@ struct HomeCard: Identifiable, Equatable {
         var firstName: String { name.split(separator: " ").first.map(String.init) ?? name }
     }
 
-    /// Two people may be listening to one book.
-    var id: String { [book.id, listener?.userId].compactMap(\.self).joined(separator: ":") }
+    /// Two people may be listening to one book, and two of its parts may come next.
+    var id: String { [book.id, entryId, listener?.userId].compactMap(\.self).joined(separator: ":") }
 
     /// What it is called: a part goes by its own name.
     var name: String { part ?? book.title }
+
+    /// "from Low Water and Other Stories": the book a part is from. Nil for a book.
+    var from: String? { part.map { PartLine.from(part: $0, book: book.title) } }
+
+    /// What a press on a card does.
+    enum Press: Equatable { case playPart(String), playWholeBook, play, open }
+
+    /// What they are in the middle of plays, and so does a part wherever it stands: its book's page can't start it. Of
+    /// anything else they see first what it is.
+    func press(in row: HomeRow.Kind) -> Press {
+        if let entryId { return .playPart(entryId) }
+        guard row == .continueListening else { return .open }
+        return isNext ? .playWholeBook : .play
+    }
 
     /// The card of the book in the player. While it plays, `playing(_:positionMs:bookLeftMs:)` says more than this. Nil
     /// once the book has finished or has left the library: there is nothing to go on with.
@@ -38,7 +56,7 @@ struct HomeCard: Identifiable, Equatable {
         var card = self
         card.part = heard?.name
         card.line = String(localized: .playerSheetPlayingLeft(
-            DurationFormatting.abbreviated(ms: heard?.leftMs(at: positionMs) ?? bookLeftMs)
+            DurationFormatting.countingDown(ms: heard?.leftMs(at: positionMs) ?? bookLeftMs)
         ))
         return card
     }
@@ -46,8 +64,7 @@ struct HomeCard: Identifiable, Equatable {
     /// What VoiceOver says.
     var spoken: String {
         if let listener { return String(localized: .tvListenerA11Y(listener.firstName, name)) }
-        let under = part.map { PlayerWords.from(part: $0, book: book.title) } ?? book.authorNames
-        let words = CoverAccessibility.label(title: name, author: under) ?? ""
+        let words = CoverAccessibility.label(title: name, author: from ?? book.authorNames) ?? ""
         return [words, line == book.authorNames ? nil : line].compactMap(\.self).joined(separator: ", ")
     }
 }
@@ -80,6 +97,11 @@ struct HomeRow: Identifiable, Equatable {
     let content: Content
 
     var id: Kind { kind }
+
+    /// Whether one of its books is a part, whose words take a line more.
+    var hasParts: Bool {
+        if case .books(let cards) = content { cards.contains { $0.part != nil } } else { false }
+    }
 
     init?(_ kind: Kind, _ content: Content) {
         guard !content.isEmpty else { return nil }
@@ -246,7 +268,7 @@ enum HomePage: Equatable {
 
     /// First what follows the series they finished, then books that open a series or stand alone.
     private static func new(_ listening: HomeSources.Listening, fresh: [HomeCard]) -> [HomeCard] {
-        let others = fresh.filter { $0.id != listening.candidate?.id }
+        let others = fresh.filter { $0.book.id != listening.candidate?.book.id }
         return Array(([listening.candidate].compactMap(\.self) + others).prefix(mostInFirstRow))
     }
 }

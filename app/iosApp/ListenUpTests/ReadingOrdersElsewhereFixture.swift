@@ -26,23 +26,30 @@ enum ElsewhereFixture {
 
     static func otherRow(
         _ id: String, _ name: String, maker: String?, number: Int32, total: Int32,
-        series: SeriesCrumb = SeriesCrumb(id: "cosmere", name: "Cosmere"), followingOn: String? = nil
+        series: SeriesCrumb = SeriesCrumb(id: "cosmere", name: "Cosmere"), followingOn: String? = nil,
+        parts: [String] = []
     ) -> BookOrderRow {
         BookOrderRow(
             orderId: id, orderName: name, makerName: maker, number: number, total: total, seriesId: series.id,
-            seriesName: series.name, followingOn: followingOn
+            seriesName: series.name, followingOn: followingOn, parts: parts
         )
     }
 
     static func upNextCard(
         orderId: String = "ultimate", orderName: String = "Ultimate Read Order", bookId: String = "alloy",
-        title: String = "The Alloy of Law", isDownloaded: Bool = false
+        title: String = "The Alloy of Law", isDownloaded: Bool = false, part: BookPart? = nil
     ) -> UpNextCard {
         UpNextCard(
             orderId: orderId, orderName: orderName, number: 8, total: 12, seriesId: "cosmere", bookId: bookId,
             title: title, authorNames: "Brandon Sanderson", narratorNames: "Michael Kramer", narratedByAi: false,
-            coverPath: nil, coverHash: nil, isDownloaded: isDownloaded, part: nil
+            coverPath: nil, coverHash: nil, isDownloaded: isDownloaded, part: part
         )
+    }
+
+    static func upNextStory(
+        _ name: String = "The Ferryman's Bell", from book: String = "Low Water and Other Stories"
+    ) -> UpNextCard {
+        upNextCard(bookId: "low", title: book, part: BookPart(entryId: "bell", name: name))
     }
 
     static func bookInProgress(_ id: String = "hail-mary", title: String = "Project Hail Mary") -> ContinueItem {
@@ -66,7 +73,8 @@ enum ElsewhereFixture {
             items: items,
             layout: HomeLayout.forWidth(width),
             selection: selection,
-            onOpenInProgress: {}
+            onOpenInProgress: {},
+            onPlayPart: { _ in }
         )
     }
 }

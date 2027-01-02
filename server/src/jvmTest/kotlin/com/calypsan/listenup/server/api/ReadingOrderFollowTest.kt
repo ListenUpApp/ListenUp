@@ -5,6 +5,7 @@ package com.calypsan.listenup.server.api
 import com.calypsan.listenup.api.dto.auth.UserRole
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoiceKind
+import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.error.ReadingOrderError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.core.ReadingOrderId
@@ -225,7 +226,7 @@ class ReadingOrderFollowTest :
 
                     deps.serviceAs("jess").followerCount(ro).shouldFailWith<ReadingOrderError.Forbidden>()
                     // The maker, once they may no longer make orders.
-                    deps.serviceAs("simon").followerCount(ro).shouldFailWith<ReadingOrderError.Forbidden>()
+                    deps.serviceAs("simon").followerCount(ro).shouldFailWith<AuthError.PermissionDenied>()
                     simon.followerCount(ReadingOrderId("ghost")).shouldFailWith<ReadingOrderError.NotFound>()
                     simon.deleteReadingOrder(ro).shouldBeInstanceOf<AppResult.Success<Unit>>()
                     simon.followerCount(ro).shouldFailWith<ReadingOrderError.NotFound>()

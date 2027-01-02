@@ -11,8 +11,10 @@ import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.client.core.DurationFormatter
 import com.calypsan.listenup.client.domain.model.BookContributor
 import com.calypsan.listenup.client.domain.model.BookListItem
+import com.calypsan.listenup.client.domain.model.BookPart
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.model.Series
+import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.ImageRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.repository.ReadingOrderRepository
@@ -48,6 +50,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -71,6 +74,7 @@ import com.calypsan.listenup.client.presentation.WhileSubscribedForUi
 class SeriesDetailViewModel internal constructor(
     seriesRepository: SeriesRepository,
     private val readingOrderRepository: ReadingOrderRepository,
+    private val bookRepository: BookRepository,
     private val imageRepository: ImageRepository,
     playbackPositionRepository: PlaybackPositionRepository,
     permissionsRepository: PermissionsRepository,
@@ -133,14 +137,14 @@ class SeriesDetailViewModel internal constructor(
                     flowOf(SeriesDetailUiState.Idle)
                 } else {
                     combine(
-                        flow = observePage(seriesRepository, id),
+                        flow = observePage(seriesRepository, id).flatMapLatest(::withPartProgress),
                         flow2 = playbackPositionRepository.observeAll(),
                         flow3 = folds,
                         flow4 = serverAccess,
                         flow5 = newOrderDialog,
-                    ) { page, positions, folds, [canEdit, online, makingOrders], newOrder ->
+                    ) { [page, parts], positions, folds, [canEdit, online, makingOrders], newOrder ->
                         if (page != null) {
-                            buildReadyState(page, positions, folds).copy(
+                            buildReadyState(page = page, positions = positions, parts = parts, folds = folds).copy(
                                 canEditMetadata = canEdit,
                                 isOnline = online,
                                 makingOrders = makingOrders,
@@ -172,8 +176,29 @@ class SeriesDetailViewModel internal constructor(
                 val seriesId = SeriesId(id)
                 val here = look?.takeIf { it.seriesId == seriesId }
                 resolver.ordersOn(seriesId, access, lookingAt = stillLooking(here, resolver.shownOn(seriesId)))
-            }.distinctUntilChanged(),
-        ) { seriesWithBooks, lineage, orders -> seriesWithBooks?.let { seriesPage(it, lineage, orders) } }
+            }.distinctUntilChanged().flatMapLatest { orders ->
+                bookRepository
+                    .observeEntryBooks(orders.entries, ofSeries = orders.visible.mapTo(HashSet(), ::BookId))
+                    .distinctUntilChanged()
+                    .map { orders to it }
+            },
+        ) { seriesWithBooks, lineage, [orders, entryBooks] ->
+            seriesWithBooks?.let {
+                seriesPage(seriesWithBooks = it, lineage = lineage, orders = orders, entryBooks = entryBooks)
+            }
+        }
+
+    /** [page] with how far the reader is with the parts of books it lists, which changes as they play. */
+    private fun withPartProgress(page: SeriesPage?): Flow<Pair<SeriesPage?, Map<String, EntryProgressUi>>> =
+        readingOrderRepository.observePartProgress(page?.parts.orEmpty()).map { progress ->
+            page to
+                page
+                    ?.parts
+                    .orEmpty()
+                    .mapNotNull { part ->
+                        progress[part.id]?.toEntryProgress(part.stretch.lengthMs)?.let { part.id.value to it }
+                    }.toMap()
+        }
 
     /**
      * The order to look at, or null once [shown] is the one that ends [look]: following ends it, whether that was done
@@ -411,11 +436,12 @@ class SeriesDetailViewModel internal constructor(
 
     /**
      * Builds the [SeriesDetailUiState.Ready] projection of [page], folding live playback
-     * [positions] into per-book progress, the finished set, and the resume target.
+     * [positions] and the progress of its [parts] into per-book progress, the finished set, and the resume target.
      */
     private fun buildReadyState(
         page: SeriesPage,
         positions: Map<BookId, PlaybackPosition>,
+        parts: Map<String, EntryProgressUi>,
         folds: ReaderFolds,
     ): SeriesDetailUiState.Ready {
         val series = page.series
@@ -435,7 +461,14 @@ class SeriesDetailViewModel internal constructor(
             }
         }
 
-        val nextBook = page.nextBook(inProgress = bookProgress.keys, finished = finishedBookIds)
+        val wholeBooks =
+            page.order.numberedList
+                ?.rows
+                .orEmpty()
+                .filter { it.part == null }
+                .mapNotNull { row -> positions[row.book.id].entryProgressIn(row.book)?.let { row.entryId to it } }
+        val entryProgress = parts + wholeBooks
+        val next = page.next(inProgress = bookProgress.keys, finished = finishedBookIds, entries = entryProgress)
 
         requestMissingCoverOnce(series, seriesId)
 
@@ -461,11 +494,9 @@ class SeriesDetailViewModel internal constructor(
             books = books,
             bookProgress = bookProgress,
             finishedBookIds = finishedBookIds,
-            resumeTarget = nextBook?.id,
-            resumeBook =
-                nextBook?.let {
-                    page.resume(it, hasStarted = bookProgress.isNotEmpty() || finishedBookIds.isNotEmpty())
-                },
+            resumeTarget = next?.let { BookId(it.bookId) },
+            resumeBook = next,
+            entryProgress = entryProgress,
             order = page.order.foldedBy(folds),
             canMakeOrders = page.canMakeOrders,
             nudge = page.nudge,
@@ -560,7 +591,10 @@ sealed interface SeriesDetailUiState {
         val bookProgress: Map<BookId, BookProgress.InProgress>,
         /** Books the user has finished. */
         val finishedBookIds: Set<BookId>,
-        /** Book to resume/start via the "Continue" action; null when all are finished. */
+        /**
+         * Book to resume/start via the "Continue" action; null when all are finished. When [resumeBook] names a part,
+         * that is what to start, not this whole book.
+         */
         val resumeTarget: BookId?,
         /** The series above this one, root first — the breadcrumb. Empty for a root. */
         val ancestors: List<SeriesCrumb> = [],
@@ -572,8 +606,13 @@ sealed interface SeriesDetailUiState {
          * shown without a heading.
          */
         val bookSections: List<SeriesBookSection> = [],
-        /** The book Continue resumes, with the series it is listed under; null when all are finished. */
+        /** What Continue resumes, with the series it is listed under; null when all are finished. */
         val resumeBook: SeriesResumeUi? = null,
+        /**
+         * Where the reader is with each row of a user-made order, by entry id; one they haven't started is not there.
+         * [bookProgress] and [finishedBookIds] are about the page's whole books only.
+         */
+        val entryProgress: Map<String, EntryProgressUi> = emptyMap(),
         /** The order switcher, and the books as the chosen order lists them. [books] stays in Series order. */
         val order: SeriesOrderUi = SeriesOrderUi(),
         /** Whether the reader may make reading orders. "New reading order" is there only then. */
@@ -606,6 +645,15 @@ sealed interface SeriesDetailUiState {
 
         /** Number of finished books, for the hero "X finished" stat. */
         val finishedCount: Int get() = finishedBookIds.size
+
+        /** How many of the page's [books] the chosen user-made order has, those it has only some parts of included. */
+        val booksInOrder: Int
+            get() {
+                val list = order.list as? SeriesOrderList.Numbered ?: return 0
+                val inOrder = list.rows.map { it.book.id }.toSet()
+                val outside = list.notInOrder.map { it.id }.toSet() - inOrder
+                return if (inOrder.isEmpty()) 0 else books.count { it.id !in outside }
+            }
 
         fun formatTotalDuration(): String = DurationFormatter.hoursMinutes(totalDuration)
     }
@@ -658,7 +706,8 @@ data class ChildSeriesUi(
  * @property hasStarted true once any book on the page is begun or finished; false on an unstarted series.
  * @property order the book's place in the user-made order the page shows; null in the built-in orders, and for a
  *   book outside the order, which Continue turns to once the order is finished. When set, the line underneath reads
- *   "Ultimate Read Order · Book 8" instead of the series.
+ *   "Ultimate Read Order · 8 of 28" instead of the series.
+ * @property part the part of the book to resume, which [title] is then the name of; null for the whole book.
  */
 data class SeriesResumeUi(
     val bookId: String,
@@ -667,6 +716,7 @@ data class SeriesResumeUi(
     val sequence: String?,
     val hasStarted: Boolean,
     val order: ResumeOrderUi? = null,
+    val part: BookPart? = null,
 )
 
 /**

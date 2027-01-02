@@ -1,0 +1,146 @@
+/* ============================================================
+   THE CHAPTER CHOOSER: which chapters of a book are a part of a reading order
+   ============================================================ */
+/* The whole window on a phone, a dialog from 760px on. */
+dialog.dlg.pc-dlg { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border-radius: 0; }
+/* As opening it does for every dialog: closed is not laid out. */
+dialog.dlg.pc-dlg .dlg-body {
+  box-sizing: border-box; height: 100%; padding: 0; gap: 0;
+  /* Large text on a small phone: the page scrolls once the list has had the room it needs. */
+  overflow-y: auto;
+}
+.pc-dlg .dlg-head { flex: none; padding: 14px 12px 12px var(--sp-16); }
+.pc-dlg .dlg-head.pictured { gap: var(--sp-4); padding-left: var(--sp-8); }
+.pc-dlg .dlg-head .dlg-t { flex: 1; font-size: 1.1875rem; overflow-wrap: anywhere; }
+.pc-dlg .dlg-head .btn { flex: none; }
+
+.pc-cols { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.pc-name { padding: 0 var(--sp-16) var(--sp-12); }
+.pc-pane { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+/* Not the whole width, as a field is elsewhere: this one has its margins inside the panel. */
+.pc-pane > .f-box { width: auto; margin: 0 var(--sp-16) var(--sp-12); }
+.pc-pane .ro-note { padding: var(--sp-12) var(--sp-16); }
+
+/* The list takes the room that is left, and never less than a few rows. */
+.pc-list-box { position: relative; flex: 1; min-height: 11rem; border-top: 1px solid var(--line); }
+.pc-list {
+  position: absolute; inset: 0; box-sizing: border-box; padding: var(--sp-12); overflow-y: auto;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.pc-ch {
+  flex: none; display: flex; align-items: center; gap: var(--sp-12); width: 100%; min-height: 44px; padding: 6px var(--sp-12);
+  border: 0; border-radius: 10px; background: none; font: inherit; text-align: left; color: var(--ink); cursor: pointer;
+}
+.pc-ch-k {
+  flex: none; min-width: 2.6rem; font-family: var(--mono); font-size: var(--fs-small); font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+.pc-ch-t { flex: 1; min-width: 0; font-size: var(--fs-ui); font-weight: 600; overflow-wrap: anywhere; }
+.pc-ch-d { flex: none; font-size: var(--fs-small); font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.pc-ch-end { flex: none; font-size: var(--fs-small); font-weight: 800; color: var(--coral-text); }
+/* The chosen chapters are one block, round where it begins and ends. */
+.pc-ch.is-in { border-radius: 4px; background: var(--coral-soft); }
+.pc-ch.is-first { border-radius: 10px 10px 4px 4px; }
+.pc-ch.is-last { border-radius: 4px 4px 10px 10px; }
+.pc-ch:focus { outline: none; }
+.pc-ch:focus-visible { outline: 2px solid var(--coral); outline-offset: -2px; }
+@media (hover: hover) { .pc-ch:not(.is-in):hover { background: var(--surface-2); } }
+.pc-ch:not(.is-in):active { background: var(--surface-3); }
+
+.pc-side {
+  flex: none; display: flex; flex-direction: column; gap: var(--sp-12); padding: 14px var(--sp-16) var(--sp-16);
+  border-top: 1px solid var(--line);
+}
+/* Empty, it stays a live region, out of sight and out of the column's gaps: one that wasn't there is not read out. */
+.pc-notes:empty {
+  position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%);
+}
+.pc-notes .ro-note + .ro-note { margin-top: var(--sp-4); }
+.pc-ends { display: flex; flex-wrap: wrap; gap: var(--sp-8); }
+.pc-end {
+  flex: 1 1 8rem; min-width: 0; min-height: 56px; padding: 8px 14px; border: 1.5px solid var(--line);
+  border-radius: var(--r-md); background: var(--surface); font: inherit; text-align: left; color: var(--ink); cursor: pointer;
+}
+.pc-end.is-on { border-color: var(--coral); }
+.pc-end:focus { outline: none; }
+.pc-end:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
+@media (hover: hover) { .pc-end:hover { background: var(--surface-2); } }
+.pc-end:active { background: var(--surface-3); }
+.pc-end-k { display: block; font-size: var(--fs-small); font-weight: 600; color: var(--ink-2); }
+.pc-end-v { display: block; font-size: var(--fs-ui); font-weight: 800; overflow-wrap: anywhere; }
+.pc-finish { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-12); }
+.pc-total { font-size: var(--fs-ui); font-weight: 800; }
+.pc-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-left: auto; }
+/* The phone's way out is the ✕ of its heading. */
+.pc-cancel { display: none; }
+
+/* ---- the stories of a collection ---- */
+.pc-stories { flex: 1; min-height: 0; padding: 0 14px 10px; overflow-y: auto; }
+.pc-stories .ro-book > svg { flex: none; color: var(--ink-2); }
+.pc-stories-h { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--sp-8); padding: var(--sp-8) 0 0; }
+.pc-stories-h .ro-add-h { margin: 0; }
+.pc-foot { flex: none; display: flex; flex-direction: column; gap: 10px; padding: var(--sp-12) 14px 14px; border-top: 1px solid var(--line); }
+
+@media (min-width: 760px) {
+  dialog.dlg.pc-dlg {
+    width: 920px; height: min(620px, calc(100dvh - 48px)); max-width: calc(100% - 32px); margin: auto;
+    border-radius: var(--r-xl); box-shadow: var(--shadow-modal);
+  }
+  dialog.dlg.pc-dlg.is-stories { width: 560px; height: min(800px, calc(100dvh - 48px)); }
+  .pc-dlg .dlg-head { padding: 18px 20px 14px var(--sp-24); }
+  .pc-cols {
+    display: grid; grid-template: "name pane" auto "side pane" minmax(min-content, 1fr) / 340px minmax(0, 1fr);
+    border-top: 1px solid var(--line);
+  }
+  .pc-name { grid-area: name; padding: 20px var(--sp-24) var(--sp-16); }
+  .pc-pane { grid-area: pane; padding-top: var(--sp-12); border-left: 1px solid var(--line); }
+  .pc-pane > .f-box { margin-inline: var(--sp-12); }
+  .pc-list-box { border-top: 0; }
+  .pc-list { padding-top: 0; }
+  .pc-side { grid-area: side; gap: var(--sp-16); padding: 0 var(--sp-24) 20px; border-top: 0; }
+  .pc-ends { flex-direction: column; flex-wrap: nowrap; }
+  .pc-end { flex: none; }
+  /* The total closes the two ends; the notes come under it, and the buttons stay at the foot. */
+  .pc-finish { display: contents; }
+  .pc-notes { order: 1; }
+  .pc-acts { order: 2; margin-top: auto; margin-left: 0; }
+  .pc-cancel { display: inline-flex; }
+}
+
+/* ---- how much of a book to add ---- */
+.luw .ro-much { display: flex; flex-direction: column; margin: 0 0 var(--sp-4) 32px; }
+.luw .ro-much .ro-t { font-weight: 600; }
+.luw .ro-radio { flex: none; box-sizing: border-box; width: 18px; height: 18px; border: 1.5px solid var(--outline); border-radius: 50%; }
+.luw .ro-book[aria-checked=true] .ro-radio { border: 5.5px solid var(--coral-fill); }
+.luw .ro-change { flex: none; font-size: var(--fs-small); font-weight: 700; color: var(--coral-text); }
+
+/* ---- a part whose chapters changed ---- */
+.luw .ro-again {
+  align-self: flex-start; position: relative; padding: 2px 0; border: 0; border-radius: var(--r-sm); background: none;
+  font: inherit; font-size: var(--fs-small); font-weight: 500; text-align: start; color: var(--ink-2); cursor: pointer;
+}
+.luw .ro-again b { font-weight: 700; color: var(--coral-text); }
+.luw .ro-again:focus { outline: none; }
+.luw .ro-again:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
+@media (hover: hover) { .luw .ro-again:hover b { text-decoration: underline; } }
+.luw .ro-again:active b { text-decoration: underline; }
+@media (pointer: coarse) { .luw .ro-again { min-height: 44px; } }
+
+/* ---- a part of a book, opened from its order ---- */
+dialog.dlg.part-dlg { width: 480px; max-width: calc(100% - 32px); max-height: calc(100dvh - 48px); overflow-y: auto; }
+.part-dlg .dlg-body { gap: var(--sp-16); }
+.part-book { display: flex; align-items: center; gap: var(--sp-16); }
+.part-words { min-width: 0; }
+.part-dlg p { margin: 0; }
+.part-t { font-size: 1.1875rem; font-weight: 800; letter-spacing: -.02em; overflow-wrap: anywhere; color: var(--ink); }
+.part-m { position: relative; font-size: var(--fs-small); line-height: 1.5; overflow-wrap: anywhere; color: var(--ink-2); }
+.part-state { display: flex; flex-direction: column; gap: var(--sp-8); }
+.part-state p { display: flex; align-items: center; gap: 6px; font-size: var(--fs-ui); font-weight: 600; color: var(--ink-2); }
+.part-state svg { flex: none; }
+.part-acts { display: flex; flex-wrap: wrap; gap: 10px; }
+.part-acts .btn { max-width: 100%; white-space: normal; }
+/* From the bottom on a phone, one act under the other. */
+@media (max-width: 639px) {
+  dialog.dlg.part-dlg { width: 100%; max-width: 100%; margin: auto 0 0; border-radius: 20px 20px 0 0; }
+  .part-acts { flex-direction: column; }
+}

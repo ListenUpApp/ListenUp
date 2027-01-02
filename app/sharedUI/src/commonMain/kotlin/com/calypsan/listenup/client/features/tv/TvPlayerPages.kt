@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.PlaybackError
+import com.calypsan.listenup.client.design.components.fromLine
 import com.calypsan.listenup.client.design.components.starGlyph
 import com.calypsan.listenup.client.domain.model.NextInSeries
 import com.calypsan.listenup.client.features.devicesignin.RemoteButton
@@ -65,6 +66,7 @@ import listenup.composeapp.generated.resources.common_try_again
 import listenup.composeapp.generated.resources.home_how_was_it
 import listenup.composeapp.generated.resources.home_next_in_order
 import listenup.composeapp.generated.resources.home_play_next_book
+import listenup.composeapp.generated.resources.part_play_next
 import listenup.composeapp.generated.resources.player_mini_keep_listening
 import listenup.composeapp.generated.resources.player_mini_listen_again
 import listenup.composeapp.generated.resources.player_mini_resume
@@ -294,10 +296,11 @@ internal fun TvPlayerFinished(
                 }
             }
             Spacer(Modifier.weight(1f))
+            val playNext = if (next.part == null) Res.string.home_play_next_book else Res.string.part_play_next
             NextBook(next) {
                 Buttons(
                     [
-                        PageButton(stringResource(Res.string.home_play_next_book)) {
+                        PageButton(stringResource(playNext)) {
                             actions.card(PlayerCardAction.PlayNextBook)
                         },
                         home,
@@ -347,16 +350,11 @@ private fun NextBook(
     next: NextInSeries,
     buttons: @Composable () -> Unit,
 ) {
-    val place = next.sequenceLabel?.let { stringResource(Res.string.player_np_next_in_series_book, it) }
+    // The number is the book's, so a story of it says which book instead.
+    val place =
+        next.fromLine() ?: next.sequenceLabel?.let { stringResource(Res.string.player_np_next_in_series_book, it) }
     NextUp(
-        book =
-            TvBook(
-                id = next.bookId,
-                title = next.title,
-                authors = null,
-                coverPath = next.coverPath,
-                coverHash = next.coverHash,
-            ),
+        book = next.onTelevision(),
         cover = NextCover,
         follows = next.order?.name ?: next.seriesName,
         about = listOfNotNull(place, shortDuration(next.durationMs)),

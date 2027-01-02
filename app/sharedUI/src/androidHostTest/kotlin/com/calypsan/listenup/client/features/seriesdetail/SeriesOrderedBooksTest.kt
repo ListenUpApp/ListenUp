@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertTextEquals
@@ -14,14 +15,19 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.calypsan.listenup.client.domain.model.BookPart
+import com.calypsan.listenup.client.domain.readingorder.EntryNote
+import com.calypsan.listenup.client.domain.readingorder.ShownChapters
 import com.calypsan.listenup.client.inProgressAt
 import com.calypsan.listenup.client.presentation.seriesdetail.BookPlaceUi
+import com.calypsan.listenup.client.presentation.seriesdetail.EntryProgressUi
 import com.calypsan.listenup.client.presentation.seriesdetail.ResumeOrderUi
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderList
 import com.calypsan.listenup.client.testing.AtFontScale
 import com.calypsan.listenup.client.testing.assertNotClipped
 import com.calypsan.listenup.client.testing.assertTouchTargetAtLeast
+import com.calypsan.listenup.core.BookId
 import io.kotest.matchers.collections.shouldBeSorted
 import io.kotest.matchers.shouldBe
 import org.junit.Rule
@@ -41,6 +47,8 @@ class SeriesOrderedBooksTest {
 
     private val openedBooks = mutableListOf<String>()
     private val playedBooks = mutableListOf<String>()
+    private val playedParts = mutableListOf<String>()
+    private val openedParts = mutableListOf<String>()
     private var foldTaps = 0
 
     private fun render(
@@ -48,7 +56,12 @@ class SeriesOrderedBooksTest {
         wide: Boolean = false,
         fontScale: Float = 1f,
     ) {
-        val hierarchy = SeriesPageHierarchyActions(onToggleNotInOrder = { foldTaps++ })
+        val hierarchy =
+            SeriesPageHierarchyActions(
+                onPlayPart = { playedParts += it },
+                onOpenPart = { openedParts += it },
+                onToggleNotInOrder = { foldTaps++ },
+            )
         val open: (String) -> Unit = { openedBooks += it }
         val play: (String) -> Unit = { playedBooks += it }
         composeRule.setContent {
@@ -103,7 +116,7 @@ class SeriesOrderedBooksTest {
                 place = BookPlaceUi("Cosmere", isAlsoIn = true, sequence = null),
             )
         val page = CosmereOrders.withList { copy(rows = rows + alsoIn, notInOrder = []) }
-        render(page.copy(resumeBook = page.resumeBook?.copy(order = ResumeOrderUi(CosmereOrders.ULTIMATE, 8))))
+        render(page.copy(resumeBook = page.resumeBook?.copy(order = ResumeOrderUi(CosmereOrders.ULTIMATE, 8, total = 12))))
 
         row("Warbreaker").assertTextEquals("8", "Warbreaker", "Also in Cosmere · Up next")
     }
@@ -129,15 +142,98 @@ class SeriesOrderedBooksTest {
             }
         render(
             page.copy(
-                finishedBookIds = emptySet(),
-                bookProgress = emptyMap(),
-                resumeBook = page.resumeBook?.copy(order = ResumeOrderUi(CosmereOrders.ULTIMATE, 2)),
+                entryProgress = emptyMap(),
+                resumeBook = page.resumeBook?.copy(order = ResumeOrderUi(CosmereOrders.ULTIMATE, 2, total = 12)),
             ),
         )
 
         composeRule.onAllNodes(hasClickAction() and hasText("The Final Empire")).assertCountEquals(2)
         composeRule.onAllNodes(hasText("Up next", substring = true) and hasClickAction()).assertCountEquals(1)
         composeRule.onNode(hasClickAction() and hasText("4")).assert(hasText("The Final Empire"))
+    }
+
+    /** The Ultimate Read Order with a story of Warbreaker fourth, which Continue resumes. */
+    private fun withStory(chapters: ShownChapters? = ShownChapters(11, 20)): SeriesDetailUiState.Ready {
+        val story = CosmereOrders.story(4, "Salt and Ivory", Cosmere.warbreaker, chapters)
+        val page = CosmereOrders.withList { copy(rows = rows + story, total = 4) }
+        return page.copy(
+            entryProgress = page.entryProgress + (story.entryId to EntryProgressUi.InProgress(39, 0.39f, 1_000L)),
+            resumeTarget = Cosmere.warbreaker.id,
+            resumeBook =
+                page.resumeBook?.copy(
+                    bookId = "wb",
+                    title = "Salt and Ivory",
+                    order = ResumeOrderUi(CosmereOrders.ULTIMATE, 4, total = 12),
+                    part = BookPart(entryId = story.entryId, name = "Salt and Ivory"),
+                ),
+        )
+    }
+
+    @Test
+    fun `a story is an entry by its own name, says where it is from and how far it got, and opens its sheet`() {
+        render(withStory())
+
+        val story = row("Salt and Ivory")
+        story.assertTextEquals("4", "Salt and Ivory", "from Warbreaker · Ch\u00A011–20 · 39%")
+        story.assertContentDescriptionEquals("4. Salt and Ivory, from Warbreaker, chapters 11 to 20. 39 percent")
+        story.assert(hasState("Up next")).performClick()
+
+        openedParts shouldBe ["entry-4"]
+        openedBooks shouldBe []
+    }
+
+    @Test
+    fun `a story of one chapter, and one whose chapters have no numbers`() {
+        render(withStory(ShownChapters(11, 11)).copy(entryProgress = emptyMap(), resumeBook = null))
+
+        row("Salt and Ivory")
+            .assertTextEquals("4", "Salt and Ivory", "from Warbreaker · Ch\u00A011")
+            .assertContentDescriptionEquals("4. Salt and Ivory, from Warbreaker, chapter 11.")
+    }
+
+    @Test
+    fun `a story called as its book is part of the book, and a guest is from outside the series`() {
+        val same = CosmereOrders.story(4, "Warbreaker", Cosmere.warbreaker, null)
+        val guest =
+            CosmereOrders.row(5, Cosmere.book("wt", "Winter Tales", "other", null), BookPlaceUi("", false, null)).copy(
+                note = EntryNote.OutsideThisSeries,
+            )
+        val other =
+            CosmereOrders.row(6, Cosmere.book("lt", "Low Tide", "other", null), BookPlaceUi("", false, null)).copy(
+                note = EntryNote.OtherSeries("Harbour Lights", "2"),
+            )
+        render(CosmereOrders.withList { copy(rows = [same, guest, other]) })
+
+        row("Warbreaker").assert(hasText("Part of the book"))
+        row("Winter Tales").assert(hasText("Outside this series"))
+        row("Low Tide").assert(hasText("Harbour Lights · Book 2"))
+    }
+
+    @Test
+    fun `Continue names the story, its place in the order, and plays it`() {
+        render(withStory())
+
+        composeRule.onNodeWithText("Ultimate Read Order · 4 of 12").assertExists()
+        composeRule.onNodeWithText("Continue Salt and Ivory").performClick()
+
+        playedParts shouldBe ["entry-4"]
+        playedBooks shouldBe []
+    }
+
+    @Test
+    fun `Continue goes on with a book from outside the series too`() {
+        val guest = Cosmere.book("wt", "Winter Tales", "other", null)
+        val page = withStory()
+        render(
+            page.copy(
+                resumeTarget = guest.id,
+                resumeBook = page.resumeBook?.copy(bookId = "wt", title = "Winter Tales", part = null),
+            ),
+        )
+
+        composeRule.onNodeWithText("Continue Winter Tales").performClick()
+
+        playedBooks shouldBe ["wt"]
     }
 
     @Test
@@ -210,6 +306,23 @@ class SeriesOrderedBooksTest {
     }
 
     @Test
+    fun `an order that holds only a story says it has the one book`() {
+        val page = CosmereOrders.ultimate
+        val story = CosmereOrders.story(1, "The Lost Chapter", Cosmere.warbreaker, chapters = null)
+        render(CosmereOrders.withList { copy(rows = [story], total = 1, totalBooks = 1, notInOrder = page.books) })
+        composeRule.onNodeWithText("By Simon · 1 of ${page.books.size} books").assertExists()
+    }
+
+    @Test
+    fun `an order that holds only a story from outside the series says it has the one book`() {
+        val page = CosmereOrders.ultimate
+        val outside = Cosmere.warbreaker.copy(id = BookId("outside"), title = "Night Tales")
+        val story = CosmereOrders.story(1, "The Lost Chapter", outside, chapters = null)
+        render(CosmereOrders.withList { copy(rows = [story], total = 1, totalBooks = 1, notInOrder = page.books) })
+        composeRule.onNodeWithText("By Simon · 1 book").assertExists()
+    }
+
+    @Test
     fun `an order with no books yet says so and shows the page's books`() {
         render(CosmereOrders.withList { copy(rows = [], notInOrder = [Cosmere.warbreaker], isNotInOrderCollapsed = false) })
 
@@ -222,7 +335,7 @@ class SeriesOrderedBooksTest {
         render(CosmereOrders.ultimate)
 
         composeRule.onNodeWithText("Continue The Hero of Ages").assertExists()
-        composeRule.onNodeWithText("Ultimate Read Order · Book 3").assertExists()
+        composeRule.onNodeWithText("Ultimate Read Order · 3 of 12").assertExists()
     }
 
     @Test
@@ -245,7 +358,7 @@ class SeriesOrderedBooksTest {
         render(CosmereOrders.eraOne())
 
         composeRule.onNodeWithText("Start The Final Empire").assertExists()
-        composeRule.onNodeWithText("Ultimate Read Order · Book 2").assertExists()
+        composeRule.onNodeWithText("Ultimate Read Order · 2 of 12").assertExists()
         composeRule.onNodeWithText("Start Book 1").assertDoesNotExist()
     }
 

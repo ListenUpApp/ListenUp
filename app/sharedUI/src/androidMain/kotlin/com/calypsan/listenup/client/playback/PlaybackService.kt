@@ -17,9 +17,13 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import com.calypsan.listenup.client.automotive.BrowseTreeProvider
 import com.calypsan.listenup.client.automotive.CarSignIn
+import com.calypsan.listenup.client.automotive.OpenContinueListening
 import com.calypsan.listenup.client.automotive.refreshAfterFirstSync
 import com.calypsan.listenup.client.automotive.refreshAtWallChanges
 import com.calypsan.listenup.client.data.auth.SignInDecision
+import com.calypsan.listenup.client.data.repository.ShortcutAction
+import com.calypsan.listenup.client.data.repository.ShortcutActionManager
+import com.calypsan.listenup.client.device.DeviceContext
 import com.calypsan.listenup.client.di.activatePlaybackController
 import com.calypsan.listenup.client.di.openProfileGraph
 import com.calypsan.listenup.client.domain.repository.AuthSession
@@ -35,9 +39,6 @@ import com.calypsan.listenup.client.voice.VoiceIntentResolver
 import com.calypsan.listenup.core.error.ErrorBus
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.lang.ref.WeakReference
-import listenup.composeapp.generated.resources.Res
-import listenup.composeapp.generated.resources.profiles_outside_car
-import org.jetbrains.compose.resources.getString
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -45,9 +46,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
-import com.calypsan.listenup.client.data.repository.ShortcutAction
-import com.calypsan.listenup.client.data.repository.ShortcutActionManager
-import com.calypsan.listenup.client.device.DeviceContext
+import listenup.composeapp.generated.resources.Res
+import listenup.composeapp.generated.resources.profiles_outside_car
+import org.jetbrains.compose.resources.getString
 import org.koin.android.ext.android.get
 import org.koin.android.ext.android.getKoin
 import org.koin.core.context.GlobalContext
@@ -147,6 +148,7 @@ class PlaybackService :
 
     /** The sign-in as a browsing car waits for it, until [onUnbind] says the car has gone. */
     internal val carSignIn by profile.held { CarSignIn(signInDecision, authSession.authState, serviceScope) }
+    private val openContinueListening by profile.held { OpenContinueListening(get(), serviceScope) }
     private val voiceIntentResolver: VoiceIntentResolver by profile.held { get() }
     private val homeRepository: HomeRepository by profile.held { get() }
     private val castPreparer: CastPreparer by profile.held { get() }
@@ -174,7 +176,24 @@ class PlaybackService :
         )
     }
 
-    private val castPlaybackListener: Player.Listener by profile.held { CastPlaybackListener(bookkeeper) }
+    private val partEnd: PartEnd by profile.held {
+        PartEnd(
+            transport = this,
+            timeline = { playbackManager.currentTimeline.value },
+            wakeAt = { index, positionMs, onReached -> player?.wakeAt(index, positionMs, onReached) ?: {} },
+            publish = playbackManager::updatePosition,
+            movedAtRest = { part, positionMs ->
+                progressTracker.onSeek(
+                    bookId = part.bookId,
+                    positionMs = positionMs,
+                    speed = playbackManager.playbackSpeed.value,
+                    durationMs = part.bookDurationMs,
+                )
+            },
+        )
+    }
+
+    private val castPlaybackListener: Player.Listener by profile.held { CastPlaybackListener(bookkeeper, partEnd) }
 
     private val castHandoff: CastHandoffCoordinator by profile.held {
         CastHandoffCoordinator(
@@ -207,15 +226,6 @@ class PlaybackService :
     override fun activeTransportPlayer(): Player? = if (casting) castSessionController?.castPlayer else player
 
     override fun localPlayer(): ExoPlayer? = player
-
-    private val partEnd: PartEnd by profile.held {
-        PartEnd(
-            transport = this,
-            timeline = { playbackManager.currentTimeline.value },
-            wakeAt = { index, positionMs, onReached -> player?.wakeAt(index, positionMs, onReached) ?: {} },
-            publish = playbackManager::updatePosition,
-        )
-    }
 
     override fun checkPartEnd() {
         partEnd.check()
@@ -445,6 +455,7 @@ class PlaybackService :
                             },
                         ),
                     carSignIn = carSignIn,
+                    openContinueListening = openContinueListening,
                     serviceScope = serviceScope,
                     transport = this,
                     parts = progressTracker.parts,
@@ -544,7 +555,10 @@ class PlaybackService :
         if (isProfileOpen) refreshSystemStrings()
     }
 
-    /** Keeps a browsing car in step with the sign-in and the first sync: [refreshAtWallChanges], [refreshAfterFirstSync]. */
+    /**
+     * Keeps a browsing car in step with the sign-in and the first sync: [refreshAtWallChanges],
+     * [refreshAfterFirstSync].
+     */
     private fun keepBrowsingCarsCurrent() {
         val session = mediaLibrarySession ?: return
         serviceScope.launch { session.refreshAtWallChanges(authSession.authState) }
@@ -648,7 +662,10 @@ class PlaybackService :
     override fun onUnbind(intent: Intent?): Boolean {
         if (intent?.action == MediaBrowserService.SERVICE_INTERFACE) {
             sessions.carLeft()
-            if (openProfileGraph() != null) carSignIn.leave()
+            if (openProfileGraph() != null) {
+                carSignIn.leave()
+                openContinueListening.allClosed()
+            }
         }
         return true
     }

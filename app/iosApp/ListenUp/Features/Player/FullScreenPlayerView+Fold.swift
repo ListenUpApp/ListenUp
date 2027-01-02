@@ -121,17 +121,10 @@ private struct TabletopLyingHalfControls: View {
 
     private var controls: some View {
         VStack(spacing: 20) {
+            PartReturnButton(observer: observer)
             ChapterScrubberSection(observer: observer)
                 .disabled(isShowingProblem)
-            if let card = observer.card {
-                PlayerStateCardView(
-                    card: card,
-                    onAction: { observer.onCardAction($0) },
-                    onRate: { observer.rate(halfStars: $0) }
-                )
-            } else {
-                PlayerTransportControls(observer: observer)
-            }
+            PlayerMainControls(observer: observer)
             PlayerSecondaryControls(
                 observer: observer,
                 showsChaptersControl: true,

@@ -10,7 +10,7 @@ struct QuickActionRouterTests {
 
     private func playItem(_ bookId: String) -> UIApplicationShortcutItem {
         RecentBookQuickActions.items(
-            for: [RecentBook(id: bookId, title: "T", author: "A")],
+            for: [RecentBook(id: bookId, title: "T", detail: "A")],
             bundleIdentifier: bundleID
         )[0]
     }

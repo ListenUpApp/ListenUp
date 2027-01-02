@@ -1,6 +1,5 @@
 package com.calypsan.listenup.client.features.home
 
-import com.calypsan.listenup.client.design.components.narratorLine
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,10 +32,13 @@ import com.calypsan.listenup.client.core.DurationFormatter
 import com.calypsan.listenup.client.design.components.BookCoverImage
 import com.calypsan.listenup.client.design.components.RestrictedBookMarker
 import com.calypsan.listenup.client.design.components.SectionTitle
+import com.calypsan.listenup.client.design.components.fromLine
+import com.calypsan.listenup.client.design.components.narratorLine
 import com.calypsan.listenup.client.design.theme.ContentShapes
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.domain.model.NextInSeries
 import com.calypsan.listenup.client.presentation.home.HomeSlot
+import kotlin.time.Duration.Companion.milliseconds
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.common_discover
 import listenup.composeapp.generated.resources.common_play
@@ -49,7 +51,6 @@ import listenup.composeapp.generated.resources.home_series_length
 import listenup.composeapp.generated.resources.home_welcome_body
 import listenup.composeapp.generated.resources.home_welcome_headline
 import org.jetbrains.compose.resources.stringResource
-import kotlin.time.Duration.Companion.milliseconds
 
 private val CandidateCover = 96.dp
 private val WelcomeCover = 72.dp
@@ -80,7 +81,7 @@ internal fun HomeNothingInProgress(
             ) {
                 Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                     CandidateIdentity(candidate, onOpen = { actions.onOpenBook(candidate.bookId) })
-                    QuietButtons(primary = { actions.onPlay(candidate.bookId) }, actions = actions)
+                    QuietButtons(primary = { actions.play(candidate) }, actions = actions)
                 }
             }
         }
@@ -89,7 +90,7 @@ internal fun HomeNothingInProgress(
 
 /**
  * Cover, "Next in a series you're reading" (or in a reading order), title, narrators and "Stormlight Archive, Book 2 ·
- * 48h 15m": one link.
+ * 48h 15m": one link. A story goes by its own name, over the book it is from.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -121,12 +122,19 @@ private fun CandidateIdentity(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = next.title,
+                text = next.name,
                 style = MaterialTheme.typography.titleLargeEmphasized,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            next.fromLine()?.let { from ->
+                Text(
+                    text = from,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             narratorLine(next.narratorNames, next.narratedByAi)?.let { line ->
                 Text(
                     text = line,
@@ -143,12 +151,16 @@ private fun CandidateIdentity(
     }
 }
 
+/** The series, the book's number in it and the length. The number is the book's, so a story of it goes without. */
 @Composable
 private fun seriesLine(next: NextInSeries): String {
     val length = DurationFormatter.hoursMinutes(next.durationMs.milliseconds)
-    return next.sequenceLabel?.let { sequence ->
-        stringResource(Res.string.home_series_book_length, next.seriesName, sequence, length)
-    } ?: stringResource(Res.string.home_series_length, next.seriesName, length)
+    val sequence = next.sequenceLabel.takeIf { next.part == null }
+    return when {
+        next.seriesName.isBlank() -> length
+        sequence == null -> stringResource(Res.string.home_series_length, next.seriesName, length)
+        else -> stringResource(Res.string.home_series_book_length, next.seriesName, sequence, length)
+    }
 }
 
 /**

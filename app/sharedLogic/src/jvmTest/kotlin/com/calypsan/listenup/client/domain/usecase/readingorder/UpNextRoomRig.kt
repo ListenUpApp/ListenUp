@@ -5,9 +5,12 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.local.db.BookSeriesCrossRef
 import com.calypsan.listenup.client.data.local.db.HeldBookFixture
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
+import com.calypsan.listenup.client.data.local.db.ListeningEventEntity
+import com.calypsan.listenup.client.data.local.db.PlaybackPositionEntity
 import com.calypsan.listenup.client.data.local.db.ReadingOrderBookEntity
 import com.calypsan.listenup.client.data.local.db.ReadingOrderEntity
 import com.calypsan.listenup.client.data.local.db.SeriesEntity
+import com.calypsan.listenup.client.data.repository.homeRepositoryOf
 import com.calypsan.listenup.client.domain.model.LoadedBook
 import com.calypsan.listenup.client.domain.model.SeriesHierarchy
 import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
@@ -32,13 +35,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.test.runTest
 
 /** Up next over a real database: every write goes through the repository the app uses. */
 internal class UpNextRoomRig(
     val db: ListenUpDatabase,
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
 ) {
     private val auth = FakeAuthSession(userId = "me")
     private val seriesRepository = CountingSeriesRepository(realSeriesRepository(db))
@@ -51,16 +55,32 @@ internal class UpNextRoomRig(
     /** How often the whole library's hierarchy was asked for. */
     val hierarchyReads: Int get() = seriesRepository.hierarchyReads
 
-    val observeFollowedReading =
+    /** A pipeline of its own: a shared one may still answer with what was true before the last write. */
+    fun freshReading() =
         ObserveFollowedReadingUseCase(
             readingOrderRepository = readingOrders,
             seriesRepository = seriesRepository,
             loadedBookRepository = loadedBook,
             scope = scope,
         )
+
+    val observeFollowedReading = freshReading()
     val observeNextInSeries =
         ObserveNextInSeriesUseCase(books, seriesRepository, FakeInboxRepository(), observeFollowedReading::invoke)
-    val observeUpNext = ObserveUpNextUseCase(observeFollowedReading, books, downloads)
+
+    /** Home's Continue listening shelf, over the same rows. */
+    val home =
+        homeRepositoryOf(
+            bookRepository = books,
+            playbackPositionDao = db.playbackPositionDao(),
+            downloadRepository = downloads,
+            readingOrderParts = readingOrders,
+            firstCatchUpRunning = flowOf(false),
+        )
+    val observeUpNext = upNextOver(observeFollowedReading)
+
+    fun upNextOver(reading: ObserveFollowedReadingUseCase) =
+        ObserveUpNextUseCase(reading, books, downloads, homeRepository = home, readingOrderParts = readingOrders)
 
     suspend fun series(
         id: String,
@@ -139,6 +159,40 @@ internal class UpNextRoomRig(
         positions
             .savePlaybackState(BookId(book), PlaybackUpdate.PeriodicUpdate(positionMs, speed = 1f))
             .shouldBeInstanceOf<AppResult.Success<Unit>>()
+    }
+
+    /** Hears [book] from [fromMs] to [toMs], in one of its parts when [entry] names it, and leaves it there. */
+    suspend fun hear(
+        book: String,
+        fromMs: Long,
+        toMs: Long,
+        entry: String? = null,
+        at: Long = 1_000L,
+    ) {
+        db.listeningEventDao().upsert(
+            ListeningEventEntity(
+                id = "$book-$fromMs-$at",
+                userId = "me",
+                bookId = book,
+                startPositionMs = fromMs,
+                endPositionMs = toMs,
+                startedAt = at,
+                endedAt = at + toMs - fromMs,
+                playbackSpeed = 1f,
+                tz = "UTC",
+                deviceLabel = null,
+            ),
+        )
+        db.playbackPositionDao().save(
+            PlaybackPositionEntity(
+                bookId = BookId(book),
+                positionMs = toMs,
+                playbackSpeed = 1f,
+                updatedAt = at,
+                lastPlayedAt = at,
+                readingOrderEntryId = entry,
+            ),
+        )
     }
 
     fun load(book: String) {

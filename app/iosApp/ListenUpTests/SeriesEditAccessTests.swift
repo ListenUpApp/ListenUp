@@ -24,6 +24,7 @@ struct SeriesEditAccessTests {
             childSeries: [],
             bookSections: [],
             resumeBook: nil,
+            entryProgress: [:],
             order: .builtIn(),
             canMakeOrders: false,
             makingOrders: FeatureAvailabilityAvailable.shared,

@@ -10,7 +10,7 @@ import ListenUpActivityKit
 /// is tested on its real path.
 protocol AssistantAnswering {
     func searchBooks(query: String) async throws -> AssistantBookList
-    func continueListening(limit: Int32?) async throws -> AssistantBookList
+    func continueListening(limit: Int32?) async throws -> AssistantBooksInProgress
     func playableBooks(bookIds: [String]) async throws -> [BookListItem]
     func listeningStats() async throws -> AssistantWeek
     func myShelves() async throws -> AssistantShelfList

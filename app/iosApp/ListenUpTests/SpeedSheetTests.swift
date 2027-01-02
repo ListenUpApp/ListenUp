@@ -33,6 +33,11 @@ struct SpeedSheetModelTests {
         #expect(!SpeedSheetModel.showsReset(speed: 1.0, defaultSpeed: 1.0))
     }
 
+    @Test("the last minute is counted in seconds")
+    func lastMinute() {
+        #expect(SpeedSheetModel.leftLine(ms: 24_000).contains("24 seconds"))
+    }
+
     @Test("VoiceOver hears the speed as a number of times")
     func spoken() {
         #expect(SpeedSheetModel.spokenValue(1.25) == "1.25 times")

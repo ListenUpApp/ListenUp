@@ -60,13 +60,16 @@ struct MiniPlayerAccessoryModel: Equatable {
 
     static func make(
         snapshot: PlayerSnapshot,
+        partName: String? = nil,
         chapterRemainingMs: Int64,
         sleepRemainingMs: Int64 = 0,
         chapterFraction: Float,
         isInline: Bool,
         isWide: Bool
     ) -> MiniPlayerAccessoryModel {
-        let (primary, label, action) = primary(for: snapshot)
+        // A part of a book goes by its own name.
+        let title = partName ?? snapshot.bookTitle
+        let (primary, label, action) = primary(for: snapshot, title: title)
         var isFailure = false
         if case .problem(_, _, let tinted) = snapshot.miniLine { isFailure = tinted }
         let parts = isInline ? nil : lineParts(
@@ -80,7 +83,7 @@ struct MiniPlayerAccessoryModel: Equatable {
             bookId: snapshot.currentBookId,
             coverPath: snapshot.coverPath,
             coverHash: snapshot.coverHash,
-            title: snapshot.bookTitle,
+            title: title,
             lineLead: parts?.lead,
             lineTail: parts?.tail,
             showsSkipBack: snapshot.showsSkipBack && !isInline && !isPhoneFade,
@@ -98,7 +101,9 @@ struct MiniPlayerAccessoryModel: Equatable {
         )
     }
 
-    private static func primary(for snapshot: PlayerSnapshot) -> (Primary, String, PrimaryAction) {
+    private static func primary(
+        for snapshot: PlayerSnapshot, title: String
+    ) -> (Primary, String, PrimaryAction) {
         if snapshot.miniLine == .fadingOut {
             let text = String(localized: "player.mini_keep_listening_ios")
             return (.pill(text, prominent: false), text, .keepListening)
@@ -116,7 +121,7 @@ struct MiniPlayerAccessoryModel: Equatable {
         case .openInbox: return labelled(String(localized: "player.mini_open_inbox"))
         case .listenAgain:
             return (.pill(String(localized: "player.mini_listen_again_ios"), prominent: false),
-                    String(localized: .playerMiniListenAgainA11Y(snapshot.bookTitle)), .shared)
+                    String(localized: .playerMiniListenAgainA11Y(title)), .shared)
         case .close: return (.close, String(localized: "player.close_book"), .shared)
         }
     }
@@ -161,14 +166,7 @@ struct MiniPlayerAccessoryModel: Equatable {
     /// "8 mins", "1 hr, 5 mins": the system's abbreviated units, floored, so a minute is never promised early. Under a
     /// minute the seconds are spelled out ("42 seconds"), because the system's abbreviation ("42 secs.") ends in a
     /// period that would sit mid-line before "left".
-    static func shortDuration(ms: Int64) -> String {
-        let clamped = max(0, ms)
-        if clamped < 60_000 {
-            return Duration.seconds(clamped / 1_000).formatted(.units(allowed: [.seconds], width: .wide))
-        }
-        return Duration.milliseconds(clamped).formatted(
-            .units(allowed: [.hours, .minutes], width: .abbreviated, fractionalPart: .hide(rounded: .down)))
-    }
+    static func shortDuration(ms: Int64) -> String { DurationFormatting.countingDown(ms: ms) }
 
     /// `shortDuration` as VoiceOver should say it: the same floored amount with its units spelled out ("8 minutes",
     /// "1 hour, 5 minutes"), so an abbreviation like "min" or "hr" is never read as letters.
