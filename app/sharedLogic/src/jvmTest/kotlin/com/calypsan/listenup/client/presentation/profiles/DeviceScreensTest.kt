@@ -50,6 +50,31 @@ class DeviceScreensTest :
                 }
             }
 
+            test("a library that fails as it closes still leads to everyone, and to the next library") {
+                onScreens {
+                    app.accounts.getValue("anna").onPerson = { error("its database is broken") }
+                    screens.switchProfile()
+                    settle()
+
+                    people().faces.map { it.name } shouldContainExactly ["Anna", "Ben"]
+                    choose("ben")
+                    screens.enterPin(DEVICE_PIN)
+                    settle()
+                    screen shouldBe DeviceScreen.Library
+                }
+            }
+
+            test("a sign-out that fails ends at the list, where it can be tried again") {
+                onScreens {
+                    app.accounts.getValue("anna").onSignOut = { error("the tokens stay") }
+                    screens.signingOut.start()
+                    settle()
+
+                    people().faces.map { it.name } shouldContainExactly ["Anna", "Ben"]
+                    screens.signingOut.step.value shouldBe SignOutStep.Idle
+                }
+            }
+
             test("only people who share a first name also show their email") {
                 onScreens {
                     app.registry.describe(bensHome, ProfilePerson("u-ben", "anna Berg", "ben@example.com"))
@@ -512,6 +537,17 @@ class DeviceScreensTest :
                     screens.leaveToAdd() shouldBe LeaveToAdd.PIN_NEEDED
                     screens.screen.value shouldBe DeviceScreen.Library
                     app.steps.shouldBeEmpty()
+                }
+            }
+
+            test("when a place for someone new won't open the list shows") {
+                onScreens {
+                    app.onOpen = { error("its database is broken") }
+
+                    screens.leaveToAdd() shouldBe LeaveToAdd.NOT_NOW
+                    settle()
+
+                    people().faces.map { it.name } shouldContainExactly ["Anna", "Ben"]
                 }
             }
 

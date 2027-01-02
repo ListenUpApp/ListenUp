@@ -20,7 +20,7 @@ internal interface ProfileGraphs {
     /** The account of the graph that is open. */
     fun account(): ProfileAccount
 
-    /** Closes the open graph, however far it got. */
+    /** Closes the open graph, however far it got. Does nothing when none is open. */
     suspend fun close()
 }
 

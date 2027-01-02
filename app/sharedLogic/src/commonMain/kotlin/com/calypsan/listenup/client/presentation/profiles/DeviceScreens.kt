@@ -123,9 +123,8 @@ class DeviceScreens internal constructor(
 
     private suspend fun leaveOpenLibraryToAdd(): LeaveToAdd {
         if (isActing) return LeaveToAdd.NOT_NOW
-        isActing = true
-        try {
-            return when (startAdding(withNewAccount = false)) {
+        return acting {
+            when (startAdding(withNewAccount = false)) {
                 DeviceAnswer.Done -> LeaveToAdd.LEFT
 
                 is DeviceAnswer.PinNeeded -> LeaveToAdd.PIN_NEEDED
@@ -135,23 +134,18 @@ class DeviceScreens internal constructor(
                 is DeviceAnswer.Failed,
                 -> LeaveToAdd.NOT_NOW
             }
-        } finally {
-            isActing = false
         }
     }
 
     private suspend fun tryToSignOut(evenIfUnsent: Boolean): Boolean {
         if (isActing) return true
-        isActing = true
-        try {
+        return acting {
             val leaving = device.person()
             val answer = device.signOut(evenIfUnsent)
             if (answer == DeviceAnswer.Done && device.stage.value == DeviceStage.List) {
                 screen.value = people(leaving?.let { PeopleNotice.SignedOut(firstNameOf(it.name)) })
             }
-            return answer != DeviceAnswer.UnsentChanges
-        } finally {
-            isActing = false
+            answer != DeviceAnswer.UnsentChanges
         }
     }
 
@@ -726,14 +720,34 @@ class DeviceScreens internal constructor(
     private fun act(work: suspend () -> Unit) {
         if (isActing) return
         isActing = true
-        val _ =
-            scope.launch {
-                try {
-                    work()
-                } finally {
-                    isActing = false
-                }
+        val _ = scope.launch { acting(work) }
+    }
+
+    private suspend fun <T> acting(work: suspend () -> T): T {
+        isActing = true
+        try {
+            return work().also { showWhereItEnded() }
+        } finally {
+            isActing = false
+        }
+    }
+
+    /** What was asked for may have failed after the device had moved on from the screen it was asked on. */
+    private fun showWhereItEnded() {
+        when (device.stage.value) {
+            is DeviceStage.Library -> {
+                screen.value = DeviceScreen.Library
             }
+
+            DeviceStage.List -> {
+                val now = screen.value
+                val isBeforeSigningIn =
+                    now is DeviceScreen.People || now is DeviceScreen.EnterPin || now is DeviceScreen.EnterPassword
+                if (!isBeforeSigningIn) screen.value = people()
+            }
+
+            DeviceStage.Moving, is DeviceStage.SigningIn -> {}
+        }
     }
 }
 

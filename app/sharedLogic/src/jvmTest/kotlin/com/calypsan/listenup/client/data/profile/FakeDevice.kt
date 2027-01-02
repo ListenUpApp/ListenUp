@@ -8,7 +8,6 @@ import com.calypsan.listenup.client.test.fake.InMemorySecureStorage
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -115,7 +114,8 @@ internal class FakeDevice(
     override fun account() = accounts.getValue(checkNotNull(current).name)
 
     override suspend fun close() {
-        steps += "close ${checkNotNull(current).name}"
+        val open = current ?: return
+        steps += "close ${open.name}"
         onClose()
         delay(5)
         current = null
@@ -156,10 +156,14 @@ internal class FakeAccount(
     var password = DEVICE_PASSWORD
     var refreshes = 0
 
-    /** Its database never gets to answering. */
-    var isStuck = false
+    /** Run first by [person] and [signOut], to hold them up or have them fail. */
+    var onPerson: suspend () -> Unit = {}
+    var onSignOut: suspend () -> Unit = {}
 
-    override suspend fun person(): ProfilePerson? = if (isStuck) awaitCancellation() else signedIn
+    override suspend fun person(): ProfilePerson? {
+        onPerson()
+        return signedIn
+    }
 
     val photo = MutableStateFlow<LibraryPhoto>(LibraryPhoto.NotHere)
 
@@ -221,6 +225,7 @@ internal class FakeAccount(
     override suspend fun sendUnsent() = !unsent
 
     override suspend fun signOut() {
+        onSignOut()
         signedOut = true
     }
 }
