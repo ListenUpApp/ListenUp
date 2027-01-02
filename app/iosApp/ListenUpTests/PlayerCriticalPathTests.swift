@@ -167,6 +167,21 @@ struct EngineFailureTests {
         #expect(harness.progress.savedNow.contains { $0 == ("book1", 15000) })
     }
 
+    /// A failure is no stop of the listener's, so in the end credits it finishes nothing: both reports leave out the
+    /// book's length, without which the shared tracker finishes no book. Retry goes on from there.
+    @Test func failureInTheEndCreditsDoesNotFinishTheBook() async {
+        let harness = PlayerHarness()
+        await harness.loadAndStart("book1", .fixture(resumePositionMs: 59_800))
+
+        harness.engine.emit(.failed(.connectionLost(detail: nil)))
+        await harness.progress.waitForSaveNow(bookId: "book1")
+
+        #expect(harness.progress.pausedCalls.last?.1 == 59_800)
+        #expect(harness.progress.pausedDurations.last == 0)
+        #expect(harness.progress.savedNowDurations == [0])
+        #expect(harness.progress.finished.isEmpty)
+    }
+
     /// A load that gave up (a resume seek that never landed returns `false`) leaves nothing loading: a Play is not
     /// parked behind it as "play when loaded", and the fresh load the shared player sends for that Play reaches the
     /// engine, at the same place, and starts.

@@ -66,6 +66,9 @@ extension AudioEngine {
         }
         if restartWithoutGainStage(after: failure) { return }
         let floorMs = segments[entry.segmentIndex].offsetMs
+        let placeMs = placeWhereItFailed(segment: entry.segmentIndex)
+        // The player has gone on to another file: what was sampled there is no place to start again from.
+        if placeMs != decodeRecovery.placeMs { decodeRecovery.begin(atMs: placeMs) }
         switch decodeRecovery.decide(failure, floorMs: floorMs) {
         case .restart(let positionMs):
             Log.warning(
@@ -73,8 +76,25 @@ extension AudioEngine {
             restart(atMs: positionMs)
         case .giveUp(let engineFailure):
             Log.error("Playback could not recover: \(engineFailure)")
-            continuation.yield(.failed(engineFailure))
+            giveUp(engineFailure, atMs: placeMs)
         }
+    }
+
+    /// Where the listener was when a file failed: in that file. AVFoundation goes on with the next one by itself, and may
+    /// have played some of it before the failure arrives.
+    func placeWhereItFailed(segment index: Int) -> Int64 {
+        let segment = segments[index]
+        let placeMs = decodeRecovery.placeMs
+        if (segment.offsetMs..<segment.endOffsetMs).contains(placeMs) { return placeMs }
+        return lastPlacesMs[index] ?? segment.offsetMs
+    }
+
+    /// Report that the book can't play on. Silence comes first, as the player may have a next file to go on with, then
+    /// the place: the coordinator's clock ran on meanwhile, and it saves where that stands when the failure arrives.
+    func giveUp(_ failure: EngineFailure, atMs placeMs: Int64) {
+        pause()
+        continuation.yield(.position(ms: placeMs, rate: 0))
+        continuation.yield(.failed(failure))
     }
 
     /// During `load`, a failure answers the pending start verdict. One that lands before the verdict is armed is kept
@@ -144,7 +164,8 @@ extension AudioEngine {
             case nil, .abandoned?:
                 return false
             case .decoded?:
-                return true
+                // The player leaves a file it can't play by itself, and is then ready to play the next.
+                return currentSegmentIndex == SegmentMath.segmentIndex(forPositionMs: target, in: segments) ?? 0
             case .failed(let failure)?:
                 switch decodeRecovery.decide(failure, floorMs: segments[index].offsetMs) {
                 case .restart(let next):
@@ -247,10 +268,7 @@ extension AudioEngine {
         let placeMs = decodeRecovery.placeMs
         guard emptyQueue == .fault else {
             Log.error("The player has nothing to play at \(placeMs) ms again; giving up")
-            pause()
-            // The coordinator's clock ran on through the silence, and it saves where that stands when this fails.
-            continuation.yield(.position(ms: placeMs, rate: 0))
-            continuation.yield(.failed(.couldNotStart(detail: "empty queue at \(placeMs) ms")))
+            giveUp(.couldNotStart(detail: "empty queue at \(placeMs) ms"), atMs: placeMs)
             return
         }
         Log.error("The player has nothing to play at \(placeMs) ms, before the book's end; starting again there")

@@ -77,6 +77,39 @@ extension AudioEngine {
         return true
     }
 
+    /// The player leaves the files up to `index` by itself, as it does one that it can't play.
+    func movesOn(past index: Int) {
+        for _ in queue where (currentSegmentIndex ?? .max) <= index { player.advanceToNextItem() }
+    }
+
+    /// Move to another file, and have the item of the old queue report that it can play. Whether the seek still waits.
+    func oldItemGetsReady(afterSeekToMs positionMs: Int64) -> Bool {
+        guard let old = playingItemId else { return false }
+        seek(toMs: positionMs)
+        handle(.itemStatus(old, .readyToPlay, errorMessage: nil, failure: PlaybackItemFailure(nil)))
+        return pendingSeekWithinSegmentMs != nil
+    }
+
+    /// Nobody watches the items any more. The player can be through with one before its status is watched.
+    func looksAway() {
+        currentItemObservation = nil
+        statusObservation = nil
+    }
+
+    /// The failure of a file, arriving when the place in the one that plays by then has been sampled.
+    func failureArrives(
+        segment index: Int, byStatus: Bool,
+        with failure: PlaybackItemFailure = PlaybackItemFailure(domain: AVFoundationErrorDomain, code: -11_800)
+    ) {
+        guard let item = queue.first(where: { $0.segmentIndex == index })?.item else { return }
+        let itemId = ObjectIdentifier(item)
+        handle(.periodicTick)
+        handle(
+            byStatus
+                ? .itemStatus(itemId, .failed, errorMessage: nil, failure: failure)
+                : .itemFailedToPlay(itemId, failure))
+    }
+
     /// Take everything out of the player behind the engine's back.
     func loseQueue() { player.removeAllItems() }
 }

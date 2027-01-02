@@ -91,12 +91,14 @@ extension PlayerCoordinator {
     }
 
     /// A book the engine is about to drop mid-play: record the pause (if it was playing) and save the exact place,
-    /// as `ManagedPlayerEngine.stop()` does, so a Retry resumes where the audio stopped.
+    /// as `ManagedPlayerEngine.stop()` does, so a Retry resumes where the audio stopped. Both go without the book's
+    /// length, so that a place in the end credits finishes nothing: the listener didn't stop there, the audio did.
     func recordPlaceBeforeDropping(_ bookId: String) {
-        if isPlaybackActive { reportPaused(bookId) }
         let positionMs = bookPositionMs
-        let durationMs = bookDurationMs
-        Task { await progress.savePositionNow(bookId: bookId, positionMs: positionMs, durationMs: durationMs) }
+        if isPlaybackActive {
+            progress.onPlaybackPaused(bookId: bookId, positionMs: positionMs, speed: playbackSpeed, durationMs: 0)
+        }
+        Task { await progress.savePositionNow(bookId: bookId, positionMs: positionMs, durationMs: 0) }
     }
 
     // The shared tracker decides whether a pause or an end finishes the book: it needs both numbers.

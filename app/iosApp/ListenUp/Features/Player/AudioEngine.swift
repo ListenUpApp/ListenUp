@@ -102,6 +102,8 @@ actor AudioEngine: PlaybackEngine {
     var gainBypass = GainStageBypass()
     /// Whether the caller wants audio: the player's own rate can drop when an item fails.
     var isPlayRequested = false
+    /// The last place heard in each file of this queue, by segment: see `placeWhereItFailed`.
+    var lastPlacesMs: [Int: Int64] = [:]
     /// What it means when the queue is found empty: see `recoverEmptyQueue`.
     var emptyQueue = EmptyQueue.fault
     /// The wait before an empty queue counts as a fault: see `watchEmptyQueue`.
@@ -404,6 +406,7 @@ actor AudioEngine: PlaybackEngine {
         player.removeAllItems()
         retiredItems = queue.map(\.item)
         liftedStop = nil
+        lastPlacesMs = [:]
         queue = (startIndex..<segments.count).map { index in
             let item = AVPlayerItem(url: segments[index].url)
             // Attached HERE because this is the only place items are created — every
