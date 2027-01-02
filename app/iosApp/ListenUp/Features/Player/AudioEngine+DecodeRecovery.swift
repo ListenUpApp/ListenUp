@@ -10,6 +10,16 @@ nonisolated enum StartVerdict: Sendable {
     case abandoned
 }
 
+/// What an empty queue means while audio is asked for.
+nonisolated enum EmptyQueue: Sendable {
+    /// The player has lost what it should play.
+    case fault
+    /// It has, and was already started again once since the last load or move.
+    case faultAgain
+    /// Nothing is left of the book.
+    case bookEnded
+}
+
 /// Recovery from an item that fails to play: AVFoundation posts `failedToPlayToEndTimeNotification` and drops the
 /// item from the queue, but its `status` never becomes `.failed`, so without this the player sits on no item while
 /// the UI says the book is playing (#1815). iOS 27's xHE-AAC decoder refuses to begin at certain exact positions;
@@ -198,5 +208,54 @@ extension AudioEngine {
         if abandon { startVerdict?.done(.abandoned) }
         startVerdict = nil
         pendingStartFailure = nil
+    }
+}
+
+// MARK: - A queue with nothing in it
+
+extension AudioEngine {
+    /// How long a queue may be empty before that is a fault: the end of the book, which empties it too, is known by then.
+    private static let emptyQueueGrace: Duration = .seconds(1)
+
+    /// Audio is asked for, the book isn't over, and the player holds nothing. It waits like that for ever, and Play alone
+    /// doesn't help.
+    private var hasLostItsQueue: Bool {
+        isPlayRequested && !isLoading && !isPlayerDead && !queue.isEmpty && emptyQueue != .bookEnded
+            && player.currentItem == nil
+    }
+
+    /// Look again in a moment, if the queue is empty now. Whatever changes what should play calls the look off.
+    func watchEmptyQueue() {
+        guard hasLostItsQueue else { return }
+        emptyQueueWatch?.cancel()
+        emptyQueueWatch = Task { [weak self] in
+            try? await Task.sleep(for: Self.emptyQueueGrace)
+            await self?.endEmptyQueueWatch()
+        }
+    }
+
+    /// The last step of the watch's own task, which may have been called off while it slept or waited for its turn here.
+    private func endEmptyQueueWatch() {
+        guard !Task.isCancelled else { return }
+        recoverEmptyQueue()
+    }
+
+    /// Start a book whose queue is empty again from its last known place, once. The next time, until the listener loads or
+    /// moves, it is reported: the shared player then shows that the book couldn't be played, with a working Retry.
+    func recoverEmptyQueue() {
+        guard hasLostItsQueue else { return }
+        let placeMs = decodeRecovery.placeMs
+        guard emptyQueue == .fault else {
+            Log.error("The player has nothing to play at \(placeMs) ms again; giving up")
+            pause()
+            // The coordinator's clock ran on through the silence, and it saves where that stands when this fails.
+            continuation.yield(.position(ms: placeMs, rate: 0))
+            continuation.yield(.failed(.couldNotStart(detail: "empty queue at \(placeMs) ms")))
+            return
+        }
+        Log.error("The player has nothing to play at \(placeMs) ms, before the book's end; starting again there")
+        emptyQueue = .faultAgain
+        decodeRecovery.begin(atMs: placeMs)
+        restart(atMs: placeMs, playing: true)
     }
 }

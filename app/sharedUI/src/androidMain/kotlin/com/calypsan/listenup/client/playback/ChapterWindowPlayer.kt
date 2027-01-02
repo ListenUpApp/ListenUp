@@ -200,7 +200,7 @@ class ChapterWindowPlayer(
 
                 Player.COMMAND_SEEK_TO_DEFAULT_POSITION -> {
                     // A controller asks for this before it plays something that has ended.
-                    playingPart()?.startsOverAt(context.bookPositionMs, hasAudioEnded()) ?: context.window.startMs
+                    startsOverAt(context) ?: context.window.startMs
                 }
 
                 Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, Player.COMMAND_SEEK_TO_MEDIA_ITEM -> {
@@ -216,19 +216,25 @@ class ChapterWindowPlayer(
         return Futures.immediateVoidFuture()
     }
 
-    /** Play at the end of a part starts it over: from there, it would stop again at once. */
+    /** Play at the end of a book or a part starts it over: from there, it would stop again at once. */
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
         val context = currentChapterContext()
         if (playWhenReady && context != null) {
-            playingPart()
-                ?.startsOverAt(context.bookPositionMs, hasAudioEnded())
-                ?.let { seekToBookPosition(it, context.timeline) }
+            startsOverAt(context)?.let { seekToBookPosition(it, context.timeline) }
         }
         return super.handleSetPlayWhenReady(playWhenReady)
     }
 
-    /** The audio can run out short of the length the book is said to have. */
-    private fun hasAudioEnded(): Boolean = player.playbackState == Player.STATE_ENDED
+    /**
+     * Where Play starts what has ended over, as the app's own Play does: a part at its start, a book at its beginning
+     * and not at the chapter it ended in. Null for what has not ended. The audio can run out short of the length the
+     * book is said to have.
+     */
+    private fun startsOverAt(context: ChapterSeekContext): Long? {
+        val hasEnded = player.playbackState == Player.STATE_ENDED
+        val part = playingPart() ?: return 0L.takeIf { hasEnded }
+        return part.startsOverAt(context.bookPositionMs, hasEnded)
+    }
 
     private fun seekToBookPosition(
         bookPositionMs: Long,

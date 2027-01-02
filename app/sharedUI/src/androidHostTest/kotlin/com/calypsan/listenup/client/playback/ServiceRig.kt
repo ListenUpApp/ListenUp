@@ -13,6 +13,7 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.automotive.BrowseTree
 import com.calypsan.listenup.client.automotive.OpenContinueListening
 import com.calypsan.listenup.client.domain.model.AuthState
+import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.domain.model.ContinueListeningBook
 import com.calypsan.listenup.client.domain.playback.PlaybackTimeline
 import com.calypsan.listenup.client.domain.playback.TimelineFileInput
@@ -99,6 +100,8 @@ internal class ServiceRig(
     val currentBook = MutableStateFlow<BookId?>(null)
     val timeline = MutableStateFlow<PlaybackTimeline?>(null)
 
+    val chapters = MutableStateFlow<List<Chapter>>([])
+
     /** The part the app prepares a book to be played as, and what a book was left as when nothing is loaded. */
     val playAs = mutableMapOf<BookId, PlayingPart>()
 
@@ -111,7 +114,7 @@ internal class ServiceRig(
         mock<PlaybackManager>(MockMode.autoUnit) {
             every { currentBookId } returns currentBook
             every { currentTimeline } returns timeline
-            every { chapters } returns MutableStateFlow([])
+            every { chapters } returns this@ServiceRig.chapters
             every { activateBook(any()) } calls { [id: BookId] -> currentBook.value = id }
             every { reportError(any()) } calls { [error: AppError] -> log += "error ${error.code}" }
             // A start from outside the app chooses nothing, and the preparer plays what is loaded.
@@ -148,7 +151,7 @@ internal class ServiceRig(
     private val wrapper =
         ChapterWindowPlayer(
             player = player,
-            chaptersProvider = { [] },
+            chaptersProvider = { chapters.value },
             timelineProvider = { timeline.value },
             strings = { SystemStringsHolder().current },
             playingPart = ::playingPart,

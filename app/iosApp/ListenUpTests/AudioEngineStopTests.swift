@@ -8,7 +8,7 @@ import Testing
 struct AudioEngineStopTests {
     /// Silent files of two seconds each, one after the other. The book may say that they are longer, and the last one
     /// can be.
-    private static func files(
+    static func files(
         _ count: Int, statedMs: Int64 = 2_000, lastSeconds: AVAudioFrameCount = 2
     ) throws -> [ListenUp.AudioSegment] {
         try (0..<count).map { index in
@@ -22,12 +22,12 @@ struct AudioEngineStopTests {
         }
     }
 
-    private static func remove(_ files: [ListenUp.AudioSegment]) {
+    static func remove(_ files: [ListenUp.AudioSegment]) {
         for file in files { try? FileManager.default.removeItem(at: file.url) }
     }
 
     /// Everything the engine reported about an end, once it is released.
-    private static func ends(_ engine: AudioEngine) async -> [AudioEngineEvent] {
+    static func ends(_ engine: AudioEngine) async -> [AudioEngineEvent] {
         await engine.release()
         var ends: [AudioEngineEvent] = []
         for await event in engine.events {
@@ -40,7 +40,7 @@ struct AudioEngineStopTests {
     }
 
     /// Play until the player stops itself at `stopMs`, then pause it as the coordinator does.
-    private static func play(_ engine: AudioEngine, toStopAtMs stopMs: Int64) async throws {
+    static func play(_ engine: AudioEngine, toStopAtMs stopMs: Int64) async throws {
         await engine.setStop(atMs: stopMs)
         await engine.play()
         await awaitUntil(timeout: .seconds(10)) { await engine.hasStoppedItself }
@@ -494,50 +494,4 @@ extension AudioEngineStopTests {
         #expect(await engine.player.rate == 0)
         await engine.release()
     }
-}
-
-private extension AudioEngine {
-    /// Each queued file's own end within it, or nil where the file plays to its end.
-    var endTimesMs: [Int64?] {
-        queue.map { entry in
-            let end = entry.item.forwardPlaybackEndTime
-            return end.isNumeric ? end.convertScale(1000, method: .roundHalfAwayFromZero).value : nil
-        }
-    }
-
-    var pausesAtItemEnd: Bool { player.actionAtItemEnd == .pause }
-
-    /// Milliseconds into the current file.
-    var elapsedMs: Int64 {
-        let elapsed = player.currentTime()
-        return elapsed.isNumeric ? elapsed.convertScale(1000, method: .roundHalfAwayFromZero).value : -1
-    }
-
-    var positionMs: Int64 { currentSegmentIndex.map { segments[$0].offsetMs + elapsedMs } ?? -1 }
-
-    /// The file is the current one and AVFoundation says that it plays.
-    func isPlaying(segment index: Int) -> Bool {
-        currentSegmentIndex == index && player.timeControlStatus == .playing
-    }
-
-    /// For a failure's message: a player that stopped, one on the wrong file and one whose sound froze look alike else.
-    var whereItIs: String {
-        "file \(currentSegmentIndex.map(String.init) ?? "none") at \(elapsedMs) ms, rate \(player.rate), "
-            + "timeControlStatus \(player.timeControlStatus.rawValue)"
-    }
-
-    var playingItemId: ObjectIdentifier? { player.currentItem.map(ObjectIdentifier.init) }
-
-    var liftedStopMs: Int64? { liftedStop?.stopMs }
-
-    /// Pause the player as AVFoundation does at a stop, without anyone having asked for it.
-    func fallSilent() { player.pause() }
-
-    /// What `seek` notes of a move before AVFoundation has made it.
-    func askForMove(toMs positionMs: Int64) { decodeRecovery.begin(atMs: positionMs) }
-
-    var hasMoveLanded: Bool { decodeRecovery.hasLanded }
-
-    /// The queue played through its last file and let go of it.
-    var hasRunOut: Bool { player.currentItem == nil }
 }

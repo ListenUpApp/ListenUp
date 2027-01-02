@@ -227,9 +227,11 @@ extension PlayerCoordinator {
     }
 
     /// A remote play. With no audio held (a failure dropped the book) the shared player is asked to play, and
-    /// prepares the book afresh; replaying the failed preparation here could reuse what broke it.
+    /// prepares the book afresh; replaying the failed preparation here could reuse what broke it. So it is after the
+    /// book has ended, which leaves the player nothing to play either. A part of a book starts over here (`play`).
     private func resumeFromRemote() async {
-        if engineBook == nil, !isEngineLoading {
+        let hasBookEnded = enginePhase == .ended && heldPart == nil
+        if engineBook == nil || hasBookEnded, !isEngineLoading {
             facts.playRequested(generation: factGeneration)
             return
         }

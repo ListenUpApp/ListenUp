@@ -115,6 +115,12 @@ class NativePlayerEngine internal constructor(
      */
     private var restartFrom: PlaybackStart? = null
 
+    /**
+     * The session's loads still preparing. Counted, because one that is called off can end after the next has begun.
+     * Until one hands over, the phase and the generation are still those of the book before it.
+     */
+    private var loadsInFlight = 0
+
     /** The fresh prepare for a dropped book, while it runs. */
     private var reprepare: Job? = null
 
@@ -158,15 +164,20 @@ class NativePlayerEngine internal constructor(
         restartFrom = null
         isTranscoding = false
         isPlayPressed = true
-        return when (val result = prepare(bookId, start)) {
-            is AppResult.Failure -> {
-                result
-            }
+        loadsInFlight++
+        return try {
+            when (val result = prepare(bookId, start)) {
+                is AppResult.Failure -> {
+                    result
+                }
 
-            is AppResult.Success -> {
-                handOver(bookId, result.data)
-                AppResult.Success(EngineLoad(result.data.serverConversion))
+                is AppResult.Success -> {
+                    handOver(bookId, result.data)
+                    AppResult.Success(EngineLoad(result.data.serverConversion))
+                }
             }
+        } finally {
+            loadsInFlight--
         }
     }
 
@@ -525,10 +536,16 @@ class NativePlayerEngine internal constructor(
 
     /**
      * Swift was asked to play (the lock screen, CarPlay, AirPods) while it holds no audio for the book, because a
-     * failure dropped it: play it here, which prepares it afresh.
+     * failure dropped it, or none that is left to play, because the book has ended: play it here, which prepares it
+     * afresh. An ended book starts as the app's own Play starts it, and leaves its end: a Retry, should it fail, goes
+     * by the playhead. While the session loads a book, that is the one that is about to play.
      */
     fun onPlayRequested(generation: Int) {
-        if (!isCurrent(generation)) return
+        if (!isCurrent(generation) || loadsInFlight > 0) return
+        if (phase.value == EnginePhase.ENDED) {
+            restartFrom = PlaybackStart.Resume
+            positionMs.value = 0L
+        }
         play()
     }
 

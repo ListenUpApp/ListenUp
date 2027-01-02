@@ -56,15 +56,20 @@ extension AudioEngine {
     /// The queue pauses at the end of the item with the stop, which also keeps a stop at a file's very end in that file.
     /// It is the player's property, not the item's, so every other item needs it back: they advance.
     ///
-    /// An item that has run out keeps it once its stop is gone, until `goOn` replaces it. Otherwise the player leaves for
-    /// the next item by itself, on a thread of its own, and when that lands after `goOn` has rebuilt the queue, it takes
-    /// the fresh item out: nothing is left to play, though audio is asked for.
+    /// An item that has run out keeps it once its stop is gone, until `goOn` replaces it. One the queue was already let go
+    /// on isn't caught again: the player may be leaving it this moment (`isLeavingByItself`).
     func holdQueueAtEnd() {
         let isStopCurrent = stopItem != nil && stopItem === player.currentItem
-        let isHeld = isStopCurrent || (isWhereStopWasLifted && hasFileRunOut)
+        let staysHeld = player.actionAtItemEnd == .pause && isWhereStopWasLifted && hasFileRunOut
+        let isHeld = isStopCurrent || staysHeld
         let action: AVPlayer.ActionAtItemEnd = isHeld ? .pause : .advance
         if player.actionAtItemEnd != action { player.actionAtItemEnd = action }
     }
+
+    /// The player moves on to the next item by itself, on a thread of its own, so it may have begun to. The queue must
+    /// not be rebuilt under that: a move that lands afterwards takes the fresh item out, and nothing is left to play,
+    /// though audio is asked for.
+    private var isLeavingByItself: Bool { player.actionAtItemEnd == .advance && player.rate > 0 }
 
     /// The current item has nothing left to play. Such an item takes no Play.
     private var hasFileRunOut: Bool {
@@ -105,6 +110,8 @@ extension AudioEngine {
         }
         if isPlayRequested {
             self.liftedStop = nil
+            // Its last file has run out, if short of the length the book gives it, and nothing comes after: a true end.
+            if isLeavingByItself, hasFileRunOut, currentSegmentIndex == segments.count - 1 { return false }
             goOn()
             return true
         }
@@ -119,9 +126,9 @@ extension AudioEngine {
         holdQueueAtEnd()
     }
 
-    /// Play on from a stop that is gone.
+    /// Play on from a stop that is gone. From a file that has run out either the player moves on or this does, never both.
     func goOn() {
-        if let placeMs = placeAfterFileMs {
+        if !isLeavingByItself, let placeMs = placeAfterFileMs {
             decodeRecovery.begin(atMs: placeMs)
             restart(atMs: placeMs, playing: true)
         } else {

@@ -102,6 +102,10 @@ actor AudioEngine: PlaybackEngine {
     var gainBypass = GainStageBypass()
     /// Whether the caller wants audio: the player's own rate can drop when an item fails.
     var isPlayRequested = false
+    /// What it means when the queue is found empty: see `recoverEmptyQueue`.
+    var emptyQueue = EmptyQueue.fault
+    /// The wait before an empty queue counts as a fault: see `watchEmptyQueue`.
+    var emptyQueueWatch: Task<Void, Never>?
     /// A media-services reset has killed the player and nothing has replaced it yet.
     var isPlayerDead = false
     var meterFeed: LoudnessMeterFeed?
@@ -158,6 +162,8 @@ actor AudioEngine: PlaybackEngine {
         dropStop()
         self.segments = segments
         isPlayRequested = false
+        emptyQueue = .fault
+        emptyQueueWatch?.cancel()
         pendingStartFailure = nil
         guard await prepareSession() else { return false }
         gainBypass = GainStageBypass()
@@ -251,11 +257,13 @@ actor AudioEngine: PlaybackEngine {
         isPlayRequested = true
         // The place of a stop that is gone can be the very end of its file, which takes no Play.
         if isWhereStopWasLifted { goOn() } else { player.rate = rate }
+        watchEmptyQueue()
     }
 
     /// Pause playback, leaving the position intact.
     func pause() {
         isPlayRequested = false
+        emptyQueueWatch?.cancel()
         player.pause()
     }
 
@@ -267,6 +275,8 @@ actor AudioEngine: PlaybackEngine {
             return
         }
         decodeRecovery.begin(atMs: positionMs)
+        emptyQueue = .fault
+        emptyQueueWatch?.cancel()
         let withinSegmentMs = max(0, positionMs - segments[targetIndex].offsetMs)
         let hadStoppedItself = hasStoppedItself
         // A failed item takes no seek, so a place in it needs a fresh one.
@@ -346,8 +356,9 @@ actor AudioEngine: PlaybackEngine {
         currentItemObservation = nil
         statusObservation = nil
         timeControlObservation = nil
-        await stopGainStage()
         isPlayRequested = false
+        await stopGainStage()
+        emptyQueueWatch?.cancel()
         resumeReadyIfWaiting(false) // unblock a load still awaiting readiness — no leaked suspended task
         player.pause()
         player.removeAllItems()

@@ -102,6 +102,9 @@ nonisolated struct DecodeRecovery: Equatable {
     private var awaitingOwnRestart = false
     private var heldSamples = 0
 
+    /// Where the book is, as far as is known: the last place it played through, or the start it has yet to run on from.
+    var placeMs: Int64 { isSettled ? lastGoodMs : intendedMs }
+
     /// A load or seek is starting playback at `positionMs`: the nudge budget starts afresh from there.
     mutating func begin(atMs positionMs: Int64) {
         intendedMs = positionMs
@@ -144,7 +147,7 @@ nonisolated struct DecodeRecovery: Equatable {
     /// Decide what to do about `failure`, for an item whose file starts at whole-book `floorMs`.
     mutating func decide(_ failure: PlaybackItemFailure, floorMs: Int64) -> DecodeRecoveryDecision {
         guard failure.isDecodeFailure else { return .giveUp(failure.engineFailure) }
-        if isSettled { begin(atMs: lastGoodMs) }
+        if isSettled { begin(atMs: placeMs) }
         if let nudgedMs = nextNudge(floorMs: floorMs) { return .restart(atMs: nudgedMs) }
         let intended = max(intendedMs, floorMs)
         let tried = Set(Self.nudgesMs.map { max(floorMs, intended - $0) }.filter { $0 < intended }).count
