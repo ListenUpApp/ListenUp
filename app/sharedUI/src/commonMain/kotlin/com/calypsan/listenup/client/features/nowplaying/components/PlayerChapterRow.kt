@@ -27,7 +27,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.theme.Spacing
@@ -52,7 +51,7 @@ import listenup.composeapp.generated.resources.player_sheet_chapter_play_from_na
  *
  * @param number The number it is shown with; null for a chapter shown as its part's header elsewhere, which leaves the
  *   number's place empty and is spoken by its name alone.
- * @param title The chapter's title, ellipsised when too long.
+ * @param title The chapter's title, never cut: two long ones may differ in their last words alone.
  * @param durationLabel The chapter's length ("33:18").
  * @param isCurrent Whether this is the chapter playing now.
  * @param playingLeft The current chapter's remainder, floored to the minute ([chapterLeftToTheMinute]), read in this
@@ -118,8 +117,6 @@ fun PlayerChapterRow(
                         fontWeight = if (isCurrent) FontWeight.ExtraBold else FontWeight.Medium,
                     ),
                 color = ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
             if (left != null) PlayingLine(left = left, chapterFraction = chapterFraction, ink = ink)
         }

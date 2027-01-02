@@ -170,7 +170,9 @@ struct ChapterRow: View {
                             .font(.body)
                             .fontWeight(isCurrent ? .semibold : .regular)
                             .foregroundStyle(.primary)
-                            .lineLimit(isStacked ? 3 : 1)
+                            // Never cut: two long titles may differ in their last words alone.
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
                         if let currentRemainingMs {
                             ChapterRowTimeLeft(remainingMs: currentRemainingMs)
                         }

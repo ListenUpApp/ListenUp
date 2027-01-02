@@ -134,7 +134,8 @@ struct ChapterList: View {
                 if let part = line.ownPart {
                     PartWords(part: part, plays: !isCurrent || left == nil)
                 } else {
-                    Text(line.name).lineLimit(2).multilineTextAlignment(.leading)
+                    // Never cut: two long titles may differ in their last words alone.
+                    Text(line.name).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 40)
                 if let words = time(of: line, isCurrent: isCurrent) {

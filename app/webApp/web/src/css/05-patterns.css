@@ -198,7 +198,8 @@
 .chap-row.on:active { background: var(--coral-fill-press); }
 .chap-n { flex-shrink: 0; width: 2.2em; font-size: var(--fs-small); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .chap-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.chap-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A title is never cut: two long ones may differ in their last words alone. */
+.chap-t, .np-row-t { overflow-wrap: anywhere; }
 .chap-now { font-size: var(--fs-caption); font-weight: 700; }
 .chap-dur { flex-shrink: 0; font-size: var(--fs-small); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .chap-row.on .chap-n, .chap-row.on .chap-dur { color: var(--on-coral); }
@@ -727,7 +728,7 @@ div.panel-pop {
 .np-row:focus-visible { outline:2px solid var(--coral); outline-offset:-2px; }
 .np-row-n { font-size:var(--fs-small); color:var(--ink-3); font-variant-numeric:tabular-nums; }
 .np-row-main { display:flex; flex-direction:column; min-width:0; }
-.np-row-t { font-size:var(--fs-ui); font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.np-row-t { font-size:var(--fs-ui); font-weight:600; }
 .np-row-now { display:flex; align-items:center; gap:var(--sp-8); font-size:var(--fs-small); font-weight:600; }
 /* How far through the chapter (§5.3): white on the pressed coral, ≥ 3:1 against both the track and the row (C7). */
 .np-row-bar { flex:none; width:80px; height:4px; border-radius:var(--r-pill); background:var(--coral-fill-press); overflow:hidden; }
