@@ -5,9 +5,14 @@ import com.calypsan.listenup.client.navigation.TvSearch
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.calypsan.listenup.client.design.components.UserAvatar
 import com.calypsan.listenup.client.features.tv.canHear
@@ -40,6 +45,7 @@ import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.presentation.discover.DiscoverViewModel
 import com.calypsan.listenup.client.presentation.home.HomeViewModel
 import com.calypsan.listenup.client.presentation.player.PlayerUiState
+import kotlinx.coroutines.flow.map
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -84,7 +90,7 @@ private fun TvHomeEntry(
     val others by discover.currentlyListeningState.collectAsStateWithLifecycle()
     val playerState by player.uiState.collectAsStateWithLifecycle()
     val isPlayerOpen by player.expanded.collectAsStateWithLifecycle()
-    val user by remember(users) { users.observeCurrentUser() }.collectAsStateWithLifecycle(initialValue = null)
+    val person = rememberTvPerson(users)
     val partState by routes.parts.uiState.collectAsStateWithLifecycle()
     val book = playerState as? PlayerUiState.Loaded
     val part = book?.let { partState.inBook(it).part }
@@ -126,10 +132,7 @@ private fun TvHomeEntry(
         ShellStart()
         TvHomeScreen(
             content = content,
-            person =
-                user?.let {
-                    TvPerson(it.id.value, name ?: it.displayName)
-                },
+            person = person?.let { it.copy(name = name ?: it.name) },
             isPlaying = isPlaying,
             isCovered = isPlayerOpen && book != null,
             hasMicrophone = hasMicrophone,
@@ -166,6 +169,25 @@ private fun TvHomeEntry(
         )
     }
 }
+
+/**
+ * Whoever is listening. They are read anew with every visit to Home; until then it is who it was on the last one, for a
+ * face that comes a moment late has lost the focus it had.
+ */
+@Composable
+internal fun rememberTvPerson(users: UserRepository): TvPerson? {
+    var last by rememberSaveable(stateSaver = PersonSaver) { mutableStateOf<TvPerson?>(null) }
+    val person by remember(users) { users.observeCurrentUser().map { it?.run { TvPerson(id.value, displayName) } } }
+        .collectAsStateWithLifecycle(initialValue = last)
+    SideEffect { last = person }
+    return person
+}
+
+private val PersonSaver =
+    listSaver<TvPerson?, String>(
+        save = { person -> if (person == null) [] else [person.userId, person.name] },
+        restore = { [userId, name] -> TvPerson(userId = userId, name = name) },
+    )
 
 /** The covers on Home, for the screen to show while it rests. */
 private fun TvHomeContent.restingCovers(): List<RestingCover> {

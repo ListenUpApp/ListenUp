@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -145,9 +146,11 @@ private fun Strip(
     val name = row.kind.name
     val keys = row.keys()
     val placeKey = places.itemOf(name, keys)
+    SideEffect { if (placeKey != null) places.stoodAt(name, keys.indexOf(placeKey)) }
     val margin = with(LocalDensity.current) { TvEdge.toPx() }
     CompositionLocalProvider(LocalBringIntoViewSpec provides remember(margin) { ClearOfEdges(margin) }) {
         LazyRow(
+            state = rememberTvRowState(keys, placeKey),
             contentPadding = PaddingValues(horizontal = TvEdge),
             horizontalArrangement = Arrangement.spacedBy(TvGap),
             modifier =

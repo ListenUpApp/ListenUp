@@ -140,9 +140,10 @@ internal fun TvHomeScreen(
     val scroll = rememberScrollState()
     val tops = remember { mutableStateMapOf<String, Float>() }
     var hasMoved by rememberSaveable { mutableStateOf(false) }
-    var isFaceOpen by remember { mutableStateOf(false) }
+    // Closed for good once they are gone, or the page would wait under a panel that isn't there.
+    var isFaceOpen by remember(person != null) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val rows = content.rows()
+    val rows = content.rows(hasFace = person != null)
 
     val start = if (content is TvHomeContent.Arriving) TOP_BAR else rows.keys.first { it != TOP_BAR || rows.size == 1 }
 
@@ -210,9 +211,9 @@ internal fun TvHomeScreen(
 internal val Arrows = setOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)
 
 /** The rows a remote can go to, each with its items: the first after the top bar is the one to begin on. */
-private fun TvHomeContent.rows(): Map<String, List<String>> =
+private fun TvHomeContent.rows(hasFace: Boolean): Map<String, List<String>> =
     buildMap {
-        put(TOP_BAR, [SEARCH, LIBRARY, FACE])
+        put(TOP_BAR, topBar(hasFace))
         when (val content = this@rows) {
             TvHomeContent.Loading -> {}
 
@@ -373,6 +374,8 @@ private const val SEARCH = "search"
 private const val LIBRARY = "library"
 private const val FACE = "face"
 
+private fun topBar(hasFace: Boolean) = listOfNotNull(SEARCH, LIBRARY, FACE.takeIf { hasFace })
+
 /** Search, the library and whoever is listening. Search is where the focus waits when there is nothing else. */
 @Composable
 private fun TopBar(
@@ -382,7 +385,7 @@ private fun TopBar(
     openFace: () -> Unit,
     hasMicrophone: Boolean,
 ) {
-    val place = places.itemOf(TOP_BAR, [SEARCH, LIBRARY, FACE])
+    val place = places.itemOf(TOP_BAR, topBar(hasFace = person != null))
 
     fun Modifier.inBar(
         item: String,
