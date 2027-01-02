@@ -21,6 +21,7 @@ import com.calypsan.listenup.web.features.home.HomeWords
 import com.calypsan.listenup.web.features.readingorder.chaptersShort
 import com.calypsan.listenup.web.features.readingorder.spokenLineOf
 import kotlinx.browser.document
+import org.jetbrains.compose.web.dom.H3
 import org.jetbrains.compose.web.dom.P
 import org.jetbrains.compose.web.dom.Text
 import org.w3c.dom.HTMLElement
@@ -184,8 +185,17 @@ internal class ListedChapters(
     /** The part that choosing a chapter outside it leaves, while such chapters are listed. One that has ended is over. */
     private val leaves = part.takeIf { isChoice && showsAll && playing is PlayingPartUiState.Playing }
 
-    /** Says, over the list, what choosing a chapter outside the part does. */
-    val leavingNote: String? = leaves?.let { PlayingPartWords.leaves(it.name, playing.canComeBack) }
+    private val leavingNote = leaves?.let { PlayingPartWords.leaves(it.name, playing.canComeBack) }
+
+    private val opensTheRest = setOfNotNull(all.firstOrNull()?.index, ofPart.lastOrNull()?.run { index + 1 })
+
+    /** The part's name over its first chapter, in a list with others than its own, unless the book's heading there says it. */
+    fun nameOver(row: PlayerChapterRow): String? =
+        leaves?.name?.takeIf { row.index == ofPart.first().index && it != row.book?.title && it != row.part?.title }
+
+    /** Said over the chapters before the part, and over those after it: what choosing one of them does. */
+    fun noteOver(row: PlayerChapterRow): String? =
+        leavingNote?.takeIf { row.index in opensTheRest && row.index != ofPart.first().index }
 
     /** What [row] is called ([label]), and for one outside the part that playing it leaves the part. */
     fun spoken(
@@ -205,11 +215,17 @@ internal fun rememberListedChapters(
     return remember(all, playing, showsAll) { ListedChapters(all, playing, showsAll) { showsAll = !showsAll } }
 }
 
-/** "This leaves The Ferry. You can go back to it from the player.", over a list with chapters outside the part. */
+/**
+ * What stands over [row] in a list with chapters outside the part: "This leaves The Ferry. You can go back to it from the
+ * player." over those, and the part's name over its own.
+ */
 @Composable
-internal fun LeavingNote(chapters: ListedChapters) {
-    val note = chapters.leavingNote ?: return
-    P(attrs = { classes("np-leaves") }) { Text(note) }
+internal fun PartNote(
+    chapters: ListedChapters,
+    row: PlayerChapterRow,
+) {
+    chapters.noteOver(row)?.let { P(attrs = { classes("np-leaves") }) { Text(it) } }
+    chapters.nameOver(row)?.let { H3(attrs = { classes("np-its-chapters") }) { Text(it) } }
 }
 
 /** "Show all chapters", and once they show, "Show only this part". One button, so the focus stays on it. */

@@ -153,6 +153,30 @@ class SeriesDetailPartsTest :
             }
         }
 
+        test("a part is started, not continued, until it is begun itself, whatever else of its book was heard") {
+            runTest {
+                val page = openHarbour("harbour", orderOf(ferry, wholeBook("glass-boats")), chapters = chapters)
+                page.startPart("tide-tables", "another-part")
+                advanceUntilIdle()
+                page.ready.resumeBook
+                    .shouldNotBeNull()
+                    .hasStarted shouldBe false
+
+                page.repository.partProgress.value =
+                    mapOf(ferry.id to PartProgress.InProgress(positionMs = 900_000, percent = 25, remainingMs = 900_000))
+                advanceUntilIdle()
+                page.ready.resumeBook
+                    .shouldNotBeNull()
+                    .hasStarted shouldBe true
+
+                page.repository.partProgress.value = mapOf(ferry.id to PartProgress.Finished(1))
+                advanceUntilIdle()
+                page.ready.resumeBook
+                    .shouldNotBeNull()
+                    .run { title to hasStarted } shouldBe ("glass-boats" to true)
+            }
+        }
+
         test("a part whose chapters are lost says so") {
             runTest {
                 val page = openHarbour("harbour", orderOf(ferry.copy(hasLostChapters = true)), chapters = chapters)

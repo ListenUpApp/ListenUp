@@ -2,13 +2,13 @@ package com.calypsan.listenup.client.presentation.sync
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.client.domain.model.PendingOperation
 import com.calypsan.listenup.client.domain.model.PendingOperationStatus
 import com.calypsan.listenup.client.domain.model.PendingOperationType
 import com.calypsan.listenup.client.domain.model.SyncState
 import com.calypsan.listenup.client.domain.repository.PendingOperationRepository
 import com.calypsan.listenup.client.domain.repository.SyncRepository
+import com.calypsan.listenup.client.presentation.error.errorWords
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.Flow
@@ -149,7 +149,7 @@ class SyncIndicatorViewModel(
                         id = op.id,
                         description = describeOperation(op),
                         isFailed = true,
-                        error = op.lastError?.let(::reasonFor),
+                        error = op.lastError?.let(::errorWords),
                     )
                 }
 
@@ -277,8 +277,3 @@ internal fun PendingOperationType.describe(entityName: String): String =
         is OpDescription.Entity -> d.template(entityName)
         is OpDescription.Global -> d.text
     }
-
-private val serverTooOld = TransportError.ServerTooOld()
-
-/** What the sheet says for [code]: words where the reader can do something about it, otherwise the code itself. */
-private fun reasonFor(code: String): String = if (code == serverTooOld.code) serverTooOld.message else code

@@ -132,7 +132,11 @@ class PlayerPartTest :
                 page.shownText(".np-leaves").shouldBeEmpty()
                 page.find(".np-all-ch").click()
                 awaitFrame()
-                page.shownText(".np-leaves") shouldBe [note]
+                // Over the chapters before the part and those after it, and the part's own under its name.
+                page.shownText(".np-leaves") shouldBe [note, note]
+                page.shownText(".np-rows > li:nth-child(1) .np-leaves") shouldBe [note]
+                page.shownText(".np-rows > li:nth-child(4) .np-its-chapters") shouldBe ["The Ferry"]
+                page.shownText(".np-rows > li:nth-child(7) .np-leaves") shouldBe [note]
                 page.findAll(".np-row").map { it.getAttribute("aria-label").orEmpty() }.let { labels ->
                     labels[0] shouldBe "Play from chapter 1: Night 1, 10:00. Leaves The Ferry."
                     labels.count { it.endsWith("Leaves The Ferry.") } shouldBe 9
@@ -193,11 +197,14 @@ class PlayerPartTest :
             (host.querySelector(".tport-ch") as HTMLElement).click()
             awaitFrame()
             document.querySelectorAll(".chap-row").length shouldBe 3
+            document.querySelectorAll(".np-its-chapters").length shouldBe 0
             document.querySelector(".chap-sum")?.textContent shouldBe "3 chapters · 30m"
 
             (document.querySelector(".chap-dlg .np-all-ch") as HTMLElement).click()
             awaitFrame()
-            document.querySelector(".chap-dlg .np-leaves")?.textContent shouldBe "This leaves The Ferry."
+            document.querySelectorAll(".chap-list .np-leaves").asList().map { it.textContent } shouldBe
+                ["This leaves The Ferry.", "This leaves The Ferry."]
+            document.querySelectorAll(".chap-dlg .np-leaves").length shouldBe 2
             document.querySelector(".chap-row")?.getAttribute("aria-label").orEmpty() shouldContain "Leaves The Ferry."
         }
 

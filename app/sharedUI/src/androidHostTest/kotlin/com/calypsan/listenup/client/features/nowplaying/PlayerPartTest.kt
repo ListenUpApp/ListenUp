@@ -2,8 +2,12 @@ package com.calypsan.listenup.client.features.nowplaying
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
@@ -14,8 +18,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.design.theme.ListenUpTheme
+import com.calypsan.listenup.client.domain.chapter.ChapterOutlineRow
+import com.calypsan.listenup.client.domain.chapter.MergedTrack
+import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.features.tv.LONG_STORY
 import com.calypsan.listenup.client.features.tv.collection
 import com.calypsan.listenup.client.features.tv.endedCollection
@@ -34,6 +43,7 @@ import com.calypsan.listenup.client.testing.assertNoMidWordBreaks
 import com.calypsan.listenup.client.testing.assertNotClipped
 import com.calypsan.listenup.client.testing.assertTouchTargetAtLeast
 import com.calypsan.listenup.core.BookId
+import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
@@ -134,6 +144,62 @@ class PlayerPartTest {
 
     // ── Its chapters ────────────────────────────────────────────────────────────
 
+    /** [note] is right over the book's first chapter and the one after the story, and the story's own have its name. */
+    private fun leavingStandsOverTheRestAlone(note: String) {
+        for ([index, words] in [0 to note, 8 to "The Ferryman's Bell", 14 to note]) {
+            composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(index)
+            val row = composeRule.onNodeWithTag(chapterRowTag(index)).getUnclippedBoundsInRoot().top
+            val list = hasAnyAncestor(hasScrollToIndexAction())
+            val over = composeRule.onAllNodes(hasText(words) and list)
+            val gaps = List(over.fetchSemanticsNodes().size) { row - over[it].getUnclippedBoundsInRoot().bottom }
+            withClue("'$words' over chapter $index") { gaps.count { it in 0.dp..24.dp } shouldBe 1 }
+        }
+        composeRule
+            .onAllNodes(hasText("This leaves", substring = true) and !hasAnyAncestor(hasScrollToIndexAction()))
+            .assertCountEquals(0)
+    }
+
+    /** A screen reader may land on any of them, far from the words over the first. */
+    private fun everyRowOutsideSaysThatItLeaves() {
+        for ([index, leaves] in [0 to true, 5 to true, 8 to false, 10 to false, 13 to false, 14 to true, 20 to true]) {
+            composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(index)
+            val spoken =
+                composeRule
+                    .onNodeWithTag(chapterRowTag(index))
+                    .fetchSemanticsNode()
+                    .config[SemanticsProperties.ContentDescription]
+                    .single()
+            withClue(spoken) { spoken.endsWith(". Leaves The Ferryman's Bell.") shouldBe leaves }
+        }
+    }
+
+    @Test
+    fun `a part's heading that plays its opening chapter says that it leaves the story`() {
+        val opening = Chapter("c0", "Part One", duration = 1_800_000, startTime = 0)
+        val partOne =
+            ChapterOutlineRow.PartHeader(
+                title = "Part One",
+                chapterId = "c0",
+                chapterCount = 7,
+                durationMs = 14_400_000,
+                startMs = 0,
+                mergedTrack = MergedTrack(opening, index = 0),
+            )
+        show {
+            ChapterPickerSheet(
+                chapters = collection().chapters.map { if (it.index == 0) it.copy(part = partOne) else it },
+                playingLeft = { 18.minutes },
+                onChapterSelected = log.actions.goToChapter,
+                onDismiss = {},
+                part = PlayingPartUiState.Playing(story()),
+            )
+        }
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Show all chapters"))
+        composeRule.onNodeWithText("Show all chapters").performClick()
+
+        everyRowOutsideSaysThatItLeaves()
+    }
+
     @Test
     fun `the chapter sheet holds the story's chapters until the rest are asked for`() {
         show {
@@ -157,7 +223,8 @@ class PlayerPartTest {
 
         composeRule.onNodeWithText("24 chapters · 12h 0m").assertExists()
         composeRule.onNodeWithText("Show all chapters").assertDoesNotExist()
-        composeRule.onNodeWithText("This leaves The Ferryman's Bell. You can go back to it from the player.").assertExists()
+        leavingStandsOverTheRestAlone("This leaves The Ferryman's Bell. You can go back to it from the player.")
+        everyRowOutsideSaysThatItLeaves()
         composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Show only this part"))
         composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Low Water"))
         composeRule.onNodeWithTag(chapterRowTag(0)).performClick()
@@ -176,7 +243,8 @@ class PlayerPartTest {
         composeRule.onNodeWithText("Show all chapters").assertHasClickAction().performClick()
 
         composeRule.onNodeWithText("24 chapters · 12h 0m").assertExists()
-        composeRule.onNodeWithText("This leaves The Ferryman's Bell.").assertExists()
+        leavingStandsOverTheRestAlone("This leaves The Ferryman's Bell.")
+        everyRowOutsideSaysThatItLeaves()
     }
 
     @Test
@@ -188,9 +256,21 @@ class PlayerPartTest {
 
         composeRule.onNodeWithText("24 chapters · 12h 0m").assertExists()
         composeRule.onNodeWithText("This leaves", substring = true).assertDoesNotExist()
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
+        composeRule.onNodeWithContentDescription("Leaves", substring = true).assertDoesNotExist()
     }
 
     // ── Its end ─────────────────────────────────────────────────────────────────
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-land")
+    fun `once the story has ended, no chapter of it plays any more`() {
+        ended(storyEnded())
+
+        composeRule.onNodeWithTag(chapterRowTag(13)).assertIsNotSelected().assertHasClickAction()
+        composeRule.onNodeWithText("Playing", substring = true, useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("now playing", substring = true).assertDoesNotExist()
+    }
 
     @Test
     fun `the end says how long the story was, what is next, and offers the rest of the book`() {

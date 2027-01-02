@@ -234,12 +234,21 @@ struct HomePageTests {
         ].joined(separator: ", "))
     }
 
-    private func upNext(_ part: BookPart?) -> HomeCard {
+    private func upNext(_ part: BookPart?, heard: BookPartInProgress? = nil) -> HomeCard {
         HomeCard(UpNextCard(
             orderId: "order", orderName: "Fenwick in Order", number: 2, total: 9, seriesId: "fenwick",
             bookId: "low-water", title: "Low Water and Other Stories", authorNames: "Odile Fenwick",
-            narratorNames: nil, narratedByAi: false, coverPath: nil, coverHash: nil, isDownloaded: false, part: part
+            narratorNames: nil, narratedByAi: false, coverPath: nil, coverHash: nil, isDownloaded: false, part: part,
+            inProgress: heard
         ))
+    }
+
+    @Test func aStoryThatComesNextAndWasLeftHalfwaySaysHowFarItWasHeard() {
+        let card = upNext(bell.part, heard: bell)
+        #expect(card.fraction == 0.45)
+        #expect(card.spoken
+            == "The Ferryman's Bell, from Low Water and Other Stories, Fenwick in Order, 45 percent listened")
+        #expect(upNext(bell.part).fraction == nil)
     }
 
     @Test func aStoryThatComesNextIsItselfAndNotItsBook() {

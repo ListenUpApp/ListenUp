@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
@@ -84,6 +84,7 @@ private val BackButtonClearance = 16.dp
  * @param progress The playback position, read in the leaves that show it.
  * @param onSeekToChapter Play from the chapter at this zero-based index.
  * @param listState The list's scroll state; hoisted for tests.
+ * @param isOver Whether what plays has come to its end: the current chapter is then where it stopped, and doesn't play.
  * @param part What plays of the book. The list holds a part's own chapters, and offers the rest of the book.
  */
 @Composable
@@ -96,6 +97,7 @@ internal fun NowPlayingChapterPanel(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     part: PlayingPartUiState = PlayingPartUiState.WholeBook,
+    isOver: Boolean = false,
 ) {
     val listed = rememberListedChapters(rows, part)
     val currentPlace = listed.placeOf(currentIndex)
@@ -162,7 +164,6 @@ internal fun NowPlayingChapterPanel(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                LeavingNote(listed)
             }
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 LazyColumn(
@@ -172,17 +173,25 @@ internal fun NowPlayingChapterPanel(
                     // The last rows scroll clear of Back to current chapter, which floats over the list's foot.
                     contentPadding = PaddingValues(bottom = backButtonHeight + BackButtonClearance),
                 ) {
-                    items(listed.rows, key = { it.index }, contentType = { "chapter" }) { row ->
-                        val isCurrent = row.index == currentIndex
-                        PlayerChapterItem(
-                            chapter = row,
-                            isOmnibus = isOmnibus,
-                            isCurrent = isCurrent,
-                            playingLeft = { left }.takeIf { isCurrent },
-                            chapterFraction = { progress().chapterFraction }.takeIf { isCurrent },
-                            onClick = { onSeekToChapter(row.index) },
-                            modifier = Modifier.testTag(chapterRowTag(row.index)),
-                        )
+                    itemsIndexed(
+                        items = listed.rows,
+                        key = { _, row -> row.index },
+                        contentType = { _, _ -> "chapter" },
+                    ) { place, row ->
+                        val isCurrent = row.index == currentIndex && !isOver
+                        Column {
+                            PartNote(listed, place)
+                            PlayerChapterItem(
+                                chapter = row,
+                                isOmnibus = isOmnibus,
+                                isCurrent = isCurrent,
+                                playingLeft = { left }.takeIf { isCurrent },
+                                chapterFraction = { progress().chapterFraction }.takeIf { isCurrent },
+                                onClick = { onSeekToChapter(row.index) },
+                                modifier = Modifier.testTag(chapterRowTag(row.index)),
+                                leaves = listed.leavesFrom(place),
+                            )
+                        }
                     }
                     toggleOf(listed)
                 }

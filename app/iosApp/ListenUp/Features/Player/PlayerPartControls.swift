@@ -62,24 +62,15 @@ struct PartChaptersToggle: View {
 
     var body: some View {
         if let title = list.toggleTitle {
-            VStack(alignment: .leading, spacing: 0) {
-                if let note = list.leavingNote {
-                    Text(note)
-                        .font(.footnote)
-                        .foregroundStyle(Color.luQuietInk)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, Spacing.xxs)
-                }
-                Button { showsAll.toggle() } label: {
-                    Text(title)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Color.luTintInk)
-                        .multilineTextAlignment(.leading)
-                        .frame(minHeight: TapTarget.minimum)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
+            Button { showsAll.toggle() } label: {
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.luTintInk)
+                    .multilineTextAlignment(.leading)
+                    .frame(minHeight: TapTarget.minimum)
+                    .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
         }
     }
 }

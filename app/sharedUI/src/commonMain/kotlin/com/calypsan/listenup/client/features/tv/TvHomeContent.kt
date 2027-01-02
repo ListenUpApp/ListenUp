@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.features.tv
 
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.PlaybackError
+import com.calypsan.listenup.client.domain.model.BookPartInProgress
 import com.calypsan.listenup.client.domain.model.ContinueListeningBook
 import com.calypsan.listenup.client.domain.model.ContinueListeningItem
 import com.calypsan.listenup.client.domain.model.NextInSeries
@@ -88,6 +89,7 @@ internal data class TvReelBook(
  *
  * @property part The part of the book that is meant, by its name, or null for the book itself.
  * @property entryId The part to start, by its entry in a reading order, when that is what comes next.
+ * @property inProgress How far that part was heard already, if it was begun.
  */
 internal data class TvBook(
     val id: String,
@@ -97,6 +99,7 @@ internal data class TvBook(
     val coverHash: String?,
     val part: String? = null,
     val entryId: String? = null,
+    val inProgress: BookPartInProgress? = null,
 ) {
     /** Tells it from everything else on the page: a story to start may stand beside its book. */
     val key: String get() = entryId ?: id
@@ -411,6 +414,7 @@ private fun RecentlyAddedUiBook.toTvBook() =
 
 private fun UpNextCard.toTvBook() =
     TvBook(
+        inProgress = inProgress,
         id = bookId,
         title = title,
         authors = authorNames,

@@ -82,23 +82,43 @@ struct PlayerPartChapterListTests {
         let list = player(playing).chapterList(showsAll: false)
         #expect(list.rows.map(\.index) == [2, 3, 4])
         #expect(list.toggleTitle == "Show All Chapters")
-        #expect(list.leavingNote == nil)
+        #expect(list.notes.isEmpty)
         #expect(list.summary.hasPrefix("3 chapters"))
     }
 
-    @Test func allChaptersSayThatTheyLeaveThePart() {
+    /// Said over the chapters before the part and those after it; its own have its name over them.
+    @Test func theChaptersOutsideThePartSayThatTheyLeaveIt() {
         let list = player(playing).chapterList(showsAll: true)
         #expect(list.rows.count == 8)
         #expect(list.toggleTitle == "Show Only This Part")
-        #expect(list.leavingNote == "This leaves The Ferryman. You can go back to it from the player.")
+        let leaving = PlayerChapterList.Note.leaving("This leaves The Ferryman. You can go back to it from the player.")
+        #expect(list.rows.map { list.notes[$0.id] }
+            == [leaving, nil, .part("The Ferryman"), nil, nil, leaving, nil, nil])
         let noWayBack = player(.playing(part, canComeBack: false)).chapterList(showsAll: true)
-        #expect(noWayBack.leavingNote == "This leaves The Ferryman.")
+        #expect(noWayBack.rows.first.flatMap { noWayBack.notes[$0.id] } == .leaving("This leaves The Ferryman."))
+    }
+
+    /// VoiceOver may land on any of them, far from the note over the first.
+    @Test func everyChapterOutsideThePartSaysThatItLeavesIt() {
+        let list = player(playing).chapterList(showsAll: true)
+        #expect(list.rows.map { list.leaves[$0.id] != nil } == [true, true, false, false, false, true, true, true])
+        #expect(PartLine.leaving(list.leaves[list.rows[6].id], plays: "Play from chapter 7: Salt, 1:00")
+            == "Play from chapter 7: Salt, 1:00. Leaves The Ferryman.")
+        #expect(PartLine.leaving(nil, plays: "Play from chapter 4: Ebb, 1:00") == "Play from chapter 4: Ebb, 1:00")
+        #expect(player(playing).chapterList(showsAll: false).leaves.isEmpty)
+        #expect(player(.ended(ended()), phase: PlayerPhaseFinished.shared).chapterList(showsAll: true).leaves.isEmpty)
+    }
+
+    @Test func onceThePartHasEndedNoChapterPlays() {
+        let rows = { (observer: PlayerObserver) in observer.chapterRows.filter(observer.isCurrent).map(\.index) }
+        #expect(rows(player(playing)) == [3])
+        #expect(rows(player(.ended(ended()), phase: PlayerPhaseFinished.shared)).isEmpty)
     }
 
     @Test func aBookPlayedAsItselfHasNothingToShowMoreOf() {
         for showsAll in [false, true] {
             let list = player(.wholeBook).chapterList(showsAll: showsAll)
-            #expect(list.rows.count == 8 && list.toggleTitle == nil && list.leavingNote == nil)
+            #expect(list.rows.count == 8 && list.toggleTitle == nil && list.notes.isEmpty)
         }
     }
 

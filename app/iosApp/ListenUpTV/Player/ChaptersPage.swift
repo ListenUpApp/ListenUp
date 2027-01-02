@@ -14,6 +14,8 @@ struct ChapterLineValue: Identifiable, Equatable {
     /// What stands over it because of the reading order that plays: its story's name, or that the rest is before or after.
     var note: String?
     var isInPart = false
+    /// The part that playing it leaves, for VoiceOver to say.
+    var leaves: String?
 
     var name: String { number.map { "\($0). \(title)" } ?? title }
 
@@ -60,6 +62,8 @@ struct ChapterList: View {
     /// What is left of the current one, while it plays.
     let left: String?
     let isPlaying: Bool
+    /// The book or its part has ended: the one they are in is where it stopped, and plays no more.
+    var isOver = false
     var onFocus: (ChapterLineValue?) -> Void = { _ in }
     let onChoose: (ChapterLineValue) -> Void
 
@@ -134,7 +138,8 @@ struct ChapterList: View {
                 if let part = line.ownPart {
                     PartWords(part: part, plays: !isCurrent || left == nil)
                 } else {
-                    Text(line.name).lineLimit(2).multilineTextAlignment(.leading)
+                    // Never cut: two long titles may differ in their last words alone.
+                    Text(line.name).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 40)
                 if let words = time(of: line, isCurrent: isCurrent) {
@@ -153,7 +158,7 @@ struct ChapterList: View {
             }
         }
         .accessibilityLabel(spokenName(of: line, isCurrent: isCurrent))
-        .accessibilityAddTraits(isCurrent ? .isSelected : [])
+        .accessibilityAddTraits(isCurrent && !isOver ? .isSelected : [])
         .accessibilityAddTraits(line.ownPart == nil ? [] : .isHeader)
         .id(line.id)
     }
@@ -165,8 +170,9 @@ struct ChapterList: View {
     }
 
     private func spokenName(of line: ChapterLineValue, isCurrent: Bool) -> String {
-        [line.ownPart?.spokenName ?? line.name, time(of: line, isCurrent: isCurrent)]
+        let plays = [line.ownPart?.spokenName ?? line.name, time(of: line, isCurrent: isCurrent)]
             .compactMap { $0 }.joined(separator: ", ")
+        return PartLine.leaving(line.leaves, plays: plays)
     }
 }
 
@@ -207,10 +213,11 @@ struct PlayingChaptersPage: View {
         } list: {
             ChapterList(
                 lines: lines, currentId: String(observer.chapterIndex),
-                left: String(localized: .bookTimeLeft(
+                // Nothing is left where the book or its part has ended.
+                left: observer.snapshot.isFinished ? nil : String(localized: .bookTimeLeft(
                     DurationFormatting.clock(ms: observer.progress.chapterRemainingMs)
                 )),
-                isPlaying: observer.isPlaying, onFocus: { inFocus = $0 }
+                isPlaying: observer.isPlaying, isOver: observer.snapshot.isFinished, onFocus: { inFocus = $0 }
             ) { line in
                 Int(line.id).map(player.goToChapter)
                 dismiss()
@@ -222,11 +229,13 @@ struct PlayingChaptersPage: View {
     private var lines: [ChapterLineValue] {
         let part = player.part.part
         let places = part?.chapters(in: observer.chapterRows)
+        let isPartOver = if case .playing = player.part { false } else { true }
         return observer.chapterRows.enumerated().map { place, row in
             ChapterLineValue(
                 id: row.id, number: row.number, title: row.title, durationMs: row.durationMs, startMs: row.startMs,
                 book: row.book, part: row.part, note: note(over: row, at: place, part: part, places: places),
-                isInPart: places?.contains(place) ?? false
+                isInPart: places?.contains(place) ?? false,
+                leaves: isPartOver || places?.contains(place) != false ? nil : part?.name
             )
         }
     }

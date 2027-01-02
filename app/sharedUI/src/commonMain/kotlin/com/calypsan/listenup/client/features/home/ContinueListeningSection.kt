@@ -143,6 +143,7 @@ private fun RowCardContent(
         is RowCard.UpNext -> {
             HomeUpNextCard(
                 card = card.card,
+                isWide = isWide,
                 selection = selection,
                 onOpenBook = onOpenBook,
                 cardWidth = cardWidth,

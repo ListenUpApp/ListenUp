@@ -93,7 +93,7 @@ struct ContinueCard: View {
 }
 
 /// The white progress line on a card's art. Decorative: the card's label carries the percent.
-private struct ArtProgressLine: View {
+struct ArtProgressLine: View {
     let progress: Double
 
     var body: some View {

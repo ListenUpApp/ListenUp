@@ -43,6 +43,7 @@ import com.calypsan.listenup.client.presentation.player.PlayerProgress
 import com.calypsan.listenup.client.presentation.player.PlayerUiState
 import com.calypsan.listenup.client.presentation.player.PlayingPartUiState
 import com.calypsan.listenup.client.presentation.player.PrimaryControl
+import com.calypsan.listenup.client.testing.assertNotClipped
 import com.calypsan.listenup.core.BookId
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
@@ -52,6 +53,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 private const val MINUTE = 60_000L
 private const val MOST_BUTTONS = 5
@@ -673,6 +675,27 @@ class TvPlayerScreenTest {
         press("OK")
         calls shouldContainExactly ["chapter 14"]
         overlay shouldBe PlayerOverlay.None
+    }
+
+    @Test
+    fun `once the story has ended, no chapter of it plays any more`() {
+        part = PlayingPartUiState.Ended(storyEnded())
+        show(endedCollection())
+        overlay = PlayerOverlay.ChapterPicker
+        composeRule.waitForIdle()
+        focused(hasContentDescription("Play from chapter 14: What the Bell Said", substring = true))
+        composeRule.onNodeWithContentDescription("now playing", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) // Native graphics: whether a title fits needs real glyph widths.
+    fun `a chapter's title is never cut, as it may differ from the next one in its last words alone`() {
+        val long = "The Long Way Round the Harbour and Back Again Before the Tide: the second crossing"
+        val playing = chapteredState()
+        show(playing.copy(chapters = playing.chapters.map { if (it.isCurrent) it.copy(title = long) else it }))
+        overlay = PlayerOverlay.ChapterPicker
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(long, useUnmergedTree = true).assertNotClipped()
     }
 
     @Test

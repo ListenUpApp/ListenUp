@@ -4,8 +4,10 @@ import app.cash.turbine.test
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.local.db.ReadingOrderPartEntity
 import com.calypsan.listenup.client.domain.model.BookPart
+import com.calypsan.listenup.client.domain.model.BookPartInProgress
 import com.calypsan.listenup.client.domain.model.ContinueListeningBook
 import com.calypsan.listenup.client.domain.model.LoadedBook
+import com.calypsan.listenup.client.domain.model.UpNextCard
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.ReadingOrderId
@@ -80,6 +82,20 @@ class UpNextPartsRoomTest :
             }
         }
 
+        test("a story left halfway says how far through it they are, and one not begun says nothing") {
+            withUpNextRig {
+                seedStories()
+                hear("warbreaker", fromMs = 0, toMs = 6 * MINUTE, entry = "a")
+                hear("warbreaker", fromMs = TEN_MINUTES, toMs = TEN_MINUTES + 10_000, entry = "b", at = LATER)
+                val story = BookPart("a", "Story a")
+                upNextCards().map { it.inProgress } shouldBe
+                    [BookPartInProgress(story, percent = 60, remainingMs = 4 * MINUTE)]
+
+                readingOrders.markPartFinished(ReadingOrderEntryId("a")).shouldBeInstanceOf<AppResult.Success<*>>()
+                upNextCards().map { it.part?.name to it.inProgress } shouldBe ["Story b" to null]
+            }
+        }
+
         test("a story on the shelf isn't up next too, also as an entry of another order or as its book") {
             withUpNextRig {
                 seedStories()
@@ -114,7 +130,9 @@ private suspend fun UpNextRoomRig.shelf(): List<String> =
         .data
         .map { it.part?.run { part.name } ?: it.bookId }
 
-private suspend fun UpNextRoomRig.upNext(): List<String> = upNextOver(freshReading())().first().map { it.part?.name ?: it.bookId }
+private suspend fun UpNextRoomRig.upNextCards(): List<UpNextCard> = upNextOver(freshReading())().first()
+
+private suspend fun UpNextRoomRig.upNext(): List<String> = upNextCards().map { it.part?.name ?: it.bookId }
 
 /** Ten minutes of `warbreaker`, in [order]. */
 private suspend fun UpNextRoomRig.part(
