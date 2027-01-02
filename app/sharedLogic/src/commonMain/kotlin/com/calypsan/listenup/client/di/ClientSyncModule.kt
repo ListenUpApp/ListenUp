@@ -70,6 +70,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.koin.core.module.Module
 import org.koin.core.qualifier.named
+import org.koin.dsl.bind
 import org.koin.dsl.module
 
 private const val APP_SCOPE = "appScope"
@@ -214,7 +215,7 @@ internal val clientSyncModule =
             )
         }
         // Asked by whatever is about to delete what the server doesn't have: signing out, and removing a profile.
-        factory<UnsentEdits> {
+        single {
             val koin = getKoin()
             OutboxUnsentEdits(
                 queue = get(),
@@ -223,7 +224,7 @@ internal val clientSyncModule =
                 authState = get<AuthSession>().authState,
                 saveWhatIsHeld = { saveWhatIsHeld(koin) },
             )
-        }
+        } bind UnsentEdits::class
         single { OfflineEditor(pendingQueue = get(), transactionRunner = get(), authSession = get()) }
 
         // The firehose rides the RPC socket: one WebSocket, one connection-truth.

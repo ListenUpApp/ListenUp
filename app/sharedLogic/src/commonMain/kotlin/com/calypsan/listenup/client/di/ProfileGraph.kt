@@ -6,9 +6,11 @@ import com.calypsan.listenup.client.data.repository.AuthRepositoryImpl
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
 import com.calypsan.listenup.client.data.remote.RpcCacheInvalidator
 import com.calypsan.listenup.client.data.sync.ConnectionState
+import com.calypsan.listenup.client.data.sync.OutboxUnsentEdits
 import com.calypsan.listenup.client.data.sync.PendingOperationQueue
 import com.calypsan.listenup.client.data.sync.SyncEngineState
 import com.calypsan.listenup.client.domain.repository.SyncRepository
+import com.calypsan.listenup.client.domain.repository.UnsentEdits
 import com.calypsan.listenup.client.download.DownloadService
 import com.calypsan.listenup.client.playback.ListeningEventRecorder
 import com.calypsan.listenup.client.playback.NativePlayerEngine
@@ -77,7 +79,8 @@ internal suspend fun settleSaves(koin: Koin) {
 
 /**
  * Saves where [engine] is in the book it plays, as the player's own tick does every few seconds: what was heard since the
- * last one would be lost. A tick never finishes a book, not even in its end credits.
+ * last one would be lost. A tick never finishes a book, not even in its end credits; stopping it there does, as pausing
+ * or closing it does, so a sign-out that goes through finishes it ([stopAndSendTheRest]).
  */
 private fun ProgressTracker.savePlaceIn(engine: PlayerEngine) {
     val playing = (sessionState.value as? SessionState.Active)?.bookId ?: return
@@ -88,7 +91,8 @@ private fun ProgressTracker.savePlaceIn(engine: PlayerEngine) {
 
 /**
  * Stops what plays and sends what was heard since the player last saved: signing out drops what the server doesn't have.
- * Once it has stopped, saving and sending take [SEND_TIMEOUT] at most. With nothing playing there is nothing new to send.
+ * Once it has stopped, saving and sending take [SEND_TIMEOUT] at most. With nothing playing there is nothing new to send, and a server that has just left
+ * [UnsentEdits.send] unanswered isn't asked again.
  */
 internal suspend fun stopAndSendTheRest(koin: Koin) {
     val engine = koin.getOrNull<PlayerEngine>() ?: return
@@ -97,7 +101,7 @@ internal suspend fun stopAndSendTheRest(koin: Koin) {
     withContext(koin.get<CoroutineScope>(named(PLAYER_SCOPE)).coroutineContext.minusKey(Job)) {
         if (engine is NativePlayerEngine) engine.stopAndWait() else engine.stop()
     }
-    if (playing == null) return
+    if (playing == null || koin.getOrNull<OutboxUnsentEdits>()?.ranOutOfTime == true) return
     sendUnsentEdits(koin) {
         // The player ends the listen itself, on a job nobody can wait for. Whichever comes second finds it ended.
         koin.get<ListeningEventRecorder>().onPause(playing.value, reachedMs)
