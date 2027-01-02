@@ -13,10 +13,15 @@ import com.calypsan.listenup.client.download.DownloadService
 import com.calypsan.listenup.client.playback.PlayerEngine
 import com.calypsan.listenup.client.playback.ProgressTracker
 import com.calypsan.listenup.client.playback.SessionState
+import com.calypsan.listenup.core.IODispatcher
+import com.calypsan.listenup.core.appCoroutineExceptionHandler
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.core.Koin
 import kotlin.time.Duration.Companion.seconds
@@ -32,26 +37,48 @@ private val REFRESH_TIMEOUT = 2.seconds
 /** How long the player's last saves may hold up a sign-out. */
 private val SAVES_TIMEOUT = 2.seconds
 
-/** How long the last jobs may take to end before the log says which they are. */
-private val SLOW_CLOSE = 1.seconds
+/** How long a closing profile waits for any one thing. Whoever comes next waits too, looking at nothing. */
+private val STEP_LIMIT = 3.seconds
 
 /**
- * Closes everything one profile's graph has open. The order is the point: nothing may still be able to write when the
+ * Closes everything one profile's graph has open. The order is the point: nothing should still be writing when the
  * database closes. The caller then stops Koin.
+ *
+ * What doesn't end in time is named in the log and left behind. The database closes all the same: it rolls back a
+ * transaction that is still open, and refuses whoever comes after.
  *
  * Nobody is signed out. The tokens, the library and any unsent edit stay in the profile's own storage for next time.
  */
 internal suspend fun closeProfileGraph(koin: Koin) {
-    saveWhatIsHeld(koin)
-    sendUnsentEdits(koin)
-    koin.get<SyncRepository>().disconnect()
+    waitFor("the player's last saves") { saveWhatIsHeld(koin) }
+    waitFor("the edits being sent") { sendUnsentEdits(koin) }
+    waitFor("sync to stop") { koin.get<SyncRepository>().disconnect() }
     val _ = withTimeoutOrNull(REFRESH_TIMEOUT) { (koin.get<AuthRepository>() as? AuthRepositoryImpl)?.awaitRefresh() }
-    koin.get<DownloadService>().haltAll()
-    koin.get<RpcCacheInvalidator>().invalidateAll()
+    waitFor("the downloads to stop") { koin.get<DownloadService>().haltAll() }
+    waitFor("the connections to close") { koin.get<RpcCacheInvalidator>().invalidateAll() }
     endJobs(koin.getAll<CoroutineScope>().mapNotNull { it.coroutineContext[Job] })
     // Again: a job may have opened a connection on its way out.
-    koin.get<RpcCacheInvalidator>().invalidateAll()
-    koin.get<ListenUpDatabase>().close()
+    waitFor("the last connections to close") { koin.get<RpcCacheInvalidator>().invalidateAll() }
+    // Room blocks its caller until it has stopped looking for changes, which may have to wait for somebody's transaction.
+    waitFor("the database to close") { withContext(IODispatcher) { koin.get<ListenUpDatabase>().close() } }
+}
+
+/**
+ * Runs one [step] of closing and waits for it, [STEP_LIMIT] at most. On a job of its own, as a step that can't be
+ * cancelled would otherwise hold up whoever waits for it.
+ */
+private suspend fun waitFor(
+    what: String,
+    step: suspend () -> Unit,
+) {
+    val context = currentCoroutineContext().minusKey(Job) + appCoroutineExceptionHandler
+    val running = CoroutineScope(context).async { step() }
+    try {
+        if (withTimeoutOrNull(STEP_LIMIT) { running.join() } != null) return running.await()
+        logger.warn { "Closing a profile stopped waiting for $what" }
+    } finally {
+        running.cancel()
+    }
 }
 
 /**
@@ -105,15 +132,11 @@ private suspend fun sendUnsentEdits(koin: Koin) {
     if (!isSent) logger.info { "A closing profile keeps some edits to send next time" }
 }
 
-/**
- * Cancels [jobs] and waits for all of them, however long that takes: a timeout here would close the database under a
- * job that is still writing. A slow one is named in the log.
- */
+/** Cancels [jobs] and waits for all of them, [STEP_LIMIT] at most: the log names those it gave up on. */
 private suspend fun endJobs(jobs: List<Job>) {
     jobs.forEach { it.cancel() }
-    if (withTimeoutOrNull(SLOW_CLOSE) { jobs.joinAll() } == null) {
-        val waitingFor = jobs.flatMap { it.children }.filterNot { it.isCompleted }
-        logger.warn { "Closing a profile is waiting for $waitingFor" }
-        jobs.joinAll()
+    if (withTimeoutOrNull(STEP_LIMIT) { jobs.joinAll() } == null) {
+        val stillRunning = jobs.flatMap { it.children }.filterNot { it.isCompleted }
+        logger.warn { "Closing a profile stopped waiting for $stillRunning" }
     }
 }
