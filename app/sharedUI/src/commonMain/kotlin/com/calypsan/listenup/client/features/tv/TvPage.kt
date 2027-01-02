@@ -96,7 +96,7 @@ internal fun TvPage(
     start: String,
     isCovered: Boolean,
     onBack: () -> Unit,
-    focusOn: (row: String, item: String) -> Unit = { row, _ -> places.requester(row).requestFocus() },
+    focusOn: suspend (row: String, item: String) -> Unit = { row, _ -> places.focusOn(row) },
     content: @Composable BoxScope.() -> Unit,
 ) {
     var hasMoved by rememberSaveable { mutableStateOf(false) }
@@ -183,7 +183,7 @@ internal fun <T> TvGridPage(
 }
 
 /** An item of the grid may have to be brought onto the screen first; everything else is there. */
-internal fun focusInGridOr(
+internal suspend fun focusInGridOr(
     places: TvPlaces,
     grid: TvGridState,
     row: String,
@@ -194,7 +194,7 @@ internal fun focusInGridOr(
     if (row == GRID) {
         grid.moveTo(keys.indexOf(key), keys = keys, columns = columns)
     } else {
-        places.requester(row).requestFocus()
+        places.focusOn(row)
     }
 }
 
