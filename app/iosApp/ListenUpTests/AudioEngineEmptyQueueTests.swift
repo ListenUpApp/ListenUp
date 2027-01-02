@@ -180,6 +180,29 @@ struct AudioEngineEmptyQueueTests {
         #expect(await Silence.ends(engine) == [.ended])
     }
 
+    /// What the coordinator does when the listener moves back into a book that has ended.
+    @Test("Paused at its end and moved back into, a book stays silent")
+    func staysSilentAfterTheEnd() async throws {
+        let files = try Silence.files(2)
+        defer { Silence.remove(files) }
+        let engine = AudioEngine()
+        try #require(await engine.load(segments: files, startPositionMs: 3_500))
+        await engine.play()
+        await awaitUntil(timeout: .seconds(10)) { await engine.emptyQueue == .bookEnded }
+        await awaitUntil(timeout: .seconds(10)) { await engine.hasRunOut }
+        try #require(await engine.hasRunOut)
+
+        await engine.pause()
+        await engine.seek(toMs: 500)
+        #expect(await engine.currentSegmentIndex == 0)
+        #expect(await engine.isPlayRequested == false)
+        #expect(await engine.player.rate == 0)
+        // Nor does the player start by itself once the file is ready.
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(await engine.player.rate == 0)
+        await engine.release()
+    }
+
     /// Every failure the engine reported, once it is released.
     private static func failures(_ engine: AudioEngine) async -> [AudioEngineEvent] {
         await events(engine).filter { if case .failed = $0 { true } else { false } }

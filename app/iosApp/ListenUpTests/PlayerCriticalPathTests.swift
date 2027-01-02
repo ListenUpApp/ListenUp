@@ -276,6 +276,8 @@ struct EngineFailureTests {
         await awaitObservation { harness.coordinator.enginePhase == .ended }
 
         await harness.coordinator.perform(.seekBook(30_000))
+        #expect(harness.coordinator.enginePhase == .paused)
+        #expect(await Array(harness.engine.commandLog.suffix(2)) == ["pause", "seek"])
         await harness.coordinator.perform(.play)
 
         #expect(harness.facts.playRequests.isEmpty)

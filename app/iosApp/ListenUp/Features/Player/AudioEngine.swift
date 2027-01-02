@@ -356,8 +356,8 @@ actor AudioEngine: PlaybackEngine {
         currentItemObservation = nil
         statusObservation = nil
         timeControlObservation = nil
-        await stopGainStage()
         isPlayRequested = false
+        await stopGainStage()
         emptyQueueWatch?.cancel()
         resumeReadyIfWaiting(false) // unblock a load still awaiting readiness — no leaked suspended task
         player.pause()
