@@ -34,6 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
 import com.calypsan.listenup.client.design.components.animatedClearance
 import com.calypsan.listenup.client.features.tv.TvPlayerHost
+import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.playback.SpeedStep
 import com.calypsan.listenup.client.presentation.player.ContributorPickerType
 import com.calypsan.listenup.client.presentation.player.PlayerOverlay
@@ -391,6 +392,7 @@ internal fun OverlayDispatch(
                     chapters = loaded.chapters,
                     playingLeft = { progress().chapterLeftToTheMinute },
                     part = loaded.partState(),
+                    isOver = loaded.phase == PlayerPhase.Finished,
                     onChapterSelected = { index ->
                         goToChapter(index)
                         viewModel.hideOverlay()

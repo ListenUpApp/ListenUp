@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
@@ -191,6 +192,16 @@ class PlayerPartTest {
     }
 
     // ── Its end ─────────────────────────────────────────────────────────────────
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-land")
+    fun `once the story has ended, no chapter of it plays any more`() {
+        ended(storyEnded())
+
+        composeRule.onNodeWithTag(chapterRowTag(13)).assertIsNotSelected().assertHasClickAction()
+        composeRule.onNodeWithText("Playing", substring = true, useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("now playing", substring = true).assertDoesNotExist()
+    }
 
     @Test
     fun `the end says how long the story was, what is next, and offers the rest of the book`() {

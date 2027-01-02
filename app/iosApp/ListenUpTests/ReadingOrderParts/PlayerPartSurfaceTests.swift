@@ -95,6 +95,12 @@ struct PlayerPartChapterListTests {
         #expect(noWayBack.leavingNote == "This leaves The Ferryman.")
     }
 
+    @Test func onceThePartHasEndedNoChapterPlays() {
+        let rows = { (observer: PlayerObserver) in observer.chapterRows.filter(observer.isCurrent).map(\.index) }
+        #expect(rows(player(playing)) == [3])
+        #expect(rows(player(.ended(ended()), phase: PlayerPhaseFinished.shared)).isEmpty)
+    }
+
     @Test func aBookPlayedAsItselfHasNothingToShowMoreOf() {
         for showsAll in [false, true] {
             let list = player(.wholeBook).chapterList(showsAll: showsAll)

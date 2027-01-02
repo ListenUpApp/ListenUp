@@ -29,6 +29,7 @@ import com.calypsan.listenup.client.features.nowplaying.chapterLeftToTheMinute
 import com.calypsan.listenup.client.features.nowplaying.placeOf
 import com.calypsan.listenup.client.features.nowplaying.shortDuration
 import com.calypsan.listenup.client.playback.PlaybackPresets
+import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.playback.PlayingPart
 import com.calypsan.listenup.client.playback.SleepTimerChoices
 import com.calypsan.listenup.client.playback.SleepTimerMode
@@ -241,7 +242,9 @@ private fun sleepLabel(minutes: Int): String =
         else -> stringResource(Res.string.player_spoken_hours, minutes / MINUTES_PER_HOUR)
     }
 
-/** Every chapter, open on the one being played. Choosing one plays it and closes. */
+/**
+ * Every chapter, open on the one being played, or where the book or its part has ended. Choosing one plays it and closes.
+ */
 @Composable
 internal fun ChaptersPanel(
     isOpen: Boolean,
@@ -269,7 +272,8 @@ internal fun ChaptersPanel(
         LongList(count = state.chapters.size, start = state.chapter.index) { index, modifier ->
             val chapter = state.chapters[index]
             val leaves = list?.takeUnless { it.holds(index) }?.run { this.part.name }
-            val left = if (chapter.isCurrent) progress().chapterLeftToTheMinute else null
+            val isPlaying = chapter.isCurrent && state.phase != PlayerPhase.Finished
+            val left = if (isPlaying) progress().chapterLeftToTheMinute else null
             val play = {
                 onChapter(index)
                 onClose()
@@ -294,7 +298,7 @@ internal fun ChaptersPanel(
                         title = chapter.title,
                         durationMs = chapter.durationMs,
                         left = left,
-                        isPlaying = chapter.isCurrent,
+                        isPlaying = isPlaying,
                         onClick = play,
                         modifier = rowModifier,
                         leaves = leaves,

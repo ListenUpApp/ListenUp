@@ -208,7 +208,8 @@ struct PlayingChaptersPage: View {
         } list: {
             ChapterList(
                 lines: lines, currentId: String(observer.chapterIndex),
-                left: String(localized: .bookTimeLeft(
+                // Nothing is left where the book or its part has ended.
+                left: observer.snapshot.isFinished ? nil : String(localized: .bookTimeLeft(
                     DurationFormatting.clock(ms: observer.progress.chapterRemainingMs)
                 )),
                 isPlaying: observer.isPlaying, onFocus: { inFocus = $0 }

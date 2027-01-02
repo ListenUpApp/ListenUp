@@ -34,6 +34,9 @@ extension PlayerObserver {
     /// shows there, and the last tick can be a second short of it.
     var partLeftMs: Int64? { snapshot.isFinished ? nil : part.part?.leftMs(at: displayBookPositionMs) }
 
+    /// Whether `row` plays, or is paused. Once the book or its part has ended, the chapter it stopped in no longer does.
+    func isCurrent(_ row: ChapterRowModel) -> Bool { row.index == chapterIndex && !snapshot.isFinished }
+
     func chapterList(showsAll: Bool) -> PlayerChapterList {
         PlayerChapterList(book: chapterRows, bookDurationMs: bookDurationMs, part: part, showsAll: showsAll)
     }

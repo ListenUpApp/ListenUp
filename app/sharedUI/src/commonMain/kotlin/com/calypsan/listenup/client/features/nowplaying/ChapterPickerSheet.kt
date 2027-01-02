@@ -49,6 +49,7 @@ internal fun chapterRowTag(index: Int): String = "player-chapter-$index"
  * @param playingLeft The current chapter's remainder, floored to the minute, read by the current row alone.
  * @param onChapterSelected The tapped chapter's zero-based index.
  * @param onDismiss The sheet was dismissed.
+ * @param isOver Whether what plays has come to its end: the current chapter is then where it stopped, and doesn't play.
  * @param part What plays of the book. The list holds a part's own chapters, and offers the rest of the book.
  */
 @Composable
@@ -58,6 +59,7 @@ fun ChapterPickerSheet(
     onChapterSelected: (Int) -> Unit,
     onDismiss: () -> Unit,
     part: PlayingPartUiState = PlayingPartUiState.WholeBook,
+    isOver: Boolean = false,
 ) {
     val listState = rememberLazyListState()
     val listed = rememberListedChapters(chapters, part)
@@ -93,11 +95,12 @@ fun ChapterPickerSheet(
                 ->
                 chapter.index
             }, contentType = { _, _ -> "chapter" }) { _, chapter ->
+                val isPlaying = chapter.isCurrent && !isOver
                 PlayerChapterItem(
                     chapter = chapter,
                     isOmnibus = isOmnibus,
-                    isCurrent = chapter.isCurrent,
-                    playingLeft = playingLeft.takeIf { chapter.isCurrent },
+                    isCurrent = isPlaying,
+                    playingLeft = playingLeft.takeIf { isPlaying },
                     onClick = { onChapterSelected(chapter.index) },
                     modifier = Modifier.testTag(chapterRowTag(chapter.index)),
                 )

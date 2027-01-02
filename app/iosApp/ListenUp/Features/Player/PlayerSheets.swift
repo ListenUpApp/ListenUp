@@ -334,7 +334,7 @@ struct ChapterListSheet: View {
                     ForEach(rows) { chapter in
                         PlayerChapterItem(
                             chapter: chapter,
-                            isCurrent: chapter.index == observer.chapterIndex,
+                            isCurrent: observer.isCurrent(chapter),
                             isPlaying: observer.isPlaying,
                             remainingMs: { observer.progress.chapterRemainingMs },
                             tint: .listenUpOrange,

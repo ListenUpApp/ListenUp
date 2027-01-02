@@ -678,6 +678,16 @@ class TvPlayerScreenTest {
     }
 
     @Test
+    fun `once the story has ended, no chapter of it plays any more`() {
+        part = PlayingPartUiState.Ended(storyEnded())
+        show(endedCollection())
+        overlay = PlayerOverlay.ChapterPicker
+        composeRule.waitForIdle()
+        focused(hasContentDescription("Play from chapter 14: What the Bell Said", substring = true))
+        composeRule.onNodeWithContentDescription("now playing", substring = true).assertDoesNotExist()
+    }
+
+    @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE) // Native graphics: whether a title fits needs real glyph widths.
     fun `a chapter's title is never cut, as it may differ from the next one in its last words alone`() {
         val long = "The Long Way Round the Harbour and Back Again Before the Tide: the second crossing"

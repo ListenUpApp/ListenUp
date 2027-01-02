@@ -84,6 +84,7 @@ private val BackButtonClearance = 16.dp
  * @param progress The playback position, read in the leaves that show it.
  * @param onSeekToChapter Play from the chapter at this zero-based index.
  * @param listState The list's scroll state; hoisted for tests.
+ * @param isOver Whether what plays has come to its end: the current chapter is then where it stopped, and doesn't play.
  * @param part What plays of the book. The list holds a part's own chapters, and offers the rest of the book.
  */
 @Composable
@@ -96,6 +97,7 @@ internal fun NowPlayingChapterPanel(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     part: PlayingPartUiState = PlayingPartUiState.WholeBook,
+    isOver: Boolean = false,
 ) {
     val listed = rememberListedChapters(rows, part)
     val currentPlace = listed.placeOf(currentIndex)
@@ -173,7 +175,7 @@ internal fun NowPlayingChapterPanel(
                     contentPadding = PaddingValues(bottom = backButtonHeight + BackButtonClearance),
                 ) {
                     items(listed.rows, key = { it.index }, contentType = { "chapter" }) { row ->
-                        val isCurrent = row.index == currentIndex
+                        val isCurrent = row.index == currentIndex && !isOver
                         PlayerChapterItem(
                             chapter = row,
                             isOmnibus = isOmnibus,

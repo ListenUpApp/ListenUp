@@ -88,7 +88,7 @@ struct NowPlayingChapterPanel: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 2) {
                         ForEach(rows) { chapter in
-                            let isCurrent = chapter.index == observer.chapterIndex
+                            let isCurrent = observer.isCurrent(chapter)
                             PlayerChapterItem(
                                 chapter: chapter,
                                 isCurrent: isCurrent,
