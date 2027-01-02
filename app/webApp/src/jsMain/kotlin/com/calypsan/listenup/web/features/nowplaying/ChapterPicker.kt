@@ -64,10 +64,10 @@ internal fun ChapterPicker(
         P(attrs = { classes("chap-sum") }) {
             Text(PlayerSheetWords.chaptersSummary(listed.rows, listed.lengthMs(bookDurationMs)))
         }
-        LeavingNote(listed)
         Div(attrs = { classes("chap-list") }) {
             listed.rows.forEach { chapter ->
                 key(chapter.startMs) {
+                    PartNote(listed, chapter)
                     UnderHeadings(chapter, inBook) {
                         ChapterRow(chapter, listed, isOver, chapterRemainingMs, current, onPick)
                     }

@@ -777,8 +777,10 @@ div.panel-pop {
 .np-scrubber > .np-part-left { grid-column:2; grid-row:2; text-align:center; }
 .np-page .np-part-note { font-size:var(--fs-ui); font-weight:600; color:var(--ink); text-align:center; }
 .np-all-ch { align-self:flex-start; }
-.np-leaves { margin:0; font-size:var(--fs-small); line-height:1.5; color:var(--ink-2); }
-.np-listwrap .np-leaves { padding-inline:var(--sp-12); }
+/* Over the chapters outside it, and its name over its own. */
+.np-leaves, .np-its-chapters { margin:0; padding:var(--sp-16) var(--sp-12) var(--sp-4); font-size:var(--fs-small); line-height:1.5; }
+.np-leaves { color:var(--ink-2); }
+.np-its-chapters { font-weight:700; color:var(--ink); overflow-wrap:anywhere; }
 .np-back-part { align-self:flex-start; max-width:100%; margin-top:var(--sp-8); }
 .np-part-end .btn, .np-back-part { height:auto; padding-block:var(--sp-8); white-space:normal; }
 .np-book-q {

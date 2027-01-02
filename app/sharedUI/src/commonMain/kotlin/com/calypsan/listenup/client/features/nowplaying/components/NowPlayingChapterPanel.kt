@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
@@ -164,7 +164,6 @@ internal fun NowPlayingChapterPanel(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                LeavingNote(listed)
             }
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 LazyColumn(
@@ -174,17 +173,24 @@ internal fun NowPlayingChapterPanel(
                     // The last rows scroll clear of Back to current chapter, which floats over the list's foot.
                     contentPadding = PaddingValues(bottom = backButtonHeight + BackButtonClearance),
                 ) {
-                    items(listed.rows, key = { it.index }, contentType = { "chapter" }) { row ->
+                    itemsIndexed(
+                        items = listed.rows,
+                        key = { _, row -> row.index },
+                        contentType = { _, _ -> "chapter" },
+                    ) { place, row ->
                         val isCurrent = row.index == currentIndex && !isOver
-                        PlayerChapterItem(
-                            chapter = row,
-                            isOmnibus = isOmnibus,
-                            isCurrent = isCurrent,
-                            playingLeft = { left }.takeIf { isCurrent },
-                            chapterFraction = { progress().chapterFraction }.takeIf { isCurrent },
-                            onClick = { onSeekToChapter(row.index) },
-                            modifier = Modifier.testTag(chapterRowTag(row.index)),
-                        )
+                        Column {
+                            PartNote(listed, place)
+                            PlayerChapterItem(
+                                chapter = row,
+                                isOmnibus = isOmnibus,
+                                isCurrent = isCurrent,
+                                playingLeft = { left }.takeIf { isCurrent },
+                                chapterFraction = { progress().chapterFraction }.takeIf { isCurrent },
+                                onClick = { onSeekToChapter(row.index) },
+                                modifier = Modifier.testTag(chapterRowTag(row.index)),
+                            )
+                        }
                     }
                     toggleOf(listed)
                 }

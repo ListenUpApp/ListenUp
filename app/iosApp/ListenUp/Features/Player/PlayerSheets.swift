@@ -322,18 +322,19 @@ struct ChapterListSheet: View {
                 }
                 .padding(.horizontal, Spacing.l)
                 .padding(.bottom, Spacing.xs)
-                chapterList(list.rows)
+                chapterList(list)
             }
         }
     }
 
-    private func chapterList(_ rows: [ChapterRowModel]) -> some View {
+    private func chapterList(_ list: PlayerChapterList) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
-                    ForEach(rows) { chapter in
+                    ForEach(list.rows) { chapter in
                         PlayerChapterItem(
                             chapter: chapter,
+                            note: list.notes[chapter.id],
                             isCurrent: observer.isCurrent(chapter),
                             isPlaying: observer.isPlaying,
                             remainingMs: { observer.progress.chapterRemainingMs },

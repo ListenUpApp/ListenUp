@@ -48,7 +48,7 @@ struct NowPlayingChapterPanel: View {
         let list = observer.chapterList(showsAll: showsAll)
         VStack(alignment: .leading, spacing: 0) {
             header(list)
-            chapterList(list.rows)
+            chapterList(list)
         }
         // Each part opens on its own chapters.
         .onChange(of: observer.part.part) { showsAll = false }
@@ -82,15 +82,16 @@ struct NowPlayingChapterPanel: View {
         .padding(.bottom, Spacing.xs)
     }
 
-    private func chapterList(_ rows: [ChapterRowModel]) -> some View {
+    private func chapterList(_ list: PlayerChapterList) -> some View {
         ScrollViewReader { proxy in
             VStack(spacing: Spacing.xs) {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 2) {
-                        ForEach(rows) { chapter in
+                        ForEach(list.rows) { chapter in
                             let isCurrent = observer.isCurrent(chapter)
                             PlayerChapterItem(
                                 chapter: chapter,
+                                note: list.notes[chapter.id],
                                 isCurrent: isCurrent,
                                 isPlaying: observer.isPlaying,
                                 // Closures, read in the current row's leaves: a progress tick never redraws the list.

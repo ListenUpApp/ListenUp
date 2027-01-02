@@ -34,7 +34,7 @@ extension PlayerObserver {
     /// shows there, and the last tick can be a second short of it.
     var partLeftMs: Int64? { snapshot.isFinished ? nil : part.part?.leftMs(at: displayBookPositionMs) }
 
-    /// Whether `row` plays, or is paused. Once the book or its part has ended, the chapter it stopped in no longer does.
+    /// Whether `row` plays, or is paused. Once the book or its part has ended, the chapter it stopped in does neither.
     func isCurrent(_ row: ChapterRowModel) -> Bool { row.index == chapterIndex && !snapshot.isFinished }
 
     func chapterList(showsAll: Bool) -> PlayerChapterList {
@@ -48,14 +48,21 @@ struct PlayerChapterList: Equatable {
     let summary: String
     /// What shows the rest of the book, or the part alone again. Nil where the two are the same.
     let toggleTitle: String?
-    /// Said where a chapter outside the part can be chosen: that leaves the part.
-    let leavingNote: String?
+    /// What stands over a chapter because of the part that plays, by the chapter's id, while all are listed.
+    let notes: [String: Note]
+
+    enum Note: Equatable {
+        /// Over the chapters before the part, and over those after it: choosing one leaves the part.
+        case leaving(String)
+        /// Over the part's own: its name, unless the book's own heading there says it.
+        case part(String)
+    }
 
     init(book rows: [ChapterRowModel], bookDurationMs: Int64, part state: PartState, showsAll: Bool) {
         guard let part = state.part, let places = part.chapters(in: rows), places.count < rows.count else {
             self.rows = rows
             summary = ChapterRowModel.summary(of: rows, durationMs: bookDurationMs)
-            (toggleTitle, leavingNote) = (nil, nil)
+            (toggleTitle, notes) = (nil, [:])
             return
         }
         self.rows = showsAll ? rows : Array(rows[places])
@@ -63,10 +70,25 @@ struct PlayerChapterList: Equatable {
         let title = showsAll
             ? String(localized: "part.show_its_chapters") : String(localized: "part.show_all_chapters")
         toggleTitle = title.titleStyled
-        leavingNote = if showsAll, case .playing(_, let canComeBack) = state {
-            String(localized: canComeBack ? .partLeaves(part.name) : .partLeavesForGood(part.name))
+        notes = if showsAll, case .playing(_, let canComeBack) = state {
+            Self.notes(
+                over: rows, part: part.name, at: places,
+                leaving: String(localized: canComeBack ? .partLeaves(part.name) : .partLeavesForGood(part.name))
+            )
         } else {
-            nil
+            [:]
         }
+    }
+
+    private static func notes(
+        over rows: [ChapterRowModel], part: String, at places: ClosedRange<Int>, leaving: String
+    ) -> [String: Note] {
+        var notes: [String: Note] = [:]
+        for place in [0, places.upperBound + 1] where rows.indices.contains(place) {
+            notes[rows[place].id] = .leaving(leaving)
+        }
+        let first = rows[places.lowerBound]
+        notes[first.id] = part == first.book || part == first.part?.title ? nil : .part(part)
+        return notes
     }
 }

@@ -5,6 +5,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
@@ -15,7 +17,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.design.theme.ListenUpTheme
 import com.calypsan.listenup.client.features.tv.LONG_STORY
 import com.calypsan.listenup.client.features.tv.collection
@@ -35,6 +39,7 @@ import com.calypsan.listenup.client.testing.assertNoMidWordBreaks
 import com.calypsan.listenup.client.testing.assertNotClipped
 import com.calypsan.listenup.client.testing.assertTouchTargetAtLeast
 import com.calypsan.listenup.core.BookId
+import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
@@ -135,6 +140,21 @@ class PlayerPartTest {
 
     // ── Its chapters ────────────────────────────────────────────────────────────
 
+    /** [note] is right over the book's first chapter and the one after the story, and the story's own have its name. */
+    private fun leavingStandsOverTheRestAlone(note: String) {
+        for ([index, words] in [0 to note, 8 to "The Ferryman's Bell", 14 to note]) {
+            composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(index)
+            val row = composeRule.onNodeWithTag(chapterRowTag(index)).getUnclippedBoundsInRoot().top
+            val list = hasAnyAncestor(hasScrollToIndexAction())
+            val over = composeRule.onAllNodes(hasText(words) and list)
+            val gaps = List(over.fetchSemanticsNodes().size) { row - over[it].getUnclippedBoundsInRoot().bottom }
+            withClue("'$words' over chapter $index") { gaps.count { it in 0.dp..24.dp } shouldBe 1 }
+        }
+        composeRule
+            .onAllNodes(hasText("This leaves", substring = true) and !hasAnyAncestor(hasScrollToIndexAction()))
+            .assertCountEquals(0)
+    }
+
     @Test
     fun `the chapter sheet holds the story's chapters until the rest are asked for`() {
         show {
@@ -158,7 +178,7 @@ class PlayerPartTest {
 
         composeRule.onNodeWithText("24 chapters · 12h 0m").assertExists()
         composeRule.onNodeWithText("Show all chapters").assertDoesNotExist()
-        composeRule.onNodeWithText("This leaves The Ferryman's Bell. You can go back to it from the player.").assertExists()
+        leavingStandsOverTheRestAlone("This leaves The Ferryman's Bell. You can go back to it from the player.")
         composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Show only this part"))
         composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Low Water"))
         composeRule.onNodeWithTag(chapterRowTag(0)).performClick()
@@ -177,7 +197,7 @@ class PlayerPartTest {
         composeRule.onNodeWithText("Show all chapters").assertHasClickAction().performClick()
 
         composeRule.onNodeWithText("24 chapters · 12h 0m").assertExists()
-        composeRule.onNodeWithText("This leaves The Ferryman's Bell.").assertExists()
+        leavingStandsOverTheRestAlone("This leaves The Ferryman's Bell.")
     }
 
     @Test

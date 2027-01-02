@@ -90,7 +90,6 @@ internal fun NowPlayingChapterList(
                 attrs = { classes("np-listsum") },
             ) { Text(PlayerSheetWords.chaptersSummary(listed.rows, listed.lengthMs(bookDurationMs))) }
         }
-        LeavingNote(listed)
         Div(attrs = {
             classes("np-list")
             // On the element itself: an effect beside it runs before its `ref`, so it never saw the scroller and a
@@ -107,6 +106,7 @@ internal fun NowPlayingChapterList(
                 listed.rows.forEach { row ->
                     key(row.index) {
                         Li {
+                            PartNote(listed, row)
                             UnderHeadings(row, inBook) {
                                 ChapterRow(
                                     row = row,
