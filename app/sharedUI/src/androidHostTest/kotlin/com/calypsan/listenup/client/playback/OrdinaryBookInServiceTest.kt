@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.playback
 
+import com.calypsan.listenup.client.domain.model.Chapter
 import io.kotest.matchers.shouldBe
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -102,6 +103,24 @@ class OrdinaryBookInServiceTest {
             player.ends()
             settle()
             happened() shouldBe "tales finished, tales finished"
+            headsetPlays()
+            happened() shouldBe "seek 0, tales restarted 0, tales started 0, play"
+        }
+
+    @Test
+    fun `of several chapters, heard to its end, and played again by a headset`() =
+        serviceSpec {
+            val half = TALES_LENGTH_MS / 2
+            chapters.value =
+                [
+                    Chapter(id = "ch-1", title = "One", duration = half, startTime = 0),
+                    Chapter(id = "ch-2", title = "Two", duration = half, startTime = half),
+                ]
+            appPlays(TALES)
+            heard(5_000)
+            player.ends()
+            settle()
+            val _ = happened()
             headsetPlays()
             happened() shouldBe "seek 0, tales restarted 0, tales started 0, play"
         }

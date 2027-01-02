@@ -212,6 +212,29 @@ class ChapterWindowPlayerSeekTest {
     }
 
     @Test
+    fun `a book that has ended starts over from its beginning, not from its last chapter`() {
+        val played = seekableFakeAt(timeline.totalDurationMs, playbackState = Player.STATE_ENDED)
+        wrapperOver(played).play()
+        assertEquals([0 to 0L], played.seekCalls)
+        assertEquals(true, played.playWhenReady)
+
+        val asked = seekableFakeAt(timeline.totalDurationMs, playbackState = Player.STATE_ENDED)
+        wrapperOver(asked).seekToDefaultPosition()
+        assertEquals([0 to 0L], asked.seekCalls)
+    }
+
+    @Test
+    fun `the default position of a book that has not ended is the start of its chapter, and play just goes on`() {
+        val asked = seekableFakeAt(bookPositionMs)
+        wrapperOver(asked).seekToDefaultPosition()
+        assertEquals([0 to chapterStartMs], asked.seekCalls)
+
+        val paused = seekableFakeAt(bookPositionMs)
+        wrapperOver(paused).play()
+        assertEquals(emptyList<Pair<Int, Long>>(), paused.seekCalls)
+    }
+
+    @Test
     fun `a skip from a headset stays inside the part`() {
         val part = part(startMs = chapterStartMs, endMs = nextChapterStartMs)
         val early = seekableFakeAt(chapterStartMs + 5_000L)
