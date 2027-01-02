@@ -91,6 +91,11 @@ internal class FakeDevice(
 
     fun lock(home: ProfileHome) = ProfilePinLock(ProfileSecureStorage(storage, home))
 
+    /** From now on the keystore won't delete the sign-in kept for [home]. */
+    fun cantErase(home: ProfileHome.Own) {
+        storage.undeletable = ["profile.${home.id.value}.${StoredKey.ACCESS_TOKEN.key}"]
+    }
+
     fun listed(home: ProfileHome) = registry.profiles().first { it.home == home }
 
     /** The sign-in screens sign [person] in to whatever is open. */
@@ -114,7 +119,8 @@ internal class FakeDevice(
     override fun account() = accounts.getValue(checkNotNull(current).name)
 
     override suspend fun close() {
-        steps += "close ${checkNotNull(current).name}"
+        val open = current ?: return
+        steps += "close ${open.name}"
         onClose()
         delay(5)
         current = null
@@ -155,7 +161,14 @@ internal class FakeAccount(
     var password = DEVICE_PASSWORD
     var refreshes = 0
 
-    override suspend fun person() = signedIn
+    /** Run first by [person] and [signOut], to hold them up or have them fail. */
+    var onPerson: suspend () -> Unit = {}
+    var onSignOut: suspend () -> Unit = {}
+
+    override suspend fun person(): ProfilePerson? {
+        onPerson()
+        return signedIn
+    }
 
     val photo = MutableStateFlow<LibraryPhoto>(LibraryPhoto.NotHere)
 
@@ -217,6 +230,7 @@ internal class FakeAccount(
     override suspend fun sendUnsent() = !unsent
 
     override suspend fun signOut() {
+        onSignOut()
         signedOut = true
     }
 }

@@ -1,5 +1,6 @@
 import com.calypsan.listenup.gradle.failBelowDiscoveredTestCount
 import com.calypsan.listenup.gradle.forwardKotestFilterProperties
+import com.calypsan.listenup.gradle.hostSqliteForAndroidTests
 import com.calypsan.listenup.gradle.registerVersionConstantTask
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 
@@ -363,6 +364,9 @@ tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
         nativeTestTmpDir.mkdirs()
     }
 }
+
+// Room asks Android whether the device is short of memory, so that has a test on Robolectric, with a real database.
+hostSqliteForAndroidTests(libs.androidx.sqlite.bundled.jvm)
 
 tasks.matching { it.name == "testAndroidHostTest" }.configureEach {
     if (this is Test) {

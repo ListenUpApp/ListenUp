@@ -1,21 +1,28 @@
 package com.calypsan.listenup.client.data.profile
 
 import com.calypsan.listenup.api.error.AuthError
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.collections.shouldNotContain
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.files.SystemFileSystem
+import kotlin.time.Duration.Companion.seconds
 
 class SharedDeviceTest :
     FunSpec({
@@ -42,6 +49,17 @@ class SharedDeviceTest :
                         .profiles()
                         .single()
                         .person shouldBe annaHerself
+                }
+            }
+
+            test("a library that can't say who was listening closes all the same") {
+                runTest {
+                    val app = FakeDevice(this).shared()
+                    app.accounts.getValue("anna").onPerson = { awaitCancellation() }
+
+                    withTimeoutOrNull(5.seconds) { app.device.showList() } shouldBe DeviceAnswer.Done
+
+                    app.steps shouldContainExactly ["leave", "close anna", "enter List"]
                 }
             }
 
@@ -102,6 +120,150 @@ class SharedDeviceTest :
             }
         }
 
+        context("something that fails halfway") {
+            [IllegalStateException("its database broke"), CancellationException("its database went away")].forEach { failure ->
+                test("closing a library ends at the list, and the next one opens: ${failure.message.orEmpty()}") {
+                    runTest {
+                        val app = FakeDevice(this).shared()
+                        app.accounts.getValue("anna").onPerson = { throw failure }
+
+                        app.device.showList() shouldBe DeviceAnswer.WontOpen
+                        app.device.stage.value shouldBe DeviceStage.List
+                        app.current shouldBe null
+                        app.device.open(bensHome, DEVICE_PIN) shouldBe DeviceAnswer.Done
+                        app.uncaught.shouldBeEmpty()
+                    }
+                }
+            }
+
+            test("a password that can't be tried leaves nobody's profile open behind the list") {
+                runTest {
+                    val app = FakeDevice(this).shared()
+                    app.device.showList()
+                    app.accounts.getValue("ben").onPerson = { error("its database is broken") }
+
+                    app.device.openWithPassword(bensHome, DEVICE_PASSWORD) shouldBe DeviceAnswer.WontOpen
+                    app.current shouldBe null
+                    app.device.open(annasHome, DEVICE_PIN) shouldBe DeviceAnswer.Done
+                }
+            }
+
+            test("signing out the only one, whom the list doesn't know, leads back to their library") {
+                runTest {
+                    val app = FakeDevice(this)
+                    app.accounts.getValue("anna").onSignOut = { error("the tokens stay") }
+
+                    app.device.signOut() shouldBe DeviceAnswer.WontOpen
+                    app.steps shouldContainExactly ["leave", "close anna", "open anna", "enter Library"]
+                }
+            }
+
+            test("someone whose adding can't be undone in order leaves nothing behind") {
+                runTest {
+                    val app = FakeDevice(this).shared()
+                    app.device.startAdding() shouldBe DeviceAnswer.Done
+                    val joining = app.registry.joining().shouldNotBeNull()
+                    app.signsIn(cat).onSignOut = { error("the tokens stay") }
+
+                    app.device.cancelSignIn() shouldBe DeviceAnswer.WontOpen
+                    app.device.stage.value shouldBe DeviceStage.List
+                    app.registry.joining() shouldBe null
+                    SystemFileSystem.exists(profileFolder(app.folder, joining)) shouldBe false
+                }
+            }
+
+            test("a sign-out that can't delete everything is no way around the PIN of whoever is left") {
+                runTest {
+                    val app = FakeDevice(this).shared()
+                    app.device.showList()
+                    app.device.open(bensHome, DEVICE_PIN) shouldBe DeviceAnswer.Done
+                    app.cantErase(bensHome)
+
+                    app.device.signOut() shouldBe DeviceAnswer.WontOpen
+
+                    app.registry.profiles().map { it.home } shouldContainExactly [annasHome]
+                    app.device.stage.value shouldBe DeviceStage.List
+                    app.device.openOnlyPerson(annasHome) shouldBe DeviceAnswer.NotNow
+                    val restarted = app.restarted()
+                    restarted.device.stage.value shouldBe DeviceStage.List
+                    restarted.device.openOnlyPerson(annasHome) shouldBe DeviceAnswer.NotNow
+                    restarted.device.open(annasHome, DEVICE_PIN) shouldBe DeviceAnswer.Done
+                }
+            }
+
+            test("whoever is left after it without a PIN gets in with their password") {
+                runTest {
+                    val app = FakeDevice(this).shared()
+                    app.device.showList()
+                    app.device.open(bensHome, DEVICE_PIN)
+                    app.lock(annasHome).forget()
+                    app.cantErase(bensHome)
+                    app.device.signOut() shouldBe DeviceAnswer.WontOpen
+
+                    app.device.openWithPassword(annasHome, DEVICE_PASSWORD) shouldBe DeviceAnswer.Done
+                    app.device.choosePin("2580") shouldBe DeviceAnswer.Done
+                    app.device.stage.value shouldBe DeviceStage.Library(annasHome)
+                }
+            }
+
+            test("an adding that can't be undone doesn't let anyone past the PIN of someone the list can't name") {
+                runTest {
+                    val app = FakeDevice(this)
+                    app.lock(annasHome).keep(newPinRecord(DEVICE_PIN))
+                    // Too busy to say who was listening.
+                    app.accounts.getValue("anna").onPerson = { awaitCancellation() }
+                    app.device.startAdding() shouldBe DeviceAnswer.Done
+                    app.listed(annasHome).person shouldBe null
+                    app.signsIn(cat).onSignOut = { error("the tokens stay") }
+
+                    app.device.cancelSignIn() shouldBe DeviceAnswer.WontOpen
+
+                    app.device.stage.value shouldBe DeviceStage.List
+                    app.current shouldBe null
+                    app.device.openOnlyPerson(annasHome) shouldBe DeviceAnswer.NotNow
+                    app.device.open(annasHome, DEVICE_PIN) shouldBe DeviceAnswer.Done
+                }
+            }
+
+            test("nor does a removal, and they get in with their PIN or, having lost it, their password") {
+                for (hasPin in [true, false]) {
+                    runTest {
+                        val app = FakeDevice(this, opensAtStart = null).shared()
+                        if (!hasPin) app.lock(annasHome).forget()
+                        app.listed(annasHome).person shouldBe null
+                        app.cantErase(bensHome)
+
+                        app.device.remove(bensHome) shouldBe DeviceAnswer.WontOpen
+
+                        app.registry.profiles().map { it.home } shouldContainExactly [annasHome]
+                        app.device.stage.value shouldBe DeviceStage.List
+                        app.current shouldBe null
+                        app.device.openOnlyPerson(annasHome) shouldBe DeviceAnswer.NotNow
+                        if (hasPin) {
+                            app.device.open(annasHome, DEVICE_PIN) shouldBe DeviceAnswer.Done
+                        } else {
+                            app.device.openWithPassword(annasHome, DEVICE_PASSWORD) shouldBe DeviceAnswer.Done
+                            app.device.choosePin("2580") shouldBe DeviceAnswer.Done
+                        }
+                        app.device.stage.value shouldBe DeviceStage.Library(annasHome)
+                    }
+                }
+            }
+
+            test("whoever asked may go, and it is done all the same") {
+                runTest {
+                    val app = FakeDevice(this).shared()
+                    val asked = launch { val _ = app.device.showList() }
+                    app.onClose = { asked.cancel() }
+
+                    asked.join()
+                    asked.isCancelled shouldBe true
+                    advanceUntilIdle()
+                    app.device.stage.value shouldBe DeviceStage.List
+                }
+            }
+        }
+
         context("a profile that fails") {
             test("won't open: the list shows, the others work, and trying again may succeed") {
                 runTest {
@@ -140,12 +302,34 @@ class SharedDeviceTest :
                     val app = FakeDevice(this).shared()
                     app.onClose = { error("it would not close") }
 
-                    val asked = launch { val _ = app.device.showList() }
-                    advanceUntilIdle()
+                    shouldThrow<IllegalStateException> { app.device.showList() }
 
                     app.uncaught.single().message shouldBe "it would not close"
-                    app.steps shouldContainExactly ["leave", "close anna"]
-                    asked.cancel()
+                    // Tried again before giving up.
+                    app.steps shouldContainExactly ["leave", "close anna", "close anna"]
+                }
+            }
+
+            test("a close that fails as a cancellation stops the app too") {
+                runTest {
+                    val app = FakeDevice(this).shared()
+                    app.onClose = { throw CancellationException("it would not close") }
+
+                    shouldThrow<IllegalStateException> { app.device.showList() }
+
+                    app.uncaught shouldHaveSize 1
+                }
+            }
+
+            test("screens that won't go: the app stops, and the library isn't closed under them") {
+                runTest {
+                    val app = FakeDevice(this).shared()
+                    app.onLeave = { throw CancellationException("they would not go") }
+
+                    shouldThrow<IllegalStateException> { app.device.showList() }
+
+                    app.uncaught shouldHaveSize 1
+                    app.steps shouldContainExactly ["leave"]
                 }
             }
 

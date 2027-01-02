@@ -6,9 +6,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.core.resultWithin
 import com.calypsan.listenup.core.SecureStorage
 import com.calypsan.listenup.core.SecureStorageUnavailableException
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -30,6 +32,9 @@ private const val OPENS_BEFORE_BROKEN = 2
 
 /** How long [SharedDevice.lookForNewPin] waits for the server. Whoever types a PIN meanwhile waits with it. */
 private val LOOK_TIMEOUT = 2.seconds
+
+/** How long a library that closes may take to say who was listening. Whoever comes next waits, looking at nothing. */
+private val LAST_LOOK_TIMEOUT = 2.seconds
 
 internal val ListedProfile.isBroken get() = failedOpens >= OPENS_BEFORE_BROKEN
 
@@ -102,8 +107,9 @@ internal sealed interface DeviceAnswer {
  * its account's password.** A collection hides a book from the next person only as long as that is true.
  *
  * [scope] belongs to the process: a change of profile closes the screen that asked for it, and must not end with it. A
- * profile that won't open leaves the profile list showing. One that won't *close* leaves nothing safe to show, so that
- * failure is left uncaught: the app stops, and its next start begins from the registry.
+ * profile that won't open leaves the profile list showing, and so does anything else that fails on the way: see [settle].
+ * One that won't *close*, or whose screens won't go, leaves nothing safe to show. That failure is left uncaught: the app
+ * stops, and its next start begins from the registry.
  *
  * With [alwaysAsks] the device shows the list to one person too, so it has to know them before their library closes.
  */
@@ -132,6 +138,9 @@ internal class SharedDevice(
      */
     private var lookingAt: ProfileHome? = null
 
+    /** Whether the screens have been told to go and haven't said that they did. */
+    private var isLeaving = false
+
     init {
         scope.launch {
             stage.collectLatest { if (it is DeviceStage.Library && remembersWhoLivesIn(it.home)) follow(it.home) }
@@ -157,7 +166,7 @@ internal class SharedDevice(
             .catch { logger.warn(it) { "Lost sight of who is listening" } }
             .collect { [person, photo] ->
                 // In turn with everything else, so that nothing is written back into a home being erased.
-                alone { if (stage.value == DeviceStage.Library(home)) describe(home, person, photo) }
+                alone(ifItFails = Unit) { if (stage.value == DeviceStage.Library(home)) describe(home, person, photo) }
             }
     }
 
@@ -184,22 +193,21 @@ internal class SharedDevice(
     fun server(): KnownServer? = registry.server()
 
     /** Drops someone who was being added when the app stopped. Call once at each start. */
-    suspend fun tidyUp() =
-        alone {
-            val joining = registry.joining()
-            if (joining != null && stage.value == DeviceStage.List) {
-                // Stopped just as they were let in, they are already listed and only have to enter their PIN.
-                if (listed(joining) == null) eraser.erase(joining)
-                registry.markNobodyOpen()
-            }
-        }
+    suspend fun tidyUp() = alone(ifItFails = Unit) { if (stage.value == DeviceStage.List) dropUnfinished() }
+
+    private suspend fun dropUnfinished() {
+        val joining = registry.joining() ?: return
+        // Stopped just as they were let in, they are already listed and only have to enter their PIN.
+        if (listed(joining) == null) eraser.erase(joining)
+        registry.markNobodyOpen()
+    }
 
     // region Coming and going
 
     /** Closes the open library and shows the profile list. */
     suspend fun showList(): DeviceAnswer =
-        alone {
-            val open = stage.value as? DeviceStage.Library ?: return@alone DeviceAnswer.NotNow
+        answer {
+            val open = stage.value as? DeviceStage.Library ?: return@answer DeviceAnswer.NotNow
             closeLibrary(open.home)
             showListAround(open.home)
             DeviceAnswer.Done
@@ -211,7 +219,7 @@ internal class SharedDevice(
      * [stopLooking] or whatever opens next.
      */
     suspend fun lookForNewPin(home: ProfileHome): Boolean =
-        alone {
+        alone(ifItFails = false) {
             if (!isOnTheList(home)) return@alone false
             val account = look(home) ?: return@alone false
             try {
@@ -226,7 +234,7 @@ internal class SharedDevice(
         }
 
     /** Closes what [lookForNewPin] left open. */
-    suspend fun stopLooking() = alone { closeLookedAt() }
+    suspend fun stopLooking() = alone(ifItFails = Unit) { closeLookedAt() }
 
     /** Whether only the account's password opens [home] now. False while secure storage can't tell. */
     suspend fun needsPassword(home: ProfileHome): Boolean =
@@ -245,8 +253,8 @@ internal class SharedDevice(
         home: ProfileHome,
         pin: String,
     ): DeviceAnswer =
-        alone {
-            if (!isOnTheList(home)) return@alone DeviceAnswer.NotNow
+        answer {
+            if (!isOnTheList(home)) return@answer DeviceAnswer.NotNow
             when (val answer = lockOf(home).tryPin(pin)) {
                 PinAnswer.Right -> openLibrary(home)
                 is PinAnswer.Wrong -> DeviceAnswer.WrongPin(answer.triesLeft)
@@ -264,7 +272,7 @@ internal class SharedDevice(
 
     /** Opens [home] if it [opensWithoutPin]. */
     suspend fun openOnlyPerson(home: ProfileHome): DeviceAnswer =
-        alone { if (isOnTheList(home) && opensWithoutPin(home)) openLibrary(home) else DeviceAnswer.NotNow }
+        answer { if (isOnTheList(home) && opensWithoutPin(home)) openLibrary(home) else DeviceAnswer.NotNow }
 
     /**
      * For a PIN that is forgotten, was tried too often or isn't there: signs [home]'s own person in with their account's
@@ -274,9 +282,9 @@ internal class SharedDevice(
         home: ProfileHome,
         password: String,
     ): DeviceAnswer =
-        alone {
-            if (!isOnTheList(home)) return@alone DeviceAnswer.NotNow
-            val account = tryOpen(home) ?: return@alone DeviceAnswer.WontOpen
+        answer {
+            if (!isOnTheList(home)) return@answer DeviceAnswer.NotNow
+            val account = tryOpen(home) ?: return@answer DeviceAnswer.WontOpen
             val answer = signInAgain(account, home, password)
             if (answer == DeviceAnswer.Done) stage.value = DeviceStage.SigningIn(home) else graphs.close()
             answer
@@ -284,9 +292,9 @@ internal class SharedDevice(
 
     /** Opens [home]'s graph for the screens that reset its account's password, and for nothing else. */
     suspend fun startReset(home: ProfileHome): DeviceAnswer =
-        alone {
-            if (!isOnTheList(home)) return@alone DeviceAnswer.NotNow
-            val account = tryOpen(home) ?: return@alone DeviceAnswer.WontOpen
+        answer {
+            if (!isOnTheList(home)) return@answer DeviceAnswer.NotNow
+            val account = tryOpen(home) ?: return@answer DeviceAnswer.WontOpen
             account.holdTypedPassword()
             show(DeviceStage.SigningIn(home))
             DeviceAnswer.Done
@@ -297,10 +305,10 @@ internal class SharedDevice(
      * one. Once done they [choosePin].
      */
     suspend fun finishReset(): DeviceAnswer =
-        alone {
-            val home = (stage.value as? DeviceStage.SigningIn)?.home ?: return@alone DeviceAnswer.NotNow
+        answer {
+            val home = (stage.value as? DeviceStage.SigningIn)?.home ?: return@answer DeviceAnswer.NotNow
             val account = graphs.account()
-            val password = account.typedPassword() ?: return@alone DeviceAnswer.PasswordNeeded
+            val password = account.typedPassword() ?: return@answer DeviceAnswer.PasswordNeeded
             signInAgain(account, home, password)
         }
 
@@ -332,17 +340,17 @@ internal class SharedDevice(
      * have a PIN first, since from this moment somebody else may be holding the device.
      */
     suspend fun startAdding(): DeviceAnswer =
-        alone {
+        answer {
             val from = stage.value
-            if (from !is DeviceStage.Library && from != DeviceStage.List) return@alone DeviceAnswer.NotNow
-            whatPinsAreMissing(from)?.let { return@alone it }
+            if (from !is DeviceStage.Library && from != DeviceStage.List) return@answer DeviceAnswer.NotNow
+            whatPinsAreMissing(from)?.let { return@answer it }
             val home = ProfileHome.Own(ProfileId(Uuid.random().toString()))
             registry.markJoining(home)
             if (from is DeviceStage.Library) closeLibrary(from.home) else stage.value = DeviceStage.Moving
             val account = tryOpen(home)
             if (account == null) {
                 dropJoining(home)
-                return@alone DeviceAnswer.WontOpen
+                return@answer DeviceAnswer.WontOpen
             }
             serverFor(account)?.let { account.startOn(it) }
             account.holdTypedPassword()
@@ -355,20 +363,20 @@ internal class SharedDevice(
      * [choosePin] or already have a profile here.
      */
     suspend fun finishSignIn(): DeviceAnswer =
-        alone {
-            val home = (stage.value as? DeviceStage.SigningIn)?.home ?: return@alone DeviceAnswer.NotNow
+        answer {
+            val home = (stage.value as? DeviceStage.SigningIn)?.home ?: return@answer DeviceAnswer.NotNow
             val joining = registry.joining()
             // Signed in with their password for want of a PIN: they need a new one.
-            if (joining == null || joining != home) return@alone DeviceAnswer.PinNeeded(home)
+            if (joining == null || joining != home) return@answer DeviceAnswer.PinNeeded(home)
             val account = graphs.account()
-            val person = account.person() ?: return@alone DeviceAnswer.NotNow
+            val person = account.person() ?: return@answer DeviceAnswer.NotNow
             val already = registry.profiles().firstOrNull { it.person?.userId == person.userId }
             if (already != null && !already.isBroken) {
                 dropJoining(joining)
-                return@alone DeviceAnswer.AlreadyHere(already.home)
+                return@answer DeviceAnswer.AlreadyHere(already.home)
             }
             val refreshed = account.refreshPin()
-            if (refreshed is AppResult.Failure) return@alone DeviceAnswer.Failed(refreshed.error)
+            if (refreshed is AppResult.Failure) return@answer DeviceAnswer.Failed(refreshed.error)
             when (hasPin(home)) {
                 true -> letIn(home, person)
                 false -> DeviceAnswer.PinNeeded(home)
@@ -386,28 +394,28 @@ internal class SharedDevice(
      * [DeviceAnswer.PasswordNeeded] when that isn't known any more.
      */
     suspend fun choosePin(pin: String): DeviceAnswer =
-        alone {
-            val home = (stage.value as? DeviceStage.SigningIn)?.home ?: return@alone DeviceAnswer.NotNow
+        answer {
+            val home = (stage.value as? DeviceStage.SigningIn)?.home ?: return@answer DeviceAnswer.NotNow
             val account = graphs.account()
-            val person = account.person() ?: return@alone DeviceAnswer.NotNow
-            val password = provenPassword ?: account.typedPassword() ?: return@alone DeviceAnswer.PasswordNeeded
+            val person = account.person() ?: return@answer DeviceAnswer.NotNow
+            val password = provenPassword ?: account.typedPassword() ?: return@answer DeviceAnswer.PasswordNeeded
             val set = account.setPin(pin, password)
-            if (set is AppResult.Failure) return@alone DeviceAnswer.Failed(set.error)
+            if (set is AppResult.Failure) return@answer DeviceAnswer.Failed(set.error)
             // Without it here the account has the PIN but this device couldn't store it.
             if (hasPin(home) == true) letIn(home, person) else DeviceAnswer.CantTell
         }
 
     /** Gives up signing in and shows the profile list. Someone being added leaves nothing behind. */
     suspend fun cancelSignIn(): DeviceAnswer =
-        alone {
-            val home = (stage.value as? DeviceStage.SigningIn)?.home ?: return@alone DeviceAnswer.NotNow
+        answer {
+            val home = (stage.value as? DeviceStage.SigningIn)?.home ?: return@answer DeviceAnswer.NotNow
             val joining = registry.joining()
             if (joining != null && joining == home) {
                 dropJoining(joining)
             } else {
                 stage.value = DeviceStage.Moving
                 provenPassword = null
-                ui.leave()
+                leaveScreens()
                 graphs.close()
                 showTheList()
             }
@@ -423,12 +431,12 @@ internal class SharedDevice(
      * reached the server is sent first. If that fails the library stays open as it is, unless [evenIfUnsent].
      */
     suspend fun signOut(evenIfUnsent: Boolean = false): DeviceAnswer =
-        alone {
-            val open = stage.value as? DeviceStage.Library ?: return@alone DeviceAnswer.NotNow
+        answer {
+            val open = stage.value as? DeviceStage.Library ?: return@answer DeviceAnswer.NotNow
             val account = graphs.account()
-            if (!evenIfUnsent && !account.sendUnsent()) return@alone DeviceAnswer.UnsentChanges
+            if (!evenIfUnsent && !account.sendUnsent()) return@answer DeviceAnswer.UnsentChanges
             stage.value = DeviceStage.Moving
-            ui.leave()
+            leaveScreens()
             account.server()?.let(registry::rememberServer)
             account.signOut()
             graphs.close()
@@ -444,19 +452,19 @@ internal class SharedDevice(
         home: ProfileHome,
         evenIfUnsent: Boolean = false,
     ): DeviceAnswer =
-        alone {
-            if (!isOnTheList(home)) return@alone DeviceAnswer.NotNow
+        answer {
+            if (!isOnTheList(home)) return@answer DeviceAnswer.NotNow
             val account = tryOpen(home)
             if (account != null) {
                 if (!account.sendUnsent() && !evenIfUnsent) {
                     graphs.close()
-                    return@alone DeviceAnswer.UnsentChanges
+                    return@answer DeviceAnswer.UnsentChanges
                 }
                 account.signOut()
                 graphs.close()
             } else if (!evenIfUnsent) {
                 // It can't be asked what it still holds.
-                return@alone DeviceAnswer.UnsentChanges
+                return@answer DeviceAnswer.UnsentChanges
             }
             forget(home)
             DeviceAnswer.Done
@@ -466,9 +474,12 @@ internal class SharedDevice(
 
     private suspend fun closeLibrary(home: ProfileHome) {
         stage.value = DeviceStage.Moving
-        ui.leave()
+        leaveScreens()
         val account = graphs.account()
-        account.person()?.let { describe(home, it, account.observePhoto().first()) }
+        // The list has followed both while the library was open. A database too busy to say costs it the last change.
+        resultWithin(LAST_LOOK_TIMEOUT) {
+            account.person()?.let { it to account.observePhoto().first() }
+        }?.let { [person, photo] -> describe(home, person, photo) }
         account.server()?.let(registry::rememberServer)
         graphs.close()
     }
@@ -502,7 +513,7 @@ internal class SharedDevice(
     ): DeviceAnswer {
         stage.value = DeviceStage.Moving
         provenPassword = null
-        ui.leave()
+        leaveScreens()
         if (home is ProfileHome.Own && home == registry.joining()) {
             val broken = registry.profiles().firstOrNull { it.person?.userId == person.userId }
             if (broken == null) {
@@ -524,7 +535,7 @@ internal class SharedDevice(
         val from = stage.value
         stage.value = DeviceStage.Moving
         if (from is DeviceStage.SigningIn) {
-            ui.leave()
+            leaveScreens()
             val account = graphs.account()
             if (account.person() != null) account.signOut()
             graphs.close()
@@ -630,10 +641,83 @@ internal class SharedDevice(
 
     private fun lockOf(home: ProfileHome) = ProfilePinLock(ProfileSecureStorage(storage, home))
 
-    /** Runs [work] to its end, after anything already running, whatever becomes of the caller. */
-    private suspend fun <T> alone(work: suspend () -> T): T {
+    /** [alone], where a failure is answered with [DeviceAnswer.WontOpen]. */
+    private suspend fun answer(work: suspend () -> DeviceAnswer): DeviceAnswer = alone(DeviceAnswer.WontOpen, work)
+
+    /**
+     * Runs [work] to its end, after anything already running, whatever becomes of the caller. When it fails the device
+     * still ends up showing something, and the caller gets [ifItFails]. Only what stops the app is thrown at them too.
+     */
+    private suspend fun <T> alone(
+        ifItFails: T,
+        work: suspend () -> T,
+    ): T {
         val done = CompletableDeferred<T>()
-        scope.launch { done.complete(oneAtATime.withLock { work() }) }
+        val _ =
+            scope
+                .launch { done.complete(oneAtATime.withLock { orSettle(ifItFails, work) }) }
+                .invokeOnCompletion { cause -> if (cause != null) done.completeExceptionally(cause) }
         return done.await()
+    }
+
+    @Suppress("SuspendFunSwallowedCancellation") // ensureActive passes on this scope's own; see below
+    private suspend fun <T> orSettle(
+        ifItFails: T,
+        work: suspend () -> T,
+    ): T =
+        try {
+            work()
+        } catch (e: Exception) {
+            // A closing graph cancels what is asked of it, which is a failure here; only this scope's own ending is not.
+            currentCoroutineContext().ensureActive()
+            // Something may still read the graph, so it can't be closed. Never thrown as a cancellation, which stops no app.
+            if (isLeaving) throw IllegalStateException("The screens of a profile would not go", e)
+            logger.error(e) { "Something failed while the device was ${stage.value}" }
+            try {
+                settle()
+            } catch (e: CancellationException) {
+                currentCoroutineContext().ensureActive()
+                throw IllegalStateException("A profile would not close", e)
+            }
+            ifItFails
+        }
+
+    /**
+     * After a failure: a graph that is still on screen stays open, and any other closes. A device that was on its way
+     * shows the list, or opens the library of someone alone whom the list can't name, if it [opensWithoutPin].
+     */
+    private suspend fun settle() {
+        val failedAt = stage.value
+        if (failedAt is DeviceStage.Library || failedAt is DeviceStage.SigningIn) return
+        lookingAt = null
+        graphs.close()
+        if (failedAt == DeviceStage.List) return
+        provenPassword = null
+        noteNobodyOpen()
+        val alone = registry.profiles().singleOrNull()
+        if (alone != null && alone.person == null && opensWithoutPin(alone.home)) {
+            val _ = openLibrary(alone.home)
+        } else {
+            show(DeviceStage.List)
+        }
+    }
+
+    /** The list shows even if this can't be written down. The next start tidies up then. */
+    @Suppress("SuspendFunSwallowedCancellation") // ensureActive passes on this scope's own
+    private suspend fun noteNobodyOpen() =
+        try {
+            dropUnfinished()
+            // Someone alone may have no PIN: see showListAround.
+            if (registry.atStart() == null) registry.markNobodyOpen() else Unit
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            logger.warn(e) { "Couldn't note that nobody's library is open" }
+        }
+
+    /** Has the screens let go of the open graph. */
+    private suspend fun leaveScreens() {
+        isLeaving = true
+        ui.leave()
+        isLeaving = false
     }
 }

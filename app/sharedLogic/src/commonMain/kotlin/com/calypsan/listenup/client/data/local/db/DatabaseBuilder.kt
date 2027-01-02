@@ -53,7 +53,7 @@ internal fun RoomDatabase.Builder<ListenUpDatabase>.buildConfigured(
     queryContext: CoroutineContext = IODispatcher,
 ): ListenUpDatabase =
     setDriver(driver.guardedWhileClosing())
-        .setQueryCoroutineContext(queryContext)
+        .setQueryCoroutineContext(queryContext + callerContext)
         // The three `*_fts` virtual tables are not Room entities (Room 3.0.0's @Fts5 is broken on
         // Kotlin/Native — see FtsTableCallback), so they are created here. This is the ONLY
         // registration site; missing it on one platform is the bug that motivated this seam.

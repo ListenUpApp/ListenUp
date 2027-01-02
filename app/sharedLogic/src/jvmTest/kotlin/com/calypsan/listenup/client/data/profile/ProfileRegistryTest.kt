@@ -115,8 +115,8 @@ class ProfileRegistryTest :
         test("one person left behind the list stays there until they have been let in") {
             val registry = ProfileRegistry(folder())
             registry.add(ben)
+            registry.markOpen(ben)
             registry.remove(ProfileHome.Original)
-            registry.markNobodyOpen()
             registry.atStart() shouldBe null
 
             registry.markOpen(ben)
@@ -139,6 +139,14 @@ class ProfileRegistryTest :
             val dir = folder()
             SystemFileSystem.createDirectories(profileFolder(dir, ben))
             dir.holds("{not json")
+
+            ProfileRegistry(dir).profiles().map { it.home } shouldContainExactly [ProfileHome.Original, ben]
+            ProfileRegistry(dir).atStart() shouldBe null
+        }
+
+        test("a list that is gone altogether doesn't open the first library past the others") {
+            val dir = folder()
+            SystemFileSystem.createDirectories(profileFolder(dir, ben))
 
             ProfileRegistry(dir).profiles().map { it.home } shouldContainExactly [ProfileHome.Original, ben]
             ProfileRegistry(dir).atStart() shouldBe null
