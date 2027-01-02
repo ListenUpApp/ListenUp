@@ -21,15 +21,19 @@ import com.calypsan.listenup.client.data.sync.withoutParts
 import com.calypsan.listenup.client.device.DeviceInfoProvider
 import com.calypsan.listenup.client.device.displayName
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
+import com.calypsan.listenup.client.domain.model.isAnotherListenerThan
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+
+private val logger = KotlinLogging.logger {}
 
 /**
  * Implementation of PlaybackPositionRepository using Room.
@@ -136,6 +140,7 @@ internal class PlaybackPositionRepositoryImpl(
         update: PlaybackUpdate,
     ): AppResult<Unit> =
         suspendRunCatching {
+            val askedBy = authSession.authState.value
             withContext(saveDispatcher) {
                 val writes = writesOf(bookId)
                 writes.turn.withLock {
@@ -149,6 +154,12 @@ internal class PlaybackPositionRepositoryImpl(
                     var finished: PartFinish? = null
                     val sent =
                         transactionRunner.atomically {
+                            // Inside the transaction: a sign-out empties the library in one of its own, so this save is
+                            // either wiped by it or finds its listener gone. Nothing of it may reach the next one.
+                            if (authSession.authState.value.isAnotherListenerThan(askedBy)) {
+                                logger.info { "Dropped a save for ${bookId.value}: its listener has signed out" }
+                                return@atomically null
+                            }
                             val before = dao.get(bookId)
                             writes.noteStored(before?.lastPlayedAt)
                             val isWritten = handle(bookId = bookId, update = update, now = now, writes = writes)

@@ -32,6 +32,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration
 
 private val logger = KotlinLogging.logger {}
 
@@ -183,6 +185,21 @@ internal class PlaceGuard(
     /** Waits until everything asked for so far has landed. [scope] ends with the profile and drops what still waits. */
     suspend fun awaitWaiting() = waiting.value.joinAll()
 
+    /** How often [settle] has given up on saves. */
+    private val givenUp = atomic(0)
+
+    /**
+     * [awaitWaiting] for a listener who is leaving, and only for so long: what has not had its turn within [limit] is
+     * dropped. A save that is being written by then goes on, and the repository drops it once it isn't theirs any more.
+     */
+    suspend fun settle(limit: Duration) {
+        val asked = waiting.value
+        if (withTimeoutOrNull(limit) { asked.joinAll() } != null) return
+        logger.warn { "Dropping ${asked.count { !it.isCompleted }} saves that didn't land within $limit" }
+        givenUp.update { it + 1 }
+        asked.forEach { it.cancel() }
+    }
+
     private fun keepTrackOf(job: Job) {
         waiting.update { it + job }
         val _ = job.invokeOnCompletion { _ -> waiting.update { it - job } }
@@ -199,8 +216,12 @@ internal class PlaceGuard(
         update: PlaybackUpdate,
     ): AppResult<Unit> {
         val askedAfter = currentCoroutineContext()[AskedAfter]?.putBacks ?: putBacksOf(bookId)
+        val givenUpBefore = givenUp.value
         return inTurn {
-            if (bookId in setAside.value || askedAfter < putBacksOf(bookId)) {
+            if (givenUp.value != givenUpBefore) {
+                logger.info { "Dropped a save for ${bookId.value}: whose it is has left" }
+                AppResult.Success(Unit)
+            } else if (bookId in setAside.value || askedAfter < putBacksOf(bookId)) {
                 logger.info { "Dropped a save for ${bookId.value}: the listen it belongs to was undone" }
                 AppResult.Success(Unit)
             } else {

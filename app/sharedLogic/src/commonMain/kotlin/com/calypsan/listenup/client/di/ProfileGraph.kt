@@ -29,6 +29,9 @@ private val SEND_TIMEOUT = 2.seconds
 /** How long a token refresh under way may take to land. Whoever comes next waits for it. */
 private val REFRESH_TIMEOUT = 2.seconds
 
+/** How long the player's last saves may hold up a sign-out. */
+private val SAVES_TIMEOUT = 2.seconds
+
 /** How long the last jobs may take to end before the log says which they are. */
 private val SLOW_CLOSE = 1.seconds
 
@@ -61,6 +64,11 @@ internal suspend fun saveWhatIsHeld(koin: Koin) {
     tracker.heldFinish.saveNow()
     if (engine != null) tracker.savePlaceIn(engine)
     tracker.places.awaitWaiting()
+}
+
+/** Ends the player's saves before the library they are for is emptied, or gives them up. */
+internal suspend fun settleSaves(koin: Koin) {
+    koin.getOrNull<ProgressTracker>()?.run { places.settle(SAVES_TIMEOUT) }
 }
 
 /**
