@@ -247,6 +247,26 @@ class TvLibraryScreenTest {
         assertOn("Book 7.")
     }
 
+    @Test
+    fun `when most books go, the focus is on the last that is left`() {
+        show()
+        press("Down", "Down", "Down", "Down", "Down")
+        assertOn("Book 25.")
+        content = books(7)
+        composeRule.waitForIdle()
+        composeRule.assertFocusInView(hasContentDescription("Book 6.", substring = true))
+    }
+
+    @Test
+    fun `books that all change at once leave the focus on one of them`() {
+        show()
+        press("Down", "Down", "Down", "Down", "Down")
+        val others = (0 until 60).map { TvCell(tvBook("other$it"), under = null) }
+        content = books(60).copy(things = TvThings.Books(others))
+        composeRule.waitForIdle()
+        composeRule.assertFocusInView(hasContentDescription("Book other25.", substring = true))
+    }
+
     private fun person(id: String) = Contributor(id = ContributorId(id), name = "Person $id.")
 
     private companion object {

@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -481,9 +482,11 @@ private fun SeriesRow(
 ) {
     val keys = others.map { it.book.id }
     val place = places.itemOf(SERIES, keys)
+    SideEffect { if (place != null) places.stoodAt(SERIES, keys.indexOf(place)) }
     val margin = with(LocalDensity.current) { TvEdge.toPx() }
     CompositionLocalProvider(LocalBringIntoViewSpec provides remember(margin) { ClearOfEdges(margin) }) {
         LazyRow(
+            state = rememberTvRowState(keys, place),
             contentPadding = PaddingValues(horizontal = TvEdge),
             horizontalArrangement = Arrangement.spacedBy(TvGap),
             modifier = Modifier.fillMaxWidth().requiredHeight(cellHeight(SeriesCover)).tvRow(places, SERIES),

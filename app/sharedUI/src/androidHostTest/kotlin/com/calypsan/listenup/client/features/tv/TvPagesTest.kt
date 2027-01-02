@@ -398,6 +398,27 @@ class TvPagesTest {
         assertOnText("Play")
     }
 
+    @Test
+    fun `a book far along the series that goes leaves the focus on what stands there now`() {
+        showBook(book(others = 12))
+        press("Down", "Down", "Right", "Right", "Right", "Right", "Right", "Right", "Right", "Right")
+        assertOn("Book 10.")
+        val series = checkNotNull(content.series)
+        content = content.copy(series = series.copy(others = series.others.filter { it.book.id != "10" }))
+        composeRule.waitForIdle()
+        composeRule.assertFocusInView(hasContentDescription("Book 11.", substring = true))
+    }
+
+    @Test
+    fun `a series put in another order keeps the focus on the same book`() {
+        showBook(book(others = 12))
+        press("Down", "Down", "Right", "Right", "Right", "Right", "Right", "Right", "Right", "Right")
+        val series = checkNotNull(content.series)
+        content = content.copy(series = series.copy(others = series.others.reversed()))
+        composeRule.waitForIdle()
+        composeRule.assertFocusInView(hasContentDescription("Book 10.", substring = true))
+    }
+
     private fun showGrid(
         count: Int,
         start: String? = null,
