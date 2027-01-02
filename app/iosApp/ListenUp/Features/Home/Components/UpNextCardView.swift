@@ -1,9 +1,10 @@
 import SwiftUI
 
 /// The next book in a reading order you follow, in Home's Continue Listening row: "Up Next · 8 of 12", the book and the
-/// order's name. The next part of a book has its own name and says which book it is from. A tap opens the book like
-/// every card there; the menu plays the book or the part, and also offers Show Reading Order. Out of reach and not
-/// downloaded, it dims and says "Needs a connection", as a book in progress does.
+/// order's name. The next part of a book has its own name and says which book it is from, and one left halfway shows
+/// how far it was heard, as a book in progress does. A tap opens the book like every card there; the menu plays the
+/// book or the part, and also offers Show Reading Order. Out of reach and not downloaded, it dims and says "Needs a
+/// connection", as a book in progress does.
 struct UpNextCardView: View {
     let item: UpNextItem
     /// A rail card's fixed width, or nil to fill a row column.
@@ -35,6 +36,9 @@ struct UpNextCardView: View {
                 .aspectRatio(1, contentMode: .fit)
                 .frame(width: width)
                 .clipShape(RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
+                .overlay(alignment: .bottom) {
+                    if let heard = item.heard { ArtProgressLine(progress: heard.fraction) }
+                }
                 .restrictedMarker(bookId: item.bookId, isSelecting: selection?.isSelecting ?? false)
                 .coverHoverEffect(cornerRadius: Radius.s)
                 .shadow(color: .black.opacity(0.12), radius: 6, x: 0, y: 3)
@@ -60,10 +64,12 @@ struct UpNextCardView: View {
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                 }
                 .opacity(contentOpacity)
-                if item.needsConnection {
-                    Text(String(localized: "home.needs_connection"))
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Color.secondary)
+                if item.needsConnection || item.heard != nil {
+                    Text(HomeCardText.caption(
+                        remainingMs: item.heard?.remainingMs ?? 0, needsConnection: item.needsConnection
+                    ))
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(item.needsConnection ? Color.secondary : Color.luTintInk)
                 }
             }
         }

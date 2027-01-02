@@ -90,6 +90,7 @@ internal fun upNextCard(
     number: Int = 8,
     total: Int = 12,
     part: BookPart? = null,
+    inProgress: BookPartInProgress? = null,
 ): UpNextCard =
     UpNextCard(
         orderId = "order-$bookId",
@@ -105,6 +106,7 @@ internal fun upNextCard(
         coverHash = null,
         isDownloaded = false,
         part = part,
+        inProgress = inProgress,
     )
 
 /** A shelf with enough shape for Home to render a card for it. */

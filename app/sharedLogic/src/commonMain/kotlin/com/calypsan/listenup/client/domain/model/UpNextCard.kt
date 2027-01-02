@@ -8,6 +8,7 @@ package com.calypsan.listenup.client.domain.model
  * @property narratedByAi whether an AI voice reads it; the book then names no narrator.
  * @property isDownloaded every file is on this device, so it plays with no server.
  * @property part the part of the book that is next, or null for the whole book.
+ * @property inProgress how far through [part] the reader is, or null when they haven't begun it.
  */
 data class UpNextCard(
     val orderId: String,
@@ -24,4 +25,5 @@ data class UpNextCard(
     val coverHash: String?,
     val isDownloaded: Boolean,
     val part: BookPart? = null,
+    val inProgress: BookPartInProgress? = null,
 )

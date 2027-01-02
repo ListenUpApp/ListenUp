@@ -44,6 +44,7 @@ import com.calypsan.listenup.client.features.nowplaying.components.PlayerTranspo
 import com.calypsan.listenup.client.features.nowplaying.components.TitleArrangement
 import com.calypsan.listenup.client.foldable.LocalFold
 import com.calypsan.listenup.client.foldable.Posture
+import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.presentation.player.PlayerCardAction
 import com.calypsan.listenup.client.presentation.player.PlayerCards
 import com.calypsan.listenup.client.presentation.player.PlayerMenuItem
@@ -285,6 +286,7 @@ private fun PanesWithPanel(
             NowPlayingChapterPanel(
                 rows = state.chapters,
                 part = state.partState(),
+                isOver = state.phase == PlayerPhase.Finished,
                 currentIndex = state.chapter.index,
                 bookDurationMs = state.book.durationMs,
                 progress = progress,

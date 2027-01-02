@@ -3,9 +3,12 @@ package com.calypsan.listenup.client.domain.usecase.readingorder
 import com.calypsan.listenup.client.domain.model.BookDownloadStatus
 import com.calypsan.listenup.client.domain.model.BookListItem
 import com.calypsan.listenup.client.domain.model.BookPart
+import com.calypsan.listenup.client.domain.model.BookPartInProgress
 import com.calypsan.listenup.client.domain.model.ContinueListeningItem
+import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
 import com.calypsan.listenup.client.domain.model.UpNextCard
 import com.calypsan.listenup.client.domain.readingorder.OnTheShelf
+import com.calypsan.listenup.client.domain.readingorder.PartProgress
 import com.calypsan.listenup.client.domain.readingorder.UpNext
 import com.calypsan.listenup.client.domain.readingorder.upNextCards
 import com.calypsan.listenup.client.domain.repository.BookRepository
@@ -74,9 +77,10 @@ internal class ObserveUpNextUseCase(
         combine(
             bookRepository.observeBookListItems(upNext.map { it.bookId.value }.distinct()),
             downloadRepository.observeAllStatuses(),
-        ) { books, downloads ->
+            readingOrderParts.observePartProgress(upNext.mapNotNull { it.part }),
+        ) { books, downloads, progress ->
             val booksById = books.associateBy { it.id }
-            upNext.mapNotNull { next -> booksById[next.bookId]?.let { next.toCard(it, downloads) } }
+            upNext.mapNotNull { next -> booksById[next.bookId]?.let { next.toCard(it, downloads, progress) } }
         }
 }
 
@@ -86,6 +90,7 @@ private fun ContinueListeningItem.partId(): ReadingOrderEntryId? =
 private fun UpNext.toCard(
     book: BookListItem,
     downloads: Map<String, BookDownloadStatus>,
+    progress: Map<ReadingOrderEntryId, PartProgress>,
 ) = UpNextCard(
     orderId = orderId.value,
     orderName = orderName,
@@ -100,5 +105,11 @@ private fun UpNext.toCard(
     coverPath = book.coverPath,
     coverHash = book.coverHash,
     isDownloaded = downloads[bookId.value] is BookDownloadStatus.Completed,
-    part = part?.let { BookPart(entryId = it.id.value, name = it.name) },
+    part = part?.toBookPart(),
+    inProgress = part?.inProgress(progress),
 )
+
+private fun ReadingOrderEntry.Part.toBookPart() = BookPart(entryId = id.value, name = name)
+
+private fun ReadingOrderEntry.Part.inProgress(progress: Map<ReadingOrderEntryId, PartProgress>): BookPartInProgress? =
+    (progress[id] as? PartProgress.InProgress)?.let { BookPartInProgress(toBookPart(), it.percent, it.remainingMs) }

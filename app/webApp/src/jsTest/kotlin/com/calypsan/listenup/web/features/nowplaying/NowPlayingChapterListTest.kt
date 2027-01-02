@@ -100,6 +100,14 @@ class NowPlayingChapterListTest :
             picked shouldBe [1]
         }
 
+        test("a title is never cut, as it may differ from the next one in its last words alone") {
+            val long = "The Long Way Round the Harbour and Back Again ".repeat(8) + "the second crossing"
+            val frame = list(chapterRows(3, 600_000).map { it.copy(title = long) }, current = 0)
+            val title = frame.find(".np-row-t")
+            (title.scrollWidth <= title.clientWidth) shouldBe true
+            (title.scrollHeight <= title.clientHeight) shouldBe true
+        }
+
         test("a book is a heading over its first chapter, and a part one level below it, neither of them a control") {
             val frame = list(headedRows(), current = 1)
 

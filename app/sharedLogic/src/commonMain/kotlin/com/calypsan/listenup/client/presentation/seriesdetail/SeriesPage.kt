@@ -111,7 +111,7 @@ internal class SeriesPage(
                     .nextToRead(
                         isInProgress = { entries[it.entryId] is EntryProgressUi.InProgress },
                         isFinished = { entries[it.entryId] is EntryProgressUi.Finished },
-                    )?.let { resume(it, list, hasStarted) }
+                    )?.let { resume(it, list, if (it.part == null) hasStarted else entries[it.entryId] != null) }
                     ?: list.notInOrder.next()
             }
         }

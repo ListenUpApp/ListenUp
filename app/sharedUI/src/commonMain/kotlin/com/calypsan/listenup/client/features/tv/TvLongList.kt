@@ -45,9 +45,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.features.nowplaying.components.currentChapterLabel
+import com.calypsan.listenup.client.features.nowplaying.components.leavingLabel
 import com.calypsan.listenup.client.features.nowplaying.components.playFromChapterLabel
 import com.calypsan.listenup.client.features.nowplaying.shortDuration
 import com.calypsan.listenup.client.features.nowplaying.spokenDuration
@@ -58,7 +58,6 @@ import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 import kotlinx.coroutines.launch
 import listenup.composeapp.generated.resources.Res
-import listenup.composeapp.generated.resources.part_leaves_a11y
 import listenup.composeapp.generated.resources.book_time_left
 import org.jetbrains.compose.resources.stringResource
 
@@ -168,6 +167,7 @@ private val RowHeight = 48.dp
 /**
  * One chapter.
  *
+ * @param title Never cut: two long ones may differ in their last words alone.
  * @param number The number it is shown with, or null for one that is its part's heading: its name stands where the
  *   numbers do, and stands out.
  * @param left What is left of the one they are in, which is said instead of how long it is.
@@ -191,8 +191,7 @@ internal fun ChapterRow(
         } else {
             playFromChapterLabel(number, title, spokenDuration(durationMs.milliseconds))
         }
-    val spoken = if (leaves == null) plays else stringResource(Res.string.part_leaves_a11y, plays, leaves)
-    ListStop(spoken = spoken, onClick = onClick, modifier = modifier) { isFocused ->
+    ListStop(spoken = leavingLabel(plays, leaves), onClick = onClick, modifier = modifier) { isFocused ->
         val content = focusedContent(isFocused)
         val isMarked = isFocused || isPlaying || left != null || number == null
         val weight = if (isMarked) FontWeight.SemiBold else FontWeight.Normal
@@ -203,8 +202,6 @@ internal fun ChapterRow(
             text = title,
             style = TvText.body.copy(fontWeight = weight),
             color = content,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         if (isPlaying) PlayingBars(color = if (isFocused) content else MaterialTheme.colorScheme.primary)

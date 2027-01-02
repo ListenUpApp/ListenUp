@@ -345,6 +345,8 @@ struct UpNextItem: Identifiable, Equatable {
     let title: String
     /// Nil for a whole book.
     let part: PartToPlay?
+    /// How far the part was heard, if it was left halfway.
+    let heard: Heard?
     let coverPath: String?
     let coverHash: String?
     /// Out of reach and not downloaded, by the rule a book in progress follows.
@@ -352,6 +354,14 @@ struct UpNextItem: Identifiable, Equatable {
 
     /// "from Low Water and Other Stories": the book a part is from. Nil for a book.
     var from: String? { part.map { PartLine.from(part: title, book: $0.bookTitle) } }
+
+    struct Heard: Equatable {
+        let percent: Int
+        let remainingMs: Int64
+
+        /// As a progress line draws it, `0...1`.
+        var fraction: Double { Double(percent) / 100 }
+    }
 
     init(from card: UpNextCard, connectivity: HomeConnectivity) {
         let rules = ExportedKotlinPackages.com.calypsan.listenup.client.presentation.home.self
@@ -363,6 +373,7 @@ struct UpNextItem: Identifiable, Equatable {
         self.bookId = card.bookId
         self.title = card.part?.name ?? card.title
         self.part = card.part.map { PartToPlay(entryId: $0.entryId, bookTitle: card.title) }
+        self.heard = card.inProgress.map { Heard(percent: Int($0.percent), remainingMs: $0.remainingMs) }
         self.coverPath = card.coverPath
         self.coverHash = card.coverHash
         self.needsConnection = rules.needsConnection(card, connectivity: connectivity)

@@ -145,7 +145,8 @@ extension HomeCard {
                 id: card.bookId, title: card.title, authors: card.authorNames, coverPath: card.coverPath,
                 coverHash: card.coverHash
             ),
-            part: card.part?.name, entryId: card.part?.entryId, line: card.orderName
+            part: card.part?.name, entryId: card.part?.entryId, line: card.orderName,
+            fraction: card.inProgress.map { Double($0.percent) / 100 }
         )
     }
 

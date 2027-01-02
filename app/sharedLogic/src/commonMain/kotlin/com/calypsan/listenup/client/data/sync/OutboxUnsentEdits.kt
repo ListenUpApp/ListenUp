@@ -8,6 +8,7 @@ import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.repository.UnsentEdits
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.flow.StateFlow
+import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.seconds
 
 private val logger = KotlinLogging.logger {}
@@ -27,12 +28,18 @@ internal class OutboxUnsentEdits(
     private val authState: StateFlow<AuthState>,
     private val saveWhatIsHeld: suspend () -> Unit,
 ) : UnsentEdits {
+    /** Whether the last [send] ran out of time: another one right after it would only keep them waiting longer. */
+    @Volatile
+    var ranOutOfTime = false
+        private set
+
     override suspend fun send(): Boolean {
+        ranOutOfTime = false
         val result =
             suspendRunCatching {
                 var isSaved = false
-                val _ =
-                    endsWithin(LAST_TRY_TIMEOUT) {
+                ranOutOfTime =
+                    !endsWithin(LAST_TRY_TIMEOUT) {
                         saveWhatIsHeld()
                         isSaved = true
                         if (edits.countDispatchable() > 0 && canTry()) sendWaiting()

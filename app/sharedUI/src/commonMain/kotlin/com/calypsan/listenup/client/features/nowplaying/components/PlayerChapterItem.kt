@@ -44,6 +44,7 @@ import com.calypsan.listenup.client.presentation.player.PlayerChapterRow as Chap
  * @param isOmnibus Whether the audiobook holds several books, which makes its parts' names a size smaller.
  * @param playingLeft As [PlayerChapterRow]'s; null on every row but the current one.
  * @param chapterFraction As [PlayerChapterRow]'s.
+ * @param leaves As [PlayerChapterRow]'s.
  * @param modifier For the row that is tapped, not the headings over it.
  */
 @Composable
@@ -55,6 +56,7 @@ internal fun PlayerChapterItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     chapterFraction: (() -> Float)? = null,
+    leaves: String? = null,
 ) {
     val isFirst = chapter.index == 0
     val part = chapter.part
@@ -72,6 +74,7 @@ internal fun PlayerChapterItem(
                 chapterFraction = chapterFraction,
                 onClick = onClick,
                 modifier = modifier,
+                leaves = leaves,
             )
         } else {
             if (part != null) {
@@ -97,6 +100,7 @@ internal fun PlayerChapterItem(
                 onClick = onClick,
                 modifier = modifier,
                 chapterFraction = chapterFraction,
+                leaves = leaves,
             )
         }
     }
@@ -112,11 +116,13 @@ private fun PlayerPartRow(
     chapterFraction: (() -> Float)?,
     onClick: () -> Unit,
     modifier: Modifier,
+    leaves: String?,
 ) {
     val haptics = LocalHaptics.current
     val colors = MaterialTheme.colorScheme
     val left = if (isCurrent) playingLeft?.invoke() else null
-    val spoken = if (left == null) part.spoken() else currentChapterLabel(null, part.title, spokenDuration(left))
+    val plays = if (left == null) part.spoken() else currentChapterLabel(null, part.title, spokenDuration(left))
+    val spoken = leavingLabel(plays, leaves)
     val ink = if (isCurrent) colors.onPrimary else colors.onSurface
     Column(
         verticalArrangement = Arrangement.spacedBy(3.dp),

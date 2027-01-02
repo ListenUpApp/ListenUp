@@ -154,6 +154,17 @@ class LogoutUseCaseTest :
             }
         }
 
+        test("the end of what they heard that can't be saved keeps nobody signed in") {
+            runTest {
+                val fixture = createFixture()
+
+                fixture.build(stopPlayback = { error("The disk is full") })()
+
+                verifySuspend { fixture.authRepository.logout() }
+                verifySuspend { fixture.userRepository.clearUsers() }
+            }
+        }
+
         test("a sign-out that is cancelled while it sends a held finish is cancelled") {
             runTest {
                 val useCase = createFixture().build(sendHeldFinish = { throw CancellationException("Gone") })
