@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.features.nowplaying
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,7 +20,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.design.components.AdaptiveSheet
 import com.calypsan.listenup.client.design.theme.Spacing
-import com.calypsan.listenup.client.features.nowplaying.components.LeavingNote
+import com.calypsan.listenup.client.features.nowplaying.components.PartNote
 import com.calypsan.listenup.client.features.nowplaying.components.PlayerChapterItem
 import com.calypsan.listenup.client.features.nowplaying.components.centreOn
 import com.calypsan.listenup.client.features.nowplaying.components.rememberListedChapters
@@ -49,6 +50,7 @@ internal fun chapterRowTag(index: Int): String = "player-chapter-$index"
  * @param playingLeft The current chapter's remainder, floored to the minute, read by the current row alone.
  * @param onChapterSelected The tapped chapter's zero-based index.
  * @param onDismiss The sheet was dismissed.
+ * @param isOver Whether what plays has come to its end: the current chapter is then where it stopped, and doesn't play.
  * @param part What plays of the book. The list holds a part's own chapters, and offers the rest of the book.
  */
 @Composable
@@ -58,6 +60,7 @@ fun ChapterPickerSheet(
     onChapterSelected: (Int) -> Unit,
     onDismiss: () -> Unit,
     part: PlayingPartUiState = PlayingPartUiState.WholeBook,
+    isOver: Boolean = false,
 ) {
     val listState = rememberLazyListState()
     val listed = rememberListedChapters(chapters, part)
@@ -80,7 +83,6 @@ fun ChapterPickerSheet(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        LeavingNote(listed)
         Spacer(Modifier.height(Spacing.sm))
         LazyColumn(
             state = listState,
@@ -92,15 +94,20 @@ fun ChapterPickerSheet(
                 chapter,
                 ->
                 chapter.index
-            }, contentType = { _, _ -> "chapter" }) { _, chapter ->
-                PlayerChapterItem(
-                    chapter = chapter,
-                    isOmnibus = isOmnibus,
-                    isCurrent = chapter.isCurrent,
-                    playingLeft = playingLeft.takeIf { chapter.isCurrent },
-                    onClick = { onChapterSelected(chapter.index) },
-                    modifier = Modifier.testTag(chapterRowTag(chapter.index)),
-                )
+            }, contentType = { _, _ -> "chapter" }) { place, chapter ->
+                val isPlaying = chapter.isCurrent && !isOver
+                Column {
+                    PartNote(listed, place)
+                    PlayerChapterItem(
+                        chapter = chapter,
+                        isOmnibus = isOmnibus,
+                        isCurrent = isPlaying,
+                        playingLeft = playingLeft.takeIf { isPlaying },
+                        onClick = { onChapterSelected(chapter.index) },
+                        modifier = Modifier.testTag(chapterRowTag(chapter.index)),
+                        leaves = listed.leavesFrom(place),
+                    )
+                }
             }
             toggleOf(listed)
         }

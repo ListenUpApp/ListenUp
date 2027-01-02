@@ -5,6 +5,10 @@ import SwiftUI
 /// under its heading: the heading plays that chapter, and is the current row while it plays.
 struct PlayerChapterItem: View {
     let chapter: ChapterRowModel
+    /// What stands over it because of the part that plays.
+    var note: PlayerChapterList.Note?
+    /// The part that choosing it leaves, for VoiceOver to say.
+    var leaves: String?
     let isCurrent: Bool
     let isPlaying: Bool
     /// As `ChapterRow`'s: read only by what shows them.
@@ -15,13 +19,14 @@ struct PlayerChapterItem: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
+            if let note { PartNote(note: note).padding(.horizontal, Spacing.m) }
             if let book = chapter.book {
                 ChapterBookHeading(title: book).padding(.horizontal, Spacing.m)
             }
             if let part = chapter.ownPart {
                 PlayerPartRow(
                     part: part, isCurrent: isCurrent, isPlaying: isPlaying, remainingMs: remainingMs,
-                    chapterFraction: chapterFraction, tint: tint, onTap: onTap
+                    chapterFraction: chapterFraction, tint: tint, leaves: leaves, onTap: onTap
                 )
             } else {
                 if let part = chapter.part {
@@ -30,7 +35,7 @@ struct PlayerChapterItem: View {
                 ChapterRow(
                     number: chapter.number, title: chapter.title, durationMs: chapter.durationMs, isCurrent: isCurrent,
                     isPlaying: isPlaying, remainingMs: remainingMs, chapterFraction: chapterFraction, tint: tint,
-                    onTap: onTap
+                    leaves: leaves, onTap: onTap
                 )
             }
         }
@@ -39,9 +44,28 @@ struct PlayerChapterItem: View {
 
     /// The book page's: generous over a part, more over a book, little over the first, which the list's own title is over.
     private var topSpace: CGFloat {
-        if chapter.book == nil && chapter.part == nil { return 0 }
+        if chapter.book == nil && chapter.part == nil { return note == nil ? 0 : Spacing.m }
         if chapter.index == 0 { return Spacing.s }
         return chapter.book == nil ? Spacing.xl : Spacing.xxl
+    }
+}
+
+private struct PartNote: View {
+    let note: PlayerChapterList.Note
+
+    var body: some View {
+        switch note {
+        case .leaving(let words):
+            Text(words)
+                .font(.footnote)
+                .foregroundStyle(Color.luQuietInk)
+                .fixedSize(horizontal: false, vertical: true)
+        case .part(let name):
+            Text(name)
+                .font(.subheadline.weight(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+        }
     }
 }
 
@@ -53,6 +77,7 @@ private struct PlayerPartRow: View {
     let remainingMs: (() -> Int64)?
     let chapterFraction: (() -> Float)?
     let tint: Color
+    let leaves: String?
     let onTap: () -> Void
 
     var body: some View {
@@ -81,7 +106,7 @@ private struct PlayerPartRow: View {
             )
         }
         .buttonStyle(.plain)
-        .modifier(PartSpokenLabel(part: part, remainingMs: isCurrent ? remainingMs : nil))
+        .modifier(PartSpokenLabel(part: part, remainingMs: isCurrent ? remainingMs : nil, leaves: leaves))
         .accessibilityAddTraits(isCurrent ? [.isHeader, .isSelected] : .isHeader)
     }
 }
@@ -91,12 +116,12 @@ private struct PlayerPartRow: View {
 private struct PartSpokenLabel: ViewModifier {
     let part: BookPartHeader
     let remainingMs: (() -> Int64)?
+    let leaves: String?
 
     func body(content: Content) -> some View {
-        content.accessibilityLabel(
-            remainingMs.map {
-                ChapterRow.spokenLabel(number: nil, title: part.title, durationMs: part.durationMs, remainingMs: $0())
-            } ?? part.spokenName
-        )
+        let plays = remainingMs.map {
+            ChapterRow.spokenLabel(number: nil, title: part.title, durationMs: part.durationMs, remainingMs: $0())
+        }
+        content.accessibilityLabel(PartLine.leaving(leaves, plays: plays ?? part.spokenName))
     }
 }

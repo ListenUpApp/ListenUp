@@ -703,7 +703,8 @@ data class ChildSeriesUi(
  * ("Continue The Hero of Ages"). The series line underneath is the same either way.
  *
  * @property sequence the book's number in [seriesName], formatted; null when unnumbered.
- * @property hasStarted true once any book on the page is begun or finished; false on an unstarted series.
+ * @property hasStarted true once any book on the page is begun or finished; false on an unstarted series. For a [part],
+ *   which the button names by itself, true only once that part is begun.
  * @property order the book's place in the user-made order the page shows; null in the built-in orders, and for a
  *   book outside the order, which Continue turns to once the order is finished. When set, the line underneath reads
  *   "Ultimate Read Order · 8 of 28" instead of the series.

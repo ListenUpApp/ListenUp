@@ -14,6 +14,7 @@ import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.domain.DayBucket
 import com.calypsan.listenup.client.domain.GenreShare
 import com.calypsan.listenup.client.domain.model.BookPart
+import com.calypsan.listenup.client.domain.model.BookPartInProgress
 import com.calypsan.listenup.client.domain.model.ContinueListeningBook
 import com.calypsan.listenup.client.domain.model.ContinueListeningItem
 import com.calypsan.listenup.client.domain.model.NextInOrder
@@ -90,6 +91,7 @@ internal fun upNextCard(
     number: Int = 8,
     isDownloaded: Boolean = true,
     story: String? = null,
+    percent: Int? = null,
 ) = UpNextCard(
     orderId = orderId,
     orderName = orderName,
@@ -104,6 +106,14 @@ internal fun upNextCard(
     coverHash = null,
     isDownloaded = isDownloaded,
     part = story?.let { BookPart(entryId = "entry-of-$orderId", name = it) },
+    inProgress =
+        percent?.let { heard ->
+            BookPartInProgress(
+                BookPart(entryId = "entry-of-$orderId", name = story ?: title),
+                heard,
+                remainingMs = 5_940_000L,
+            )
+        },
 )
 
 /** A week with a live 5-day streak, a 12-day best and three genres. */

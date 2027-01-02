@@ -39,6 +39,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
+import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -76,7 +77,9 @@ class ClosingADatabaseInUseTest :
 
         test("whoever waits for the connection hears that it is closed") {
             coroutineScope {
-                val db = WatchedDriver().openDatabase()
+                // Unconfined, so that each read is in line for the connection before the next line runs here. One that
+                // only began once the database was closed never waits, and Room turns it away with another exception.
+                val db = WatchedDriver().openDatabase(queryContext = Dispatchers.Unconfined)
                 val hasConnection = CompletableDeferred<Unit>()
                 val closed = CompletableDeferred<Unit>()
                 val holding =
@@ -309,8 +312,8 @@ private class WatchedDriver : SQLiteDriver {
      * In memory: Room keeps one connection to it, which everyone waits their turn for. Opened by a read, for after a
      * write Room looks for changed tables on that connection too, and its close waits for that look by itself.
      */
-    suspend fun openDatabase(): ListenUpDatabase =
-        Room.inMemoryDatabaseBuilder<ListenUpDatabase>().buildConfigured(this).also {
+    suspend fun openDatabase(queryContext: CoroutineContext = Dispatchers.IO): ListenUpDatabase =
+        Room.inMemoryDatabaseBuilder<ListenUpDatabase>().buildConfigured(this, queryContext).also {
             it.seriesDao().getById("series-1") shouldBe null
         }
 

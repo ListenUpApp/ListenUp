@@ -301,6 +301,14 @@ class TvHomeScreenTest {
     }
 
     @Test
+    fun `a story that is up next and was left halfway says how far it was heard`() {
+        val story = upNextCard(title = "Low Water", story = "The Ferryman's Bell", percent = 45)
+        show(tvHomeContent(sources(homeReady(HomeSlot.Absent, [readyItem("a")], upNext = [story]))))
+        press("Down")
+        assertOn("The Ferryman's Bell, from Low Water, 45 percent listened")
+    }
+
+    @Test
     fun `holding OK on a story that is up next opens its book, and a book that is up next opens`() {
         val cards = [upNextCard(title = "Low Water", story = "The Ferryman's Bell"), upNextCard(orderId = "other")]
         show(tvHomeContent(sources(homeReady(HomeSlot.Absent, [readyItem("a")], upNext = cards))))

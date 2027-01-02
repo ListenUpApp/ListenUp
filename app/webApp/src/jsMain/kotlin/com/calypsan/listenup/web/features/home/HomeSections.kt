@@ -183,7 +183,7 @@ private fun ReadyCard(
 
 /**
  * What is next in a reading order the reader follows: "Up next · 8 of 12", then the book and the order's name, or the
- * story and the book it is from.
+ * story and the book it is from. A story left halfway shows how far it was heard, as a book in progress does.
  */
 @Composable
 private fun UpNextHomeCard(
@@ -193,15 +193,23 @@ private fun UpNextHomeCard(
     selection: BookSelection?,
 ) {
     val needsConnection = card.needsConnection(connectivity)
-    val label = HomeWords.upNextLabel(card)
+    val progress = card.inProgress
+    val timeLeft = progress?.let { timeLeftText(it.remainingMs) }
     HomeBookCard(
         bookId = card.bookId,
-        label = if (needsConnection) "$label, ${HomeWords.NEEDS_CONNECTION_A11Y}" else label,
+        label =
+            listOfNotNull(
+                HomeWords.upNextLabel(card),
+                progress?.let { "${it.percent}% listened" },
+                if (needsConnection) HomeWords.NEEDS_CONNECTION_A11Y else timeLeft,
+            ).joinToString(", "),
         isDimmed = needsConnection,
         onOpenBook = onOpenBook,
         selection = selection,
     ) {
-        CardCover(card.bookId, card.title, card.coverHash)
+        CardCover(card.bookId, card.title, card.coverHash) {
+            progress?.let { ProgressBar(value = it.fraction, look = ProgressLook.Overlay, decorative = true) }
+        }
         Span(attrs = { classes("home-up-next") }) {
             Icon(WebIcon.ListOrdered, size = UP_NEXT_ICON_SIZE)
             Span { Text(HomeWords.upNextPlace(card.number, card.total)) }
@@ -210,7 +218,11 @@ private fun UpNextHomeCard(
         Span(attrs = { classes("home-card-a") }) {
             Text(card.part?.let { HomeWords.from(part = it.name, book = card.title) } ?: card.orderName)
         }
-        if (needsConnection) NeedsConnection()
+        if (needsConnection) {
+            NeedsConnection()
+        } else if (timeLeft != null) {
+            Span(attrs = { classes("home-card-sub") }) { Text(timeLeft) }
+        }
     }
 }
 

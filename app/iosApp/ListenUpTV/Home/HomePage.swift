@@ -61,11 +61,14 @@ struct HomeCard: Identifiable, Equatable {
         return card
     }
 
-    /// What VoiceOver says.
+    /// What VoiceOver says. What is next says how far it was heard; a card in progress says what is left instead.
     var spoken: String {
         if let listener { return String(localized: .tvListenerA11Y(listener.firstName, name)) }
         let words = CoverAccessibility.label(title: name, author: from ?? book.authorNames) ?? ""
-        return [words, line == book.authorNames ? nil : line].compactMap(\.self).joined(separator: ", ")
+        let heard = entryId == nil ? nil : fraction.map {
+            String(format: String(localized: "library.card_progress_a11y"), Int(($0 * 100).rounded()))
+        }
+        return [words, line == book.authorNames ? nil : line, heard].compactMap(\.self).joined(separator: ", ")
     }
 }
 

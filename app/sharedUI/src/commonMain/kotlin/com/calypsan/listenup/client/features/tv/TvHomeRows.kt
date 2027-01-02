@@ -56,6 +56,7 @@ import listenup.composeapp.generated.resources.discover_recently_added
 import listenup.composeapp.generated.resources.home_my_shelves
 import listenup.composeapp.generated.resources.home_shelf_books_count
 import listenup.composeapp.generated.resources.home_shelf_one_book
+import listenup.composeapp.generated.resources.library_card_progress_a11y
 import listenup.composeapp.generated.resources.series_order_up_next
 import listenup.composeapp.generated.resources.tv_here_so_far
 import listenup.composeapp.generated.resources.tv_listener_a11y
@@ -232,13 +233,16 @@ private fun BookItem(
     modifier: Modifier,
 ) {
     val byline = book.byline()
+    val heard = book.inProgress?.let { stringResource(Res.string.library_card_progress_a11y, it.percent) }
     val open = { actions.openBook(book.id) }
     RowItem(
-        spoken = listOfNotNull(book.name, byline).joinToString(),
+        spoken = listOfNotNull(book.name, byline, heard).joinToString(),
         onClick = book.entryId?.let { { actions.playPart(it, book.title) } } ?: open,
         onLongClick = open.takeIf { book.entryId != null },
         modifier = modifier,
-        picture = { isFocused -> TvCover(book, size = TvRowCover, isFocused = isFocused) },
+        picture = { isFocused ->
+            TvCover(book, size = TvRowCover, isFocused = isFocused) { book.inProgress?.let { CoverBar(it.fraction) } }
+        },
         caption = { isFocused -> if (isFocused) Caption(book.name, byline) },
     )
 }

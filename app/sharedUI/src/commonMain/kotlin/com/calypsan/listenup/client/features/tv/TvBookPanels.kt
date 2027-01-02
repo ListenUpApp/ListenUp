@@ -57,6 +57,7 @@ import com.calypsan.listenup.client.domain.chapter.ChapterOutlineRow
 import com.calypsan.listenup.client.features.bookdetail.components.spoken
 import com.calypsan.listenup.client.features.bookdetail.components.summary
 import com.calypsan.listenup.client.features.nowplaying.components.currentChapterLabel
+import com.calypsan.listenup.client.features.nowplaying.components.leavingLabel
 import com.calypsan.listenup.client.features.nowplaying.shortDuration
 import com.calypsan.listenup.client.features.nowplaying.spokenDuration
 import kotlin.time.Duration
@@ -68,7 +69,6 @@ import listenup.composeapp.generated.resources.book_role_author
 import listenup.composeapp.generated.resources.book_role_narrator
 import listenup.composeapp.generated.resources.book_time_left
 import listenup.composeapp.generated.resources.library_you_dont_have_any_shelves
-import listenup.composeapp.generated.resources.part_leaves_a11y
 import listenup.composeapp.generated.resources.tv_published
 import listenup.composeapp.generated.resources.tv_shelf_not_saved
 import listenup.composeapp.generated.resources.tv_shelves_empty
@@ -201,7 +201,7 @@ internal fun PartRow(
     PartRule(isFirst = isFirst, isOmnibus = isOmnibus)
     val plays = if (left == null) part.spoken() else currentChapterLabel(null, part.title, spokenDuration(left))
     ListStop(
-        spoken = if (leaves == null) plays else stringResource(Res.string.part_leaves_a11y, plays, leaves),
+        spoken = leavingLabel(plays, leaves),
         onClick = onClick,
         modifier = modifier.padding(top = 5.dp).semantics { heading() },
     ) { isFocused ->

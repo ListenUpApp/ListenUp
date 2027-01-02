@@ -2,6 +2,8 @@ package com.calypsan.listenup.client.features.nowplaying
 
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
@@ -44,6 +46,7 @@ class ChapterPickerSheetTest {
         chapterRemainingMs: Long = 480_000,
         rtl: Boolean = false,
         chapters: List<PlayerChapterRow> = bookChapterRows(current),
+        isOver: Boolean = false,
     ) {
         composeRule.setContent {
             ThemedFor(rtl) {
@@ -52,6 +55,7 @@ class ChapterPickerSheetTest {
                     playingLeft = { chapterRemainingMs.milliseconds.inWholeMinutes.minutes },
                     onChapterSelected = { selected += it },
                     onDismiss = {},
+                    isOver = isOver,
                 )
             }
         }
@@ -91,6 +95,13 @@ class ChapterPickerSheetTest {
             .onNodeWithTag(chapterRowTag(5))
             .assertIsSelected()
             .assert(hasContentDescription("Chapter 6, Bridge Four, now playing, 8 minutes left"))
+    }
+
+    @Test
+    fun `where the book has ended no row plays, and the one it stopped in is in view`() {
+        sheet(current = 38, isOver = true)
+        composeRule.onNodeWithText("Playing", substring = true, useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithTag(chapterRowTag(38)).assertIsDisplayed().assertIsNotSelected()
     }
 
     @Test

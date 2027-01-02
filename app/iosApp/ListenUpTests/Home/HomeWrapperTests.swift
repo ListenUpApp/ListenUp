@@ -422,6 +422,22 @@ struct HomeWrapperTests {
         #expect(!UpNextItem(from: upNextCard(isDownloaded: true), connectivity: offline).needsConnection)
     }
 
+    @Test func anUpNextStoryLeftHalfwaySaysHowFarItWasHeard() {
+        let bell = BookPart(entryId: "bell", name: "The Ferryman's Bell")
+        let card = ElsewhereFixture.upNextCard(
+            title: "Low Water", part: bell,
+            inProgress: BookPartInProgress(part: bell, percent: 45, remainingMs: 5_940_000)
+        )
+        let story = UpNextItem(from: card, connectivity: HomeConnectivity.Online)
+        #expect(story.heard?.fraction == 0.45)
+        let left = HomeCardText.timeLeft(remainingMs: 5_940_000)
+        #expect(UpNextText.label(story).hasSuffix("45 percent listened, \(left)"))
+
+        let offline = UpNextItem(from: card, connectivity: HomeConnectivity.Offline)
+        #expect(!UpNextText.label(offline).contains(left))
+        #expect(UpNextItem(from: upNextCard(), connectivity: HomeConnectivity.Online).heard == nil)
+    }
+
     @Test func anUpNextStorySaysWhichBookItIsFrom() {
         let story = UpNextItem(from: ElsewhereFixture.upNextStory(), connectivity: HomeConnectivity.Online)
         #expect(story.title == "The Ferryman's Bell")

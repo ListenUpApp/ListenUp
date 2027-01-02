@@ -1,7 +1,9 @@
 package com.calypsan.listenup.client.features.nowplaying
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +32,7 @@ import com.calypsan.listenup.client.features.nowplaying.components.NowPlayingCha
 import com.calypsan.listenup.client.features.nowplaying.components.PlayerChapterRow
 import com.calypsan.listenup.client.testing.AtFontScale
 import com.calypsan.listenup.client.testing.LARGEST_FONT_SCALE
+import com.calypsan.listenup.client.testing.assertNotClipped
 import io.kotest.assertions.withClue
 import io.kotest.matchers.comparables.shouldBeGreaterThan
 import io.kotest.matchers.comparables.shouldBeLessThan
@@ -72,6 +75,29 @@ class NowPlayingChapterPanelTest {
                 )
             }
         }
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) // Native graphics: whether a title fits needs real glyph widths.
+    fun `a title is never cut, as it may differ from the next one in its last words alone`() {
+        val titles = ["first", "second"].map { "The Long Way Round the Harbour and Back Again Before the Tide: the $it crossing" }
+        composeRule.setContent {
+            MaterialTheme {
+                Column(Modifier.width(340.dp)) {
+                    titles.forEachIndexed { index, title ->
+                        PlayerChapterRow(
+                            number = index + 1,
+                            title = title,
+                            durationLabel = "20:35",
+                            isCurrent = false,
+                            playingLeft = null,
+                            onClick = {},
+                        )
+                    }
+                }
+            }
+        }
+        titles.forEach { composeRule.onNodeWithText(it, useUnmergedTree = true).assertNotClipped() }
     }
 
     @Test

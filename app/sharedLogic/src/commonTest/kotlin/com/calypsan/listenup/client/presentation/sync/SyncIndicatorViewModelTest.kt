@@ -126,7 +126,7 @@ class SyncIndicatorViewModelTest :
         test("state maps failed operations to descriptions with hasErrors") {
             runTest(testDispatcher) {
                 val repo = FakePendingOperationRepository()
-                repo.failed.value = [failedOp("op1", entityId = "book1234xyz", lastError = "SYNC_NOT_FOUND")]
+                repo.failed.value = [failedOp("op1", entityId = "book1234xyz", lastError = "READING_ORDER_FORBIDDEN")]
                 val vm = buildViewModel(repo)
 
                 vm.state.test {
@@ -136,7 +136,8 @@ class SyncIndicatorViewModelTest :
                     val failedUi = item.failedOperations.single()
                     failedUi.id shouldBe "op1"
                     failedUi.isFailed shouldBe true
-                    failedUi.error shouldBe "SYNC_NOT_FOUND"
+                    failedUi.error shouldBe
+                        "Only the person who made this reading order, or an admin, can change it."
                     failedUi.description shouldBe "Updating book book1234"
                     cancelAndIgnoreRemainingEvents()
                 }

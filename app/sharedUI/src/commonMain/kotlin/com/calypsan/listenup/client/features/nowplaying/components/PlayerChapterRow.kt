@@ -27,7 +27,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.theme.Spacing
@@ -35,6 +34,7 @@ import com.calypsan.listenup.client.features.nowplaying.chapterLeftToTheMinute
 import com.calypsan.listenup.client.features.nowplaying.shortDuration
 import com.calypsan.listenup.client.features.nowplaying.spokenDuration
 import listenup.composeapp.generated.resources.Res
+import listenup.composeapp.generated.resources.part_leaves_a11y
 import listenup.composeapp.generated.resources.player_sheet_chapter_current
 import listenup.composeapp.generated.resources.player_sheet_chapter_play_from
 import listenup.composeapp.generated.resources.player_sheet_playing_left
@@ -52,7 +52,7 @@ import listenup.composeapp.generated.resources.player_sheet_chapter_play_from_na
  *
  * @param number The number it is shown with; null for a chapter shown as its part's header elsewhere, which leaves the
  *   number's place empty and is spoken by its name alone.
- * @param title The chapter's title, ellipsised when too long.
+ * @param title The chapter's title, never cut: two long ones may differ in their last words alone.
  * @param durationLabel The chapter's length ("33:18").
  * @param isCurrent Whether this is the chapter playing now.
  * @param playingLeft The current chapter's remainder, floored to the minute ([chapterLeftToTheMinute]), read in this
@@ -61,6 +61,7 @@ import listenup.composeapp.generated.resources.player_sheet_chapter_play_from_na
  *   wavy); null where no bar is drawn (the phone sheet). Read only while the bar draws, so a tick never recomposes the
  *   row. The bar is decorative: the row's label already says how long is left.
  * @param onClick The row was tapped.
+ * @param leaves The part of the book that playing it leaves, for a screen reader to say.
  */
 @Composable
 fun PlayerChapterRow(
@@ -72,6 +73,7 @@ fun PlayerChapterRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     chapterFraction: (() -> Float)? = null,
+    leaves: String? = null,
 ) {
     val haptics = LocalHaptics.current
     val colors = MaterialTheme.colorScheme
@@ -80,12 +82,13 @@ fun PlayerChapterRow(
     val quietInk = if (isCurrent) colors.onPrimary else colors.onSurfaceVariant
     val leftDuration = if (isCurrent) playingLeft?.invoke() else null
     val left = leftDuration?.let { shortDuration(it.inWholeMilliseconds) }
-    val label =
+    val plays =
         if (leftDuration != null) {
             currentChapterLabel(number, title, spokenDuration(leftDuration))
         } else {
             playFromChapterLabel(number, title, durationLabel)
         }
+    val label = leavingLabel(plays, leaves)
 
     Row(
         modifier =
@@ -118,8 +121,6 @@ fun PlayerChapterRow(
                         fontWeight = if (isCurrent) FontWeight.ExtraBold else FontWeight.Medium,
                     ),
                 color = ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
             if (left != null) PlayingLine(left = left, chapterFraction = chapterFraction, ink = ink)
         }
@@ -172,6 +173,13 @@ internal fun playFromChapterLabel(
     } else {
         stringResource(Res.string.player_sheet_chapter_play_from, number, title, length)
     }
+
+/** [plays], and that it leaves the part [leaves] where there is one to leave. */
+@Composable
+internal fun leavingLabel(
+    plays: String,
+    leaves: String?,
+): String = if (leaves == null) plays else stringResource(Res.string.part_leaves_a11y, plays, leaves)
 
 /** The board's row height; it clears the 48dp target with room for the "Playing · …" line. */
 private val ROW_MIN_HEIGHT = 56.dp

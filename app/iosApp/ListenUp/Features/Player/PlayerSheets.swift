@@ -113,6 +113,8 @@ struct ChapterRow: View {
     /// nil draws no bar (the sheet, every row but the current one).
     var chapterFraction: (() -> Float)?
     let tint: Color
+    /// The part of the book that playing it leaves, for VoiceOver to say.
+    var leaves: String?
     let onTap: () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -170,7 +172,9 @@ struct ChapterRow: View {
                             .font(.body)
                             .fontWeight(isCurrent ? .semibold : .regular)
                             .foregroundStyle(.primary)
-                            .lineLimit(isStacked ? 3 : 1)
+                            // Never cut: two long titles may differ in their last words alone.
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
                         if let currentRemainingMs {
                             ChapterRowTimeLeft(remainingMs: currentRemainingMs)
                         }
@@ -224,7 +228,7 @@ struct ChapterRow: View {
         }
         .buttonStyle(.plain)
         .modifier(ChapterRowSpokenLabel(
-            number: number, title: title, durationMs: durationMs, remainingMs: currentRemainingMs))
+            number: number, title: title, durationMs: durationMs, remainingMs: currentRemainingMs, leaves: leaves))
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
     }
 }
@@ -248,10 +252,11 @@ struct ChapterRowSpokenLabel: ViewModifier {
     let title: String
     let durationMs: Int64
     let remainingMs: (() -> Int64)?
+    let leaves: String?
 
     func body(content: Content) -> some View {
-        content.accessibilityLabel(ChapterRow.spokenLabel(
-            number: number, title: title, durationMs: durationMs, remainingMs: remainingMs?()))
+        content.accessibilityLabel(PartLine.leaving(leaves, plays: ChapterRow.spokenLabel(
+            number: number, title: title, durationMs: durationMs, remainingMs: remainingMs?())))
     }
 }
 
@@ -320,19 +325,21 @@ struct ChapterListSheet: View {
                 }
                 .padding(.horizontal, Spacing.l)
                 .padding(.bottom, Spacing.xs)
-                chapterList(list.rows)
+                chapterList(list)
             }
         }
     }
 
-    private func chapterList(_ rows: [ChapterRowModel]) -> some View {
+    private func chapterList(_ list: PlayerChapterList) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
-                    ForEach(rows) { chapter in
+                    ForEach(list.rows) { chapter in
                         PlayerChapterItem(
                             chapter: chapter,
-                            isCurrent: chapter.index == observer.chapterIndex,
+                            note: list.notes[chapter.id],
+                            leaves: list.leaves[chapter.id],
+                            isCurrent: observer.isCurrent(chapter),
                             isPlaying: observer.isPlaying,
                             remainingMs: { observer.progress.chapterRemainingMs },
                             tint: .listenUpOrange,
