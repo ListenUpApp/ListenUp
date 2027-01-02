@@ -90,6 +90,7 @@ extension AudioEngine {
         guard isListenerPosition(positionMs) else { return }
         forgetLiftedStop(playedTo: positionMs)
         notePlaying()
+        lastPlacesMs[currentSegmentIndex] = positionMs
         continuation.yield(.position(ms: positionMs, rate: Double(player.rate)))
     }
 
@@ -158,9 +159,21 @@ extension AudioEngine {
     }
 
     private func handleCurrentItemChanged() {
+        noteSkippedFile()
         attachItemObservers(to: player.currentItem)
         holdQueueAtEnd()
         watchEmptyQueue()
+    }
+
+    /// The player leaves a file it can't play by itself, sometimes before that file's status was ever observed, and nothing
+    /// else says that it failed. Unnoticed, the book would play on without it.
+    private func noteSkippedFile() {
+        guard isPlayRequested || isLoading else { return }
+        let passed = queue.prefix { $0.item !== player.currentItem }
+        guard let item = passed.first(where: { $0.item.status == .failed })?.item else { return }
+        handleItemStatusFailed(
+            ObjectIdentifier(item), errorMessage: item.error?.localizedDescription,
+            failure: PlaybackItemFailure(item.error as NSError?))
     }
 
     private func attachItemObservers(to item: AVPlayerItem?) {
@@ -187,6 +200,8 @@ extension AudioEngine {
     ) {
         switch status {
         case .readyToPlay:
+            // An item of a queue that is gone can still report. It neither takes the new one's seek nor starts it.
+            guard player.currentItem.map(ObjectIdentifier.init) == itemId else { return }
             // A deferred cross-segment seek (set by `seek(toMs:)`, which rebuilds the queue and
             // can't seek an unprepared item). The initial resume seek is done inline in `load`,
             // which clears `pendingSeekWithinSegmentMs`, so this only fires for later seeks.
@@ -215,7 +230,7 @@ extension AudioEngine {
     private func handleItemStatusFailed(
         _ itemId: ObjectIdentifier, errorMessage: String?, failure: PlaybackItemFailure
     ) {
-        guard queue.contains(where: { ObjectIdentifier($0.item) == itemId }) else { return }
+        guard let entry = queue.first(where: { ObjectIdentifier($0.item) == itemId }) else { return }
         Log.error(
             "AVPlayerItem failed: \(errorMessage ?? "unknown error") [\(failure.engineFailure)], "
                 + "output \(AudioOutput.current)")
@@ -223,7 +238,7 @@ extension AudioEngine {
         if isLoading {
             settleStartVerdict(for: itemId, with: failure)
         } else if !restartWithoutGainStage(after: failure) {
-            continuation.yield(.failed(failure.engineFailure))
+            giveUp(failure.engineFailure, atMs: placeWhereItFailed(segment: entry.segmentIndex))
         }
     }
 }

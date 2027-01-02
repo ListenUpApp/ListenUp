@@ -185,6 +185,8 @@ final class FakeProgressReporting: PlaybackProgressReporting {
     /// The `durationMs` each pause carried, in call order (kept apart so `pausedCalls` stays a triple).
     private(set) var pausedDurations: [Int64] = []
     private(set) var savedNow: [(String, Int64)] = []
+    /// The `durationMs` each of `savedNow` carried (kept apart so `savedNow` stays a pair).
+    private(set) var savedNowDurations: [Int64] = []
 
     /// Fires on each recorded call. The fake is `@MainActor`, so the coordinator's `signal()`
     /// callbacks and the tests' `wait`s share the one main-actor isolation domain the
@@ -244,6 +246,7 @@ final class FakeProgressReporting: PlaybackProgressReporting {
             cancelledSaves.append((bookId, positionMs)); gate.signal()
             return
         }
+        savedNowDurations.append(durationMs)
         savedNow.append((bookId, positionMs)); gate.signal()
     }
 
