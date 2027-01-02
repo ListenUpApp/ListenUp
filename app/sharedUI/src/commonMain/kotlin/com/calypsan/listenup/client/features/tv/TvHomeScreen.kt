@@ -140,7 +140,8 @@ internal fun TvHomeScreen(
     val scroll = rememberScrollState()
     val tops = remember { mutableStateMapOf<String, Float>() }
     var hasMoved by rememberSaveable { mutableStateOf(false) }
-    var isFaceOpen by remember { mutableStateOf(false) }
+    // Closed for good once they are gone, or the page would wait under a panel that isn't there.
+    var isFaceOpen by remember(person != null) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val rows = content.rows(hasFace = person != null)
 

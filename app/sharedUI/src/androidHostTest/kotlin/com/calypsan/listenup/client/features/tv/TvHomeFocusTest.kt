@@ -16,20 +16,37 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
+import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.error.InternalError
 import com.calypsan.listenup.client.design.components.NamedAvatar
+import com.calypsan.listenup.client.domain.model.User
+import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.features.devicesignin.RoomTheme
+import com.calypsan.listenup.client.navigation.entries.rememberTvPerson
+import dev.mokkery.answering.returns
+import dev.mokkery.every
+import dev.mokkery.mock
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+
+private const val ELSEWHERE = "Elsewhere"
 
 /**
  * Where the focus of Home is once what had it has gone, in front of whoever holds the remote or while they were
@@ -44,6 +61,9 @@ class TvHomeFocusTest {
     private val calls = mutableListOf<String>()
     private var content by mutableStateOf<TvHomeContent>(TvHomeContent.Loading)
     private var person by mutableStateOf<TvPerson?>(TvPerson("me", "Ines Varga"))
+
+    /** Reads who is listening anew with every visit to Home, and takes a moment over it. */
+    private var users by mutableStateOf<UserRepository?>(null)
 
     /** Another page is open, and Home isn't there meanwhile. */
     private var isAway by mutableStateOf(false)
@@ -89,7 +109,7 @@ class TvHomeFocusTest {
                         pages.SaveableStateProvider("home") {
                             TvHomeScreen(
                                 content = content,
-                                person = person,
+                                person = users?.let { rememberTvPerson(it) } ?: person.takeIf { users == null },
                                 isPlaying = false,
                                 actions = actions(),
                                 isCovered = isCovered,
@@ -108,14 +128,20 @@ class TvHomeFocusTest {
     private fun Elsewhere() {
         val focus = remember { FocusRequester() }
         LaunchedEffect(Unit) { focus.requestFocus() }
-        Box(Modifier.size(100.dp).focusRequester(focus).clickable {})
+        Box(
+            Modifier
+                .size(100.dp)
+                .focusRequester(focus)
+                .clickable {}
+                .semantics { contentDescription = ELSEWHERE },
+        )
     }
 
     private fun actions() =
         TvHomeActions(
             search = { calls += "search" },
             library = { calls += "library" },
-            settings = {},
+            settings = { isAway = true },
             tryAgain = { calls += "again" },
             switchProfile = null,
             leave = { calls += "leave" },
@@ -300,5 +326,116 @@ class TvHomeFocusTest {
         press("Up", "Right")
         settle { person = null }
         composeRule.onNode(isFocused()).assertExists()
+    }
+
+    private fun slowlyReadUsers(): UserRepository {
+        val me =
+            User(
+                id = UserId("me"),
+                email = "ines@example.com",
+                displayName = "Ines Varga",
+                isAdmin = false,
+                createdAtMs = 0,
+                updatedAtMs = 0,
+            )
+        return mock<UserRepository>().also { users ->
+            every { users.observeCurrentUser() } returns
+                flow {
+                    delay(500)
+                    emit(me)
+                    awaitCancellation()
+                }
+        }
+    }
+
+    private val elsewhere = hasContentDescription(ELSEWHERE)
+
+    private fun assertOnFace() = composeRule.assertFocusInView(hasContentDescription("Ines", substring = true))
+
+    @Test
+    fun `back from Settings the face has the focus it had, and nothing else has it before`() {
+        users = slowlyReadUsers()
+        show(home(started("a"), recent()))
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.waitForIdle()
+        press("Up", "Right", "Right")
+        assertOnFace()
+        press("OK", "Down", "OK")
+        isAway shouldBe true
+        composeRule.mainClock.autoAdvance = false
+        composeRule.runOnUiThread { isAway = false }
+        val onTheWay =
+            buildSet {
+                // Who is listening is known again only after this.
+                repeat(20) {
+                    composeRule.mainClock.advanceTimeByFrame()
+                    addAll(composeRule.onAllNodes(isFocused() and !elsewhere).fetchSemanticsNodes().map { node -> node.id })
+                }
+            }
+        assertOnFace()
+        onTheWay shouldContainExactly [composeRule.onNode(isFocused()).fetchSemanticsNode().id]
+        composeRule.mainClock.autoAdvance = true
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.waitForIdle()
+        assertOnFace()
+    }
+
+    @Test
+    fun `a listened book that new ones push out of its row leaves the focus to its neighbour`() {
+        show(home(started("a", "r3"), recent(["r1", "r2", "r3"])))
+        press("Down", "Right", "Right")
+        settle { content = home(started("a", "r3"), recent(["r0", "r1", "r2"])) }
+        assertOn("r2", "open r2")
+    }
+
+    @Test
+    fun `it is the same when they come back to it`() {
+        show(home(started("a", "r3"), recent(["r1", "r2", "r3"])))
+        press("Down", "Right", "Right")
+        whileAway { content = home(started("a", "r3"), recent(["r0", "r1", "r2"])) }
+        assertOn("r0", "open r0")
+    }
+
+    @Test
+    fun `when whoever is listening goes while their panel is open, the page has the focus again`() {
+        show(home(started("a"), recent()))
+        press("Up", "Right", "Right", "OK")
+        settle { person = null }
+        composeRule.assertFocusInView(hasClickAction())
+        press("Down")
+        assertOn("a", "play a")
+    }
+
+    @Test
+    fun `rows that change under quick keys never lose the focus, and OK opens what has it`() {
+        show(home(started("a", "b"), recent()))
+        press("Down")
+        val changes =
+            [
+                home(started("x", "a", "b"), recent(["r0"] + (1..9).map { "r$it" })),
+                home(started("a", "b"), upNext("u"), recent()),
+                home(started("b"), recent((1..9).map { "r$it" } - "r3")),
+                home(started("u", "b"), upNext("v"), recent((4..9).map { "r$it" })),
+                home(somethingNew("c", "d"), recent((1..9).map { "n$it" })),
+            ]
+        composeRule.mainClock.autoAdvance = false
+        for (key in ["Right", "Right", "Up", "Down", "Right", "Left", "Down"]) {
+            for (change in changes) {
+                composeRule.runOnUiThread { content = change }
+                press(key)
+            }
+        }
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+        composeRule.assertFocusInView(hasContentDescription("Book ", substring = true))
+        val spoken =
+            composeRule
+                .onNode(isFocused())
+                .fetchSemanticsNode()
+                .config[SemanticsProperties.ContentDescription]
+                .single()
+        calls.clear()
+        press("OK")
+        calls shouldContainExactly ["open ${spoken.removePrefix("Book ").substringBefore('.')}"]
     }
 }

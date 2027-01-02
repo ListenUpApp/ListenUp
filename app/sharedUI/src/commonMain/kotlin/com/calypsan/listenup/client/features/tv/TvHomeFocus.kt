@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -32,11 +33,13 @@ internal const val TOP_BAR = "top"
  * had it last. Kept while another screen covers the page.
  *
  * @property row The row with the focus, or that had it last. [TOP_BAR] above them all.
+ * @property stoodInBoth Whether the item that had the focus last stood in the page's first row as well as in its own.
  */
 @Stable
 internal class TvPlaces(
     row: String? = null,
     items: Map<String, String> = emptyMap(),
+    private var stoodInBoth: Boolean = false,
 ) {
     var row by mutableStateOf(row)
         private set
@@ -75,13 +78,25 @@ internal class TvPlaces(
         return nearest ?: starts[row]?.takeIf { it in keys } ?: keys.firstOrNull()
     }
 
-    /** The item that had the focus last, if it left its row and now stands in the one called [to]. */
+    /** Sees where the item with the focus stands, for [movedTo] to tell once it is gone. */
+    fun lookedAt(
+        rows: Map<String, List<String>>,
+        start: String,
+    ) {
+        val last = row?.let { items[it] } ?: return
+        if (last in rows[row].orEmpty()) stoodInBoth = last in rows[start].orEmpty()
+    }
+
+    /**
+     * The item that had the focus last, if it left its row for the one called [to]. One that stood there before was only
+     * pushed out of its row by another.
+     */
     fun movedTo(
         to: String,
         rows: Map<String, List<String>>,
     ): String? {
         val last = row?.let { items[it] } ?: return null
-        return last.takeIf { row != to && it !in rows[row].orEmpty() && it in rows[to].orEmpty() }
+        return last.takeIf { !stoodInBoth && row != to && it !in rows[row].orEmpty() && it in rows[to].orEmpty() }
     }
 
     /** Says that [row] begins at [item], for somebody who hasn't been in it. */
@@ -170,10 +185,11 @@ internal class TvPlaces(
 
         /** Beside the rows' own names in what is saved, so it can't be one of them. */
         private const val ROW_KEY = "\u0000row"
+        private const val BOTH_KEY = "\u0000both"
 
         val Saver =
             mapSaver(
-                save = { places -> places.items.toMap() + (ROW_KEY to places.row) },
+                save = { places -> places.items.toMap() + (ROW_KEY to places.row) + (BOTH_KEY to places.stoodInBoth) },
                 restore = { saved ->
                     TvPlaces(
                         row = saved[ROW_KEY] as String?,
@@ -182,6 +198,7 @@ internal class TvPlaces(
                                 .entries
                                 .mapNotNull { [row, item] -> (item as? String)?.let { row to it } }
                                 .toMap(),
+                        stoodInBoth = saved[BOTH_KEY] == true,
                     )
                 },
             )
@@ -233,18 +250,25 @@ private class WhileOnPageNode(
     private var row: String,
     private var item: String,
 ) : Modifier.Node() {
+    /** A node that is used again has said already that its last item left. */
+    private var hasSaidSo = false
+
     fun become(
         places: TvPlaces,
         row: String,
         item: String,
     ) {
-        this.places.left(this.row, this.item)
+        if (!hasSaidSo) this.places.left(this.row, this.item)
+        hasSaidSo = false
         this.places = places
         this.row = row
         this.item = item
     }
 
-    override fun onDetach() = places.left(row, item)
+    override fun onDetach() {
+        places.left(row, item)
+        hasSaidSo = true
+    }
 }
 
 /**
@@ -308,6 +332,7 @@ internal fun KeepFocus(
     val isRowGone = places.row != null && places.row !in rows
     val place: List<Any?> = [row, item, items.indexOf(item), places.timesLost]
     val moved = places.movedTo(start, rows)
+    SideEffect { places.lookedAt(rows, start) }
     LaunchedEffect(place, moved, isCovered) {
         if (isRowGone) onRowGone()
         if (moved != null) {
