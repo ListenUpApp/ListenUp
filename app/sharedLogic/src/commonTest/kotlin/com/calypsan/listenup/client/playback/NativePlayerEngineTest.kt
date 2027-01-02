@@ -446,6 +446,51 @@ class NativePlayerEngineTest :
             }
         }
 
+        test("Swift asking to play a book that has ended does nothing while another is being loaded") {
+            runTest {
+                val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
+                try {
+                    val held = CompletableDeferred<Unit>()
+                    val prepares = mutableListOf<String>()
+                    var isOffline = true
+                    val engine =
+                        NativePlayerEngine(prepare = { id, _ ->
+                            prepares += id.value
+                            if (id.value == "b") held.await()
+                            if (id.value == "b" && isOffline) {
+                                AppResult.Failure(PlaybackError.ServerUnreachable())
+                            } else {
+                                AppResult.Success(preparedPlaybackFor(id.value))
+                            }
+                        }, scope = scope)
+                    engine.load(BookId("a"), start = PlaybackStart.Resume)
+                    engine.onPhase(1, EnginePhase.ENDED)
+
+                    val loads = List(2) { scope.launch { val _ = engine.load(BookId("b"), start = PlaybackStart.Resume) } }
+                    runCurrent()
+                    // One that is called off leaves the other in flight.
+                    loads.first().cancel()
+                    runCurrent()
+                    engine.onPlayRequested(1)
+                    runCurrent()
+                    prepares shouldBe ["a", "b", "b"]
+
+                    // The load came to nothing, so the book that has ended is the one to play again.
+                    held.complete(Unit)
+                    runCurrent()
+                    engine.onPlayRequested(1)
+                    runCurrent()
+                    prepares shouldBe ["a", "b", "b", "a"]
+
+                    isOffline = false
+                    engine.load(BookId("b"), start = PlaybackStart.Resume).shouldBeInstanceOf<AppResult.Success<EngineLoad>>()
+                    engine.loadedBookId.value shouldBe BookId("b")
+                } finally {
+                    scope.cancel()
+                }
+            }
+        }
+
         test("another book's load supersedes a fresh prepare still in flight") {
             runTest {
                 val scope = CoroutineScope(StandardTestDispatcher(testScheduler))

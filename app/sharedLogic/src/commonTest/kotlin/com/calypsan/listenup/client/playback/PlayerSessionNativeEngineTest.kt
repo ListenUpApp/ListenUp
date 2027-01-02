@@ -192,6 +192,46 @@ class PlayerSessionNativeEngineTest :
             }
         }
 
+        test("Retry after a remote Play could not start a book that has ended starts it over, and not at its end") {
+            runTest {
+                val starts = mutableListOf<PlaybackStart>()
+                val engines = mutableListOf<NativePlayerEngine>()
+                val rig =
+                    PlayerSessionRig(this, playerEngine = { scope ->
+                        NativePlayerEngine(
+                            prepare = { id, start ->
+                                starts += start
+                                if (starts.size == 2) {
+                                    AppResult.Failure(PlaybackError.ServerUnreachable())
+                                } else {
+                                    AppResult.Success(preparedPlaybackFor(id.value, durationMs = 300_000))
+                                }
+                            },
+                            scope = scope,
+                        ).also(engines::add)
+                    })
+                try {
+                    rig.withBook("a")
+                    runCurrent()
+                    rig.session.playBook(BookId("a"), null)
+                    runCurrent()
+                    engines.single().onPhase(1, EnginePhase.PLAYING)
+                    engines.single().onPosition(1, 299_900)
+                    engines.single().onPhase(1, EnginePhase.ENDED)
+                    runCurrent()
+                    engines.single().onPlayRequested(1)
+                    runCurrent()
+                    rig.loaded.phase.shouldBeInstanceOf<PlayerPhase.Failed>()
+
+                    rig.session.retry()
+                    runCurrent()
+                    starts shouldBe [PlaybackStart.Resume, PlaybackStart.Resume, PlaybackStart.Resume]
+                } finally {
+                    rig.close()
+                }
+            }
+        }
+
         test("Retry on a mid-play failure re-prepares through the session") {
             runTest {
                 val prepared = mutableListOf<Pair<BookId, PlaybackStart>>()
