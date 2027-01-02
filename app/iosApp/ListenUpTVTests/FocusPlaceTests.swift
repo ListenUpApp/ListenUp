@@ -7,43 +7,60 @@ import UIKit
 struct FocusPlaceTests {
     private func place(after lost: String, before: [[String]], now: [[String]]) -> FocusPlace<String> {
         var place = FocusPlace<String>()
-        place.moved(to: lost)
+        place.moved(to: lost, byPress: true)
         place.rowsChanged(from: before, to: now)
         return place
     }
 
     @Test func whatIsStillThereKeepsIt() {
         let place = place(after: "b", before: [["a", "b"], ["c"]], now: [["new"], ["b", "a"], ["c"]])
-        #expect(place.id == "b")
-        #expect(!place.isGone)
+        #expect(place == FocusPlace(id: "b"))
     }
 
-    @Test func theNextInTheRowTakesIt() {
+    @Test func theNextInTheRowTakesItThenThePrevious() {
         let place = place(after: "b", before: [["x"], ["a", "b", "c"]], now: [["x"], ["a", "c"]])
-        #expect(place.id == "c")
         #expect(place.isGone)
+        #expect(place.standIns == ["c", "a", "x"])
     }
 
-    @Test func theLastOfTheRowTakesItFromTheLast() {
-        #expect(place(after: "c", before: [["x"], ["a", "b", "c"]], now: [["x"], ["a", "b"]]).id == "b")
+    @Test func itsNeighbourTakesItHoweverManyWentBefore() {
+        let place = place(after: "d", before: [["a", "b", "c", "d", "e", "f"]], now: [["c", "e", "f"]])
+        #expect(place.standIns.first == "e")
+    }
+
+    @Test func theLastOfTheRowLeavesItToThePrevious() {
+        #expect(place(after: "c", before: [["x"], ["a", "b", "c"]], now: [["x"], ["a", "b"]]).standIns == ["b", "x"])
     }
 
     @Test func thePageStartsAnewWithoutTheRow() {
-        #expect(place(after: "new", before: [["new", "b"], ["c"]], now: [["started"], ["c"]]).id == "started")
+        #expect(place(after: "new", before: [["new", "b"], ["c"]], now: [["started"], ["c"]]).standIns == ["started"])
     }
 
     @Test func aPageThatChangesAgainIsFollowed() {
-        var place = place(after: "a", before: [["a"], ["c"]], now: [["b"], ["c"]])
-        place.rowsChanged(from: [["b"], ["c"]], to: [["c"]])
-        #expect(place.id == "c")
-        #expect(place.isGone)
+        var place = place(after: "b", before: [["a", "b", "c"]], now: [["a", "c"]])
+        place.rowsChanged(from: [["a", "c"]], to: [["new", "a"]])
+        #expect(place.standIns == ["a", "new"])
     }
 
-    @Test func somethingElseInFocusSettlesIt() {
-        var place = place(after: "a", before: [["a"], ["c"]], now: [["b"], ["c"]])
-        place.moved(to: "c")
-        #expect(place.id == "c")
+    @Test func whatComesBackHasItAgain() {
+        var place = place(after: "b", before: [["a", "b"]], now: [])
+        #expect(place.isGone)
+        place.rowsChanged(from: [], to: [["a", "b"]])
+        #expect(place == FocusPlace(id: "b"))
+    }
+
+    @Test func nothingIsKeptOnceTheyWentToTheKeyboard() {
+        var place = FocusPlace(id: "a")
+        place.moved(to: nil, byPress: true)
+        place.rowsChanged(from: [["a"], ["c"]], to: [["c"]])
         #expect(!place.isGone)
+    }
+
+    @Test func aPageOpenedOverItKeepsThePlace() {
+        var place = FocusPlace(id: "a")
+        place.moved(to: nil, byPress: false)
+        place.rowsChanged(from: [["a"], ["c"]], to: [["c"]])
+        #expect(place.isGone)
     }
 }
 
@@ -99,6 +116,58 @@ struct FocusOnReturnTests {
     }
 }
 
+@Suite("The focus while it is somewhere else", .serialized)
+struct FocusElsewhereTests {
+    private let rows = [["found a", "found b"], ["people a"]]
+
+    @Test func theKeyboardKeepsItWhenACardGoesInView() async throws {
+        let stage = await Stage(rows: rows, start: "found b")
+        defer { stage.close() }
+        try await stage.expect("found b")
+        stage.model.wantsTools = true
+        await stage.settle()
+        stage.model.rows = [["found a"]]
+        await stage.settle()
+        #expect(stage.model.isOnTools && stage.holdsFocus, "\(stage.seen)")
+    }
+
+    @Test func aPageLaidOverItKeepsItAndTheNextCardHasItAfterwards() async throws {
+        let stage = await Stage(rows: rows, start: "found a")
+        defer { stage.close() }
+        try await stage.expect("found a")
+        stage.model.isCovered = true
+        await stage.settle()
+        stage.model.rows = [["found b"], ["people a"]]
+        await stage.settle()
+        #expect(stage.model.focused == nil && stage.holdsFocus, "\(stage.seen)")
+        stage.model.isCovered = false
+        await stage.settle()
+        try await stage.expect("found b")
+    }
+
+    @Test func aPageThatNeverSaysItIsInFrontDoesNothing() async throws {
+        let stage = await Stage(rows: rows, start: "found b")
+        defer { stage.close() }
+        try await stage.expect("found b")
+        stage.model.saysItIsInFront = false
+        stage.model.rows = [["found a"], ["people a"]]
+        await stage.settle()
+        #expect(stage.model.focused != "found a", "\(stage.seen)")
+    }
+
+    /// tvOS may have gone to the tools meanwhile, and stays there.
+    @Test func aListThatLoadsAgainDoesNotGiveItToAnotherCard() async throws {
+        let stage = await Stage(rows: rows, start: "found b")
+        defer { stage.close() }
+        try await stage.expect("found b")
+        stage.model.rows = []
+        try await Task.sleep(for: .milliseconds(20))
+        stage.model.rows = rows
+        await stage.settle()
+        #expect(stage.holdsFocus && stage.model.focused != "found a", "\(stage.seen)")
+    }
+}
+
 private extension [String] {
     /// What a row is called, so that it stays the same row whatever becomes of its cards.
     var kind: Substring? { first?.prefix { $0 != " " } }
@@ -108,8 +177,13 @@ private extension [String] {
 private final class StageModel {
     var rows: [[String]]
     var path: [String] = []
+    var place = "Home"
+    var isCovered = false
+    var saysItIsInFront = true
     let start: String
     var focused: String?
+    var wantsTools = false
+    var isOnTools = false
 
     init(rows: [[String]], start: String) {
         self.rows = rows
@@ -119,12 +193,12 @@ private final class StageModel {
 
 /// Built as Home is, in its place of the sidebar.
 private struct StageView: View {
-    let model: StageModel
+    @Bindable var model: StageModel
 
     var body: some View {
-        TabView {
-            Tab("Home", systemImage: "house.fill") { StagePage(model: model) }
-            Tab("Books", systemImage: "book.closed.fill") { Button("Books") {} }
+        TabView(selection: $model.place) {
+            Tab("Home", systemImage: "house.fill", value: "Home") { StagePage(model: model) }
+            Tab("Books", systemImage: "book.closed.fill", value: "Books") { Button("Books") {} }
         }
         .tabViewStyle(.sidebarAdaptable)
     }
@@ -133,11 +207,13 @@ private struct StageView: View {
 private struct StagePage: View {
     @Bindable var model: StageModel
     @FocusState private var focused: String?
+    @FocusState private var isOnTools: Bool
 
     var body: some View {
         NavigationStack(path: $model.path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 60) {
+                    Button("Tools") {}.focused($isOnTools)
                     ForEach(model.rows, id: \.kind) { row in
                         ScrollView(.horizontal) {
                             LazyHStack(spacing: 40) {
@@ -152,10 +228,15 @@ private struct StagePage: View {
             }
             .defaultFocus($focused, model.rows.first?.first)
             .keepsFocus($focused, in: model.rows)
-            .environment(\.isInFront, model.path.isEmpty)
+            .transformEnvironment(\.isInFront) { isInFront in
+                if model.saysItIsInFront { isInFront = model.path.isEmpty && model.place == "Home" }
+            }
+            .fullScreenCover(isPresented: $model.isCovered) { Button("Done") {} }
             .navigationDestination(for: String.self) { _ in Button("Play") {} }
         }
         .onChange(of: focused) { model.focused = focused }
+        .onChange(of: isOnTools) { model.isOnTools = isOnTools }
+        .onChange(of: model.wantsTools) { isOnTools = true }
         .task {
             // The sidebar has the focus until the page is there to take it.
             for _ in 0..<20 where focused != model.start {
@@ -202,9 +283,10 @@ private final class Stage {
         await settle()
     }
 
-    /// What tvOS itself has in focus. A card that is gone has no size.
+    /// What tvOS itself has in focus.
     private var item: (any UIFocusItem)? { UIFocusSystem.focusSystem(for: window)?.focusedItem }
 
+    /// A card that went under another page keeps the focus, without a size.
     var holdsFocus: Bool { item.map { !$0.frame.isEmpty } ?? false }
 
     var seen: String { "the page says \(model.focused ?? "nothing"), tvOS \(item.map { "\($0.frame)" } ?? "nothing")" }

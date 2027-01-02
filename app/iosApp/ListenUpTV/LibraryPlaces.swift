@@ -27,6 +27,9 @@ final class LibraryPlaces {
         if paths[place]?.last != route { paths[place, default: []].append(route) }
     }
 
+    /// Whether `page` is what is open at a place, which has no other on top of it. Nil is the place itself.
+    func isInFront(_ page: Route?, at place: Place) -> Bool { self.place == place && paths[place]?.last == page }
+
     func openBooks() {
         paths = [:]
         place = .books
@@ -59,8 +62,7 @@ struct PlaceStack<Root: View>: View {
         }
     }
 
-    /// Whether the page is the last one opened here, without the player over it.
-    private func isInFront(_ route: LibraryPlaces.Route?) -> Bool {
-        places.place == place && places.paths[place]?.last == route && !TelevisionPlayer.current.isOpen
+    private func isInFront(_ page: LibraryPlaces.Route?) -> Bool {
+        places.isInFront(page, at: place) && !TelevisionPlayer.current.isOpen
     }
 }
