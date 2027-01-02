@@ -525,10 +525,12 @@ class NativePlayerEngine internal constructor(
 
     /**
      * Swift was asked to play (the lock screen, CarPlay, AirPods) while it holds no audio for the book, because a
-     * failure dropped it: play it here, which prepares it afresh.
+     * failure dropped it, or none that is left to play, because the book has ended: play it here, which prepares it
+     * afresh. An ended book starts as the app's own Play starts it.
      */
     fun onPlayRequested(generation: Int) {
         if (!isCurrent(generation)) return
+        if (phase.value == EnginePhase.ENDED) restartFrom = PlaybackStart.Resume
         play()
     }
 

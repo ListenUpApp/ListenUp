@@ -406,6 +406,46 @@ class NativePlayerEngineTest :
             }
         }
 
+        test("Swift asking to play a book that has ended prepares it from the start, as the app's own Play does") {
+            runTest {
+                val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
+                try {
+                    val starts = mutableListOf<PlaybackStart>()
+                    var isOffline = false
+                    val engine =
+                        NativePlayerEngine(prepare = { id, start ->
+                            starts += start
+                            if (isOffline) {
+                                AppResult.Failure(PlaybackError.ConnectionLost())
+                            } else {
+                                AppResult.Success(preparedPlaybackFor(id.value))
+                            }
+                        }, scope = scope)
+                    engine.commands.test {
+                        engine.load(BookId("a"), start = PlaybackStart.GoOn)
+                        awaitItem()
+                        engine.onPhase(1, EnginePhase.ENDED)
+
+                        isOffline = true
+                        engine.onPlayRequested(1)
+                        runCurrent()
+                        expectNoEvents()
+                        engine.error.value.shouldBeInstanceOf<PlaybackError.ConnectionLost>()
+
+                        isOffline = false
+                        engine.onPlayRequested(1)
+                        runCurrent()
+                        val load = awaitItem().shouldBeInstanceOf<EngineCommand.Load>()
+                        load.generation shouldBe 2
+                        load.isPlayPressed shouldBe true
+                        starts shouldBe [PlaybackStart.GoOn, PlaybackStart.Resume, PlaybackStart.Resume]
+                    }
+                } finally {
+                    scope.cancel()
+                }
+            }
+        }
+
         test("another book's load supersedes a fresh prepare still in flight") {
             runTest {
                 val scope = CoroutineScope(StandardTestDispatcher(testScheduler))

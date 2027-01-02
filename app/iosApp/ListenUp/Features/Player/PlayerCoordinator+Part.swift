@@ -98,7 +98,11 @@ extension PlayerCoordinator {
 
     /// A move from outside the app, kept inside the part that plays. At its end the player stops, as it does by itself.
     func move(toMs positionMs: Int64) async {
-        guard let part = heldPart else { return await seek(toMs: positionMs) }
+        guard let part = heldPart else {
+            // Moved back into it, a book that had ended is only paused: Play goes on from there.
+            if enginePhase == .ended, positionMs < bookDurationMs { enginePhase = .paused }
+            return await seek(toMs: positionMs)
+        }
         let placeMs = part.clamp(positionMs: positionMs)
         if part.isAtEnd(positionMs: placeMs) {
             if !isAdvancing, part.isAtEnd(positionMs: bookPositionMs) { return }

@@ -253,6 +253,36 @@ struct EngineFailureTests {
         #expect(await harness.engine.commandLog.filter { $0 == "load" }.count == 1)
     }
 
+    /// The end leaves the player nothing to play, so a play there can't go to the engine: it would show as playing in
+    /// silence.
+    @Test(arguments: [RemoteAction.play, .togglePlayPause])
+    func remotePlayAfterTheEndAsksTheSharedPlayer(command: RemoteAction) async {
+        let harness = PlayerHarness()
+        await harness.loadAndStart("book1", .fixture(), generation: 4)
+        harness.engine.emit(.ended)
+        await awaitObservation { harness.coordinator.enginePhase == .ended }
+
+        await harness.coordinator.perform(command)
+
+        #expect(harness.facts.playRequests == [4])
+        #expect(harness.coordinator.enginePhase == .ended)
+        #expect(await harness.engine.playCount == 1)
+    }
+
+    @Test func remotePlayAfterMovingBackFromTheEndGoesOnFromThere() async {
+        let harness = PlayerHarness()
+        await harness.loadAndStart()
+        harness.engine.emit(.ended)
+        await awaitObservation { harness.coordinator.enginePhase == .ended }
+
+        await harness.coordinator.perform(.seekBook(30_000))
+        await harness.coordinator.perform(.play)
+
+        #expect(harness.facts.playRequests.isEmpty)
+        #expect(await harness.engine.lastSeekMs == 30_000)
+        #expect(await harness.engine.playCount == 2)
+    }
+
     /// While the coordinator holds the book, a remote play resumes the engine; it does not bother the shared player.
     @Test func remotePlayWhileHeldResumesTheEngine() async {
         let harness = PlayerHarness()
