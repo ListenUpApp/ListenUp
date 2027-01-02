@@ -753,7 +753,7 @@
     },
     {
       "uniqueId": "npm:ws",
-      "artifactVersion": "8.23.1",
+      "artifactVersion": "8.23.4",
       "name": "ws",
       "description": "Simple to use, blazing fast and thoroughly tested websocket client and server for Node.js",
       "website": "https://github.com/websockets/ws",
